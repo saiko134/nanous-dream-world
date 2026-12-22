@@ -14,6 +14,20 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '1.2.0',
+    date: 'December 22, 2026',
+    title: 'Meet Duddley',
+    items: [
+      { tag: 'new', text: 'The little black cat finally has a name: Duddley!' },
+      { tag: 'new', text: 'Dream Rooms: no more clock. Take all the time you like and win the new Dream streak star instead.' },
+      { tag: 'new', text: 'Dream Rooms: every room is at least twice as full, with hundreds of new things and hardly any doubles.' },
+      { tag: 'new', text: 'Fridge Dreams: 100 kinds of groceries, and a different mix in every fridge from level 1 on.' },
+      { tag: 'better', text: 'Fridge Dreams is a lot trickier, also in the first levels.' },
+      { tag: 'better', text: 'All four games run much smoother, even in the fullest rooms.' },
+      { tag: 'fixed', text: 'Rooms and fridges you had started begin fresh, because they have changed. Everything you finished stays yours.' },
+    ],
+  },
+  {
     version: '1.1.0',
     date: 'December 22, 2026',
     title: 'Smoother dreams',

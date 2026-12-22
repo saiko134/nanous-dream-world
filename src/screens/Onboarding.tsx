@@ -9,9 +9,9 @@ import { NAME_MAX, validateName } from '../core/names';
 import { sfx, haptic } from '../core/feedback';
 
 const STORY = [
-  { title: 'High above the clouds…', text: 'a little black cat with golden eyes dreams up whole worlds.' },
-  { title: 'Every dream needs a dreamer', text: 'Decorate cozy rooms and sort sparkling jewels into secret pictures.' },
-  { title: 'Make it yours', text: 'Earn coins, collect skins and climb the trophy board.' },
+  { title: 'High above the clouds…', text: 'a little black cat called Duddley dreams up whole worlds.' },
+  { title: 'Every dream needs a dreamer', text: 'Help Duddley fill cozy rooms, tidy sparkling jewels and stock dreamy fridges.' },
+  { title: 'Make it yours', text: 'Earn coins, dress up Duddley and climb the trophy board.' },
 ];
 
 export function Onboarding() {

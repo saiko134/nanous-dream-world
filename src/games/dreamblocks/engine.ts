@@ -151,6 +151,9 @@ interface HandVis {
   fits: boolean;
 }
 
+const STILL = { ox: 0, oy: 0, s: 0 };
+const EMPTY = -1;
+const LEFT_OUT = -2;
 const WORDS = ['', '', 'Sweet!', 'Dreamy!', 'Magical!', 'Heavenly!', 'UNREAL!'];
 
 export class BlocksGame {
@@ -164,6 +167,13 @@ export class BlocksGame {
   private cell = 40;
   private vis: Vis[] = Array.from({ length: N * N }, () => ({ ox: 0, oy: 0, vx: 0, vy: 0, s: 1, vs: 0, flash: 0 }));
   private hv: HandVis[] = [0, 1, 2].map((i) => ({ x: 0, y: 0, s: 1, born: -0.12 * i, wobble: Math.random() * 6, fits: true }));
+  /** the part of the quilt that lies still: drawn once, stamped every frame */
+  private still = document.createElement('canvas');
+  private sc = this.still.getContext('2d')!;
+  /** what `still` shows per cell: a colour, EMPTY or LEFT_OUT */
+  private shown = new Int8Array(N * N).fill(LEFT_OUT);
+  /** the piece in the hand with its shadow, drawn once per pick-up */
+  private held: { key: string; img: HTMLCanvasElement; pad: number } | null = null;
   private waves: { x: number; y: number; t: number; a: number }[] = [];
   private pops: Pop[] = [];
   private debris: Debris[] = [];
@@ -229,9 +239,12 @@ export class BlocksGame {
     const r = this.host.getBoundingClientRect();
     this.W = r.width;
     this.H = r.height;
-    this.dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.cv.width = Math.round(this.W * this.dpr);
     this.cv.height = Math.round(this.H * this.dpr);
+    this.still.width = this.still.height = Math.max(1, Math.round(L.board.s * this.dpr));
+    this.shown.fill(LEFT_OUT);
+    this.held = null;
     this.hv.forEach((h, i) => {
       const home = this.handHome(i);
       if (this.drag?.hand !== i) {
@@ -314,7 +327,7 @@ export class BlocksGame {
       this.hv[i].wobble = this.time;
       this.hv[i].born = 0.75;
       sfx('wrong', { gain: 0.6 });
-      this.say(this.logic.stuck && this.logic.catReady ? 'No room left — tap the cat!' : 'No room for this one yet');
+      this.say(this.logic.stuck && this.logic.catReady ? 'No room left — tap Duddley!' : 'No room for this one yet');
       return;
     }
     e.preventDefault();
@@ -525,7 +538,7 @@ export class BlocksGame {
       this.startNap();
       return;
     }
-    if (g.stuck) setTimeout(() => !this.disposed && this.phase === 'play' && this.logic.stuck && this.say('No room left — tap the cat!'), 500);
+    if (g.stuck) setTimeout(() => !this.disposed && this.phase === 'play' && this.logic.stuck && this.say('No room left — tap Duddley!'), 500);
     this.ev.onSave(g.save());
     this.emit();
   }
@@ -775,6 +788,23 @@ export class BlocksGame {
     return { ox, oy, s };
   }
 
+  /** Brings one cell of the still picture up to date. */
+  private keep(i: number, what: number) {
+    if (this.shown[i] === what) return;
+    this.shown[i] = what;
+    const px = this.still.width / N;
+    const x = i % N;
+    const y = (i / N) | 0;
+    const x0 = Math.round(x * px);
+    const y0 = Math.round(y * px);
+    const w = Math.round((x + 1) * px) - x0;
+    const h = Math.round((y + 1) * px) - y0;
+    this.sc.clearRect(x0, y0, w, h);
+    if (what === LEFT_OUT) return;
+    this.sc.drawImage(wellCell(px, ((x >> 1) + (y >> 1)) % 2), x0, y0, w, h);
+    if (what >= 0) this.sc.drawImage(blockSprite(what, px), x0, y0, w, h);
+  }
+
   private draw() {
     const c = this.c;
     const { board } = this.L;
@@ -785,13 +815,45 @@ export class BlocksGame {
     c.imageSmoothingQuality = 'high';
     if (this.shake > 0.1) c.translate(Math.sin(this.time * 71) * this.shake * 0.5, Math.cos(this.time * 83) * this.shake * 0.5);
 
-    // the empty quilt
+    const ghostRows = new Set(this.drag?.lines?.rows ?? []);
+    const ghostCols = new Set(this.drag?.lines?.cols ?? []);
+    const sweep = new Set<number>();
+    const calm = this.phase === 'play' && this.flashAll < 0.02;
+    // the paw prints lie under the blocks of the rows they mark
+    if (this.logic.catReady && calm && !this.paw) for (const y of this.logic.swipeRows()) sweep.add(y);
+    const { shown } = this;
+    // everything at rest is stamped in one go; only what moves is drawn block by block
+    const ripples = this.waves.length ? Array.from({ length: N * N }, (_, i) => this.ripple(board.x + ((i % N) + 0.5) * cell, board.y + (((i / N) | 0) + 0.5) * cell)) : null;
     for (let i = 0; i < N * N; i++) {
+      const r = ripples?.[i];
+      if (r && (r.s > 0.004 || Math.abs(r.ox) + Math.abs(r.oy) > 0.1)) {
+        this.keep(i, LEFT_OUT);
+        continue;
+      }
+      const v = this.vis[i];
+      const color = this.logic.cells[i];
+      const rest =
+        calm &&
+        color >= 0 &&
+        Math.abs(v.ox) + Math.abs(v.oy) < 0.004 &&
+        Math.abs(v.s - 1) < 0.004 &&
+        Math.abs(v.vs) < 0.03 &&
+        v.flash < 0.01 &&
+        !sweep.has((i / N) | 0) &&
+        !ghostRows.has((i / N) | 0) &&
+        !ghostCols.has(i % N);
+      this.keep(i, rest ? color : EMPTY);
+    }
+    c.drawImage(this.still, Math.round(board.x * this.dpr) / this.dpr, Math.round(board.y * this.dpr) / this.dpr, this.still.width / this.dpr, this.still.height / this.dpr);
+
+    // the empty quilt where a ripple passes
+    for (let i = 0; i < N * N; i++) {
+      if (shown[i] !== LEFT_OUT) continue;
       const x = i % N;
       const y = (i / N) | 0;
       const cx = board.x + (x + 0.5) * cell;
       const cy = board.y + (y + 0.5) * cell;
-      const r = this.ripple(cx, cy);
+      const r = ripples![i];
       const s = cell * (1 + r.s * 0.4);
       c.drawImage(wellCell(px, ((x >> 1) + (y >> 1)) % 2), cx + r.ox * 0.5 - s / 2, cy + r.oy * 0.5 - s / 2, s, s);
       if (r.s > 0.02) {
@@ -806,9 +868,7 @@ export class BlocksGame {
     this.drawPowerRows();
     this.drawAim();
 
-    // the blocks
-    const ghostRows = new Set(this.drag?.lines?.rows ?? []);
-    const ghostCols = new Set(this.drag?.lines?.cols ?? []);
+    // the blocks that are not at rest
     const dragColor = this.drag ? this.logic.hand[this.drag.hand]?.color : undefined;
     const nap = this.phase !== 'play' ? this.napT : -1;
     const held = this.paw ? new Map(this.paw.res.cleared.filter((q) => !this.paw!.hit.has(q.i)).map((q) => [q.i, q.color])) : null;
@@ -820,7 +880,14 @@ export class BlocksGame {
       const v = this.vis[i];
       const cx = board.x + (x + 0.5) * cell;
       const cy = board.y + (y + 0.5) * cell;
-      const r = this.ripple(cx, cy);
+      if (shown[i] >= 0) {
+        if (this.logic.treats.has(i)) {
+          const f = cell * (0.86 + Math.sin(this.time * 3 + i) * 0.04);
+          c.drawImage(fishSprite(80), cx - f / 2, cy - f / 2 - cell * 0.04, f, f);
+        }
+        continue;
+      }
+      const r = ripples?.[i] ?? STILL;
       const wouldGo = ghostRows.has(y) || ghostCols.has(x);
       let s = cell * Math.max(0, v.s) * (1 + r.s * 0.55);
       let oy = 0;
@@ -1049,13 +1116,32 @@ export class BlocksGame {
     if (!d) return;
     const p = this.logic.hand[d.hand];
     if (!p) return;
-    const c = this.c;
-    c.save();
-    c.shadowColor = 'rgba(20,8,60,0.5)';
-    c.shadowBlur = 14 * this.dpr;
-    c.shadowOffsetY = 12 * this.dpr;
-    this.piece(p, d.x, d.y, d.s * 1.03);
-    c.restore();
+    // a soft shadow is costly to draw, so the piece and its shadow become one picture
+    const px = Math.round(this.cell * this.dpr);
+    const key = `${p.shape}|${p.color}|${p.treat}|${px}`;
+    if (this.held?.key !== key) {
+      const sh = SHAPES[p.shape];
+      const pad = Math.round(30 * this.dpr);
+      const flat = document.createElement('canvas');
+      const img = document.createElement('canvas');
+      flat.width = img.width = Math.ceil(sh.w * px + pad * 2);
+      flat.height = img.height = Math.ceil(sh.h * px + pad * 2);
+      const f = flat.getContext('2d')!;
+      const block = blockSprite(p.color, this.cell * this.dpr);
+      sh.cells.forEach(([cx, cy], k) => {
+        f.drawImage(block, pad + cx * px, pad + cy * px, px, px);
+        if (k === p.treat) f.drawImage(fishSprite(80), pad + (cx + 0.07) * px, pad + (cy + 0.03) * px, px * 0.86, px * 0.86);
+      });
+      const g = img.getContext('2d')!;
+      g.shadowColor = 'rgba(20,8,60,0.5)';
+      g.shadowBlur = 14 * this.dpr;
+      g.shadowOffsetY = 12 * this.dpr;
+      g.drawImage(flat, 0, 0);
+      this.held = { key, img, pad };
+    }
+    const { img } = this.held;
+    const k = (d.s * 1.03) / px;
+    this.c.drawImage(img, d.x - (img.width * k) / 2, d.y - (img.height * k) / 2, img.width * k, img.height * k);
   }
 
   private drawPaw() {

@@ -70,8 +70,6 @@ export interface RoomDef {
   cat: CatSpotDef[];
   /** target number of items per box */
   perBox?: number;
-  /** par time (seconds) for the Timed challenge */
-  par?: number;
 }
 
 export interface Slot {
@@ -112,22 +110,12 @@ export interface ResolvedRoom {
   /** number of items in each box */
   boxes: number[];
   cat: CatSpot[];
-  /** time on the clock */
-  limitMs: number;
-  /** finishing within this time earns the speed challenge */
-  parMs: number;
+  /** right placements in a row that earn the streak challenge */
+  streak: number;
 }
 
-/**
- * The countdown of a room: time per object, a little brisker every world, and
- * plenty of extra time in the first few levels. Finishing with about a third
- * of the clock left earns the speed challenge.
- */
-export function roomClock(objects: number, index: number, world = 0) {
-  const warmUp = Math.max(0, 1 - index / 9) * 5;
-  const limit = Math.round((25 + objects * (7.6 - world * 0.35 + warmUp)) / 5) * 5;
-  return { limitMs: limit * 1000, parMs: Math.round((limit * 0.68) / 5) * 5000 };
-}
+/** The streak a room asks for: about a third of its things, one after the other without a miss. */
+export const streakGoal = (objects: number) => Math.max(5, Math.min(30, Math.round(objects * 0.32)));
 
 const WALL_GAP = 0.02;
 
@@ -212,7 +200,7 @@ export function resolveRoom(def: RoomDef, seedKey = def.name): ResolvedRoom {
     .map((x) => x.s.id);
 
   const n = ranked.length;
-  const per = def.perBox ?? (n <= 12 ? 4 : n <= 25 ? 5 : n <= 40 ? 6 : 8);
+  const per = def.perBox ?? (n <= 25 ? 5 : n <= 45 ? 6 : n <= 70 ? 7 : n <= 100 ? 8 : n <= 135 ? 10 : 12);
   const boxCount = Math.max(1, Math.ceil(n / per));
   const boxes: number[] = [];
   for (let i = 0; i < boxCount; i++) boxes.push(Math.floor(n / boxCount) + (i < n % boxCount ? 1 : 0));
@@ -262,5 +250,5 @@ export function resolveRoom(def: RoomDef, seedKey = def.name): ResolvedRoom {
     return { pos: [c.x, c.y ?? 0, c.z], pose: c.pose, rotY: ((c.r ?? 0.5) * Math.PI) / 2 };
   });
 
-  return { def, W, D, H, slots, fixed, order, boxes, cat, ...roomClock(n, 0) };
+  return { def, W, D, H, slots, fixed, order, boxes, cat, streak: streakGoal(n) };
 }

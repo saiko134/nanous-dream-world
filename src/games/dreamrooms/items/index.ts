@@ -8,8 +8,10 @@ import type { ItemDef, PostCtx } from '../itemTypes';
 import { FURNITURE } from './furniture';
 import { DECOR } from './decor';
 import { SMALL } from './small';
+import { THINGS } from './things';
+import { FLOOR_EXTRAS, RUG_EXTRAS, WALL_DECOR } from './extras';
 
-export const ITEMS: Record<string, ItemDef> = { ...FURNITURE, ...DECOR, ...SMALL };
+export const ITEMS: Record<string, ItemDef> = { ...FURNITURE, ...DECOR, ...SMALL, ...THINGS, ...WALL_DECOR, ...FLOOR_EXTRAS, ...RUG_EXTRAS };
 
 export function itemDef(kind: string): ItemDef {
   const d = ITEMS[kind];
@@ -39,30 +41,30 @@ export class ItemFactory {
   private protos = new Map<string, THREE.Group>();
   constructor(public ctx: PostCtx) {}
 
-  /** A fresh instance of an item model (origin bottom-centre, facing +Z). */
-  make(kind: string, v: number | string | undefined): THREE.Group {
+  /** The one model that every copy of this item shares. Returns true when it had to be made. */
+  prepare(kind: string, v: number | string | undefined): boolean {
     const { c, a } = variantColors(kind, v);
     const key = `${kind}|${c}`;
-    let proto = this.protos.get(key);
-    if (!proto) {
-      const d = itemDef(kind);
-      const b = new ModelBuilder();
-      d.build(b, c, a);
-      proto = b.build(kind);
-      d.post?.(proto, { ...this.ctx, color: c });
-      proto.userData.kind = kind;
-      this.protos.set(key, proto);
-    }
-    const g = proto.clone(true);
+    if (this.protos.has(key)) return false;
+    const d = itemDef(kind);
+    const b = new ModelBuilder();
+    d.build(b, c, a);
+    const proto = b.build(kind);
+    d.post?.(proto, { ...this.ctx, color: c });
+    proto.userData.kind = kind;
+    this.protos.set(key, proto);
+    return true;
+  }
+
+  /** A fresh instance of an item model (origin bottom-centre, facing +Z). */
+  make(kind: string, v: number | string | undefined): THREE.Group {
+    this.prepare(kind, v);
+    const g = this.protos.get(itemKey(kind, v))!.clone(true);
     // tagged / special meshes get their own material so they can animate independently
     g.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh && (m.userData.tag || m.name === 'art')) {
-        const src = m.material as THREE.Material;
-        const mat = src.clone();
-        mat.onBeforeCompile = src.onBeforeCompile;
-        mat.customProgramCacheKey = src.customProgramCacheKey;
-        m.material = mat;
+        m.material = (m.material as THREE.Material).clone();
       }
     });
     g.userData.kind = kind;

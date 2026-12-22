@@ -12,8 +12,7 @@ export function drLevelInfo(index: number): LevelInfo {
     pieces: r.slots.length,
     unit: 'objects',
     detail: `${r.boxes.length} boxes`,
-    limitMs: r.limitMs,
-    parTimeMs: r.parMs,
+    streak: r.streak,
   };
   cache.set(index, info);
   return info;

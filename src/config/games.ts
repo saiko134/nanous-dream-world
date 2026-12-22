@@ -181,7 +181,7 @@ export const GAMES: Record<GameId, GameMeta> = {
     id: 'dreamblocks',
     name: 'Dream Blocks',
     short: 'Blocks',
-    tagline: 'Fill the lines, wake the cat.',
+    tagline: 'Fill the lines, wake Duddley.',
     colors: ['#c4f5ff', '#5cc3f0', '#2a5fb8'],
     worlds: [],
   },

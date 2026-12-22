@@ -1,4 +1,4 @@
-/** Little studio renders of single items for the unpacking tray. */
+/** Little studio renders of single items for the card in the hub. */
 import * as THREE from 'three';
 import { useEffect, useState } from 'react';
 import { getImage, putImage } from '../../core/imageCache';
@@ -71,9 +71,3 @@ export function useItemThumb(kind: string, v: number | string | undefined): stri
   return url;
 }
 
-/** Warm the cache for a list of items (spread over frames). */
-export function preloadThumbs(list: { kind: string; v?: number | string }[]) {
-  for (const it of list) {
-    if (!getImage(thumbKey(it.kind, it.v))) addJob(() => void itemThumb(it.kind, it.v));
-  }
-}

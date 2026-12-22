@@ -26,8 +26,12 @@ export interface StageOptions {
   shadowEvery?: number;
   /** calm scenes need no more than this, even on a 120 Hz screen */
   maxFps?: number;
+  /** a little extra next to a game: on a phone that cannot keep up it moves at half speed, so the game itself stays smooth */
+  aside?: boolean;
   /** prepare the shaders in the background instead of freezing the first frame */
   warmUp?: boolean;
+  /** other scenes drawn on top of this one, to prepare as well */
+  warmScenes?: [THREE.Scene, THREE.Camera][];
 }
 
 export interface StageHandle {
@@ -63,6 +67,7 @@ class StageRenderer {
   private settle = 60;
   private count = 0;
   private sum = 0;
+  private halved = false;
   private trial: { scale: number; avg: number } | null = null;
   private locked = false;
 
@@ -97,8 +102,13 @@ class StageRenderer {
       const done = () => {
         h.ready = true;
       };
-      applyEnv(r, opts.scene);
-      r.compileAsync(opts.scene, opts.camera).then(done, done);
+      const all = [[opts.scene, opts.camera] as const, ...(opts.warmScenes ?? [])];
+      Promise.all(
+        all.map(([s, c]) => {
+          applyEnv(r, s);
+          return r.compileAsync(s, c);
+        }),
+      ).then(done, done);
       setTimeout(done, 1500);
     }
     this.activateTop();
@@ -154,6 +164,7 @@ class StageRenderer {
     this.settle = 45;
     this.count = this.sum = 0;
     this.trial = null;
+    this.halved = false;
     r.setClearColor(0x000000, 0);
     r.clear(); // never show the previous scene in the new place
     top.container.appendChild(r.domElement);
@@ -200,6 +211,10 @@ class StageRenderer {
     if (++this.count < WINDOW) return;
     const avg = this.sum / this.count;
     this.count = this.sum = 0;
+    if (this.current?.opts.aside && avg > SLOW_MS) {
+      this.halved = true;
+      return;
+    }
     if (this.trial) {
       if (avg > this.trial.avg * 0.9) {
         this.scale = this.trial.scale;
@@ -222,10 +237,11 @@ class StageRenderer {
       this.last = now;
       return;
     }
-    if (h.opts.maxFps && now - this.last < 1000 / h.opts.maxFps - 4) return;
+    const max = this.halved ? 30 : h.opts.maxFps;
+    if (max && now - this.last < 1000 / max - 4) return;
     // a frame's timestamp may lie before the moment the loop was started, so never go back in time
     const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
-    this.adapt(now - this.last);
+    if (!this.halved) this.adapt(now - this.last);
     this.last = now;
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     this.elapsed += dt;

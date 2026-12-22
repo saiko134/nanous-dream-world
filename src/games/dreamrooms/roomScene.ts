@@ -3,7 +3,8 @@
  * ambient animation. Used by the game, the gallery thumbnails and previews.
  */
 import * as THREE from 'three';
-import { ModelBuilder, contactShadow } from '../../three/builder';
+import { ModelBuilder, contactShadow, isShared } from '../../three/builder';
+import { Batcher } from '../../three/batch';
 import { useEnv } from '../../three/env';
 import { buildShell, type RoomShell } from './roomShell';
 import { itemDef, ItemFactory } from './items';
@@ -27,6 +28,8 @@ export interface RoomScene {
   lit: number;
   setLit(t: number): void;
   update(dt: number, t: number): void;
+  /** how many objects moved in the last update */
+  moved: number;
   dispose(): void;
 }
 
@@ -62,7 +65,7 @@ function cloudBase(room: ResolvedRoom): THREE.Group {
   return g;
 }
 
-export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { all?: boolean } = {}): RoomScene {
+export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { all?: boolean; batch?: boolean } = {}): RoomScene {
   const scene = new THREE.Scene();
   useEnv(scene, 0.45);
   const shell = buildShell(room);
@@ -74,6 +77,9 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
   const objs = new Map<string, THREE.Group>();
   const ctx: PostCtx = { color: '#ffffff', art };
   const factory = new ItemFactory(ctx);
+  // a live room draws all its furniture together; a single photo does not need that
+  const batch = opts.batch ? new Batcher(room.fixed.length + room.slots.length + 8) : null;
+  if (batch) scene.add(batch.group);
 
   // completion lights: a fixed pool so the shader never recompiles mid-game
   const pool: THREE.PointLight[] = [];
@@ -112,7 +118,7 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
         m.userData.centered = true;
       }
     });
-    items.add(obj);
+    if (!batch?.add(obj)) items.add(obj);
     objs.set(slot.id, obj);
     return obj;
   };
@@ -121,12 +127,12 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
   if (opts.all) for (const s of room.slots) place(s);
 
   const glowMats = () => {
-    const out: { m: THREE.MeshStandardMaterial; flicker: boolean }[] = [];
+    const out: { m: THREE.MeshLambertMaterial; flicker: boolean }[] = [];
     for (const obj of objs.values()) {
       const def = itemDef(obj.userData.kind);
       obj.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (m.isMesh && m.userData.glow) out.push({ m: m.material as THREE.MeshStandardMaterial, flicker: def.anim === 'flicker' });
+        if (m.isMesh && m.userData.glow) out.push({ m: m.material as THREE.MeshLambertMaterial, flicker: def.anim === 'flicker' });
       });
     }
     return out;
@@ -147,6 +153,7 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
       return place(slot);
     },
     lit: 0,
+    moved: 0,
     setLit(t) {
       rs.lit = t;
       const { hemi, key, fill } = shell.lights;
@@ -211,13 +218,15 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
             break;
         }
       }
+      rs.moved = batch?.update() ?? 0;
     },
     dispose() {
       shell.group.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) {
           m.geometry.dispose();
-          const mat = m.material as THREE.MeshStandardMaterial;
+          const mat = m.material as THREE.MeshLambertMaterial;
+          if (isShared(mat)) return;
           if (mat.map && mat.map !== mat.emissiveMap) mat.map.dispose?.();
           mat.dispose();
         }
@@ -229,7 +238,9 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
           if (m.isMesh && m.userData.centered) m.geometry.dispose();
           if (m.isMesh && m.name === 'contactShadow') m.geometry.dispose();
         });
+      batch?.dispose();
       factory.dispose();
+      shell.lights.key.shadow.map?.dispose();
     },
   };
   return rs;

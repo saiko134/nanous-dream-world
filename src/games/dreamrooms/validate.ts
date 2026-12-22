@@ -11,12 +11,13 @@ export interface Issue {
   msg: string;
 }
 
+/** things per room, per world: at least twice as many as the first version of the game had */
 export const WORLD_RANGES: [number, number][] = [
-  [8, 15],
-  [15, 25],
-  [25, 40],
-  [40, 60],
-  [60, 100],
+  [26, 48],
+  [38, 72],
+  [56, 96],
+  [90, 134],
+  [122, 184],
 ];
 
 interface Rect {
@@ -33,7 +34,7 @@ const rectOf = (s: Slot, shrink = 0.02): Rect => ({
 });
 const overlap = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0));
 
-export function validateRoom(def: RoomDef, worldIndex: number): Issue[] {
+export function validateRoom(def: RoomDef, worldIndex: number, range?: [number, number]): Issue[] {
   const out: Issue[] = [];
   const err = (msg: string) => out.push({ level: def.name, severity: 'error', msg });
   const warn = (msg: string) => out.push({ level: def.name, severity: 'warn', msg });
@@ -49,7 +50,7 @@ export function validateRoom(def: RoomDef, worldIndex: number): Issue[] {
   const { W, D, H } = room;
   const all = [...room.fixed, ...room.slots];
   const n = room.slots.length;
-  const [lo, hi] = WORLD_RANGES[worldIndex] ?? [1, 999];
+  const [lo, hi] = range ?? WORLD_RANGES[worldIndex] ?? [1, 999];
   if (n < lo || n > hi) err(`${n} objects, expected ${lo}–${hi}`);
 
   // floor objects: inside the room and not overlapping
@@ -160,7 +161,7 @@ export const NEEDS_FRONT = new Set(['wardrobe', 'bookcase', 'dresser', 'fridge',
 const SEAT_AT = new Set(['desk', 'vanity', 'piano', 'counter', 'shopCounter']);
 const SEATS = new Set(['chair', 'stool', 'pouf', 'armchair', 'zabuton']);
 /** Only soft things lie on beds and sofas. */
-const SOFT = new Set(['pillow', 'cushion', 'heartCushion', 'blanket', 'teddy', 'crownCushion', 'giftBox']);
+export const SOFT = new Set(['pillow', 'cushion', 'heartCushion', 'blanket', 'teddy', 'bunny', 'whale', 'dino', 'crownCushion', 'giftBox']);
 const BEDLIKE = new Set(['bed', 'bigBed', 'shellBed', 'sofa', 'cloudSofa']);
 /** Never indoors. */
 const OUTDOOR = new Set(['beachUmbrella']);

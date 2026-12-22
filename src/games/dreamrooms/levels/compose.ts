@@ -13,7 +13,7 @@
  */
 import type { CatSpotDef, Opening, PlacementDef, RoomDef, RoomTheme } from '../roomDef';
 import { ITEMS } from '../items';
-import { validateRoom, WORLD_RANGES } from '../validate';
+import { validateRoom } from '../validate';
 import { mulberry32, hashString } from '../../../core/util';
 
 export type WallId = 'R' | 'L';
@@ -42,6 +42,14 @@ export const SIZES: [number, number][] = [
   [7, 6.2],
 ];
 export const HEIGHTS = [3.2, 3.3, 3.4, 3.6, 3.8];
+/** objects in the basic layout, before the furnisher (furnish.ts) moves the household in */
+export const BASE_RANGES: [number, number][] = [
+  [8, 15],
+  [15, 25],
+  [25, 40],
+  [40, 60],
+  [60, 100],
+];
 
 /** Randomness and naming for one layout attempt. */
 export class Ctx {
@@ -573,7 +581,7 @@ function shuffle<T>(a: T[], rnd: () => number): T[] {
 }
 
 function attempt(spec: RoomSpec, world: number, ctx: Ctx, openings: Opening[], why?: string[]): RoomDef | null {
-  const [lo, hi] = WORLD_RANGES[world];
+  const [lo, hi] = BASE_RANGES[world];
   const target = Math.max(lo, Math.min(hi, spec.target));
   const L = new Layout(ctx, openings);
   const r = spec.recipe;
@@ -646,7 +654,7 @@ export function composeRoom(spec: RoomSpec, world: number, why?: string[]): Room
   const H = HEIGHTS[world];
   const seed = hashString(spec.name);
   const openings = makeOpenings(spec, world, mulberry32(seed ^ 0x5bd1e995));
-  const [lo, hi] = WORLD_RANGES[world];
+  const [lo, hi] = BASE_RANGES[world];
   const target = Math.max(lo, Math.min(hi, spec.target));
   // the first valid layout that comes close to the wanted size wins; otherwise the fullest valid one
   let best: RoomDef | null = null;
@@ -657,7 +665,7 @@ export function composeRoom(spec: RoomSpec, world: number, why?: string[]): Room
     ctx.jit = Math.min(1, k / 30);
     const def = attempt(spec, world, ctx, openings, why);
     if (!def) continue;
-    const errs = validateRoom(def, world).filter((x) => x.severity === 'error');
+    const errs = validateRoom(def, world, BASE_RANGES[world]).filter((x) => x.severity === 'error');
     const errors = errs.length;
     if (errors) why?.push(...errs.map((e) => `invalid: ${e.msg}`));
     if (!errors) {

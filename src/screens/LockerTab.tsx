@@ -120,6 +120,7 @@ export function LockerTab({ active }: { active: boolean }) {
         <div className="locker-rays" />
         <CatStage env="pedestal" look={look} active={active} turntable onReady={(a) => (api.current = a)} />
         <div className="locker-info">
+          <span className="duddley-tag">Duddley</span>
           <RarityChip rarity={rarityId} />
           <h2 className="t-stroke">{title}</h2>
           <p>{tagline}</p>

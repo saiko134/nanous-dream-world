@@ -52,7 +52,7 @@ export function DevRooms() {
                 {idx + 1}. {def.name} <span style={{ opacity: 0.6 }}>W{roomWorld(idx) + 1}</span>
               </div>
               <div style={{ opacity: 0.8 }}>
-                {def.size.join('×')} · {r.slots.length} objects · {r.boxes.length} boxes ({r.boxes.join('/')}) · par {Math.round(r.parMs / 1000)}s
+                {def.size.join('×')} · {r.slots.length} objects · {r.boxes.length} boxes ({r.boxes.join('/')}) · streak {r.streak}
               </div>
               {shots[idx] ? <img src={shots[idx]} style={{ width: '100%', display: 'block', marginTop: 6 }} /> : <div style={{ height: 160 }}>rendering…</div>}
               {issues.map((x, k) => (

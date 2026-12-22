@@ -2987,28 +2987,6 @@
   font-weight: 800;
   font-size: var(--fs-xs);
 }
-.ls-clock {
-  display: flex;
-  width: max-content;
-  align-items: center;
-  gap: 5px;
-  margin: 0 auto 10px;
-  padding: 3px 14px 4px 7px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #fff, #ffeed3);
-  border: 2px solid var(--gold-300);
-  color: var(--ink-soft);
-  font-size: var(--fs-s);
-  font-weight: 700;
-}
-.ls-clock svg {
-  width: 22px;
-  height: 22px;
-}
-.ls-clock b {
-  color: var(--bord-500);
-  font-size: var(--fs-m);
-}
 .ls-fridgedreams {
   background: radial-gradient(120% 120% at 50% 0%, #f0fffa, #b8f0dd 55%, #63c3ac);
 }
@@ -3131,3 +3109,19 @@
 }
 .gl-dots i:nth-child(2) { animation-delay: 150ms; }
 .gl-dots i:nth-child(3) { animation-delay: 300ms; }
+
+/* a little name tag: every dream cat is Duddley */
+.duddley-tag {
+  display: block;
+  width: max-content;
+  margin-bottom: 4px;
+  padding: 2px 14px 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe9a8, #f3bd55);
+  border: 2px solid #fff6d8;
+  box-shadow: 0 3px 0 #b9822f, 0 8px 14px rgba(60, 40, 110, 0.25);
+  color: #6d3a10;
+  font-weight: 900;
+  font-size: var(--fs-s);
+  letter-spacing: 0.02em;
+}

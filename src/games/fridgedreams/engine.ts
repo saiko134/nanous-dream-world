@@ -209,6 +209,7 @@ export class FridgeGame {
       scene: this.f.scene,
       camera: this.view.camera,
       maxPixelRatio: 2,
+      warmUp: true,
       resize: () => this.relayout(),
       update: (dt) => this.update(dt),
     });
@@ -332,11 +333,16 @@ export class FridgeGame {
 
   /** A wicker basket as wide as the tray, with a little wooden shelf for every row. */
   private buildBasket() {
-    disposeObject(this.basketMesh);
-    this.basketMesh.clear();
     const { x0, x1, y0, y1 } = this.tray;
     const w = x1 - x0;
     const h = y1 - y0;
+    this.basketMesh.position.set((x0 + x1) / 2 + this.basketX, y0, 0);
+    // a sharper or softer picture does not change its size
+    const [bw, bh] = this.basketSize;
+    if (Math.abs(bw - w) < 0.02 && Math.abs(bh - h) < 0.02) return;
+    this.basketSize = [w, h];
+    disposeObject(this.basketMesh);
+    this.basketMesh.clear();
     const b = new ModelBuilder();
     const A = '#cf9f6c';
     const B = '#b68350';
@@ -393,10 +399,11 @@ export class FridgeGame {
       this.basketMesh.add(q);
       return q;
     });
-    this.basketMesh.position.set((x0 + x1) / 2 + this.basketX, y0, 0);
   }
 
   /** Finds a place for everything that waits; a thing keeps its place until something new needs room. */
+  private basketSize = [0, 0];
+
   private layTray(all = false) {
     const wait = this.logic.waiting;
     if (!all && wait.every((i) => this.slots.has(i))) return;

@@ -10,8 +10,8 @@ import * as THREE from 'three';
 import { stage, type StageHandle } from '../../three/stage';
 import { useEnv } from '../../three/env';
 import { Sparkles } from '../../three/sparkles';
-import { contactShadowTexture } from '../../three/builder';
-import { easeOutBack, easeOutCubic, easeInOutCubic, damp, clamp } from '../../core/util';
+import { contactShadowTexture, moveTo, standIns } from '../../three/builder';
+import { easeOutBack, easeOutCubic, easeInOutCubic, damp, clamp, hashString } from '../../core/util';
 import { sfx, haptic, materialSfx } from '../../core/feedback';
 import type { CatLook } from '../../cat/CatRig';
 import { itemDef } from './items';
@@ -50,26 +50,30 @@ export interface DRSnapshot {
   combo: { id: number; n: number } | null;
   /** a label that floats up from a spot in the room (container px) */
   float: { id: number; text: string; x: number; y: number } | null;
-  /** the clock ran out before the room was finished */
-  timeUp: boolean;
-  /** seconds won back by a quick streak */
-  bonus: { id: number; s: number } | null;
+  /** right placements in a row since the last miss */
+  streak: number;
+  /** the streak challenge has been earned */
+  streakDone: boolean;
 }
 
 export interface DRResume {
+  /** which version of the room this was: a room that has changed since starts again */
+  room?: string;
   placed: string[];
   air: { uid: string; slot: string }[];
   unpacked: number;
   elapsedMs: number;
   misses: number;
-  /** extra time won with streaks and the second chance */
-  extraMs?: number;
-  second?: boolean;
+  streak?: number;
+  streakDone?: boolean;
 }
+
+/** short fingerprint of a room: what is in it and in which order it is unpacked */
+export const roomStamp = (room: ResolvedRoom) => `${room.slots.length}-${hashString(room.order.join() + room.slots.map((s) => s.key).join())}`;
 
 export interface DREvents {
   onSave(r: DRResume): void;
-  onComplete(r: { timeMs: number; misses: number; speedy: boolean }): void;
+  onComplete(r: { timeMs: number; misses: number; streak: boolean }): void;
   onStat?(k: 'objectsPlaced' | 'boxesOpened'): void;
 }
 
@@ -273,14 +277,9 @@ export class DreamRoomGame {
   elapsedMs = 0;
   misses = 0;
   paused = false;
-  /** the clock starts with the first tap on the box */
-  private running = false;
-  private timeUp = false;
-  private extraMs = 0;
-  private bonusSnap: DRSnapshot['bonus'] = null;
-  private lastTick = Infinity;
-  /** the one second chance has been used */
-  secondChance = false;
+  /** right placements in a row, and whether the room's streak goal was reached */
+  private streak = 0;
+  private streakDone = false;
   private listeners = new Set<() => void>();
   private snap: DRSnapshot;
   private pointers = new Map<number, { x: number; y: number; sx: number; sy: number; t: number }>();
@@ -288,6 +287,12 @@ export class DreamRoomGame {
   private lastTap = { t: 0, x: 0, y: 0 };
   private moved = false;
   private disposed = false;
+  private rings: THREE.Mesh[] = [];
+  private flashes: THREE.Sprite[] = [];
+  private fxMats: THREE.Material[] = [];
+  /** things still in the boxes whose model has not been made yet */
+  private toPrepare: Slot[] = [];
+  private rest = 0;
   private camTween: { from: { z: number; px: number; py: number }; to: { z: number; px: number; py: number }; t: number; dur: number } | null = null;
 
   constructor(
@@ -298,7 +303,7 @@ export class DreamRoomGame {
     resume: DRResume | null,
     private events: DREvents,
   ) {
-    this.rs = buildRoomScene(room, art);
+    this.rs = buildRoomScene(room, art, { batch: true });
     this.slotById = new Map([...room.slots, ...room.fixed].map((s) => [s.id, s]));
     this.view = new IsoView(room);
     this.fxWorld = new Sparkles(this.rs.scene);
@@ -319,6 +324,7 @@ export class DreamRoomGame {
     bl.position.set(3, 6, 4);
     this.boxScene.add(bl);
     this.box = makeBox();
+    moveTo(this.box.group, 'box');
     this.boxScene.add(this.box.group);
     const boxShadow = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.8 }));
     boxShadow.rotation.x = -Math.PI / 2;
@@ -339,6 +345,28 @@ export class DreamRoomGame {
     this.blob.rotation.x = -Math.PI / 2;
     this.blob.renderOrder = 1;
     this.dragScene.add(this.blob);
+
+    // shaders for everything that will come out of the boxes
+    this.rs.scene.add(standIns(['glow', 'matte', 'satin', 'gloss']));
+    const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTexture(), transparent: true, depthWrite: false }));
+    bubble.visible = false;
+    this.dragScene.add(standIns(undefined, 'air'), bubble);
+
+    // ripples and flashes are made once and used again and again
+    for (let i = 0; i < 7; i++) {
+      const m = new THREE.Mesh(
+        FX_PLANE,
+        new THREE.MeshBasicMaterial({ map: ringTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }),
+      );
+      m.renderOrder = 6;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      s.renderOrder = 30;
+      m.visible = s.visible = false;
+      this.rs.scene.add(m, s);
+      this.rings.push(m);
+      this.flashes.push(s);
+      this.fxMats.push(m.material as THREE.Material, s.material);
+    }
 
     // cat
     this.cat = new RoomCat(room, look, this.rs.shell.sills);
@@ -374,7 +402,15 @@ export class DreamRoomGame {
       afterRender: (r, w, h) => this.afterRender(r, w, h),
       maxPixelRatio: 2,
       clearColor: null,
+      warmUp: true,
+      warmScenes: [
+        [this.dragScene, this.view.camera],
+        [this.boxScene, this.boxCam],
+      ],
     });
+    // the first things out of the boxes come first
+    const slots = new Map(room.slots.map((q) => [q.id, q]));
+    this.toPrepare = room.order.slice(this.unpacked).map((id) => slots.get(id)!);
     container.addEventListener('pointerdown', this.onCanvasDown);
     container.addEventListener('wheel', this.onWheel, { passive: false });
     if (this.placed.size === room.slots.length) this.startCelebrate(true);
@@ -397,11 +433,8 @@ export class DreamRoomGame {
     }
     this.elapsedMs = resume.elapsedMs ?? 0;
     this.misses = resume.misses ?? 0;
-    this.extraMs = resume.extraMs ?? 0;
-    this.secondChance = !!resume.second;
-    this.running = this.unpacked > 0;
-    // saves from before the clock existed: never come back to a lost room
-    if (resume.extraMs === undefined && this.leftMs < 20000) this.extraMs += 20000 - this.leftMs;
+    this.streak = resume.streak ?? (this.misses ? 0 : this.placed.size);
+    this.streakDone = !!resume.streakDone || this.streak >= room.streak;
     // sanity: every unplaced slot must be either floating or still packed
     const need = room.slots.filter((s) => !this.placed.has(s.id)).length;
     if (need !== entries.length + (room.order.length - this.unpacked)) {
@@ -452,8 +485,8 @@ export class DreamRoomGame {
       toast: this.toast,
       combo: this.comboSnap,
       float: this.floatSnap,
-      timeUp: this.timeUp,
-      bonus: this.bonusSnap,
+      streak: this.streak,
+      streakDone: this.streakDone,
     };
   }
 
@@ -464,68 +497,19 @@ export class DreamRoomGame {
 
   private save() {
     this.events.onSave({
+      room: roomStamp(this.room),
       placed: [...this.placed],
       air: this.floaters.map((f) => ({ uid: f.e.uid, slot: f.e.slot })),
       unpacked: this.unpacked,
       elapsedMs: Math.round(this.elapsedMs),
       misses: this.misses,
-      extraMs: this.extraMs,
-      second: this.secondChance,
+      streak: this.streak,
+      streakDone: this.streakDone,
     });
   }
 
-  /* ------------------------------------------------------------ */
-  /* The clock                                                      */
-  /* ------------------------------------------------------------ */
-
-  /** time left on the clock */
-  get leftMs() {
-    return Math.max(0, this.room.limitMs + this.extraMs - this.elapsedMs);
-  }
-
-  /** still quick enough for the speed challenge? */
-  get starInReach() {
-    return !this.secondChance && this.elapsedMs <= this.room.parMs;
-  }
-
   private get busyPlaying() {
-    return this.phase === 'play' && !this.paused && !this.timeUp;
-  }
-
-  private tickClock(dt: number) {
-    if (!this.running || !this.busyPlaying || this.placed.size === this.room.slots.length) return;
-    this.elapsedMs += dt * 1000;
-    const s = Math.ceil(this.leftMs / 1000);
-    if (s < this.lastTick) {
-      if (s <= 10 && s > 0) {
-        sfx('clockTick', { pitch: s % 2 ? 1.12 : 1, gain: 0.55 + (10 - s) * 0.05 });
-        haptic('soft');
-        if (s === 10) this.cat.cat.play('surprised');
-      } else if (s === 30 && this.lastTick < 1e6) {
-        sfx('clockWarn');
-        this.say('30 seconds left!');
-      }
-      this.lastTick = s;
-    }
-    // something in the hand may still be put down
-    if (this.leftMs <= 0 && !this.drag?.started) {
-      this.timeUp = true;
-      this.popQueue = 0;
-      sfx('timeUp');
-      haptic('medium');
-      this.cat.cat.play('surprised');
-      this.emit();
-    }
-  }
-
-  /** The second chance: a little more time, once per room. */
-  addTime(ms: number) {
-    this.extraMs += ms;
-    this.secondChance = true;
-    this.timeUp = false;
-    this.lastTick = Infinity;
-    this.save();
-    this.emit();
+    return this.phase === 'play' && !this.paused;
   }
 
   private say(text: string) {
@@ -628,7 +612,7 @@ export class DreamRoomGame {
   }
 
   private addFloater(e: AirEntry, mode: FloatMode): Floater {
-    const obj = this.rs.factory.make(e.kind, e.v);
+    const obj = moveTo(this.rs.factory.make(e.kind, e.v), 'air');
     obj.traverse((o) => {
       if (o.name === 'contactShadow') o.visible = false;
     });
@@ -786,7 +770,6 @@ export class DreamRoomGame {
   tapBox() {
     if (!this.busyPlaying) return;
     this.idleT = 0;
-    this.running = true;
     if ((this.boxState === 'open' || this.boxState === 'closed') && this.airFull()) {
       this.boxAnim.wobble = 0.7;
       sfx('boxShake', { pitch: 1.3, gain: 0.5 });
@@ -1096,10 +1079,7 @@ export class DreamRoomGame {
     const fromRot = obj.rotation.y;
     const fromS = obj.scale.x;
     const s = slot.scale;
-    const shadow = obj.getObjectByName('contactShadow') as THREE.Mesh | undefined;
-    const shMat = shadow?.material as THREE.MeshBasicMaterial | undefined;
-    const shOpacity = shMat?.opacity ?? 0;
-    if (shMat) shMat.opacity = 0;
+    obj.userData.shade = 0;
     // combo: quick successive placements chime higher and higher
     const now = this.clock;
     this.combo = now - this.lastPlaceT < 3.4 ? this.combo + 1 : 1;
@@ -1116,7 +1096,7 @@ export class DreamRoomGame {
         obj.position.y += Math.sin(Math.min(1, u * 1.6) * Math.PI) * lift * (1 - u);
         obj.rotation.y = fromRot + (slot.rotY - fromRot) * k;
         obj.scale.setScalar(fromS + (s - fromS) * k);
-        if (shMat) shMat.opacity = shOpacity * k;
+        obj.userData.shade = k;
       },
       () => {
         applySlot(obj, slot);
@@ -1169,12 +1149,13 @@ export class DreamRoomGame {
     );
     if (combo >= 3 && COMBO_WORDS[Math.min(combo, COMBO_WORDS.length - 1)]) this.comboSnap = { id: (this.comboSnap?.id ?? 0) + 1, n: combo };
     this.placed.add(slot.id);
-    // a quick streak wins time back
-    if (combo >= 3 && this.running && this.placed.size < this.room.slots.length) {
-      const s = combo >= 6 ? 3 : 2;
-      this.extraMs += s * 1000;
-      this.bonusSnap = { id: (this.bonusSnap?.id ?? 0) + 1, s };
-      sfx('timeBonus', { pitch: Math.min(6, combo - 3) });
+    // right again: the streak grows, and once it is long enough the star is won for good
+    this.streak++;
+    if (!this.streakDone && this.streak >= this.room.streak) {
+      this.streakDone = true;
+      sfx('streakStar');
+      haptic('success');
+      setTimeout(() => !this.disposed && this.cat.cat.play('victory'), 350);
     }
     this.events.onStat?.('objectsPlaced');
     this.idleT = 0;
@@ -1198,25 +1179,14 @@ export class DreamRoomGame {
 
   /** a soft ring that runs out over the floor / a wall / a table top */
   private shockwave(at: THREE.Vector3, radius: number, o: { wall?: 'L' | 'R'; color?: THREE.ColorRepresentation; dur?: number; delay?: number; opacity?: number } = {}) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: ringTexture(),
-      color: o.color ?? '#fff1c4',
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-    });
-    const m = new THREE.Mesh(FX_PLANE, mat);
-    m.renderOrder = 6;
-    if (o.wall === 'L') m.rotation.set(0, Math.PI / 2, 0);
-    else if (!o.wall) m.rotation.set(-Math.PI / 2, 0, 0);
+    const m = this.rings.shift();
+    if (!m) return; // plenty is rippling already
+    const mat = m.material as THREE.MeshBasicMaterial;
+    mat.color.set(o.color ?? '#fff1c4');
+    mat.opacity = 0;
+    m.rotation.set(o.wall ? 0 : -Math.PI / 2, o.wall === 'L' ? Math.PI / 2 : 0, 0);
     m.position.copy(at);
     m.scale.setScalar(0.001);
-    m.visible = false;
-    this.rs.scene.add(m);
     const peak = o.opacity ?? 0.6;
     this.tween(
       o.dur ?? 0.62,
@@ -1227,8 +1197,8 @@ export class DreamRoomGame {
         mat.opacity = peak * (u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88);
       },
       () => {
-        m.removeFromParent();
-        mat.dispose();
+        m.visible = false;
+        this.rings.push(m);
       },
       o.delay ?? 0,
     );
@@ -1237,21 +1207,23 @@ export class DreamRoomGame {
   /** a quick bloom of light around something that just landed */
   private glowFlash(at: THREE.Vector3, size: number, color: THREE.ColorRepresentation = '#ffe6c8', dur = 0.42) {
     // depth-tested: the thing itself stays crisp and the light haloes around it
-    const mat = new THREE.SpriteMaterial({ map: glowTexture(), color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-    const s = new THREE.Sprite(mat);
-    s.renderOrder = 30;
+    const s = this.flashes.shift();
+    if (!s) return;
+    const mat = s.material;
+    mat.color.set(color);
+    mat.opacity = 0;
     s.position.copy(at);
     s.scale.setScalar(0.001);
-    this.rs.scene.add(s);
     this.tween(
       dur,
       (u) => {
+        s.visible = true;
         s.scale.setScalar(Math.max(0.001, size * (0.5 + easeOutCubic(u) * 0.6)));
         mat.opacity = 0.42 * Math.min(1, u * 7) * (1 - u);
       },
       () => {
-        s.removeFromParent();
-        mat.dispose();
+        s.visible = false;
+        this.flashes.push(s);
       },
     );
   }
@@ -1394,6 +1366,7 @@ export class DreamRoomGame {
     const overRoom = hullDistance(this.hull(true), d.sx, d.sy) < 0;
     if (overRoom) {
       this.misses++;
+      this.streak = 0;
       sfx('wrong');
       haptic('soft');
       const base = obj.position.clone();
@@ -1476,7 +1449,7 @@ export class DreamRoomGame {
     this.view.minZoom = 0.85;
     if (instant) {
       this.rs.setLit(1);
-      this.events.onComplete({ timeMs: this.elapsedMs, misses: this.misses, speedy: this.starInReach });
+      this.events.onComplete({ timeMs: this.elapsedMs, misses: this.misses, streak: this.streakDone });
       this.emit();
       return;
     }
@@ -1543,7 +1516,7 @@ export class DreamRoomGame {
     this.cat.celebrate();
     setTimeout(() => {
       if (this.disposed) return;
-      this.events.onComplete({ timeMs: this.elapsedMs, misses: this.misses, speedy: this.starInReach });
+      this.events.onComplete({ timeMs: this.elapsedMs, misses: this.misses, streak: this.streakDone });
     }, 3300);
     this.emit();
   }
@@ -1695,7 +1668,7 @@ export class DreamRoomGame {
   private update(dt: number, t: number) {
     this.clock += dt;
     if (!this.paused && this.phase === 'play') {
-      this.tickClock(dt);
+      if (this.unpacked > 0 && this.placed.size < this.room.slots.length) this.elapsedMs += dt * 1000;
       this.idleT += dt;
     }
     // tweens
@@ -1726,8 +1699,17 @@ export class DreamRoomGame {
       if (c.t >= c.dur) this.camTween = null;
     }
 
+    // models for the boxes are made one by one while nothing much happens
+    if (this.toPrepare.length && !this.drag && !this.tweens.length && this.clock > 0.6 && ++this.rest > 4) {
+      let q = this.toPrepare.shift();
+      while (q && !this.rs.factory.prepare(q.kind, q.variant)) q = this.toPrepare.shift();
+      this.rest = 0;
+    }
+
     this.view.step(dt);
     this.rs.update(dt, t);
+    // while only the cat walks and the plants sway, the shadows can take it easy
+    this.handle.opts.shadowEvery = this.tweens.length ? 1 : 2;
     this.cat.update(dt);
     this.updateFloaters(dt, t);
     this.fxWorld.update(dt);
@@ -1865,7 +1847,11 @@ export class DreamRoomGame {
   }
 
   private afterRender(r: THREE.WebGLRenderer, w: number, h: number) {
-    if (this.dragScene.children.length > 4 || (this.ring.material as THREE.MeshBasicMaterial).opacity > 0.01 || (this.blob.material as THREE.MeshBasicMaterial).opacity > 0.01) {
+    const ring = (this.ring.material as THREE.MeshBasicMaterial).opacity > 0.01;
+    const blob = (this.blob.material as THREE.MeshBasicMaterial).opacity > 0.01;
+    this.ring.visible = ring;
+    this.blob.visible = blob;
+    if (this.floaters.length || this.drag || this.fxTop.busy || ring || blob) {
       r.clearDepth();
       r.render(this.dragScene, this.view.camera);
     }
@@ -1894,6 +1880,7 @@ export class DreamRoomGame {
     this.fxWorld.clear();
     this.fxTop.clear();
     this.fxBox.clear();
+    for (const m of this.fxMats) m.dispose();
     this.cat.dispose();
     this.rs.dispose();
     this.listeners.clear();

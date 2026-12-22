@@ -5,8 +5,8 @@
  * to 100 objects in a room on a phone GPU.
  */
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { SoftMaterial, type SoftOpts } from './softMaterial';
 
 export type Finish = 'matte' | 'satin' | 'gloss' | 'metal' | 'glass' | 'glow' | 'fabric';
 
@@ -31,37 +31,71 @@ export interface PartOpts {
 const tmpColor = new THREE.Color();
 const tmpColor2 = new THREE.Color();
 
-const finishProps: Record<Finish, Partial<THREE.MeshStandardMaterialParameters>> = {
-  matte: { roughness: 0.86, metalness: 0 },
-  fabric: { roughness: 0.95, metalness: 0 },
-  satin: { roughness: 0.55, metalness: 0 },
-  gloss: { roughness: 0.22, metalness: 0 },
-  metal: { roughness: 0.32, metalness: 0.85 },
-  glass: { roughness: 0.08, metalness: 0, transparent: true, opacity: 0.45 },
-  glow: { roughness: 0.6, metalness: 0 },
+const finishProps: Record<Finish, SoftOpts> = {
+  matte: { rough: 0.86, rim: 0.18 },
+  fabric: { rough: 0.95, rim: 0.18 },
+  satin: { rough: 0.55, rim: 0.18 },
+  gloss: { rough: 0.22, rim: 0.18 },
+  metal: { rough: 0.32, metal: 0.85, rim: 0.18 },
+  glass: { rough: 0.08, transparent: true, opacity: 0.45, depthWrite: false },
+  glow: { rough: 0.9, rim: 0.18 },
 };
 
-const materialCache = new Map<string, THREE.Material>();
+/**
+ * Where a shared material is used. A material that is drawn in two scenes with
+ * different lamps (or both loose and in a batch) makes the renderer look up its
+ * shader again for every switch, in every picture. So each place has its own set.
+ */
+export type Where = 'scene' | 'batch' | 'air' | 'box';
+const materialCache = new Map<string, SoftMaterial>();
+const finishOf = new WeakMap<THREE.Material, Finish>();
 
-/** Shared vertex-coloured material per finish (adds a soft dreamy rim light). */
-export function finishMaterial(finish: Finish, emissive = 0): THREE.Material {
-  const key = finish + ':' + emissive;
+/** Shared vertex-coloured material per finish (with a soft dreamy rim light). */
+export function finishMaterial(finish: Finish, where: Where = 'scene'): SoftMaterial {
+  const key = `${finish}|${where}`;
   let m = materialCache.get(key);
-  if (m) return m;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, ...finishProps[finish] });
-  if (finish === 'glow') {
-    mat.emissive = new THREE.Color(0xffffff);
-    mat.emissiveIntensity = emissive || 0.0;
+  if (!m) {
+    materialCache.set(key, (m = new SoftMaterial({ vertexColors: true, ...finishProps[finish] })));
+    finishOf.set(m, finish);
   }
-  addRim(mat, finish === 'glass' ? 0 : 0.18);
-  if (finish === 'glass') {
-    mat.depthWrite = false;
+  return m;
+}
+/** the same material for another place (materials of their own stay as they are) */
+export function twin(m: THREE.Material, where: Where): THREE.Material {
+  const f = finishOf.get(m);
+  return f ? finishMaterial(f, where) : m;
+}
+export function moveTo<T extends THREE.Object3D>(obj: T, where: Where): T {
+  obj.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !Array.isArray(m.material)) m.material = twin(m.material, where);
+  });
+  return obj;
+}
+export const FINISHES = Object.keys(finishProps) as Finish[];
+/** light goes straight through glass and lampshades */
+export const casts = (f: Finish) => f !== 'glass' && f !== 'glow';
+
+/**
+ * An invisible stand-in for every finish. Put it in a scene before it is warmed
+ * up: the shaders are then ready when the first real thing with that finish
+ * arrives, instead of freezing the picture for a moment.
+ */
+export function standIns(list: Finish[] = FINISHES, where: Where = 'scene'): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'standIns';
+  const geo = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'color']) geo.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+  for (const f of list) {
+    const m = new THREE.Mesh(geo, finishMaterial(f, where));
+    m.receiveShadow = true;
+    g.add(m);
   }
-  materialCache.set(key, mat);
-  return mat;
+  g.visible = false;
+  return g;
 }
 
-/** Inject a subtle fresnel rim so forms read beautifully against dreamy backgrounds. */
+/** The cat keeps the full physical materials; this adds the same rim light to them. */
 export function addRim(mat: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial, strength = 0.18, color = new THREE.Color('#ffe3f2')) {
   if (strength <= 0) return;
   mat.onBeforeCompile = (shader) => {
@@ -78,13 +112,59 @@ export function addRim(mat: THREE.MeshStandardMaterial | THREE.MeshPhysicalMater
   mat.customProgramCacheKey = () => 'rim' + strength.toFixed(2) + color.getHexString();
 }
 
+/** Is this one of the materials every model uses? Those must never be thrown away. */
+export const isShared = (m: THREE.Material) => finishOf.has(m);
+
+/**
+ * A box with rounded edges. The same shape as three's RoundedBoxGeometry, but
+ * neighbouring triangles share their corners: a quarter of the work to draw.
+ */
+export function roundedBox(w: number, h: number, d: number, seg: number, r: number): THREE.BufferGeometry {
+  const n = seg * 2 + 1;
+  const g = new THREE.BoxGeometry(1, 1, 1, n, n, n);
+  const pos = g.attributes.position.array as Float32Array;
+  const nor = g.attributes.normal.array as Float32Array;
+  const half = 0.5 / n;
+  const bx = w / 2 - r;
+  const by = h / 2 - r;
+  const bz = d / 2 - r;
+  for (let i = 0; i < pos.length; i += 3) {
+    const sx = Math.sign(pos[i]);
+    const sy = Math.sign(pos[i + 1]);
+    const sz = Math.sign(pos[i + 2]);
+    let x = pos[i] - sx * half;
+    let y = pos[i + 1] - sy * half;
+    let z = pos[i + 2] - sz * half;
+    const l = Math.hypot(x, y, z) || 1;
+    x /= l;
+    y /= l;
+    z /= l;
+    pos[i] = bx * sx + x * r;
+    pos[i + 1] = by * sy + y * r;
+    pos[i + 2] = bz * sz + z * r;
+    nor[i] = x;
+    nor[i + 1] = y;
+    nor[i + 2] = z;
+  }
+  return g;
+}
+
+/** Merging needs an index on every part: extruded shapes come without one. */
+function withIndex(g: THREE.BufferGeometry) {
+  if (g.index) return g;
+  const n = g.getAttribute('position').count;
+  const a = new Uint32Array(n);
+  for (let i = 0; i < n; i++) a[i] = i;
+  g.setIndex(new THREE.BufferAttribute(a, 1));
+  return g;
+}
+
 export class ModelBuilder {
   private parts = new Map<string, THREE.BufferGeometry[]>();
   private tagged = new Map<string, { geo: THREE.BufferGeometry; finish: Finish }[]>();
 
   add(geo: THREE.BufferGeometry, o: PartOpts = {}): this {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    if (geo.index) geo.dispose();
+    const g = withIndex(geo);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0));
     m.compose(new THREE.Vector3(o.x ?? 0, o.y ?? 0, o.z ?? 0), q, new THREE.Vector3(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1));
@@ -109,9 +189,10 @@ export class ModelBuilder {
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     g.applyMatrix4(m);
     if (!g.getAttribute('normal')) g.computeVertexNormals();
-    // strip uvs so geometries merge cleanly
+    // strip uvs and groups so geometries merge cleanly
     if (g.getAttribute('uv')) g.deleteAttribute('uv');
     if (g.getAttribute('uv1')) g.deleteAttribute('uv1');
+    g.clearGroups();
     const finish = o.finish ?? 'matte';
     if (o.tag) {
       let arr = this.tagged.get(o.tag);
@@ -127,7 +208,8 @@ export class ModelBuilder {
 
   box(w: number, h: number, d: number, o: PartOpts & { r?: number; seg?: number } = {}) {
     const r = Math.min(o.r ?? 0.04, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
-    const geo = r > 0.002 ? new RoundedBoxGeometry(w, h, d, o.seg ?? 2, r) : new THREE.BoxGeometry(w, h, d);
+    // a very small rounding needs only one bevel: nobody can count them
+    const geo = r > 0.002 ? roundedBox(w, h, d, o.seg ?? (r < 0.032 ? 1 : 2), r) : new THREE.BoxGeometry(w, h, d);
     return this.add(geo, o);
   }
 
@@ -191,7 +273,7 @@ export class ModelBuilder {
       geos.forEach((g) => g.dispose());
       if (!merged) continue;
       const mesh = new THREE.Mesh(merged, finishMaterial(finish as Finish));
-      mesh.castShadow = finish !== 'glass' && finish !== 'glow';
+      mesh.castShadow = casts(finish as Finish);
       mesh.receiveShadow = true;
       mesh.name = finish;
       group.add(mesh);
@@ -208,10 +290,7 @@ export class ModelBuilder {
         geos.forEach((g) => g.dispose());
         if (!merged) continue;
         // tagged parts get their own material instance so they can animate
-        const base = finishMaterial(finish) as THREE.MeshStandardMaterial;
-        const mat = base.clone();
-        mat.onBeforeCompile = base.onBeforeCompile;
-        mat.customProgramCacheKey = base.customProgramCacheKey;
+        const mat = finishMaterial(finish).clone();
         if (finish === 'glow') {
           mat.emissive = new THREE.Color('#ffd89a');
           mat.emissiveIntensity = 0;
@@ -220,7 +299,7 @@ export class ModelBuilder {
         mesh.name = tag;
         mesh.userData.tag = tag;
         mesh.userData.glow = finish === 'glow';
-        mesh.castShadow = finish !== 'glass' && finish !== 'glow';
+        mesh.castShadow = casts(finish);
         mesh.receiveShadow = true;
         group.add(mesh);
       }
@@ -310,7 +389,7 @@ export function disposeObject(obj: THREE.Object3D) {
       const list = Array.isArray(mat) ? mat : [mat];
       for (const mm of list) {
         // never dispose shared cached materials
-        if ([...materialCache.values()].includes(mm)) continue;
+        if (isShared(mm)) continue;
         (mm as any).map?.dispose?.();
         mm.dispose();
       }

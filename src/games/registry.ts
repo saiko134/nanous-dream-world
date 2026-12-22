@@ -15,8 +15,8 @@ export interface LevelInfo {
   pieces: number;
   unit: string;
   detail?: string;
-  /** time on the clock */
-  limitMs?: number;
+  /** Dream Rooms: right placements in a row for the streak challenge */
+  streak?: number;
   /** speed challenge */
   parTimeMs?: number;
   /** Jewel Dreams move goal */

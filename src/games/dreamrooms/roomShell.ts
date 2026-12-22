@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { ModelBuilder } from '../../three/builder';
+import { SoftMaterial } from '../../three/softMaterial';
 import { floorTexture, skyTexture, wallTexture } from './textures';
 import { tint } from './items/kit';
 import type { ResolvedRoom } from './roomDef';
@@ -16,7 +17,7 @@ export interface RoomShell {
     fill: THREE.DirectionalLight;
   };
   /** window panes brighten on completion */
-  panes: THREE.MeshStandardMaterial[];
+  panes: SoftMaterial[];
   /** windowsill tops where the cat may sit: [x, y, z, rotY] */
   sills: [number, number, number, number][];
 }
@@ -27,7 +28,8 @@ function texturedPlane(w: number, h: number, tex: THREE.Texture, rep: [number, n
   const t = tex.clone();
   t.needsUpdate = true;
   t.repeat.set(rep[0], rep[1]);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: rough }));
+  // a fine grid of corners: the lamps paint their glow on it
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, Math.ceil(w / 0.28), Math.ceil(h / 0.28)), new SoftMaterial({ map: t, rough }));
   m.receiveShadow = true;
   return m;
 }
@@ -39,7 +41,7 @@ export function buildShell(room: ResolvedRoom): RoomShell {
   group.name = 'shell';
 
   /* ---------- floor slab ---------- */
-  const floor = texturedPlane(W, D, floorTexture(th.floor, th.floorColor, th.floorColor2), [W / 1.2, D / 1.2], th.floor === 'marble' || th.floor === 'tile' ? 0.4 : 0.85);
+  const floor = texturedPlane(W, D, floorTexture(th.floor, th.floorColor, th.floorColor2), [W / 1.2, D / 1.2], th.floor === 'marble' || th.floor === 'tile' ? 0.42 : 0.85);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(W / 2, 0, D / 2);
   floor.name = 'floor';
@@ -82,7 +84,7 @@ export function buildShell(room: ResolvedRoom): RoomShell {
   b.box(W, 0.05, 0.035, { x: W / 2, y: H * 0.33, z: 0.018, color: trim, r: 0.012, finish: 'satin' });
 
   /* ---------- openings ---------- */
-  const panes: THREE.MeshStandardMaterial[] = [];
+  const panes: SoftMaterial[] = [];
   const sills: [number, number, number, number][] = [];
   const sky = skyTexture(th.sky ?? 'day');
   for (const o of room.def.openings) {
@@ -110,7 +112,7 @@ export function buildShell(room: ResolvedRoom): RoomShell {
     const y = o.y ?? 1.25;
     const cy = y + h / 2;
     // pane (with UVs, so not merged)
-    const paneMat = new THREE.MeshStandardMaterial({ map: sky, roughness: 0.6, emissive: new THREE.Color('#ffffff'), emissiveMap: sky, emissiveIntensity: 0.25 });
+    const paneMat = new SoftMaterial({ map: sky, emissive: new THREE.Color('#ffffff'), emissiveMap: sky, emissiveIntensity: 0.25 });
     panes.push(paneMat);
     const geo = o.kind === 'round' ? new THREE.CircleGeometry(w / 2, 32) : o.kind === 'arch' ? archGeometry(w, h) : new THREE.PlaneGeometry(w, h);
     const pane = new THREE.Mesh(geo, paneMat);

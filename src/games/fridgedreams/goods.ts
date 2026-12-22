@@ -53,9 +53,15 @@ const L_LEFT: Cell[] = [[0, 0], [1, 0], [0, 1]];
 const L_RIGHT: Cell[] = [[0, 0], [1, 0], [1, 1]];
 const TEE: Cell[] = [[0, 0], [1, 0], [2, 0], [1, 1]];
 const BOOT: Cell[] = [[0, 0], [1, 0], [2, 0], [0, 1]];
+const BOOT_R: Cell[] = [[0, 0], [1, 0], [2, 0], [2, 1]];
+const STAIRS_L: Cell[] = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1]];
+/** two towers with a gap in between */
+const CASTLE: Cell[] = [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]];
+const TALL_L: Cell[] = [[0, 0], [1, 0], [0, 1], [0, 2]];
+const TALL_R: Cell[] = [[0, 0], [1, 0], [1, 1], [1, 2]];
 const STAIRS: Cell[] = [[0, 0], [1, 0], [2, 0], [1, 1], [2, 1]];
 
-export const GOODS = {
+const BASE = {
   /* one cell */
   yoghurt: g('Yoghurt', [1, 1], 'plastic', 't', 3, 4),
   jam: g('Jam', [1, 1], 'glass', 't', 3, 4),
@@ -126,7 +132,56 @@ export const GOODS = {
   dessert: g('Dessert Stairs', STAIRS, 'glass', 't', 1, 2),
 } as const satisfies Record<string, Good>;
 
-export type GoodId = keyof typeof GOODS;
+/** the second half of the list (models in moreModels.ts) */
+const MORE = {
+  /* one cell */
+  avocado: g('Avocado', [1, 1], 'soft', 'f', 3, 1),
+  pepper: g('Bell Pepper', [1, 1], 'soft', 'f', 3, 3),
+  dip: g('Dip Tub', [1, 1], 'plastic', 't', 3, 3),
+  waxCheese: g('Wax Cheese', [1, 1], 'soft', 't', 3, 3),
+  icePack: g('Ice Pack', [1, 1], 'plastic', 'tc', 3, 1),
+  /* standing tall */
+  eggplant: g('Eggplant', [1, 2], 'plant', 'f', 3, 1),
+  broccoli: g('Broccoli', [1, 2], 'plant', 'f', 3, 1),
+  asparagus: g('Asparagus', [1, 2], 'plant', 'fr', 3, 1),
+  smoothie: g('Smoothie', [1, 2], 'plastic', '', 3, 4),
+  whipped: g('Whipped Cream', [1, 2], 'metal', '', 3, 2),
+  icedCoffee: g('Iced Coffee', [1, 2], 'plastic', 't', 3, 3),
+  icedTea: g('Iced Tea', [1, 3], 'paper', 'tr', 2, 3),
+  frozenFruit: g('Frozen Fruit', [1, 2], 'soft', 'c', 3, 3),
+  snowman: g('Snowman Sundae', [1, 2], 'glass', 'c', 3, 2),
+  /* wide and low */
+  grapes: g('Grapes', [2, 1], 'plant', 'f', 2, 2),
+  radish: g('Radishes', [2, 1], 'plant', 'f', 2, 1),
+  kiwis: g('Kiwis', [2, 1], 'plastic', 'tf', 2, 1),
+  ravioli: g('Ravioli', [2, 1], 'plastic', 't', 2, 2),
+  shrimp: g('Shrimp', [2, 1], 'plastic', 't', 2, 1),
+  iceSandwich: g('Ice Cream Sandwiches', [2, 1], 'paper', 'tcr', 2, 2),
+  donuts: g('Donuts', [3, 1], 'paper', 't', 2, 2),
+  sausages: g('Sausages', [3, 1], 'plastic', 'tr', 2, 1),
+  lasagna: g('Lasagna', [3, 1], 'ceramic', 't', 2, 2),
+  quiche: g('Quiche', [3, 1], 'ceramic', '', 1, 1),
+  dumplings: g('Frozen Dumplings', [3, 1], 'plastic', 'tc', 2, 1),
+  /* big things */
+  jelly: g('Jelly', [2, 2], 'soft', '', 1, 3),
+  saladBowl: g('Salad Bowl', [2, 2], 'ceramic', '', 1, 1),
+  picnic: g('Picnic Basket', [3, 2], 'wood', 't', 1, 1),
+  keg: g('Lemonade Keg', [2, 3], 'wood', 't', 1, 2),
+  /* with a step in it */
+  cheeseTower: g('Cheese Stairs', STAIRS_L, 'soft', 't', 2, 2),
+  sushiBoat: g('Sushi Boat', BOOT_R, 'wood', 't', 2, 1),
+  castleCake: g('Castle Cake', CASTLE, 'ceramic', 't', 1, 3),
+  lemonSet: g('Lemonade Set', TALL_L, 'glass', 't', 2, 3),
+  thermosSet: g('Thermos Set', TALL_R, 'metal', 't', 2, 3),
+  penguinIce: g('Penguin Ice Cream', L_LEFT, 'plastic', 'tc', 2, 1),
+  snowCastle: g('Snow Castle', TEE, 'glass', 'tc', 1, 2),
+  veggieBox: g('Veggie Box', L_RIGHT, 'wood', 'tf', 2, 1),
+} as const satisfies Record<string, Good>;
+
+export const GOODS = { ...BASE, ...MORE };
+export type BaseGoodId = keyof typeof BASE;
+export type MoreGoodId = keyof typeof MORE;
+export type GoodId = BaseGoodId | MoreGoodId;
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
 export const good = (id: GoodId): Good => GOODS[id];
 

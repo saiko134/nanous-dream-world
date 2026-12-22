@@ -1,12 +1,12 @@
 # Nanou's Dream world
 
-Een gezellige, magische mobiele gamehub als PWA, met een zwarte kat als
+Een gezellige, magische mobiele gamehub als PWA, met de zwarte kat Duddley als
 mascotte en vier volledige spellen:
 
-- **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-kamers in, verdeeld over 5 werelden van 25. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder hints en binnen de tijd, waar alles hoort.
+- **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-kamers in, verdeeld over 5 werelden van 25. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder hints en zonder tijdslimiet, waar alles hoort.
 - **Jewel Dreams**: 125 juwelenplaatjes die al helemaal gevuld zijn, maar waarvan de juwelen in groepjes op de verkeerde plek liggen. Pak een groepje op, leg het waar jij wilt en gebruik de opslagbalk als tijdelijke plek. Het spel eindigt met vijf reusachtige meesterwerken.
-- **Dream Blocks**: een eindeloos blokkenspel op een zachte quilt. Vul rijen en kolommen, bouw reeksen op en laat de kat met één pootzwaai ruimte maken. Punten worden trofeeën.
-- **Fridge Dreams**: pak de boodschappenmand uit en zet alles passend in de koelkast, in 125 levels die steeds voller en lastiger worden.
+- **Dream Blocks**: een eindeloos blokkenspel op een zachte quilt. Vul rijen en kolommen, bouw reeksen op en laat Duddley met één pootzwaai ruimte maken. Punten worden trofeeën.
+- **Fridge Dreams**: pak de boodschappenmand uit en zet alles passend in de koelkast, in 125 verschillende koelkasten die vanaf het begin een echte puzzel zijn.
 
 Alle tekst in het spel is Engels. Alle beelden, 3D-modellen, plaatjes en
 geluiden zijn origineel en worden in code gemaakt. Er zijn geen
@@ -40,7 +40,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (177): levelvalidatie Dream Rooms, regels en levels van Jewel Dreams, Dream Blocks en Fridge Dreams, save-omzetting, geluid, ranglijstserver |
+| `npm test` | Alle tests (183): levelvalidatie Dream Rooms, regels en levels van Jewel Dreams, Dream Blocks en Fridge Dreams, save-omzetting, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -49,7 +49,7 @@ npm run preview      # http://localhost:4173
 
 | Adres | Inhoud |
 | --- | --- |
-| `#/dev/rooms` | De kamers afgemaakt gerenderd, met aantallen, dozen, partijd en validatiemeldingen. `?w=1` t/m `?w=5` toont één wereld, `?from=10&to=20` een reeks, `big` grotere plaatjes. |
+| `#/dev/rooms` | De kamers afgemaakt gerenderd, met aantallen, dozen, reeksdoel en validatiemeldingen. `?w=1` t/m `?w=5` toont één wereld, `?from=10&to=20` een reeks, `big` grotere plaatjes. |
 | `#/dev/jewels` | De juwelenplaatjes af, met formaat, kleuren en losse juwelen. `?w=1` t/m `?w=5` per wereld, `big` groter. |
 | `#/dev/fridge` | Alle boodschappen op een rij. `?from=0&to=8` toont opgeloste koelkasten met hun aantallen. |
 | `#/dev/icon` | De app-icooncompositie (`?size=512&mask=1`) |
@@ -69,7 +69,7 @@ npm run preview      # http://localhost:4173
 - Een updatelog voor spelers ("What's new"). Hij opent één keer na een update en staat ook in de instellingen. Nieuwe versies komen bovenaan in `src/config/updates.ts`.
 - Voor telefoons die het niet bijhouden wordt het 3D-beeld vanzelf iets minder scherp in plaats van schokkerig. Wat achter een venster of op een andere tab staat, staat stil.
 
-**De kat**
+**Duddley, de kat**
 - Een 3D-model op basis van de foto's: zwarte vacht, grote ronde ogen met amberkleurige iris, roze binnenoren, witte snorharen en een gladde, zwiepende staart.
 - Veel animaties: knipperen, gapen, spinnen, miauwen, strekken, reacties op tikken en overwinningsdansjes.
 - In Dream Rooms wandelt, springt en slaapt de kat in de kamer, zonder de speler in de weg te zitten. In Jewel Dreams zit hij op een kussentje naast het bord. In Dream Blocks laadt hij op en veegt hij met zijn poot twee rijen weg. In Fridge Dreams zit hij boven op de koelkast en vult hij aan het eind de laatste gaatjes met visjes. Je gekozen skin is in elk spel te zien.
@@ -84,17 +84,19 @@ npm run preview      # http://localhost:4173
 
   | Wereld | Objecten |
   | --- | --- |
-  | 1 | 12–15 |
-  | 2 | 19–25 |
-  | 3 | 29–39 |
-  | 4 | 45–60 |
-  | 5 | 61–79 |
+  | 1 | 31–37 |
+  | 2 | 46–60 |
+  | 3 | 62–84 |
+  | 4 | 96–128 |
+  | 5 | 130–166 |
+
+- Er zijn ruim 300 soorten spullen. In één kamer kom je bijna alles maar één keer tegen (hooguit drie keer hetzelfde, zoals stoelen aan een tafel).
 
 - Tik op de doos: de spullen vliegen eruit en zweven in bellen rond de kamer. Sleep elk ding naar de plek waar het hoort. Er zijn **geen hints**: uitzoeken waar alles hoort is de puzzel, en een drop op de verkeerde plek telt als misser.
 - Neerzetten voelt goed: een ring loopt over de vloer en het ding licht kort op. Elk geplaatst ding speelt de volgende noot van een melodie. Snelle reeksen geven combowoorden en een tweede stem. Is een groep af, bijvoorbeeld een boekenkast met alles erop, dan springt die groep op ("Bookcase styled!"). Halverwege en vlak voor het einde volgt een mijlpaal, de kamer wordt warmer verlicht naarmate hij voller raakt, en aan het eind valt er confetti.
 - Tijdens het slepen slingert het ding mee met je vinger en laat het een spoortje glitters achter. Op de juiste plek klikt het vast met een tikje.
-- De 25 oorspronkelijke kamers zijn met de hand ingedeeld. De 100 nieuwe komen uit een kamergenerator die met logische meubelgroepen werkt: een bed met nachtkastjes, een keukenblok, een eettafel met stoelen, een bank tegenover de tv. De generator houdt deuren, ramen en looproutes vrij. Alle 125 kamers halen de validator.
-- **De klok**: elke kamer moet binnen de tijd ingericht zijn. De klok begint pas te lopen als je de eerste doos openmaakt, staat stil in de pauze en kleurt rood in de laatste seconden. Een snelle reeks goede plekken levert 2 of 3 seconden extra op. Is de tijd om, dan kun je één keer 45 seconden extra nemen of opnieuw beginnen. Ben je ruim op tijd klaar, dan krijg je de tweede uitdaging erbij.
+- De 25 oorspronkelijke kamers zijn met de hand ingedeeld. De 100 nieuwe komen uit een kamergenerator die met logische meubelgroepen werkt: een bed met nachtkastjes, een keukenblok, een eettafel met stoelen, een bank tegenover de tv. De generator houdt deuren, ramen en looproutes vrij. Daarna vult een tweede stap elke kamer aan met spullen die bij het thema passen: planken, kleedjes, wanddecoratie en van alles op kasten en tafels. Alle 125 kamers halen de validator.
+- **Dream streak**: er is geen klok. Een balkje bovenin telt hoeveel dingen je achter elkaar goed neerzet. Haal je het doel van de kamer, dan heb je de tweede uitdaging binnen, ook als je daarna nog een misser maakt.
 - Verder: pinch-zoom, pauze en automatisch opslaan. Na afloop volgt een afrondingsmoment en kun je de kamer rustig bekijken.
 
 **Jewel Dreams**
@@ -116,9 +118,9 @@ npm run preview      # http://localhost:4173
 - De punten van al je rondes samen worden trofeeën: 60 punten is één trofee, tot hetzelfde maximum van 5.000 als de andere spellen.
 
 **Fridge Dreams**
-- 125 koelkasten met ruim 60 zelfgemaakte 3D-boodschappen: pakken, flessen, potten, taarten, fruit en meer. Lange, platte, hoge en hoekige vormen.
+- 125 verschillende koelkasten met 100 soorten zelfgemaakte 3D-boodschappen: pakken, flessen, potten, taarten, fruit en meer. Lange, platte, hoge en hoekige vormen. Elke koelkast heeft een eigen mix; level 1 heeft al 12 verschillende dingen.
 - Sleep de boodschappen uit de mand naar een plank. Er moet iets onder staan en je mag stapelen. Dozen en pakken met een draaisymbool zet je met een tik rechtop of plat.
-- Vanaf wereld 2 komen er een groentela (alleen groente en fruit), deurvakken en tussenschotten bij, vanaf wereld 3 een vriesvak (alleen diepvries) en in wereld 5 dubbele koelkasten. Aan het eind past alles bijna of helemaal tot op het laatste vakje.
+- Het vriesvak (alleen diepvries), de groentela (alleen groente en fruit), deurvakken en tussenschotten doen vanaf de eerste levels mee. Alles past bijna of helemaal tot op het laatste vakje, dus zomaar stapelen lukt bijna nooit. Een automatische speler controleert dat.
 - Alles klikt vast: pakken schuiven één voor één naar achteren, volle planken lichten op, en aan het eind vult de kat de laatste gaatjes met visjes en vallen de deuren dicht.
 - Er is geen tijdslimiet. Terugpakken, verplaatsen en ongedaan maken kan altijd, dus vastlopen kan niet.
 
@@ -136,7 +138,7 @@ npm run preview      # http://localhost:4173
 
 **Beloningen**
 - Per level: 30 trophies voor afmaken, plus 5 per uitdaging. Dat is maximaal 40 per level en 5.000 per spel.
-- De uitdagingen zijn "geen missers" en "ruim op tijd" (Dream Rooms), "opslag nooit vol" en "binnen het aantal zetten" (Jewel Dreams), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
+- De uitdagingen zijn "geen missers" en "Dream streak" (Dream Rooms), "opslag nooit vol" en "binnen het aantal zetten" (Jewel Dreams), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
 - Per level telt alleen je beste resultaat. In Dream Blocks tellen alle punten mee, met hetzelfde maximum van 5.000.
 
 **Leaderboard**
@@ -159,12 +161,12 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 177 geslaagd.
-  - Dream Rooms (130): alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
-  - De klok (3): elke kamer heeft een haalbare tijd per voorwerp, elke wereld is krapper dan de vorige.
+- **Unit- en leveltests**: 183 geslaagd.
+  - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
+  - Animaties: een tijdstap onder nul gooit niets in de war.
   - Jewel Dreams (10): de regels, het kleurverschil binnen elk plaatje, en alle 125 levels uitgespeeld door een automatische speler binnen de opslag.
   - Dream Blocks (9): de regels, een automatische speler die laat zien hoe punten en trofeeën zich verhouden, en opslaan en hervatten.
-  - Fridge Dreams (11): de regels, en alle 125 levels met een bewezen oplossing die stap voor stap is nagespeeld.
+  - Fridge Dreams: de regels, alle 125 levels met een bewezen oplossing die stap voor stap is nagespeeld, een andere inhoud in elk level, en twee automatische spelers: slordig stapelen mislukt bijna altijd, volhouden lukt.
   - Save-omzetting (4) en het starten van het geluid (1).
   - De (niet actieve) ranglijstserver (9): het databasescript draait in een lokale Postgres en houdt onmogelijke scores, foute namen en directe schrijfacties tegen.
 - **Productie-QA** (`scripts/screenshots.mjs`):
@@ -182,11 +184,11 @@ npm run preview      # http://localhost:4173
 2. **Trillen werkt niet op iOS.** iOS Safari ondersteunt de Vibration API niet. Daar valt trillen stil weg, op Android werkt het wel. Op een echt toestel is dit niet getest.
 3. **Online leaderboard staat uit.** Het is voorbereid (`supabase/`) en lokaal getest, maar niet geactiveerd en nog nooit op Supabase zelf gedraaid.
 4. **Starlight Pass** is een "Coming soon"-teaser, nog geen werkend systeem.
-5. **De kat heeft geen naam.** Ik heb niet aangenomen dat "Nanou" de naam van de kat is. Nanou staat alleen in de titel van de wereld.
+5. **Begonnen levels van vóór 1.2.0 starten opnieuw.** De kamers en koelkasten zijn veranderd, dus een half afgemaakt level begint opnieuw. Wat al af was, blijft af.
 6. **Opslag per apparaat.** Voortgang staat in de browser (localStorage). Wis je de browserdata, dan ben je de voortgang kwijt, en er is geen synchronisatie tussen apparaten.
 7. **Scorecontrole heeft grenzen.** De online variant weigert onmogelijke scores, maar een vastberaden speler kan nog steeds aannemelijke resultaten vervalsen. Dat geldt voor elk spel dat in de browser draait.
 8. **Lettertypen bevatten alleen Latijnse tekens.** Namen in andere schriften vallen terug op het systeemlettertype.
-9. **Prestaties op oudere toestellen zijn onbekend.** Three.js en de leveldata maken de eerste download ongeveer 380 kB (gzip) aan JavaScript. De render-resolutie is begrensd op 2×.
+9. **Prestaties op oudere toestellen zijn onbekend.** Gemeten op een pc met een 6× vertraagde processor halen alle spellen 56 tot 60 beelden per seconde, ook de volste kamer. Een echte telefoon is niet gemeten. Three.js en de leveldata maken de eerste download ongeveer 430 kB (gzip) aan JavaScript. De render-resolutie is begrensd op 2×.
 10. **Kleine juwelen op grote plaatjes.** Bij de meesterwerken (tot 1.450 juwelen) zijn de juwelen op kleine telefoons klein. Met knijpen zoom je in.
 11. **Synthetische geluiden.** Alle geluiden, ook het miauwen, zijn gesynthetiseerd. Er zijn geen opnames gebruikt.
 

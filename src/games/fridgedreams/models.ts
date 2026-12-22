@@ -6,7 +6,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ModelBuilder, heartShape, roundRectShape, starShape } from '../../three/builder';
-import { GOODS, type GoodId } from './goods';
+import { GOODS, type BaseGoodId, type GoodId } from './goods';
+import { MORE_COLORS, MORE_MODELS } from './moreModels';
+import { BROWN, CREAM, GOLD, LEAF, LEAF_D, PINK, RED, W, cap, clear, disc, fishShape, icon, leafShape, pawIcon, snow, strawberry, v3, type B } from './parts';
 import { tint } from '../dreamrooms/items/kit';
 
 /** depth of a shelf */
@@ -16,18 +18,8 @@ export const depthOf = (n: 1 | 2 | 3) => (n === 3 ? 0.88 : n === 2 ? 1.28 : 2.1)
 /** z of the k-th one from the front */
 export const copyZ = (n: 1 | 2 | 3, k: number) => (n === 1 ? -DEPTH / 2 + 0.2 : -(DEPTH / n) * (k + 0.5));
 
-const W = '#ffffff';
-const CREAM = '#fff4df';
-const GOLD = '#f0b83f';
-const LEAF = '#4fb862';
-const LEAF_D = '#2f8c4c';
-const RED = '#ee3f52';
-const PINK = '#ff7fae';
-const BROWN = '#8a5332';
-const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-
 /** colour variants, in the order of the shopping list */
-const COLORS: Record<GoodId, string[]> = {
+const BASE_COLORS: Record<BaseGoodId, string[]> = {
   yoghurt: ['#ff7fae', '#5fc7ff', '#ffc62e', '#8f6bff'],
   jam: ['#e8274b', '#ff8a1e', '#7a2fd0', '#3aa84f'],
   soda: ['#f5333f', '#1f8fff', '#ff9a1a', '#23b768', '#b04dff'],
@@ -93,56 +85,9 @@ const COLORS: Record<GoodId, string[]> = {
   dessert: ['#ff8fb8', '#8a5332'],
 };
 
-type B = ModelBuilder;
-
-/* ---------------- shared bits ---------------- */
-
-const icon = (b: B, s: THREE.Shape, x: number, y: number, z: number, color: string, o: { rz?: number; d?: number } = {}) => b.shape(s, o.d ?? 0.03, { x, y, z, color, finish: 'satin', bevel: 0.012, rz: o.rz ?? 0 });
-const disc = (r: number) => {
-  const s = new THREE.Shape();
-  s.absarc(0, 0, r, 0, Math.PI * 2, false);
-  return s;
-};
-function fishShape(k: number) {
-  const s = new THREE.Shape();
-  s.moveTo(-0.5 * k, 0);
-  s.bezierCurveTo(-0.3 * k, 0.34 * k, 0.15 * k, 0.3 * k, 0.28 * k, 0.04 * k);
-  s.lineTo(0.52 * k, 0.24 * k);
-  s.lineTo(0.46 * k, 0);
-  s.lineTo(0.52 * k, -0.24 * k);
-  s.lineTo(0.28 * k, -0.04 * k);
-  s.bezierCurveTo(0.15 * k, -0.3 * k, -0.3 * k, -0.34 * k, -0.5 * k, 0);
-  return s;
-}
-function leafShape(k: number) {
-  const s = new THREE.Shape();
-  s.moveTo(0, -0.5 * k);
-  s.bezierCurveTo(0.42 * k, -0.2 * k, 0.34 * k, 0.3 * k, 0, 0.5 * k);
-  s.bezierCurveTo(-0.34 * k, 0.3 * k, -0.42 * k, -0.2 * k, 0, -0.5 * k);
-  return s;
-}
-function pawIcon(b: B, x: number, y: number, z: number, k: number, color: string) {
-  icon(b, disc(0.2 * k), x, y - 0.06 * k, z, color);
-  for (const [dx, dy] of [[-0.25, 0.14], [-0.09, 0.27], [0.09, 0.27], [0.25, 0.14]]) icon(b, disc(0.085 * k), x + dx * k, y + dy * k, z, color);
-}
-function snow(b: B, x: number, y: number, z: number, k: number, color = W) {
-  for (let i = 0; i < 3; i++) b.box(0.07 * k, 0.6 * k, 0.03, { x, y, z, rz: (i * Math.PI) / 3, color, r: 0.012 });
-}
-/** a clear lid or box around something */
-const clear = (b: B, w: number, h: number, d: number, y: number) => b.box(w, h, d, { y, r: 0.07, color: '#f2fbff', finish: 'glass' });
-
-function strawberry(b: B, x: number, y: number, z: number, r: number, color = '#ee2f4a') {
-  b.sphere(r, { x, y, z, sy: 1.15, color, top: tint(color, 0.05), finish: 'gloss', seg: 12 });
-  b.cone(r * 0.72, r * 0.4, { x, y: y + r * 1.05, z, rx: 0.1, color: LEAF, seg: 6 });
-}
-function cap(b: B, r: number, h: number, y: number, color: string) {
-  b.cyl(r, r, h, { y, color, finish: 'satin', seg: 18 });
-  b.cyl(r * 1.04, r * 1.04, h * 0.25, { y: y - h * 0.38, color: tint(color, -0.08), seg: 18 });
-}
-
 /* ---------------- models ---------------- */
 
-const MODELS: Record<GoodId, (b: B, c: string, d: number, v: number) => void> = {
+const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) => void> = {
   yoghurt(b, c) {
     b.lathe([[0, 0], [0.33, 0], [0.35, 0.03], [0.425, 0.86], [0.45, 0.88], [0.45, 0.93], [0, 0.93]], { color: W, finish: 'satin' });
     b.lathe([[0.368, 0.16], [0.42, 0.72], [0.42, 0.72], [0.366, 0.16]], { color: c, finish: 'satin' });
@@ -752,6 +697,9 @@ const MODELS: Record<GoodId, (b: B, c: string, d: number, v: number) => void> = 
     for (const [x, y] of [[-0.95, 0.4], [0, 0.4], [0.95, 0.4], [0.05, 1.38], [0.95, 1.38]]) icon(b, starShape(0.13, 0.06), x, y, d * 0.41, GOLD);
   },
 };
+
+const COLORS: Record<GoodId, string[]> = { ...BASE_COLORS, ...MORE_COLORS };
+const MODELS: Record<GoodId, (b: B, c: string, d: number, v: number) => void> = { ...BASE_MODELS, ...MORE_MODELS };
 
 /** The cat's own tin: it stays where it is. */
 function catTin(b: B) {

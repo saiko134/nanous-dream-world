@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import type { ItemDef } from '../itemTypes';
 import { PAL, WOOD, flower, foliage, leaf, puff, tint, v3 } from './kit';
 import { heartShape, starShape, roundRectShape } from '../../../three/builder';
+import { SoftMaterial } from '../../../three/softMaterial';
 
 function artPlane(w: number, h: number, tex: THREE.Texture, z: number, y: number) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new SoftMaterial({ map: tex }));
   m.position.set(0, y, z);
   m.name = 'art';
   m.receiveShadow = true;

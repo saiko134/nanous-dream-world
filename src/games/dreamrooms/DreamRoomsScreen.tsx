@@ -1,24 +1,19 @@
 /** Dream Rooms: the playing screen (HUD, the box, pause, results). */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/games.css';
-import { DreamRoomGame, comboWord, type DRResume, type DRSnapshot } from './engine';
+import { DreamRoomGame, comboWord, roomStamp, type DRResume, type DRSnapshot } from './engine';
 import { roomLevel } from './levels';
 import { defaultArt } from './roomScene';
 import { featuredArtTexture } from './art';
-import { preloadThumbs } from './itemThumbs';
+
 import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
 import { audio, type MusicTheme } from '../../core/audio/engine';
 import { GameTopBar, PauseMenu, ResultsPanel } from '../shared/GameUI';
 import { Btn, burstAt } from '../../ui/components';
-import { ClockIcon, BackIcon, ZoomIcon, RestartIcon, StarIcon } from '../../ui/icons';
-import { formatTime } from '../../core/util';
-import { usePortrait } from '../../cat/portraits';
+import { BackIcon, ZoomIcon, StarIcon } from '../../ui/icons';
 import { levelName, worldIndex } from '../../config/games';
 import { sfx } from '../../core/feedback';
-
-/** the one second chance when the clock runs out */
-const EXTRA_MS = 45000;
 
 const EMPTY: DRSnapshot = {
   air: 0,
@@ -35,84 +30,40 @@ const EMPTY: DRSnapshot = {
   toast: null,
   combo: null,
   float: null,
-  timeUp: false,
-  bonus: null,
+  streak: 0,
+  streakDone: false,
 };
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
 
-/** The countdown: how much is left, whether the speed star is still in reach, and seconds won back. */
-function Countdown({ game, bonus, stopped }: { game: DreamRoomGame | null; bonus: DRSnapshot['bonus']; stopped: boolean }) {
-  const [, tick] = useState(0);
+/** The dream streak: right placements in a row fill the bar; a full bar wins the star for good. */
+function Streak({ now, goal, done }: { now: number; goal: number; done: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const was = useRef({ now, done });
+  const [lost, setLost] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => tick((n) => n + 1), 200);
-    return () => clearInterval(id);
-  }, []);
-  const [plus, setPlus] = useState<DRSnapshot['bonus']>(null);
-  useEffect(() => {
-    if (!bonus) return;
-    setPlus(bonus);
-    const t = setTimeout(() => setPlus(null), 1100);
-    return () => clearTimeout(t);
-  }, [bonus]);
-  if (!game) return null;
-  const left = Math.ceil(game.leftMs / 1000);
-  const total = (game.room.limitMs / 1000) | 0;
-  const star = game.starInReach;
-  const state = left <= 10 ? 'last' : left <= 30 ? 'low' : '';
+    if (done && !was.current.done) burstAt(ref.current, 16, 90);
+    if (!done && now === 0 && was.current.now > 1) setLost((n) => n + 1);
+    was.current = { now, done };
+  }, [now, done]);
   return (
-    <div className={`dr-clock ${state} ${stopped ? 'stopped' : ''}`} role="timer" aria-label={`${left} seconds left`}>
-      <svg className="dr-clock-ring" viewBox="0 0 36 36" aria-hidden>
-        <circle cx="18" cy="18" r="15" />
-        <circle className="on" cx="18" cy="18" r="15" pathLength={100} strokeDasharray={`${Math.min(100, (left / total) * 100)} 100`} />
-      </svg>
-      <ClockIcon />
-      <b key={state === 'last' ? `s${left}` : 'run'}>{formatTime(left * 1000)}</b>
-      <span className={`dr-clock-star ${star ? 'on' : ''}`} aria-label={star ? 'Speed star in reach' : 'Speed star missed'}>
+    <div ref={ref} className={`dr-streak ${done ? 'done' : ''} ${lost ? (lost % 2 ? 'lost-a' : 'lost-b') : ''}`} aria-label={done ? 'Dream streak earned' : `Streak ${now} of ${goal}`}>
+      <span className="dr-streak-star">
         <StarIcon />
       </span>
-      {plus && (
-        <i className="dr-clock-plus" key={`p${plus.id}`}>
-          +{plus.s}s
-        </i>
+      {done ? (
+        <b className="dr-streak-word">Dream streak!</b>
+      ) : (
+        <>
+          <span className="dr-streak-bar">
+            <i style={{ transform: `scaleX(${Math.min(1, now / goal)})` }} />
+          </span>
+          <b key={now}>
+            {now}
+            <small>/{goal}</small>
+          </b>
+        </>
       )}
-    </div>
-  );
-}
-
-function TimeUpCard({ placed, total, canExtend, onExtend, onRetry, onLeave }: { placed: number; total: number; canExtend: boolean; onExtend: () => void; onRetry: () => void; onLeave: () => void }) {
-  const look = usePlayerLook();
-  const portrait = usePortrait(look, 'full', 256);
-  const left = total - placed;
-  return (
-    <div className="results-scrim dr-timeup">
-      <div className="results-card">
-        <div className="rs-ribbon ribbon">Time&apos;s up!</div>
-        {portrait && <img className="rs-cat" src={portrait} alt="" draggable={false} />}
-        <div className="dr-tu-clock" aria-hidden>
-          <ClockIcon size={64} />
-        </div>
-        <p className="dr-tu-text">{left === 1 ? 'Only one thing left to place!' : left <= 5 ? `So close — only ${left} things to go!` : `${placed} of ${total} things found their place.`}</p>
-        <div className="bar bar-rose dr-tu-bar">
-          <i style={{ width: `${(placed / Math.max(1, total)) * 100}%` }} />
-        </div>
-        <div className="rs-actions">
-          {canExtend && (
-            <Btn variant="gold" size="l" block shine icon={<ClockIcon />} onClick={onExtend} sound={null}>
-              +45 SECONDS
-            </Btn>
-          )}
-          <div className="rs-row">
-            <Btn variant={canExtend ? 'lav' : 'gold'} block icon={<RestartIcon />} onClick={onRetry}>
-              Try again
-            </Btn>
-            <Btn variant="cream" block icon={<BackIcon />} onClick={onLeave}>
-              Leave
-            </Btn>
-          </div>
-          <small className="dr-tu-note">{canExtend ? 'One second chance per room — it gives up the Speedy star.' : 'Tip: quick placements in a row win seconds back.'}</small>
-        </div>
-      </div>
     </div>
   );
 }
@@ -139,15 +90,15 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
     let alive = true;
     let g: DreamRoomGame | null = null;
     audio.setTheme(`dr${worldIndex(level)}` as MusicTheme);
-    preloadThumbs(room.slots.map((s) => ({ kind: s.kind, v: s.variant })));
+
     featuredArtTexture(useGame.getState().featuredArt).then((tex) => {
       if (!alive || !hostRef.current) return;
       const saved = loadResume<DRResume>('dreamrooms', level)?.data ?? null;
-      const resume = saved && Array.isArray(saved.air) ? saved : null;
+      const resume = saved && Array.isArray(saved.air) && saved.room === roomStamp(room) ? saved : null;
       g = new DreamRoomGame(hostRef.current, room, look, defaultArt(tex), resume, {
         onSave: (r) => saveResume<DRResume>('dreamrooms', level, r),
         onComplete: (r) => {
-          const run: RunResult = { challenges: [r.misses === 0, r.speedy], timeMs: Math.round(r.timeMs), misses: r.misses, hintsUsed: 0 };
+          const run: RunResult = { challenges: [r.misses === 0, r.streak], timeMs: Math.round(r.timeMs), misses: r.misses, hintsUsed: 0 };
           const st = useGame.getState();
           const sum = st.completeLevel('dreamrooms', level, run);
           st.addStats({ playTimeMs: Math.round(r.timeMs) });
@@ -220,11 +171,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
     if (snap.placed > 0 && !tutorialDone) setFlag('dr-air-tutorial');
   }, [snap.placed, tutorialDone, setFlag]);
 
-  const leave = () => {
-    // a lost room starts fresh next time
-    if (snap.timeUp) clearResume('dreamrooms');
-    endGame();
-  };
+  const leave = () => endGame();
   const restart = () => {
     clearResume('dreamrooms');
     startGame('dreamrooms', level);
@@ -267,7 +214,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
             </div>
           }
         />
-        {playing && <Countdown game={game} bonus={snap.bonus} stopped={snap.unpacked === 0} />}
+        {playing && <Streak now={snap.streak} goal={room.streak} done={snap.streakDone} />}
       </div>
 
       {toast && playing && (
@@ -311,7 +258,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
       {tutorial === 'drag' && (
         <div className="dr-tut-banner">
           <b>Drag the floating things into the room</b>
-          <span>Everything has its own spot. Finish before the clock runs out!</span>
+          <span>Everything has its own spot. Take all the time you like!</span>
         </div>
       )}
 
@@ -321,7 +268,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
             Back
           </Btn>
           <span className="dr-view-tip">
-            <ZoomIcon /> Pinch to zoom · tap the cat
+            <ZoomIcon /> Pinch to zoom · tap Duddley
           </span>
         </div>
       )}
@@ -340,27 +287,13 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
         />
       )}
 
-      {snap.timeUp && playing && !paused && (
-        <TimeUpCard
-          placed={snap.placed}
-          total={snap.total}
-          canExtend={!game?.secondChance}
-          onExtend={() => {
-            sfx('timeBonus');
-            burstAt(document.querySelector('.dr-clock'), 14, 80);
-            game?.addTime(EXTRA_MS);
-          }}
-          onRetry={restart}
-          onLeave={leave}
-        />
-      )}
 
       {summary && snap.phase === 'celebrate' && (
         <ResultsPanel
           game="dreamrooms"
           level={level}
           summary={summary}
-          notes={[undefined, `under ${formatTime(room.parMs)}`]}
+          notes={[undefined, `${room.streak} in a row`]}
           onNext={() => startGame('dreamrooms', level + 1)}
           onReplay={() => {
             sfx('tap');

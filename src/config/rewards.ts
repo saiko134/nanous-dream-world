@@ -23,7 +23,7 @@ export interface ChallengeDef {
 export const CHALLENGES: Record<LevelGameId, [ChallengeDef, ChallengeDef]> = {
   dreamrooms: [
     { id: 'nomiss', label: 'Place everything without a single miss', short: 'No misses' },
-    { id: 'timed', label: 'Finish with plenty of time left', short: 'Speedy' },
+    { id: 'streak', label: 'Place things right in a row', short: 'Dream streak' },
   ],
   jeweldreams: [
     { id: 'tidy', label: 'Never fill the storage completely', short: 'Tidy storage' },

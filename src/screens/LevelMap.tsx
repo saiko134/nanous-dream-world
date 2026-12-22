@@ -180,11 +180,7 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
         {worldOf(game, index).name} · {info.pieces} {info.unit}
         {info.detail ? ` · ${info.detail}` : ''}
       </p>
-      {info.limitMs && (
-        <div className="ls-clock">
-          <ClockIcon /> <b>{formatTime(info.limitMs)}</b> on the clock
-        </div>
-      )}
+
       <div className="ls-goals">
         <div className={`ls-goal ${rec?.completed ? 'on' : ''}`}>
           <span className="ls-check">{rec?.completed ? <CheckIcon /> : null}</span>
@@ -197,7 +193,7 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
             <span>
               {c.label}
               {c.id === 'moves' && info.parMoves ? ` (${info.parMoves})` : ''}
-              {c.id === 'timed' && info.parTimeMs && info.limitMs ? ` (${formatTime(info.limitMs - info.parTimeMs)} or more)` : ''}
+              {c.id === 'streak' && info.streak ? ` (${info.streak} without a miss)` : ''}
               {c.id === 'quick' && info.parTimeMs ? ` (${formatTime(info.parTimeMs)})` : ''}
               {c.id === 'steady' && info.parRepacks !== undefined ? ` (${info.parRepacks} at most)` : ''}
             </span>

@@ -229,7 +229,7 @@ export default function JewelScreen({ level }: { level: number }) {
 
       <div ref={dockRef} className={`jd-dock ${playing ? '' : 'g-hidden-down'}`}>
         <div className="jd-cat">
-          <CatStage env="cushion" look={look} active={!paused} zoom={1.12} onReady={(api) => (catApi.current = api)} />
+          <CatStage aside env="cushion" look={look} active={!paused} zoom={1.12} onReady={(api) => (catApi.current = api)} />
         </div>
         <button
           className={`jd-goal ${peek ? 'on' : ''}`}

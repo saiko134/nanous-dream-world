@@ -156,8 +156,8 @@ export default function BlocksScreen() {
 
       {/* the cat keeps watch on the edge of the quilt */}
       <div className={`db-perch ${playing ? '' : 'nap'}`} style={{ left: board.x - 6, width: board.s + 12, top: board.y - catH - 6, height: catH }}>
-        <button className={`db-cat ${snap.ready && playing ? 'ready' : ''} ${snap.needsCat ? 'needed' : ''}`} onClick={petCat} aria-label={snap.ready ? 'Let the cat sweep two rows' : 'Pet the cat'}>
-          <CatStage env="perch" look={look} pose={playing ? 'sit' : 'sleep'} active={!paused} tapToReact={false} onReady={(a) => (catApi.current = a)} />
+        <button className={`db-cat ${snap.ready && playing ? 'ready' : ''} ${snap.needsCat ? 'needed' : ''}`} onClick={petCat} aria-label={snap.ready ? 'Let Duddley sweep two rows' : 'Pet Duddley'}>
+          <CatStage aside env="perch" look={look} pose={playing ? 'sit' : 'sleep'} active={!paused} tapToReact={false} onReady={(a) => (catApi.current = a)} />
           {snap.ready && playing && <span className="db-cat-tap">TAP ME!</span>}
         </button>
         <div className="db-side">
@@ -196,7 +196,7 @@ export default function BlocksScreen() {
       {!learned && playing && snap.placed < 4 && (
         <div className={`jd-tut-card db-tut${snap.holding ? ' is-away' : ''}`} style={{ top: board.y + 8 }} key={snap.placed === 0 ? 'a' : 'b'}>
           <b>{snap.placed === 0 ? 'Drag a piece onto the quilt' : 'Fill a whole row or column'}</b>
-          <span>{snap.placed === 0 ? 'Use all three to get three new ones.' : 'The dream dust charges the cat.'}</span>
+          <span>{snap.placed === 0 ? 'Use all three to get three new ones.' : 'The dream dust charges Duddley.'}</span>
         </div>
       )}
 

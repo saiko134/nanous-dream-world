@@ -142,7 +142,7 @@ export function SettingsScreen() {
         <span>
           {leaderboard.mode === 'offline'
             ? 'The online leaderboard is not open yet. Nothing leaves this device.'
-            : 'Leaderboard: online. Only your name, cat look and best level results are shared.'}
+            : 'Leaderboard: online. Only your name, Duddley’s look and best level results are shared.'}
         </span>
       </div>
       <div className="set-danger">

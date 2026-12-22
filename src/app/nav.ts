@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import type { GameId, LevelGameId } from '../config/games';
 import type { CatLook } from '../cat/CatRig';
 import { useGame } from '../core/store';
-import { holdJobs } from '../core/idle';
+import { holdJobs, setPlaying } from '../core/idle';
 
 export type Overlay =
   | { kind: 'battlepass' }
@@ -62,8 +62,15 @@ export const useNav = create<NavState>()((set, get) => ({
     set({ overlays: get().overlays.slice(0, -1) });
   },
   closeAll: () => set({ overlays: [] }),
-  startGame: (game, level = 0) => set({ session: { game, level, key: sessionKey++ } }),
-  endGame: () => set({ session: null }),
+  startGame: (game, level = 0) => {
+    setPlaying(true);
+    set({ session: { game, level, key: sessionKey++ } });
+  },
+  endGame: () => {
+    set({ session: null });
+    holdJobs();
+    setPlaying(false);
+  },
 }));
 
 /** Overlays that float above the hub; every other one covers it completely. */

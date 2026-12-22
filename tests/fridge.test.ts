@@ -5,6 +5,7 @@ import { Fridge } from '../src/games/fridgedreams/logic';
 import { FRIDGE_COUNT, fridgeLevel, fridgeTheme } from '../src/games/fridgedreams/levels';
 import { levelCount } from '../src/config/games';
 import { mulberry32 } from '../src/core/util';
+import { neat, stubborn } from './fridgePlayer';
 
 const all = Array.from({ length: FRIDGE_COUNT }, (_, i) => fridgeLevel(i));
 
@@ -90,8 +91,8 @@ describe('levels', () => {
       expect(rows[w].cells).toBeGreaterThan(rows[w - 1].cells);
       expect(rows[w].spare).toBeLessThan(rows[w - 1].spare + 0.005);
     }
-    expect(all[0].things.length).toBeLessThanOrEqual(7);
-    expect(all[0].baskets).toBe(1);
+    expect(all[0].things.length).toBeGreaterThanOrEqual(12);
+    expect(all[0].baskets).toBe(2);
     expect(all[124].things.length).toBeGreaterThanOrEqual(24);
     // always readable on a small phone
     for (const l of all) {
@@ -99,6 +100,52 @@ describe('levels', () => {
       expect(l.H).toBeLessThanOrEqual(11);
       expect(l.things.length).toBeLessThanOrEqual(44);
       for (let b = 0; b < l.baskets; b++) expect(l.things.filter((t) => t.basket === b).length).toBeLessThanOrEqual(10);
+    }
+  });
+});
+
+describe('the shopping', () => {
+  it('is different in every level, from the very first one', () => {
+    for (const l of all) {
+      const n = new Map<string, number>();
+      for (const t of l.things) n.set(t.good, (n.get(t.good) ?? 0) + 1);
+      // hardly anything comes twice
+      expect(Math.max(...n.values()), `level ${l.index + 1}`).toBeLessThanOrEqual(3);
+      expect(n.size / l.things.length, `level ${l.index + 1}`).toBeGreaterThan(0.8);
+    }
+    const kinds = (a: number, b: number) => new Set(all.slice(a, b).flatMap((l) => l.things.map((t) => t.good))).size;
+    expect(kinds(0, 5)).toBeGreaterThan(38);
+    expect(kinds(0, 25)).toBeGreaterThan(80);
+    expect(kinds(0, 125)).toBe(GOOD_IDS.length);
+  });
+
+  it('no two fridges in a row look alike', () => {
+    const shape = (l: (typeof all)[number]) => l.bays.map((b) => `${b.kind}${b.w}x${b.h}`).join();
+    for (let i = 1; i < all.length; i++) expect(shape(all[i])).not.toBe(shape(all[i - 1]));
+    expect(new Set(all.map(shape)).size).toBeGreaterThan(100);
+  });
+});
+
+describe('how hard it is', () => {
+  it('careless stacking hardly ever works, not even in the first world', () => {
+    const tries = 12;
+    const share = [0, 1, 2, 3, 4].map((w) => {
+      let ok = 0;
+      for (const l of all.slice(w * 25, w * 25 + 25)) {
+        const r = mulberry32(l.index + 77);
+        for (let k = 0; k < tries; k++) if (neat(l, r)) ok++;
+      }
+      return ok / (25 * tries);
+    });
+    expect(share[0]).toBeLessThan(0.2);
+    for (const s of share.slice(1)) expect(s).toBeLessThan(0.03);
+  });
+
+  it('but someone who keeps trying gets there', () => {
+    for (const i of [0, 4, 9, 24, 40, 60, 80, 100, 124]) {
+      const r = mulberry32(i + 5);
+      const n = [0, 1, 2].map(() => stubborn(all[i], r)).filter((m) => m >= 0);
+      expect(n.length, `level ${i + 1}`).toBeGreaterThan(0);
     }
   });
 });

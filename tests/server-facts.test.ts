@@ -20,8 +20,8 @@ function facts() {
     for (let i = 0; i < levelCount(g); i++) {
       if (g === 'dreamrooms') {
         const r = roomLevel(i);
-        // nobody places an object in under ~0.45 s, and the clock ends the level
-        out[levelId(g, i)] = { minMs: r.slots.length * 450, parMs: r.parMs };
+        // nobody places an object in under ~0.45 s; there is no clock to beat
+        out[levelId(g, i)] = { minMs: r.slots.length * 450 };
       } else if (g === 'jeweldreams') {
         const l = jewelLevel(i);
         // every patch has to be picked up; allow two of them to have merged

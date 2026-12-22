@@ -69,9 +69,11 @@ interface Props {
   zoom?: number;
   /** let the lowest n pixels melt into the page */
   fade?: number;
+  /** the cat only keeps a game company */
+  aside?: boolean;
 }
 
-export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onTapObject, tapToReact = true, zoom = 1, fade = 0 }: Props) {
+export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onTapObject, tapToReact = true, zoom = 1, fade = 0, aside }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const catRef = useRef<Cat | null>(null);
   const handleRef = useRef<StageHandle | null>(null);
@@ -123,6 +125,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
       maxPixelRatio: 2,
       shadowEvery: 3,
       maxFps: 60,
+      aside,
       warmUp: true,
       afterRender: melt ? (r) => melt.draw(r) : undefined,
       resize: fitView,

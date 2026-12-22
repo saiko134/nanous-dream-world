@@ -13,6 +13,7 @@
  * jump, walk, purr, happy, surprised, paw reach, victory, sleep).
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addRim } from '../three/builder';
 import { irisTexture } from './textures';
 import { buildLook, type LookBuild } from './skins';
@@ -237,6 +238,24 @@ class TailTube {
     this.tip.position.copy(pts[n - 1]);
     this.base.position.copy(pts[0]);
   }
+}
+
+/** Turns the direct children of a group that share a material into one mesh. */
+function fuse(group: THREE.Group, mat: THREE.Material) {
+  const kids = group.children.filter((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).material === mat) as THREE.Mesh[];
+  if (kids.length < 2) return;
+  const parts = kids.map((m) => {
+    m.updateMatrix();
+    return m.geometry.clone().applyMatrix4(m.matrix);
+  });
+  const all = mergeGeometries(parts, false);
+  parts.forEach((g) => g.dispose());
+  if (!all) return;
+  const one = new THREE.Mesh(all, mat);
+  one.castShadow = kids[0].castShadow;
+  one.receiveShadow = kids[0].receiveShadow;
+  group.remove(...kids);
+  group.add(one);
 }
 
 interface ActionState {
@@ -593,6 +612,13 @@ export class Cat {
     });
     this.tail = new TailTube(tailRadii, lowSeg ? 10 : 16, furDeep, lowSeg ? 12 : 18);
     this.tailGroup.add(this.tail.mesh, this.tail.tip, this.tail.base, this.anchors.tailTip);
+
+    // parts that never move against each other are drawn as one
+    fuse(this.torsoScaled, furDeep);
+    fuse(this.headInner, furDeep);
+    fuse(this.headInner, whiskerMat);
+    for (const k of ['FL', 'FR', 'BL', 'BR'] as const) fuse(this.legs[k], furDeep);
+    for (const e of this.ears) fuse(e.pivot, tuftMat);
 
     /* ---------------- hitbox for taps ---------------- */
     this.hitbox = new THREE.Mesh(new THREE.SphereGeometry(1.05, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));

@@ -536,29 +536,11 @@ export const SFX = {
     return 0.25;
   },
 
-  /** a small wooden tick-tock for the last seconds */
-  clockTick: (a, t, o) => {
-    const p = o.pitch ?? 1;
-    const g = o.gain ?? 1;
-    bell(a, t, 1180 * p, 0.09, 0.12 * g, [1, 2.4], 0, 0.3);
-    noise(a, t, { dur: 0.025, gain: 0.1 * g, type: 'bandpass', freq: 2600 * p, Q: 3, wet: 0.1 });
-    return 0.1;
-  },
-  clockWarn: (a, t) => {
-    [880, 1174.66, 880].forEach((f, i) => bell(a, t + i * 0.13, f, 0.4, 0.08, [1, 2.4], 0, 0.7));
-    return 0.6;
-  },
-  timeUp: (a, t) => {
-    for (let i = 0; i < 6; i++) bell(a, t + i * 0.07, i % 2 ? 1480 : 1318.5, 0.25, 0.08, [1, 2.76], 0, 0.8);
-    [523.25, 466.16, 392].forEach((f, i) => tone(a, t + 0.5 + i * 0.2, { freq: f, dur: 0.4, gain: 0.1, type: 'triangle', wet: 0.6 }));
-    return 1.5;
-  },
-  /** seconds flowing back onto the clock */
-  timeBonus: (a, t, o) => {
-    const f = 1318.5 * pentaRatio(o.pitch ?? 0);
-    bell(a, t, f, 0.25, 0.06, [1, 2], 0, 0.8);
-    bell(a, t + 0.05, f * 1.5, 0.35, 0.06, [1, 2], 0, 0.8);
-    return 0.4;
+  /** the streak star is won: a little ladder of bells with a glittery tail */
+  streakStar: (a, t) => {
+    [0, 2, 4, 5, 7].forEach((n, i) => bell(a, t + i * 0.075, 659.25 * pentaRatio(n), 0.5, 0.075, [1, 2, 3.01], 0, 0.9));
+    for (let i = 0; i < 6; i++) bell(a, t + 0.42 + i * 0.05, 2093 * pentaRatio(i), 0.3, 0.03, [1, 2], 0, 1);
+    return 1.2;
   },
   pick: (a, t, o) => PICK.wood(a, t, o),
   place: (a, t, o) => PLACE.wood(a, t, o),

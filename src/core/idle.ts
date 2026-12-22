@@ -26,6 +26,17 @@ export function holdJobs(ms = 420) {
 
 export const jobsHeld = () => performance.now() < heldUntil;
 
+/** While a game is on, everything the menu still wanted to prepare waits until the player is back. */
+let stash: Job[] | null = null;
+export function setPlaying(on: boolean) {
+  if (on && !stash) stash = queue.splice(0);
+  else if (!on && stash) {
+    queue.push(...stash);
+    stash = null;
+    schedule();
+  }
+}
+
 export function addJob(run: () => void, alive: () => boolean = () => true) {
   queue.push({ run, alive });
   schedule();

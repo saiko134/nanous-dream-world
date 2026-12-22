@@ -101,11 +101,11 @@ export default function FridgeScreen({ level }: { level: number }) {
   const playing = snap.phase === 'play';
   const canTurn = def.things.some((t, i) => GOODS[t.good].turn && t.startTurned !== def.solution[i].turned);
   const frozen = def.things.some((t) => GOODS[t.good].cold);
-  const lesson = !playing ? null : !flags['fd-drag'] && snap.placed < 2 ? 'drag' : canTurn && !flags['fd-turn'] && snap.placed < 3 ? 'turn' : frozen && !flags['fd-cold'] && snap.placed < 2 ? 'cold' : null;
+  const lesson = !playing ? null : !flags['fd-drag'] && snap.placed < 1 ? 'drag' : frozen && !flags['fd-cold'] && snap.placed < 3 ? 'cold' : canTurn && !flags['fd-turn'] && snap.placed < 5 ? 'turn' : null;
   useEffect(() => {
-    if (snap.placed >= 2 && !flags['fd-drag']) setFlag('fd-drag');
-    if (canTurn && snap.placed >= 3 && !flags['fd-turn']) setFlag('fd-turn');
-    if (frozen && snap.placed >= 2 && !flags['fd-cold']) setFlag('fd-cold');
+    if (snap.placed >= 1 && !flags['fd-drag']) setFlag('fd-drag');
+    if (frozen && snap.placed >= 3 && !flags['fd-cold']) setFlag('fd-cold');
+    if (canTurn && snap.placed >= 5 && !flags['fd-turn']) setFlag('fd-turn');
   }, [snap.placed, flags, canTurn, frozen, setFlag]);
 
   const restart = () => {
@@ -163,7 +163,7 @@ export default function FridgeScreen({ level }: { level: number }) {
           {lesson === 'drag' && (
             <>
               <b>Drag the groceries into the fridge</b>
-              <span>Everything fits, and you can move it again.</span>
+              <span>It all fits, but only if you plan ahead!</span>
             </>
           )}
           {lesson === 'turn' && (
@@ -174,8 +174,8 @@ export default function FridgeScreen({ level }: { level: number }) {
           )}
           {lesson === 'cold' && (
             <>
-              <b>Brrr! A freezer</b>
-              <span>Anything with a snowflake goes in the blue part.</span>
+              <b>Blue is the freezer, green the veggie drawer</b>
+              <span>Frozen food must go in the blue part.</span>
             </>
           )}
         </div>

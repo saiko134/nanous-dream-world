@@ -70,17 +70,6 @@ function tex(kind: Kind): THREE.Texture {
   return t;
 }
 
-interface P {
-  s: THREE.Sprite;
-  v: THREE.Vector3;
-  life: number;
-  max: number;
-  size: number;
-  spin: number;
-  kind: Kind;
-  grav: number;
-}
-
 export interface BurstOpts {
   n?: number;
   color?: THREE.ColorRepresentation;
@@ -95,70 +84,204 @@ export interface BurstOpts {
   onTop?: boolean;
 }
 
+/** the most particles of one kind at the same time (more would only be a white cloud) */
+const MAX = 240;
+/** numbers per particle: position 3, size 2, turn 1, colour 3, opacity 1 */
+const STRIDE = 10;
+
+const VERTEX = /* glsl */ `
+attribute vec3 at;
+attribute vec3 shape;
+attribute vec4 tint;
+varying vec2 vAt;
+varying vec4 vTint;
+void main() {
+  vAt = uv;
+  vTint = tint;
+  vec4 p = modelViewMatrix * vec4( at, 1.0 );
+  vec2 q = position.xy * shape.xy;
+  float c = cos( shape.z );
+  float s = sin( shape.z );
+  p.xy += vec2( c * q.x - s * q.y, s * q.x + c * q.y );
+  gl_Position = projectionMatrix * p;
+}
+`;
+const FRAGMENT = /* glsl */ `
+uniform sampler2D map;
+varying vec2 vAt;
+varying vec4 vTint;
+void main() {
+  gl_FragColor = texture2D( map, vAt ) * vTint;
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+interface P {
+  p: THREE.Vector3;
+  v: THREE.Vector3;
+  life: number;
+  max: number;
+  size: number;
+  spin: number;
+  turn: number;
+  grav: number;
+  r: number;
+  g: number;
+  b: number;
+}
+
+/** All particles of one kind: one draw call, however many there are. */
+class Swarm {
+  readonly mesh: THREE.Mesh;
+  readonly live: P[] = [];
+  private data = new Float32Array(MAX * STRIDE);
+  private buffer = new THREE.InstancedInterleavedBuffer(this.data, STRIDE);
+  private geo = new THREE.InstancedBufferGeometry();
+
+  constructor(
+    readonly kind: Kind,
+    onTop: boolean,
+  ) {
+    const g = this.geo;
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    this.buffer.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('at', new THREE.InterleavedBufferAttribute(this.buffer, 3, 0));
+    g.setAttribute('shape', new THREE.InterleavedBufferAttribute(this.buffer, 3, 3));
+    g.setAttribute('tint', new THREE.InterleavedBufferAttribute(this.buffer, 4, 6));
+    g.instanceCount = 0;
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: tex(kind) } },
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      depthTest: !onTop,
+      blending: kind === 'star' || kind === 'dot' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    });
+    this.mesh = new THREE.Mesh(g, mat);
+    this.mesh.renderOrder = 20;
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.mesh.name = 'sparkles';
+    // a tap must go straight through
+    this.mesh.raycast = () => {};
+  }
+
+  update(dt: number) {
+    const { live, data } = this;
+    if (!live.length) {
+      this.mesh.visible = false;
+      return;
+    }
+    const drag = 1 - 1.6 * dt;
+    let n = 0;
+    for (const p of live) {
+      p.life += dt;
+      if (p.life >= p.max) continue;
+      const u = p.life / p.max;
+      p.v.y -= p.grav * dt;
+      p.v.multiplyScalar(drag);
+      p.p.addScaledVector(p.v, dt);
+      p.turn += p.spin * dt;
+      const grow = p.size * Math.min(1, u * 6);
+      let w = grow;
+      let h = grow;
+      if (this.kind === 'confetti') {
+        // paper flutters: it flips (width) and drifts sideways as it falls
+        w *= 0.25 + Math.abs(Math.cos(p.life * 9 + p.spin * 3)) * 0.75;
+        p.p.x += Math.sin(p.life * 4 + p.spin) * dt * 0.35;
+      } else {
+        w *= this.kind === 'star' ? 0.75 + Math.sin(p.life * 30) * 0.25 : this.kind === 'puff' ? 1 + u * 1.2 : 1;
+        h = w;
+      }
+      const k = n * STRIDE;
+      data[k] = p.p.x;
+      data[k + 1] = p.p.y;
+      data[k + 2] = p.p.z;
+      data[k + 3] = w;
+      data[k + 4] = h;
+      data[k + 5] = p.turn;
+      data[k + 6] = p.r;
+      data[k + 7] = p.g;
+      data[k + 8] = p.b;
+      data[k + 9] = u > 0.6 ? Math.max(0, 1 - (u - 0.6) / 0.4) : 1;
+      live[n++] = p;
+    }
+    live.length = n;
+    this.geo.instanceCount = n;
+    this.mesh.visible = n > 0;
+    this.buffer.clearUpdateRanges();
+    this.buffer.addUpdateRange(0, n * STRIDE);
+    this.buffer.needsUpdate = true;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.geo.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+  }
+}
+
+const tint = new THREE.Color();
+
 export class Sparkles {
-  private live: P[] = [];
-  constructor(private parent: THREE.Object3D) {}
+  private swarms = new Map<string, Swarm>();
+
+  constructor(private parent: THREE.Object3D) {
+    // made right away, so that the first burst does not have to wait for its shader
+    for (const k of ['star', 'puff', 'heart', 'dot', 'confetti'] as Kind[]) this.swarm(k, false);
+  }
+
+  private swarm(kind: Kind, onTop: boolean) {
+    const key = kind + onTop;
+    let s = this.swarms.get(key);
+    if (!s) {
+      this.swarms.set(key, (s = new Swarm(kind, onTop)));
+      this.parent.add(s.mesh);
+    }
+    return s;
+  }
+
+  /** is there anything to see? */
+  get busy() {
+    for (const s of this.swarms.values()) if (s.live.length) return true;
+    return false;
+  }
 
   burst(kind: Kind, at: THREE.Vector3, o: BurstOpts = {}) {
-    const n = o.n ?? 10;
     const palette = o.colors ?? (kind === 'confetti' && !o.color ? CONFETTI : null);
+    const { live } = this.swarm(kind, !!o.onTop);
+    const n = Math.min(o.n ?? 10, MAX - live.length);
+    const sp = o.spread ?? 0.3;
     for (let i = 0; i < n; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: tex(kind),
-        color: palette ? palette[Math.floor(Math.random() * palette.length)] : (o.color ?? '#ffffff'),
-        transparent: true,
-        depthWrite: false,
-        depthTest: !o.onTop,
-        blending: kind === 'star' || kind === 'dot' ? THREE.AdditiveBlending : THREE.NormalBlending,
-      });
-      const s = new THREE.Sprite(mat);
-      s.renderOrder = 20;
-      const sp = o.spread ?? 0.3;
-      s.position.set(at.x + (Math.random() - 0.5) * sp, at.y + (Math.random() - 0.2) * sp * 0.6, at.z + (Math.random() - 0.5) * sp);
       const ang = Math.random() * Math.PI * 2;
       const spd = (o.speed ?? 1) * (0.4 + Math.random() * 0.8);
-      const v = new THREE.Vector3(Math.cos(ang) * spd, (o.up ?? 1.2) * (0.5 + Math.random()), Math.sin(ang) * spd);
-      const size = (o.size ?? 0.16) * (0.6 + Math.random() * 0.8);
-      s.scale.setScalar(0.001);
-      this.parent.add(s);
-      this.live.push({ s, v, life: 0, max: (o.life ?? 0.9) * (0.7 + Math.random() * 0.6), size, spin: (Math.random() - 0.5) * 4, kind, grav: o.gravity ?? 1.4 });
+      tint.set(palette ? palette[Math.floor(Math.random() * palette.length)] : (o.color ?? '#ffffff'));
+      live.push({
+        p: new THREE.Vector3(at.x + (Math.random() - 0.5) * sp, at.y + (Math.random() - 0.2) * sp * 0.6, at.z + (Math.random() - 0.5) * sp),
+        v: new THREE.Vector3(Math.cos(ang) * spd, (o.up ?? 1.2) * (0.5 + Math.random()), Math.sin(ang) * spd),
+        life: 0,
+        max: (o.life ?? 0.9) * (0.7 + Math.random() * 0.6),
+        size: (o.size ?? 0.16) * (0.6 + Math.random() * 0.8),
+        spin: (Math.random() - 0.5) * 4,
+        turn: 0,
+        grav: o.gravity ?? 1.4,
+        r: tint.r,
+        g: tint.g,
+        b: tint.b,
+      });
     }
   }
 
   update(dt: number) {
-    for (const p of this.live) {
-      p.life += dt;
-      const u = p.life / p.max;
-      p.v.y -= p.grav * dt;
-      p.v.multiplyScalar(1 - 1.6 * dt);
-      p.s.position.addScaledVector(p.v, dt);
-      const grow = Math.min(1, u * 6);
-      const fade = u > 0.6 ? 1 - (u - 0.6) / 0.4 : 1;
-      const tw = p.kind === 'star' ? 0.75 + Math.sin(p.life * 30) * 0.25 : 1;
-      if (p.kind === 'confetti') {
-        // paper flutters: it flips (width) and drifts sideways as it falls
-        const flip = Math.cos(p.life * 9 + p.spin * 3);
-        p.s.scale.set(Math.max(0.001, p.size * grow * (0.25 + Math.abs(flip) * 0.75)), Math.max(0.001, p.size * grow), 1);
-        p.s.position.x += Math.sin(p.life * 4 + p.spin) * dt * 0.35;
-      } else p.s.scale.setScalar(Math.max(0.001, p.size * grow * tw * (p.kind === 'puff' ? 1 + u * 1.2 : 1)));
-      (p.s.material as THREE.SpriteMaterial).opacity = Math.max(0, fade);
-      (p.s.material as THREE.SpriteMaterial).rotation += p.spin * dt;
-    }
-    const dead = this.live.filter((p) => p.life >= p.max);
-    if (dead.length) {
-      for (const p of dead) {
-        p.s.removeFromParent();
-        p.s.material.dispose();
-      }
-      this.live = this.live.filter((p) => p.life < p.max);
-    }
+    for (const s of this.swarms.values()) s.update(dt);
   }
 
   clear() {
-    for (const p of this.live) {
-      p.s.removeFromParent();
-      p.s.material.dispose();
-    }
-    this.live = [];
+    for (const s of this.swarms.values()) s.dispose();
+    this.swarms.clear();
   }
 }

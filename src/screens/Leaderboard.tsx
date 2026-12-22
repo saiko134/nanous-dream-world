@@ -20,6 +20,7 @@ export function LeaderboardScreen() {
   const [filter, setFilter] = useState<BoardFilter>('all');
   const [data, setData] = useState<BoardResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -27,12 +28,12 @@ export function LeaderboardScreen() {
     leaderboard
       .fetch(filter, myEntry(save), 50)
       .then((d) => alive && setData(d))
-      .catch(() => alive && setError('The leaderboard could not be loaded. Check your connection and try again.'));
+      .catch(() => alive && setError('The leaderboard could not be loaded. Is your internet on?'));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, save.records, save.blocks, save.equippedSkin, save.equipped, save.profile?.name]);
+  }, [filter, tries, save.records, save.blocks, save.equippedSkin, save.equipped, save.profile?.name]);
 
   const top = data?.entries.slice(0, 3) ?? [];
   const rest = data?.entries.slice(3) ?? [];
@@ -75,9 +76,17 @@ export function LeaderboardScreen() {
       </div>
 
       <div className="lb-scroll hidden-scroll">
-        {error && <p className="lb-error">{error}</p>}
+        {error && (
+          <div className="lb-error">
+            <p>{error}</p>
+            <Btn variant="lav" onClick={() => setTries((n) => n + 1)}>
+              Try again
+            </Btn>
+          </div>
+        )}
         {!data && !error && <div className="lb-loading">Loading…</div>}
-        {data && (
+        {!error && data?.entries.length === 0 && <div className="lb-loading">Nobody has trophies here yet. Be the first!</div>}
+        {!error && !!data?.entries.length && (
           <>
             <div className="podium">
               {[1, 0, 2].map((i) =>
@@ -92,7 +101,7 @@ export function LeaderboardScreen() {
           </>
         )}
       </div>
-      {you && (
+      {!error && you && (
         <div className={`lb-you ${youVisible ? '' : 'is-outside'}`}>
           <Row e={you} filter={filter} />
         </div>
@@ -130,7 +139,7 @@ function PodiumSpot({ e, place, filter }: { e: RankedEntry; place: number; filte
 function Row({ e, filter }: { e: RankedEntry; filter: BoardFilter }) {
   return (
     <li className={`lb-row ${e.isYou ? 'is-you' : ''}`}>
-      <span className="lb-rank">{e.rank}</span>
+      <span className="lb-rank">{e.score > 0 ? e.rank : '–'}</span>
       <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} size={44} rarity={SKIN_MAP[e.skin]?.rarity ?? 'common'} />
       <span className="lb-who">
         <b>

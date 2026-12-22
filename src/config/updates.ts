@@ -14,6 +14,16 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '1.3.0',
+    date: 'December 22, 2026',
+    title: 'The leaderboard is open',
+    items: [
+      { tag: 'new', text: 'The online leaderboard is open! See how you rank against other real players.' },
+      { tag: 'new', text: 'You join by yourself, with the name you picked. No e-mail or password needed.' },
+      { tag: 'better', text: 'All the trophies you have already won count from the start.' },
+    ],
+  },
+  {
     version: '1.2.0',
     date: 'December 22, 2026',
     title: 'Meet Duddley',

@@ -14,8 +14,8 @@ afbeeldingen of geluiden van anderen gebruikt.
 
 > **Spelen:** https://saiko134.github.io/nanous-dream-world/
 >
-> Het online leaderboard is voorbereid, maar staat uit. Tot die tijd staat
-> alleen de speler zelf op de ranglijst.
+> Het online leaderboard draait op Supabase. Er staan alleen echte spelers op:
+> iedereen die in het spel een naam heeft gekozen.
 
 ---
 
@@ -143,7 +143,7 @@ npm run preview      # http://localhost:4173
 
 **Leaderboard**
 - Podium, filters (All, Rooms, Jewels, Blocks, Fridge) en je eigen positie.
-- Geen verzonnen spelers. Zolang de online ranglijst uit staat, zie je alleen jezelf. Staat hij aan, dan zie je iedereen die in het spel een naam heeft gekozen.
+- Geen verzonnen spelers. Je ziet iedereen die in het spel een naam heeft gekozen. In een versie zonder online ranglijst (zoals `npm run dev` zonder `.env.local`) zie je alleen jezelf.
 
 **Audio**
 - Muziek en geluidseffecten worden live gemaakt met Web Audio. Er is eigen muziek voor de hub, voor elke wereld van de drie levelspellen en voor elke fase van Dream Blocks.
@@ -182,7 +182,7 @@ npm run preview      # http://localhost:4173
 
 1. **Alleen in Chromium getest.** Tests en screenshots draaiden in Edge (headless) en in de ingebouwde browser op een pc. Ze zijn nog niet gedaan op een echte iPhone of Android-telefoon, en niet in Safari/WebKit.
 2. **Trillen werkt niet op iOS.** iOS Safari ondersteunt de Vibration API niet. Daar valt trillen stil weg, op Android werkt het wel. Op een echt toestel is dit niet getest.
-3. **Online leaderboard staat uit.** Het is voorbereid (`supabase/`) en lokaal getest, maar niet geactiveerd en nog nooit op Supabase zelf gedraaid.
+3. **Een speler hoort bij één browser.** Er is geen e-mail of wachtwoord. Wie zijn browsergegevens wist of van telefoon wisselt, begint opnieuw op de ranglijst.
 4. **Starlight Pass** is een "Coming soon"-teaser, nog geen werkend systeem.
 5. **Begonnen levels van vóór 1.2.0 starten opnieuw.** De kamers en koelkasten zijn veranderd, dus een half afgemaakt level begint opnieuw. Wat al af was, blijft af.
 6. **Opslag per apparaat.** Voortgang staat in de browser (localStorage). Wis je de browserdata, dan ben je de voortgang kwijt, en er is geen synchronisatie tussen apparaten.
@@ -215,8 +215,8 @@ gebruikt relatieve paden (`base: './'`), dus de submap werkt zonder extra
 instellingen. `.gitignore` houdt `node_modules/`, `dist/`, `.env.local`,
 `screenshots/` en lokale hulpmappen buiten de repo.
 
-Het online leaderboard volgt pas later en alleen na aparte goedkeuring, via
-`supabase/README.md`.
+Het adres en de openbare sleutel van het online leaderboard staan in
+`.github/workflows/deploy.yml`. Uitleg staat in `supabase/README.md`.
 
 ---
 
@@ -241,7 +241,7 @@ src/
   pwa/          service worker-template en registratie
   dev/          ontwikkelhulpmiddelen (niet in de game-UI)
 public/         manifest + iconen
-supabase/       databasescript en README (niet geactiveerd)
+supabase/       databasescript en README van het online leaderboard
 scripts/        iconen maken, QA-screenshots
 tests/          level-, spelregel-, save-, geluids- en ranglijsttests
 ```

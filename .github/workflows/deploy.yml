@@ -28,7 +28,11 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_LEADERBOARD_MODE: offline
+          # the address and the public key of the leaderboard; both are meant to
+          # be seen by everybody (never put a secret or service_role key here)
+          VITE_LEADERBOARD_MODE: online
+          VITE_SUPABASE_URL: https://rwdgytwnjfjbzpdslbxa.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_FG1gSDl24iGbW_bAC6zylQ_R3CMPxF8
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

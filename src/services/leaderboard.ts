@@ -181,6 +181,8 @@ class OnlineLeaderboardService implements LeaderboardService {
   async fetch(filter: BoardFilter, me: BoardEntry | null, limit = 50): Promise<BoardResult> {
     const c = await this.sb();
     const myId = me ? await this.signIn() : null;
+    // new results first, so the board never shows you behind your own trophies
+    await sendScores().catch(() => {});
     const col = COLUMN[filter];
     let query = c.from('leaderboard').select('*', { count: 'exact' }).order(col, { ascending: false }).order('name').limit(limit);
     if (filter !== 'all') query = query.gt(col, 0);
@@ -219,6 +221,28 @@ function createService(): LeaderboardService {
 
 export const leaderboard: LeaderboardService = createService();
 
+/** results that the server does not have yet */
+let unsent = true;
+let sending: Promise<void> | null = null;
+
+/** Send what the server does not have yet; one request at a time. */
+function sendScores(): Promise<void> {
+  if (sending) return sending;
+  const save = useGame.getState();
+  if (!unsent || !save.profile) return Promise.resolve();
+  unsent = false;
+  sending = leaderboard
+    .submit(save)
+    .catch((e) => {
+      unsent = true;
+      throw e;
+    })
+    .finally(() => {
+      sending = null;
+    });
+  return sending;
+}
+
 /**
  * Online mode only: send the best results shortly after the start and a few
  * seconds after progress changes; without a connection, try again later.
@@ -229,12 +253,13 @@ export function startScoreSync(): () => void {
   const plan = (ms: number) => {
     clearTimeout(timer);
     timer = window.setTimeout(() => {
-      leaderboard.submit(useGame.getState()).catch(() => plan(60_000));
+      sendScores().catch(() => plan(60_000));
     }, ms);
   };
   plan(5000);
   const unsub = useGame.subscribe((s, prev) => {
     if (s.records === prev.records && s.blocks === prev.blocks && s.profile === prev.profile && s.equippedSkin === prev.equippedSkin && s.equipped === prev.equipped) return;
+    unsent = true;
     plan(6000);
   });
   return () => {

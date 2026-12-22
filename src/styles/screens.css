@@ -1901,6 +1901,9 @@
   padding: 40px 10px;
   font-weight: 700;
 }
+.lb-error p {
+  margin: 0 0 16px;
+}
 .podium {
   display: grid;
   grid-template-columns: 1fr 1.12fr 1fr;

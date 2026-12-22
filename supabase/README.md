@@ -1,11 +1,11 @@
-# Online leaderboard (prepared, NOT active)
+# Online leaderboard
 
-Until this is switched on, the leaderboard only shows the player on the device
-and nothing is sent anywhere. There are no made-up players.
+A build made with the three values below shows every real player. Without them
+the leaderboard only shows the player on the device and nothing is sent
+anywhere. There are no made-up players.
 
-**Do not run any of these steps until the owner has explicitly approved going
-online.** Creating a Supabase project and running the script create things
-outside this machine.
+**Changes on Supabase and new published versions always need the owner's
+explicit approval first.**
 
 ## What is here
 
@@ -16,7 +16,9 @@ deletes players or results.
 
 `npm test` runs this script in a local in-memory Postgres
 (`tests/leaderboard.test.ts`) and checks that the facts still match the levels
-(`tests/server-facts.test.ts`). It has not run on Supabase itself yet.
+(`tests/server-facts.test.ts`). On December 22, 2026 it also ran on the real
+Supabase project, where signing in, sending results and refusing impossible
+ones were tested.
 
 ## How it works
 
@@ -24,7 +26,7 @@ deletes players or results.
   automatically with Supabase **anonymous sign-in**: no e-mail, no password.
   The account lives in the browser, so clearing the browser data or switching
   phones starts a new one.
-* The browser only gets the public **anon key**. It can read the board but
+* The browser only gets the public **publishable key**. It can read the board but
   cannot write to any table; results go through `submit_score()`.
 * The game never sends a trophy total. The server works it out from the results
   per level and ignores impossible times or move counts.
@@ -36,18 +38,18 @@ deletes players or results.
 Known limit: a determined player can still fake *plausible* results, as in any
 game that runs in the browser. The checks stop impossible scores and spam.
 
-## Step plan (only after approval)
+## Step plan for a new project (only after approval)
 
 1. Create a Supabase project (the free tier is enough) and choose a database
    password yourself. Region: Frankfurt or another EU region.
 2. Authentication → Sign In / Providers → enable **Anonymous sign-ins**.
 3. SQL Editor → paste `setup.sql` → Run.
-4. Copy the project URL and the public **anon** key (never the `service_role`
-   key) into `.env.local`:
+4. Copy the project URL and the **publishable** key (never a secret or
+   `service_role` key) into `.env.local`:
    ```
    VITE_LEADERBOARD_MODE=online
    VITE_SUPABASE_URL=https://<project-ref>.supabase.co
-   VITE_SUPABASE_ANON_KEY=<anon public key>
+   VITE_SUPABASE_ANON_KEY=<publishable key>
    ```
 5. `npm run build` and test locally with `npm run preview`.
 6. For the published game, set the same three values in the build step of

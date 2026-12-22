@@ -31,10 +31,19 @@ class AudioEngine {
     if (!this.ctx) {
       const Ctx = window.AudioContext || (window as any).webkitAudioContext;
       if (!Ctx) return;
+      // iPhone: count as media playback, otherwise the silent switch mutes the whole game
+      const session = (navigator as any).audioSession;
+      if (session) {
+        try {
+          session.type = 'playback';
+        } catch {
+          /* older Safari: the silent switch stays in charge */
+        }
+      }
       this.ctx = new Ctx({ latencyHint: 'interactive' });
       this.build();
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    this.wake();
     // iOS: play a silent buffer inside the gesture
     const b = this.ctx.createBuffer(1, 1, 22050);
     const s = this.ctx.createBufferSource();
@@ -47,6 +56,11 @@ class AudioEngine {
       this.setTheme(t);
     }
   }
+
+  /** Resumes unless already running; iOS also uses the state 'interrupted' (calls, Siri, app switch). */
+  private wake = () => {
+    if (this.ctx && this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
+  };
 
   get ready() {
     return !!this.ctx && this.ctx.state === 'running';
@@ -86,8 +100,12 @@ class AudioEngine {
     document.addEventListener('visibilitychange', () => {
       if (!this.ctx) return;
       if (document.hidden) this.ctx.suspend().catch(() => {});
-      else this.ctx.resume().catch(() => {});
+      else this.wake();
     });
+    // a phone may refuse the first attempt or stop the sound later: every tap tries again
+    for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
+      document.addEventListener(type, this.wake, { capture: true, passive: true });
+    }
   }
 
   private makeImpulse(seconds: number, decay: number): AudioBuffer {

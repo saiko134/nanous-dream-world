@@ -40,7 +40,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (170): levelvalidatie Dream Rooms, regels en levels van Jewel Dreams, Dream Blocks en Fridge Dreams, save-omzetting, serverfeiten |
+| `npm test` | Alle tests (171): levelvalidatie Dream Rooms, regels en levels van Jewel Dreams, Dream Blocks en Fridge Dreams, save-omzetting, serverfeiten |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -156,7 +156,7 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 170 geslaagd.
+- **Unit- en leveltests**: 171 geslaagd.
   - Dream Rooms (130): alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - De klok (3): elke kamer heeft een haalbare tijd per voorwerp, elke wereld is krapper dan de vorige.
   - Jewel Dreams (10): de regels, het kleurverschil binnen elk plaatje, en alle 125 levels uitgespeeld door een automatische speler binnen de opslag.

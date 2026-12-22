@@ -12,14 +12,16 @@ Alle tekst in het spel is Engels. Alle beelden, 3D-modellen, plaatjes en
 geluiden zijn origineel en worden in code gemaakt. Er zijn geen
 afbeeldingen of geluiden van anderen gebruikt.
 
-> **Status:** de broncode staat op GitHub. Het spel zelf is nog niet als
-> website gepubliceerd. Het online leaderboard is voorbereid, maar staat uit.
+> **Spelen:** https://saiko134.github.io/nanous-dream-world/
+>
+> Het online leaderboard is voorbereid, maar staat uit. De ranglijst toont
+> testspelers.
 
 ---
 
 ## Snel starten
 
-Nodig: Node.js 20 of nieuwer.
+Nodig: Node.js 22.12 of nieuwer (even versies; getest met 26).
 
 ```bash
 npm install
@@ -186,68 +188,29 @@ npm run preview      # http://localhost:4173
 
 ---
 
-## GitHub Pages: stappenplan (NIET uitgevoerd)
+## Publiceren op GitHub Pages
 
-Deze stappen publiceren het spel. **Doe ze pas na expliciete goedkeuring.**
-Dat geldt ook voor toekomstige updates.
+Het spel staat op https://saiko134.github.io/nanous-dream-world/.
 
-1. Maak op GitHub een nieuwe repository aan, bijvoorbeeld `nanous-dream-world` (publiek, of privé met Pages).
-2. Lokaal:
-   ```bash
-   git init
-   git add .
-   git commit -m "Nanou's Dream world"
-   git branch -M main
-   git remote add origin https://github.com/<gebruiker>/nanous-dream-world.git
-   git push -u origin main
-   ```
-   `.gitignore` houdt `node_modules/`, `dist/`, `.env.local`, `screenshots/` en lokale hulpmappen buiten de repo.
-3. Voeg het deploy-workflowbestand toe als `.github/workflows/deploy.yml`. Dit staat bewust nog **niet** in het project, omdat het bij elke push automatisch publiceert.
-   ```yaml
-   name: Deploy to GitHub Pages
-   on:
-     push:
-       branches: [main]
-     workflow_dispatch:
-   permissions:
-     contents: read
-     pages: write
-     id-token: write
-   concurrency:
-     group: pages
-     cancel-in-progress: true
-   jobs:
-     build:
-       runs-on: ubuntu-latest
-       steps:
-         - uses: actions/checkout@v4
-         - uses: actions/setup-node@v4
-           with:
-             node-version: 22
-             cache: npm
-         - run: npm ci
-         - run: npm test
-         - run: npm run build
-         - uses: actions/upload-pages-artifact@v3
-           with:
-             path: dist
-     deploy:
-       needs: build
-       runs-on: ubuntu-latest
-       environment:
-         name: github-pages
-         url: ${{ steps.deployment.outputs.page_url }}
-       steps:
-         - id: deployment
-           uses: actions/deploy-pages@v4
-   ```
-4. Ga in de repository naar **Settings → Pages → Build and deployment** en kies als Source **GitHub Actions**.
-5. Na de eerste geslaagde run staat het spel op `https://<gebruiker>.github.io/nanous-dream-world/`. De build gebruikt relatieve paden (`base: './'`), dus de submap werkt zonder extra instellingen.
-6. Controleer de live versie:
+**Een update publiceren gebeurt alleen na expliciete goedkeuring van de eigenaar.**
+Daarom start `.github/workflows/deploy.yml` alleen met de hand: code uploaden
+publiceert nooit vanzelf een nieuwe versie.
+
+1. Upload de code: `git push`.
+2. Ga op GitHub naar **Actions → Publish to GitHub Pages → Run workflow**.
+3. GitHub draait eerst alle tests en bouwt daarna het spel. Gaat er iets mis, dan blijft de oude versie online staan.
+4. Controleer de live versie:
    - openen op een telefoon;
    - "Zet op beginscherm" of "App installeren";
    - de app één keer openen, de vliegtuigmodus aanzetten en opnieuw openen (offline test).
-7. Online leaderboard: pas later en alleen na aparte goedkeuring, via `supabase/README.md`.
+
+Eenmalig ingesteld: **Settings → Pages → Source: GitHub Actions**. De build
+gebruikt relatieve paden (`base: './'`), dus de submap werkt zonder extra
+instellingen. `.gitignore` houdt `node_modules/`, `dist/`, `.env.local`,
+`screenshots/` en lokale hulpmappen buiten de repo.
+
+Het online leaderboard volgt pas later en alleen na aparte goedkeuring, via
+`supabase/README.md`.
 
 ---
 

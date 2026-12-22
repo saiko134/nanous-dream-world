@@ -8,7 +8,7 @@ import { catPortrait } from '../cat/portraits';
 import { audio } from '../core/audio/engine';
 
 export function DevCat() {
-  const [skin, setSkin] = useState<SkinId | 'mystery'>('original');
+  const [skin, setSkin] = useState<SkinId>('original');
   const [acc, setAcc] = useState<Partial<Record<AccessorySlot, AccessoryId>>>({});
   const [pose, setPose] = useState<CatPose>('sit');
   const [env, setEnv] = useState<EnvKind>('pedestal');
@@ -27,7 +27,7 @@ export function DevCat() {
           ))}
         </div>
         <div>
-          {[...SKINS.map((s) => s.id), 'mystery' as const].map((s) => (
+          {SKINS.map((s) => s.id).map((s) => (
             <button key={s} style={{ ...btn, background: s === skin ? '#f6cb72' : '#0005' }} onClick={() => setSkin(s)}>
               {s}
             </button>
@@ -64,7 +64,6 @@ export function DevCat() {
         <div style={{ display: 'flex', gap: 4 }}>
           <img src={catPortrait(look, 'head', 128)} width={64} height={64} />
           <img src={catPortrait(look, 'full', 128)} width={64} height={64} />
-          <img src={catPortrait(look, 'silhouette', 128)} width={64} height={64} />
           <img src={catPortrait(look, 'loaf', 128)} width={64} height={64} />
         </div>
       </div>

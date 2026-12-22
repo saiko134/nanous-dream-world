@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addRim } from '../three/builder';
-import { irisTexture } from './textures';
+import { irisTexture, type Iris } from './textures';
 import { buildLook, type LookBuild } from './skins';
 import type { AccessoryId, AccessorySlot, SkinId } from '../config/cosmetics';
 import { clamp, damp, lerp, mulberry32 } from '../core/util';
@@ -37,9 +37,17 @@ export type CatAction =
   | 'nod';
 
 export interface CatLook {
-  skin: SkinId | 'mystery';
+  skin: SkinId;
   accessories?: Partial<Record<AccessorySlot, AccessoryId>>;
 }
+
+/** outfits that change the eyes: which iris, and how strongly it glows */
+const EYES: Partial<Record<CatLook['skin'], [Iris, number]>> = {
+  celestial: ['celestial', 0.6],
+  crimsonHex: ['crimson', 0.75],
+  pantherPrincess: ['violet', 0.7],
+  drDuddley: ['emerald', 0.95],
+};
 
 type V3 = [number, number, number];
 interface PartPose {
@@ -303,6 +311,9 @@ export class Cat {
     legFL: new THREE.Group(),
     legFR: new THREE.Group(),
     tailTip: new THREE.Group(),
+    /** these two move along with the ears */
+    earL: new THREE.Group(),
+    earR: new THREE.Group(),
   };
   hitbox: THREE.Mesh;
   fx: CatFX;
@@ -577,6 +588,7 @@ export class Cat {
         tuft.rotation.set(0.25, 0, -i * 0.35);
         pivot.add(tuft);
       }
+      pivot.add(s > 0 ? this.anchors.earL : this.anchors.earR);
       this.headInner.add(pivot);
       this.ears.push({ pivot, side: s });
     }
@@ -641,11 +653,11 @@ export class Cat {
     this.lookDesc = look;
     this.look?.dispose();
     this.look = buildLook(this, look);
+    const [iris, glow] = EYES[look.skin] ?? ['amber', 0.32];
     for (const m of this.irisMats) {
-      const celestial = look.skin === 'celestial';
-      m.map = irisTexture(celestial ? 'celestial' : 'amber');
+      m.map = irisTexture(iris);
       m.emissiveMap = m.map;
-      m.emissiveIntensity = celestial ? 0.6 : 0.32;
+      m.emissiveIntensity = glow;
       m.needsUpdate = true;
     }
   }

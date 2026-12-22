@@ -12,7 +12,7 @@ import { getImage, putImage } from '../core/imageCache';
 import { addJob } from '../core/idle';
 
 /** head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat */
-export type PortraitKind = 'head' | 'bust' | 'full' | 'silhouette' | 'loaf';
+export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf';
 
 
 export function lookKey(look: CatLook) {
@@ -29,7 +29,7 @@ export function catPortrait(look: CatLook, kind: PortraitKind = 'head', size = 2
 
   const scene = new THREE.Scene();
   useEnv(scene, 0.5);
-  const lights = dreamyLights({ shadow: kind !== 'silhouette', area: 3, shadowSize: 512 });
+  const lights = dreamyLights({ shadow: true, area: 3, shadowSize: 512 });
   scene.add(lights.group);
   const cat = new Cat(look, { lod: size <= 128 ? 'low' : 'high' });
   cat.idle = false;
@@ -61,15 +61,6 @@ export function catPortrait(look: CatLook, kind: PortraitKind = 'head', size = 2
   } else {
     cam.position.set(0.45, 1.6, 5.9);
     cam.lookAt(0, 1.02, 0);
-  }
-
-  if (kind === 'silhouette') {
-    const sil = new THREE.MeshBasicMaterial({ color: '#170d33' });
-    cat.root.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) m.material = sil;
-      if ((o as THREE.Sprite).isSprite) o.visible = false;
-    });
   }
 
   const url = snapshot(scene, cam, size, size);

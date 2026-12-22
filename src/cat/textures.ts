@@ -25,8 +25,17 @@ function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: 
   return t;
 }
 
+export type Iris = 'amber' | 'celestial' | 'crimson' | 'violet' | 'emerald';
+/** glowing eyes: dark centre, colour, bright ring, colour, dark edge */
+const GLOW_IRIS: Record<Exclude<Iris, 'amber'>, [string, string, string, string, string, string]> = {
+  celestial: ['#120a2c', '#4a37a8', '#8f7cf2', '#e4c8ff', '#6f4bc4', '#1a0f3c'],
+  crimson: ['#220106', '#6f0416', '#cf0f2a', '#ff7a45', '#a10a20', '#2b0208'],
+  violet: ['#150a30', '#5a2fc0', '#a06bff', '#f0dcff', '#8a55ee', '#1d0f45'],
+  emerald: ['#02160a', '#0b6a35', '#26cf66', '#d3ffc4', '#17a04c', '#032410'],
+};
+
 /** Amber-gold iris with fine radial striations (pupil is drawn in the shader). */
-export function irisTexture(variant: 'amber' | 'celestial' = 'amber') {
+export function irisTexture(variant: Iris = 'amber') {
   return make('iris-' + variant, 256, (g, s) => {
     const c = s / 2;
     g.fillStyle = '#050308';
@@ -41,12 +50,8 @@ export function irisTexture(variant: 'amber' | 'celestial' = 'amber') {
       grd.addColorStop(0.93, '#9a6417');
       grd.addColorStop(1, '#2c1806');
     } else {
-      grd.addColorStop(0, '#120a2c');
-      grd.addColorStop(0.4, '#4a37a8');
-      grd.addColorStop(0.62, '#8f7cf2');
-      grd.addColorStop(0.8, '#e4c8ff');
-      grd.addColorStop(0.92, '#6f4bc4');
-      grd.addColorStop(1, '#1a0f3c');
+      const at = [0, 0.4, 0.62, 0.8, 0.92, 1];
+      GLOW_IRIS[variant].forEach((c, i) => grd.addColorStop(at[i], c));
     }
     g.fillStyle = grd;
     g.beginPath();
@@ -58,7 +63,7 @@ export function irisTexture(variant: 'amber' | 'celestial' = 'amber') {
       const r0 = c * (0.3 + r() * 0.15);
       const r1 = c * (0.78 + r() * 0.14);
       g.strokeStyle = r() < 0.55 ? `rgba(255,236,170,${0.08 + r() * 0.12})` : `rgba(70,35,5,${0.1 + r() * 0.15})`;
-      if (variant === 'celestial') g.strokeStyle = r() < 0.6 ? `rgba(230,220,255,${0.1 + r() * 0.15})` : `rgba(30,10,80,0.2)`;
+      if (variant !== 'amber') g.strokeStyle = r() < 0.6 ? `rgba(240,235,255,${0.1 + r() * 0.15})` : `rgba(10,5,30,0.2)`;
       g.lineWidth = 0.8 + r() * 1.6;
       g.beginPath();
       g.moveTo(c + Math.cos(a) * r0, c + Math.sin(a) * r0);
@@ -165,6 +170,287 @@ export function strawberryTexture() {
         g.fill();
       }
     }
+  });
+}
+
+/* ---------------- Doomsday outfits ---------------- */
+
+/** brushed, battle-worn steel */
+export function steelTexture() {
+  return make('steel', 512, (g, s) => {
+    g.fillStyle = '#c3ccd4';
+    g.fillRect(0, 0, s, s);
+    const r = mulberry32(31);
+    for (let i = 0; i < 2600; i++) {
+      const w = 20 + r() * 120;
+      g.fillStyle = r() < 0.5 ? `rgba(255,255,255,${0.03 + r() * 0.06})` : `rgba(40,52,66,${0.03 + r() * 0.06})`;
+      g.fillRect(r() * s - 40, r() * s, w, 0.7 + r());
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = r() * s;
+      const y = r() * s;
+      const k = 30 + r() * 80;
+      const grd = g.createRadialGradient(x, y, 0, x, y, k);
+      grd.addColorStop(0, 'rgba(46,58,72,0.2)');
+      grd.addColorStop(1, 'rgba(46,58,72,0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, s, s);
+    }
+    // a few honest scratches, each with a lit edge
+    for (let i = 0; i < 16; i++) {
+      const x = r() * s;
+      const y = r() * s;
+      const a = -0.9 + r() * 0.9;
+      const l = 18 + r() * 60;
+      for (const [o, c] of [[1.4, 'rgba(255,255,255,0.65)'], [0, 'rgba(38,48,60,0.6)']] as const) {
+        g.strokeStyle = c;
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.moveTo(x, y + o);
+        g.lineTo(x + Math.cos(a) * l, y + o + Math.sin(a) * l);
+        g.stroke();
+      }
+    }
+  });
+}
+
+/** heavy woven cloth with soft shading in the folds */
+export function weaveTexture(base: string, light: string, dark: string) {
+  return make(
+    `weave-${base}`,
+    256,
+    (g, s) => {
+      g.fillStyle = base;
+      g.fillRect(0, 0, s, s);
+      const r = mulberry32(17);
+      for (let y = 0; y < s; y += 4)
+        for (let x = 0; x < s; x += 4) {
+          g.globalAlpha = 0.06 + r() * 0.2;
+          g.fillStyle = r() < 0.5 ? light : dark;
+          // threads run both ways
+          if ((x + y) % 8) g.fillRect(x, y, 5, 2);
+          else g.fillRect(x, y, 2, 5);
+        }
+      g.globalAlpha = 1;
+    },
+    3,
+  );
+}
+
+/** Crimson Hex: dark leather panels, stitched seams and a faint net of hexagons */
+export function hexLeatherTexture() {
+  return make('hexLeather', 512, (g, s) => {
+    const grd = g.createLinearGradient(0, 0, 0, s);
+    grd.addColorStop(0, '#a3142f');
+    grd.addColorStop(0.5, '#7d0c24');
+    grd.addColorStop(1, '#4c0617');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+    g.strokeStyle = 'rgba(255,120,130,0.13)';
+    g.lineWidth = 1.6;
+    const R = 17;
+    for (let row = 0; row * R * 1.5 < s + R; row++)
+      for (let col = 0; col * R * 1.732 < s + R; col++) {
+        const cx = col * R * 1.732 + (row % 2 ? R * 0.866 : 0);
+        const cy = row * R * 1.5;
+        g.beginPath();
+        for (let k = 0; k < 6; k++) g.lineTo(cx + Math.cos((k / 6 + 1 / 12) * Math.PI * 2) * R, cy + Math.sin((k / 6 + 1 / 12) * Math.PI * 2) * R);
+        g.closePath();
+        g.stroke();
+      }
+    // corset panels: seams curve towards the waist (the middle of the canvas is the front)
+    for (let i = -5; i <= 5; i++) {
+      const x = s / 2 + i * 47;
+      const bend = i * 13;
+      const path = () => {
+        g.beginPath();
+        g.moveTo(x, -4);
+        g.quadraticCurveTo(x - bend, s * 0.55, x + bend * 0.3, s + 4);
+      };
+      path();
+      g.strokeStyle = 'rgba(30,0,8,0.75)';
+      g.lineWidth = 6;
+      g.stroke();
+      g.save();
+      g.translate(3.2, 0);
+      path();
+      g.strokeStyle = 'rgba(255,130,140,0.4)';
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.restore();
+      path();
+      g.setLineDash([7, 8]);
+      g.strokeStyle = 'rgba(255,190,150,0.55)';
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.setLineDash([]);
+    }
+  });
+}
+
+/** draws the suit's line work; used twice: as faint silver on black and as the glow */
+function suitLines(g: CanvasRenderingContext2D, s: number, line: string, bright: string, k: number) {
+  const m = s / 2;
+  const seg = (pts: [number, number][], w: number, c: string) => {
+    for (const side of [1, -1]) {
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(m + x * side * s, y * s) : g.moveTo(m + x * side * s, y * s)));
+      g.strokeStyle = c;
+      g.lineWidth = w * k;
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
+      g.stroke();
+    }
+  };
+  // chevrons over the chest, long lines down the flanks (y = 0 is the neck)
+  for (let i = 0; i < 4; i++) seg([[0, 0.2 + i * 0.1], [0.07, 0.13 + i * 0.1], [0.145, 0.16 + i * 0.09]], i === 0 ? 7 : 4.5, i === 0 ? bright : line);
+  seg([[0.03, 0], [0.09, 0.09], [0.17, 0.12], [0.21, 0.32], [0.17, 0.62], [0.2, 1]], 6, bright);
+  seg([[0.26, 0], [0.24, 0.2], [0.29, 0.45], [0.25, 0.75], [0.28, 1]], 4, line);
+  seg([[0.34, 0], [0.36, 0.3], [0.33, 0.6], [0.36, 1]], 4, line);
+  seg([[0.42, 0.05], [0.45, 0.35], [0.42, 0.7], [0.45, 1]], 6, bright);
+  seg([[0, 0.62], [0.06, 0.55], [0.14, 0.6]], 5, line);
+  seg([[0, 0.72], [0.05, 0.66], [0.13, 0.7]], 3.5, line);
+  // little triangles, the family pattern
+  for (let r = 0; r < 9; r++)
+    for (const [x0, n] of [[0.235, 1], [0.31, 1], [0.39, 1], [0.485, 1]] as const)
+      for (let j = 0; j < n; j++)
+        for (const side of [1, -1]) {
+          const x = m + side * (x0 + j * 0.02) * s;
+          const y = (0.08 + r * 0.105) * s;
+          const q = 0.009 * s * (0.75 + 0.25 * k);
+          g.fillStyle = r % 3 === 1 ? bright : line;
+          g.beginPath();
+          g.moveTo(x, y - q);
+          g.lineTo(x + q, y + q * 0.8);
+          g.lineTo(x - q, y + q * 0.8);
+          g.fill();
+        }
+}
+
+/** Panther Princess: a black suit of tiny woven scales */
+export function pantherSuitTexture() {
+  return make('pantherSuit', 1024, (g, s) => {
+    g.fillStyle = '#17151f';
+    g.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 8)
+      for (let x = (y / 8) % 2 ? 4 : 0; x < s; x += 8) {
+        g.fillStyle = 'rgba(150,140,190,0.13)';
+        g.fillRect(x, y, 3.4, 3.4);
+      }
+    suitLines(g, s, '#8f8aa6', '#d9d5ea', 1);
+  });
+}
+export function pantherGlowTexture() {
+  return make('pantherGlow', 1024, (g, s) => {
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, s, s);
+    g.shadowColor = '#8b4dff';
+    g.shadowBlur = 16;
+    suitLines(g, s, '#5a2fc0', '#b98cff', 0.8);
+  });
+}
+
+/** Dr. Duddley: a spell drawn on the floor; white, the material colours it */
+export function runeTexture() {
+  return make('rune', 1024, (g, s) => {
+    const c = s / 2;
+    g.translate(c, c);
+    g.strokeStyle = '#fff';
+    g.fillStyle = '#fff';
+    g.shadowColor = '#fff';
+    g.shadowBlur = 14;
+    const ring = (r: number, w: number) => {
+      g.lineWidth = w;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.stroke();
+    };
+    ring(480, 12);
+    ring(452, 5);
+    ring(372, 8);
+    ring(236, 6);
+    // two triangles and a hexagon between the rings
+    for (const [n, step, r, w] of [[6, 2, 372, 7], [6, 1, 372, 5]] as const) {
+      g.lineWidth = w;
+      for (let k = 0; k < step; k++) {
+        g.beginPath();
+        for (let i = 0; i <= n / step; i++) {
+          const a = ((i * step + k) / n) * Math.PI * 2 - Math.PI / 2;
+          g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        g.stroke();
+      }
+    }
+    // the script of the spell: paw prints, fish bones and little marks
+    const N = 18;
+    for (let i = 0; i < N; i++) {
+      g.save();
+      g.rotate((i / N) * Math.PI * 2);
+      g.translate(0, -412);
+      g.scale(1.15, 1.15);
+      g.lineWidth = 7;
+      if (i % 3 === 0) {
+        for (const [x, y, r] of [[0, 9, 11], [-15, -4, 5.5], [-6, -14, 5.5], [6, -14, 5.5], [15, -4, 5.5]]) {
+          g.beginPath();
+          g.arc(x, y, r, 0, Math.PI * 2);
+          g.fill();
+        }
+      } else if (i % 3 === 1) {
+        g.beginPath();
+        g.moveTo(-22, 0);
+        g.lineTo(16, 0);
+        for (const x of [-10, -1, 8]) {
+          g.moveTo(x - 4, -10);
+          g.lineTo(x, 0);
+          g.lineTo(x - 4, 10);
+        }
+        g.moveTo(-22, 0);
+        g.lineTo(-31, -9);
+        g.moveTo(-22, 0);
+        g.lineTo(-31, 9);
+        g.stroke();
+        g.beginPath();
+        g.arc(23, 0, 8, 0, Math.PI * 2);
+        g.fill();
+      } else {
+        g.beginPath();
+        g.moveTo(-12, 12);
+        g.lineTo(0, -14);
+        g.lineTo(12, 12);
+        g.moveTo(-7, 2);
+        g.lineTo(7, 2);
+        g.stroke();
+      }
+      g.restore();
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+      g.beginPath();
+      g.arc(Math.cos(a) * 372, Math.sin(a) * 372, 15, 0, Math.PI * 2);
+      g.fill();
+    }
+  });
+}
+
+/** Star Visor: a band of light from pink to blue with a scan line pattern */
+export function visorTexture() {
+  return make('visor', 256, (g, s) => {
+    const grd = g.createLinearGradient(0, 0, s, 0);
+    grd.addColorStop(0, '#3fd8ff');
+    grd.addColorStop(0.3, '#6f7bff');
+    grd.addColorStop(0.55, '#c25bff');
+    grd.addColorStop(1, '#ff5fae');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, s, s);
+    const up = g.createLinearGradient(0, 0, 0, s);
+    up.addColorStop(0, 'rgba(255,255,255,0.75)');
+    up.addColorStop(0.24, 'rgba(255,255,255,0.1)');
+    up.addColorStop(0.75, 'rgba(20,0,60,0)');
+    up.addColorStop(1, 'rgba(20,0,60,0.35)');
+    g.fillStyle = up;
+    g.fillRect(0, 0, s, s);
+    g.fillStyle = 'rgba(255,255,255,0.09)';
+    for (let y = 0; y < s; y += 16) g.fillRect(0, y, s, 6);
   });
 }
 

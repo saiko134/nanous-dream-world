@@ -68,7 +68,10 @@ export function Splash({ onDone }: { onDone: () => void }) {
         () => setCat(catPortrait({ skin: 'original' }, 'loaf', 384)),
         () => catPortrait(look, 'head', 128),
         () => catPortrait(look, 'full', 256),
-        () => catPortrait({ skin: 'mystery' }, 'silhouette', 128),
+        // the three on the banner of the pass
+        () => catPortrait({ skin: 'drDuddley' }, 'full', 256),
+        () => catPortrait({ skin: 'crimsonHex' }, 'full', 128),
+        () => catPortrait({ skin: 'pantherPrincess' }, 'full', 128),
       ];
       for (let i = 0; i < steps.length; i++) {
         await wait(60);

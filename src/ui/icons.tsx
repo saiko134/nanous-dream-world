@@ -149,6 +149,14 @@ export const PodiumIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const BrushIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M40.5 5.5c2 2 1.6 4.6-.3 7L25 30l-7-7L35 7c2-1.800 4-3 5.500-1.500z" fill="url(#g-cream)" stroke={OUT} strokeWidth="2.4" strokeLinejoin="round" />
+    <path d="M18 23l7 7-3.500 3.500-7-7z" fill="url(#g-gold)" stroke={OUT} strokeWidth="2.4" strokeLinejoin="round" />
+    <path d="M14.500 26.500l7 7c-1 7-7.500 9.500-16 8.500 3-2.500 2.500-5 3-8.500.5-3.800 3-6.500 6-7z" fill="url(#g-rose)" stroke={OUT} strokeWidth="2.4" strokeLinejoin="round" />
+  </Svg>
+);
+
 export const LockIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M15 22v-6a9 9 0 0 1 18 0v6" fill="none" stroke={OUT} strokeWidth="6" />

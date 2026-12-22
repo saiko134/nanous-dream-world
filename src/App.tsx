@@ -10,6 +10,8 @@ import { Splash } from './screens/Splash';
 import { Onboarding } from './screens/Onboarding';
 import { Hub } from './screens/Hub';
 import { BattlePassScreen } from './screens/BattlePass';
+import { SeasonScreen } from './screens/Season';
+import { PodiumEditor } from './screens/PodiumEditor';
 import { LeaderboardScreen } from './screens/Leaderboard';
 import { ProfileScreen } from './screens/Profile';
 import { SettingsScreen } from './screens/Settings';
@@ -28,7 +30,11 @@ if (import.meta.env.DEV) Object.assign(window, { __nav: useNav, __game: useGame 
 function OverlayView({ o }: { o: Overlay }) {
   switch (o.kind) {
     case 'battlepass':
-      return <BattlePassScreen />;
+      return <BattlePassScreen tier={o.tier} />;
+    case 'season':
+      return <SeasonScreen />;
+    case 'podium':
+      return <PodiumEditor />;
     case 'leaderboard':
       return <LeaderboardScreen />;
     case 'profile':

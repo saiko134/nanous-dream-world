@@ -1,45 +1,449 @@
 /**
- * Battle Pass teaser. Deliberately honest: no fake progress, rewards, dates
- * or purchases — just the promise. The data model for seasons, tiers,
- * starlight XP and challenges lives in src/config/battlepass.ts.
+ * The pass: thirty free tiers. The chosen reward stands on the stage (outfits
+ * and accessories on Duddley himself, stickers on a podium block), below it the
+ * energy bar, the track with all tiers and today's missions.
  */
-import { useNav } from '../app/nav';
-import { PASS_TEASER } from '../config/battlepass';
-import { usePortrait } from '../cat/portraits';
-import { Btn } from '../ui/components';
-import { BackIcon } from '../ui/icons';
-import { PassEmblem } from './PlayTab';
-import { SkyBackdrop } from '../ui/Logo';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNav, usePlayerLook } from '../app/nav';
+import {
+  ENERGY,
+  LAST_TIER,
+  PASS,
+  REWARD_KIND,
+  TIERS,
+  dayKey,
+  missionsFor,
+  rewardName,
+  rewardRarity,
+  rewardTagline,
+  tierProgress,
+  waitingTiers,
+  type PassReward,
+  type PassTier,
+} from '../config/battlepass';
+import { ACCESSORY_MAP, RARITIES, SKIN_MAP, SKIN_OCCUPIES, type AccessorySlot, type SkinId } from '../config/cosmetics';
+import { GAMES, isLevelGame } from '../config/games';
+import { CatStage, type CatStageApi } from '../cat/CatStage';
+import { nextLevelIndex, useGame } from '../core/store';
+import { sfx, haptic } from '../core/feedback';
+import { Btn, CountUp, RarityChip, burstAt, coinShower } from '../ui/components';
+import { BackIcon, CheckIcon, HangerIcon, LockIcon, PlayIcon, PodiumIcon } from '../ui/icons';
+import { CoinPile, DoomLogo, DoomSky, EnergyIcon, RewardArt, rewardLook, rewardTint } from '../ui/pass';
+import { Sticker } from '../ui/stickers';
+import { useCountdown } from '../ui/useCountdown';
+import { confetti } from '../ui/confetti';
 
-export function BattlePassScreen() {
+const hides = (skin: string, slot: string) => !!SKIN_OCCUPIES[skin as SkinId]?.includes(slot as AccessorySlot);
+
+export function BattlePassScreen({ tier }: { tier?: number }) {
   const pop = useNav((s) => s.pop);
-  const sil = usePortrait({ skin: 'mystery' }, 'silhouette', 512);
+  const onTop = useNav((s) => s.overlays[s.overlays.length - 1]?.kind === 'battlepass');
+  const pass = useGame((s) => s.pass);
+  const claimTier = useGame((s) => s.claimTier);
+  const clearPassNews = useGame((s) => s.clearPassNews);
+  const mine = usePlayerLook();
+  const waiting = useMemo(() => waitingTiers(pass), [pass]);
+  const at = tierProgress(pass.energy);
+  // opens on what is worth looking at: a reward that waits, else the next one (a newcomer sees the big prize)
+  const [sel, setSel] = useState(() => tier ?? waiting[0]?.tier ?? (pass.energy ? Math.min(LAST_TIER, at.tier + 1) : LAST_TIER));
+  const [view, setView] = useState<'rewards' | 'missions'>('rewards');
+  const [haul, setHaul] = useState<PassTier[] | null>(null);
+  const [flash, setFlash] = useState(0);
+  const api = useRef<CatStageApi | null>(null);
+  const hero = useRef<HTMLDivElement>(null);
+
+  const t = TIERS[sel - 1];
+  const r = t.reward;
+  const tint = rewardTint(r);
+  const onCat = r.kind === 'skin' || r.kind === 'accessory';
+  const missionsDone = pass.day.date === dayKey() ? pass.day.done.length : 0;
+
+  useEffect(() => clearPassNews(), [clearPassNews]);
+
+  const select = useCallback((n: number) => {
+    sfx('select', { pitch: 0.9 + (n / LAST_TIER) * 0.35 });
+    haptic('soft');
+    setSel(n);
+  }, []);
+
+  // a new outfit arrives with a stroke of lightning
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!onCat) return;
+    if (r.kind === 'skin') api.current?.strike();
+    api.current?.cat.fx.burst('sparkle', 8);
+    api.current?.play('happy');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel]);
+
+  const celebrate = (got: PassReward) => {
+    setFlash((n) => n + 1);
+    haptic('success');
+    api.current?.strike();
+    if (got.kind === 'coins') {
+      sfx('purchase');
+      coinShower(hero.current, 14, 0.5);
+      return;
+    }
+    sfx('unlock');
+    if (got.kind === 'skin') {
+      sfx('confetti');
+      confetti();
+    }
+    if (got.kind === 'sticker') burstAt(hero.current, 22, 130);
+    else api.current?.equipBurst();
+  };
+  const claim = () => {
+    const got = claimTier(sel);
+    if (got) celebrate(got);
+  };
+  const claimAll = () => {
+    const list = waiting.filter((x) => claimTier(x.tier));
+    if (!list.length) return;
+    setFlash((n) => n + 1);
+    sfx('unlock');
+    sfx('confetti');
+    haptic('success');
+    confetti();
+    api.current?.strike();
+    setHaul(list);
+    // the best of the lot stays on the stage
+    setSel(list.reduce((a, b) => (RARITIES[rewardRarity(b.reward)].order >= RARITIES[rewardRarity(a.reward)].order ? b : a)).tier);
+  };
+
   return (
-    <div className="full-screen bp-screen">
-      <SkyBackdrop night stars={60} clouds={false} />
-      <header className="screen-head">
+    <div className="full-screen ps-screen" style={{ ['--tint' as string]: tint }}>
+      <DoomSky tint={tint} />
+      <header className="screen-head ps-head">
         <Btn round variant="lav" icon={<BackIcon />} sound="close" onClick={pop} ariaLabel="Back" />
-        <span style={{ flex: 1 }} />
+        <div className="ps-logo">
+          <DoomLogo width="100%" />
+        </div>
+        <span className="ps-free">FREE</span>
       </header>
-      <div className="bp-body">
-        <div className="bp-title">
-          <PassEmblem size={64} />
-          <h1>{PASS_TEASER.title}</h1>
-          <span className="ribbon t-stroke-s">{PASS_TEASER.subtitle}</span>
+
+      <div className="ps-hero" ref={hero}>
+        <div className={`ps-stage ${onCat ? '' : 'is-off'}`}>
+          <CatStage env="doom" look={rewardLook(r, mine, hides)} tint={tint} fade={44} active={onTop && onCat} turntable onReady={(a) => (api.current = a)} />
         </div>
-        <div className="bp-hero">
-          <div className="bp-rays" />
-          <div className="bp-moon" />
-          {sil && <img className="bp-silhouette" src={sil} alt="A mysterious new skin" draggable={false} />}
-          <span className="bp-q">?</span>
-          {Array.from({ length: 14 }, (_, i) => (
-            <i key={i} className="bp-star" style={{ left: `${(i * 37) % 100}%`, top: `${(i * 53) % 90}%`, animationDelay: `${(i % 7) * 0.4}s` }} />
-          ))}
+        {r.kind === 'sticker' && (
+          <div className="ps-show" key={sel}>
+            <i className="ps-halo" />
+            <Sticker id={r.id} className="ps-bigsticker" />
+          </div>
+        )}
+        {r.kind === 'coins' && (
+          <div className="ps-show" key={sel}>
+            <i className="ps-halo" />
+            <span className="ps-bigcoins">
+              <CoinPile amount={r.amount} size={170} />
+            </span>
+          </div>
+        )}
+        {flash > 0 && <i className="ps-flash" key={flash} />}
+        <div className="ps-info">
+          <span className="ps-chips">
+            <b className="ps-tierchip">TIER {sel}</b>
+            <RarityChip rarity={rewardRarity(r)} />
+            <em>{REWARD_KIND[r.kind]}</em>
+          </span>
+          <h2 className="t-stroke" key={sel}>
+            {rewardName(r)}
+          </h2>
+          <p>{rewardTagline(r)}</p>
         </div>
-        <div className="bp-soon-big">COMING SOON</div>
-        <p className="bp-teaser">{PASS_TEASER.teaser}</p>
-        <p className="bp-expl">{PASS_TEASER.explanation}</p>
       </div>
+
+      <div className="ps-action">
+        <TierAction t={t} waiting={waiting.length} energy={pass.energy} claimed={pass.claimed.includes(sel)} onClaim={claim} onClaimAll={claimAll} onWorn={() => api.current?.equipBurst()} />
+      </div>
+
+      <div className="ps-panel">
+        <EnergyBar energy={pass.energy} />
+        <div className="chip-tabs ps-tabs">
+          <button className={view === 'rewards' ? 'on' : ''} onClick={() => (sfx('tab'), setView('rewards'))}>
+            Rewards {pass.claimed.length}/{LAST_TIER}
+          </button>
+          <button className={view === 'missions' ? 'on' : ''} onClick={() => (sfx('tab'), setView('missions'))}>
+            Daily missions {missionsDone}/3
+          </button>
+        </div>
+        {view === 'rewards' ? <Track energy={pass.energy} claimed={pass.claimed} sel={sel} onSelect={select} /> : <Missions />}
+      </div>
+      {haul && <Haul list={haul} onClose={() => setHaul(null)} />}
     </div>
   );
 }
+
+/** What you can do with the chosen reward right now. */
+function TierAction({ t, waiting, energy, claimed, onClaim, onClaimAll, onWorn }: { t: PassTier; waiting: number; energy: number; claimed: boolean; onClaim: () => void; onClaimAll: () => void; onWorn: () => void }) {
+  const push = useNav((s) => s.push);
+  const skin = useGame((s) => s.equippedSkin);
+  const equipped = useGame((s) => s.equipped);
+  const equipSkin = useGame((s) => s.equipSkin);
+  const equipAccessory = useGame((s) => s.equipAccessory);
+  const clearNew = useGame((s) => s.clearNew);
+  const r = t.reward;
+  const all =
+    waiting > 1 ? (
+      <Btn variant="cream" className="ps-all" sound={null} onClick={onClaimAll}>
+        Claim all {waiting}
+      </Btn>
+    ) : null;
+
+  if (!claimed && energy >= t.total)
+    return (
+      <>
+        <Btn variant="gold" size="l" shine sound={null} className="ps-claim" onClick={onClaim}>
+          CLAIM
+        </Btn>
+        {all}
+      </>
+    );
+  if (!claimed)
+    return (
+      <>
+        <span className="ps-locked">
+          <LockIcon />
+          <span>
+            <b>{(t.total - energy).toLocaleString('en-US')}</b> energy to go
+          </span>
+          <EnergyIcon size={22} />
+        </span>
+        {all ?? (waiting === 1 ? all : null)}
+      </>
+    );
+
+  const wear = () => {
+    if (r.kind === 'skin') equipSkin(r.id);
+    else if (r.kind === 'accessory') {
+      const slot = ACCESSORY_MAP[r.id].slot;
+      // an outfit that covers this spot has to go first, or nothing would show
+      if (hides(skin, slot)) equipSkin('original');
+      equipAccessory(slot, r.id);
+    }
+    if (r.kind !== 'coins') clearNew(r.id);
+    sfx('equip');
+    haptic('success');
+    onWorn();
+  };
+  const worn = r.kind === 'skin' ? skin === r.id : r.kind === 'accessory' ? equipped[ACCESSORY_MAP[r.id].slot] === r.id && !hides(skin, ACCESSORY_MAP[r.id].slot) : false;
+  return (
+    <>
+      {r.kind === 'coins' ? (
+        <span className="equipped-badge">
+          <CheckIcon /> COLLECTED
+        </span>
+      ) : r.kind === 'sticker' ? (
+        <Btn variant="mint" shine icon={<PodiumIcon />} sound="open" onClick={() => push({ kind: 'podium' })}>
+          Stick it on my podium
+        </Btn>
+      ) : worn ? (
+        <span className="equipped-badge">
+          <CheckIcon /> WEARING IT
+        </span>
+      ) : (
+        <Btn variant="mint" shine icon={<HangerIcon />} sound={null} onClick={wear}>
+          WEAR IT
+        </Btn>
+      )}
+      {all}
+    </>
+  );
+}
+
+export function EnergyBar({ energy }: { energy: number }) {
+  const p = tierProgress(energy);
+  return (
+    <div className="ps-energy">
+      <span className="ps-node is-on">{p.tier}</span>
+      <div className="ps-bar">
+        <i style={{ width: `${p.done ? 100 : Math.max(p.have ? 4 : 0, p.part * 100)}%` }} />
+        <span>
+          <EnergyIcon size={18} />
+          {p.done ? (
+            'All thirty tiers reached!'
+          ) : (
+            <>
+              <CountUp value={p.have} /> / {p.need} {PASS.energy.toLowerCase()}
+            </>
+          )}
+        </span>
+      </div>
+      <span className={`ps-node ${p.done ? 'is-on' : ''}`}>{p.done ? <CheckIcon /> : p.tier + 1}</span>
+    </div>
+  );
+}
+
+/* ---------------- the track ---------------- */
+
+const part = (n: number) => Math.min(1, Math.max(0, n));
+
+function Track({ energy, claimed, sel, onSelect }: { energy: number; claimed: number[]; sel: number; onSelect: (n: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const start = useRef(true);
+  // the chosen card slides to the middle
+  useEffect(() => {
+    const el = ref.current;
+    const card = el?.children[sel - 1] as HTMLElement | undefined;
+    if (!el || !card) return;
+    el.scrollTo({ left: card.offsetLeft + card.offsetWidth / 2 - el.clientWidth / 2, behavior: start.current ? 'auto' : 'smooth' });
+    start.current = false;
+  }, [sel]);
+  return (
+    <div className="ps-track h-scroll hidden-scroll" ref={ref}>
+      {TIERS.map((t, i) => {
+        const p = (energy - (t.total - t.cost)) / t.cost;
+        const next = TIERS[i + 1] ? (energy - t.total) / TIERS[i + 1].cost : 0;
+        return (
+          <TierCard
+            key={t.tier}
+            t={t}
+            // the line between two tiers is half on this card, half on the next
+            left={part((p - 0.5) * 2)}
+            right={part(next * 2)}
+            state={claimed.includes(t.tier) ? 'got' : p >= 1 ? 'ready' : 'locked'}
+            selected={sel === t.tier}
+            onSelect={onSelect}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+const TierCard = memo(function TierCard({ t, left, right, state, selected, onSelect }: { t: PassTier; left: number; right: number; state: 'got' | 'ready' | 'locked'; selected: boolean; onSelect: (n: number) => void }) {
+  const rar = rewardRarity(t.reward);
+  const big = t.reward.kind === 'skin';
+  const c = RARITIES[rar];
+  return (
+    <button
+      className={`ps-card is-${state} rar-${rar} ${big ? 'is-big' : ''} ${selected ? 'is-selected' : ''}`}
+      style={{ ['--rc' as string]: c.color, ['--rd' as string]: c.deep, ['--rg' as string]: c.glow, ['--ct' as string]: rewardTint(t.reward) }}
+      onClick={() => onSelect(t.tier)}
+      aria-label={`Tier ${t.tier}: ${rewardName(t.reward)}`}
+      aria-pressed={selected}
+    >
+      <span className="ps-line">
+        {t.tier > 1 && (
+          <i className="l">
+            <b style={{ transform: `scaleX(${left})` }} />
+          </i>
+        )}
+        {t.tier < LAST_TIER && (
+          <i className="r">
+            <b style={{ transform: `scaleX(${right})` }} />
+          </i>
+        )}
+        <em className={`ps-node ${state === 'locked' ? '' : 'is-on'}`}>{t.tier}</em>
+      </span>
+      <span className="ps-box">
+        <RewardArt reward={t.reward} size={big ? 86 : 62} />
+        <small>{t.reward.kind === 'coins' ? t.reward.amount : rewardName(t.reward)}</small>
+        {state === 'got' && <CheckIcon className="ps-mark" />}
+        {state === 'locked' && <LockIcon className="ps-mark is-lock" />}
+        {state === 'ready' && <span className="ps-ready">CLAIM</span>}
+      </span>
+    </button>
+  );
+});
+
+/* ---------------- missions ---------------- */
+
+function Missions() {
+  const pass = useGame((s) => s.pass);
+  const closeAll = useNav((s) => s.closeAll);
+  const startGame = useNav((s) => s.startGame);
+  const today = dayKey();
+  const left = useCountdown();
+  const day = pass.day.date === today ? pass.day : { counts: {} as Record<string, number>, done: [] as string[] };
+  return (
+    <div className="ps-missions hidden-scroll">
+      {missionsFor(today).map((m) => {
+        const done = day.done.includes(m.id);
+        const have = Math.min(m.goal, day.counts[m.metric] ?? 0);
+        const game = m.game;
+        return (
+          <div key={m.id} className={`ps-mission ${done ? 'is-done' : ''}`}>
+            <span className="ps-mtext">
+              <b>{m.label}</b>
+              <span className="ps-mbar">
+                <i style={{ width: `${(done ? 1 : have / m.goal) * 100}%` }} />
+                <small>{done ? 'Done!' : `${have.toLocaleString('en-US')} / ${m.goal.toLocaleString('en-US')}`}</small>
+              </span>
+            </span>
+            <span className="ps-mpay">
+              +{ENERGY.mission}
+              <EnergyIcon size={20} />
+            </span>
+            {done ? (
+              <CheckIcon className="ps-mcheck" />
+            ) : (
+              <Btn
+                round
+                size="s"
+                variant="mint"
+                icon={<PlayIcon />}
+                sound="select"
+                ariaLabel={`Play for: ${m.label}`}
+                onClick={() => {
+                  // no game named: any will do, so back to the four of them
+                  closeAll();
+                  if (game) startGame(game, isLevelGame(game) ? nextLevelIndex(useGame.getState(), game) : 0);
+                }}
+              />
+            )}
+          </div>
+        );
+      })}
+      <p className="ps-rules">
+        New missions in {left}. Every game gives energy too:
+        <span>
+          <i>
+            New level <b>+{ENERGY.firstClear}</b>
+          </i>
+          <i>
+            Again <b>+{ENERGY.replay}</b>
+          </i>
+          <i>
+            New star <b>+{ENERGY.star}</b>
+          </i>
+          <i>
+            {GAMES.dreamblocks.short} <b>≤{ENERGY.blocksMax}</b>
+          </i>
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/* ---------------- claim all ---------------- */
+
+function Haul({ list, onClose }: { list: PassTier[]; onClose: () => void }) {
+  return (
+    <div className="ps-haul is-abs" role="dialog" aria-label="Rewards collected">
+      <DoomSky embers={10} />
+      <h2 className="t-stroke">All yours!</h2>
+      <div className="ps-haul-grid hidden-scroll">
+        {list.map((t, i) => {
+          const c = RARITIES[rewardRarity(t.reward)];
+          return (
+            <span key={t.tier} className={`ps-got ${t.reward.kind === 'skin' ? 'is-big' : ''}`} style={{ ['--rc' as string]: c.color, ['--rd' as string]: c.deep, ['--rg' as string]: c.glow, animationDelay: `${120 + Math.min(i, 14) * 70}ms` }}>
+              <RewardArt reward={t.reward} size={t.reward.kind === 'skin' ? 104 : 74} />
+              <small>{rewardName(t.reward)}</small>
+            </span>
+          );
+        })}
+      </div>
+      <Btn variant="gold" size="l" shine sound="select" onClick={onClose}>
+        NICE!
+      </Btn>
+    </div>
+  );
+}
+
+export const wearableName = (id: SkinId) => SKIN_MAP[id].name;

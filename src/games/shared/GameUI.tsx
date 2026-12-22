@@ -2,7 +2,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Btn, CountUp, Modal, burstAt, coinShower } from '../../ui/components';
 import { CheckIcon, CoinIcon, CrownIcon, MapIcon, MusicIcon, PauseIcon, PlayIcon, RestartIcon, SoundIcon, TrophyIcon, VibrateIcon, BackIcon, CameraIcon, StarIcon } from '../../ui/icons';
-import { useGame, type RewardSummary } from '../../core/store';
+import { useGame, type PassGain, type RewardSummary } from '../../core/store';
+import { useNav } from '../../app/nav';
+import { ENERGY, TIERS, tierProgress } from '../../config/battlepass';
+import { EnergyIcon, RewardArt } from '../../ui/pass';
 import { CHALLENGES, TROPHIES_COMPLETE, TROPHIES_CHALLENGE } from '../../config/rewards';
 import { SKINS } from '../../config/cosmetics';
 import { PER_WORLD, levelCount, levelName, worldOf, type LevelGameId } from '../../config/games';
@@ -124,6 +127,70 @@ export function PauseMenu({ game, level = 0, heading, restartLabel = 'Restart', 
   );
 }
 
+/** What this level did for the pass: the bar fills up, tiers fall, missions get ticked off. */
+export function EnergyGain({ gain, show, onOpen }: { gain: PassGain; show: boolean; onOpen: () => void }) {
+  const push = useNav((s) => s.push);
+  // missions finished since the last results, shown here once
+  const [news] = useState(() => useGame.getState().pass.news);
+  const clearPassNews = useGame((s) => s.clearPassNews);
+  useEffect(() => clearPassNews(), [clearPassNews]);
+  const from = tierProgress(gain.before);
+  const to = tierProgress(gain.after);
+  const up = to.tier - from.tier;
+  // the bar first fills to the end when a tier falls, then starts on the next one
+  const [phase, setPhase] = useState(0);
+  useEffect(() => {
+    if (!show) return;
+    const timers = [setTimeout(() => setPhase(1), 250)];
+    if (up > 0)
+      timers.push(
+        setTimeout(() => {
+          setPhase(2);
+          sfx('milestone');
+          haptic('success');
+          burstAt(document.querySelector('.rs-pass'), 16, 90);
+        }, 950),
+      );
+    return () => timers.forEach(clearTimeout);
+  }, [show, up]);
+  const part = phase === 0 ? from.part : up > 0 && phase === 1 ? 1 : to.part;
+  const shown = phase === 2 ? to : from;
+  const reward = TIERS[Math.max(0, to.tier - 1)].reward;
+  if (from.done && !news.length) return null;
+  return (
+    <button
+      className={`rs-pass ${show ? 'show' : ''} ${phase === 2 ? 'is-up' : ''}`}
+      onClick={() => {
+        sfx('open');
+        push({ kind: 'battlepass' });
+        onOpen();
+      }}
+    >
+      <EnergyIcon size={34} />
+      <span className="rs-pmid">
+        <span className="rs-pline">
+          <b>+{gain.after - gain.before - news.length * ENERGY.mission} energy</b>
+          <small>{phase === 2 ? `Tier ${to.tier} reached!` : shown.done ? 'Pass complete' : `to tier ${shown.tier + 1}`}</small>
+        </span>
+        <span className="rs-pbar">
+          <i key={phase === 2 ? 'b' : 'a'} style={{ width: `${Math.max(3, part * 100)}%` }} />
+        </span>
+        {news.map((n) => (
+          <span key={n} className="rs-pnews">
+            <CheckIcon /> {n} <b>+{ENERGY.mission}</b>
+          </span>
+        ))}
+      </span>
+      {phase === 2 && (
+        <span className="rs-pprize">
+          <RewardArt reward={reward} size={46} />
+          <em>CLAIM</em>
+        </span>
+      )}
+    </button>
+  );
+}
+
 const RIBBON: Record<LevelGameId, string> = { dreamrooms: 'Room complete!', jeweldreams: 'Picture complete!', fridgedreams: 'Perfectly packed!' };
 
 export interface ResultsProps {
@@ -221,6 +288,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
             <span>coins</span>
           </div>
         </div>
+        <EnergyGain gain={summary.pass} show={step >= 4} onOpen={onHome} />
         <div className="rs-facts">
           <span>
             <CheckIcon /> {time}

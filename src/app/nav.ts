@@ -9,7 +9,12 @@ import { useGame } from '../core/store';
 import { holdJobs, setPlaying } from '../core/idle';
 
 export type Overlay =
-  | { kind: 'battlepass' }
+  /** the pass, opened on one of its tiers (none: wherever you are) */
+  | { kind: 'battlepass'; tier?: number }
+  /** the season's big announcement */
+  | { kind: 'season' }
+  /** decorate your own podium block */
+  | { kind: 'podium' }
   | { kind: 'leaderboard' }
   | { kind: 'profile' }
   | { kind: 'settings' }

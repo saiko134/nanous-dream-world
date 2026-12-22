@@ -6,12 +6,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from
 import { isFloating, useNav, usePlayerLook } from '../app/nav';
 import { addJob, holdJobs } from '../core/idle';
 import { SEEN_FLAG } from '../config/updates';
+import { SEASON_FLAG } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
 import { GearIcon, PodiumIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
 import { SKIN_MAP } from '../config/cosmetics';
 import { sfx, haptic } from '../core/feedback';
+import { preparePass } from '../ui/pass';
 import { PlayTab } from './PlayTab';
 import { LockerTab } from './LockerTab';
 import { ShopTab } from './ShopTab';
@@ -206,6 +208,9 @@ function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number)
   );
 }
 
+/** one announcement per visit to the hub, never two on top of each other */
+let announced = false;
+
 export function Hub({ hidden }: { hidden: boolean }) {
   const tab = useNav((s) => s.tab);
   const setTab = useNav((s) => s.setTab);
@@ -223,20 +228,30 @@ export function Hub({ hidden }: { hidden: boolean }) {
   useEffect(() => {
     const quiet = () => !useNav.getState().session;
     const t = setTimeout(() => {
+      preparePass(quiet);
       for (const i of [1, 2]) addJob(() => setSeen((s) => s.map((v, k) => v || k === i)), quiet);
     }, 2600);
     return () => clearTimeout(t);
   }, [hidden]);
 
-  // after an update: show once what changed
+  // the new season first (after a first finished game), the update log at the next visit
   useEffect(() => {
-    if (useGame.getState().flags[SEEN_FLAG]) return;
+    if (hidden) {
+      announced = false;
+      return;
+    }
+    const s = useGame.getState();
+    const played = Object.keys(s.records).length > 0 || s.blocks.best > 0;
+    const what = !s.flags[SEASON_FLAG] && played ? 'season' : !s.flags[SEEN_FLAG] ? 'updates' : null;
+    if (!what || announced) return;
     const t = setTimeout(() => {
       const n = useNav.getState();
-      if (!n.session && !n.overlays.length) push({ kind: 'updates' });
+      if (n.session || n.overlays.length) return;
+      announced = true;
+      push({ kind: what });
     }, 900);
     return () => clearTimeout(t);
-  }, [push]);
+  }, [push, hidden]);
 
   // a screen that covers the hub completely: stop drawing the hub behind it
   const [gone, setGone] = useState(false);

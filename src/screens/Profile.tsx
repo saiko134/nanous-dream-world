@@ -75,17 +75,18 @@ export function ProfileScreen() {
 
         <SectionTitle right={<span className="gal-count">{s.ownedSkins.length}/{SKINS.length}</span>}>Skins collected</SectionTitle>
         <div className="pc-skins">
-          {SKINS.map((k) => (
-            <span key={k.id} className={`pc-skin ${s.ownedSkins.includes(k.id) ? '' : 'is-locked'}`} title={k.name}>
+          {SKINS.filter((k) => s.ownedSkins.includes(k.id)).map((k) => (
+            <span key={k.id} className="pc-skin" title={k.name}>
               <CatAvatar look={{ skin: k.id }} size={46} rarity={k.rarity} />
             </span>
           ))}
         </div>
 
         <SectionTitle right={<span className="gal-count">{s.ownedAccessories.length}/{ACCESSORIES.length}</span>}>Accessories</SectionTitle>
+        {!s.ownedAccessories.length && <p className="pc-none">None yet. Find them in the shop and in the free pass.</p>}
         <div className="pc-skins pc-accs">
-          {ACCESSORIES.map((a) => (
-            <span key={a.id} className={`pc-skin ${s.ownedAccessories.includes(a.id) ? '' : 'is-locked'}`} title={a.name}>
+          {ACCESSORIES.filter((a) => s.ownedAccessories.includes(a.id)).map((a) => (
+            <span key={a.id} className="pc-skin" title={a.name}>
               <CatAvatar look={{ skin: 'original', accessories: { [a.slot]: a.id } }} size={46} rarity={a.rarity} kind="bust" />
             </span>
           ))}

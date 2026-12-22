@@ -84,6 +84,40 @@ test('only improvements count, and Dream Blocks points cannot jump', async () =>
   expect(after.db_trophies).toBeLessThan(215);
 });
 
+test('a podium keeps its stickers, and only real ones', async () => {
+  await later(ANN, 10);
+  await submit(ANN, {
+    name: 'Ann Lee',
+    skin: 'drDuddley',
+    accessories: { head: 'ironCrown' },
+    podium: [
+      { s: 'badFish', x: 50, y: 70, r: -12, z: 150 },
+      { s: 'stolen', x: 1, y: 1, r: 0, z: 100 },
+      { s: 'kaboom', x: 5000, y: -3, r: 999, z: 1e9 },
+      { s: 'portal', x: 'left', y: null, z: '9' },
+      'nonsense',
+      ...Array.from({ length: 9 }, () => ({ s: 'meow', x: 10, y: 10, r: 0, z: 100 })),
+    ],
+  });
+  const r = await row(ANN);
+  expect(r).toMatchObject({ skin: 'drDuddley', accessories: { head: 'ironCrown' } });
+  expect(r.podium).toHaveLength(6);
+  expect(r.podium.slice(0, 3)).toEqual([
+    { s: 'badFish', x: 50, y: 70, r: -12, z: 150 },
+    { s: 'kaboom', x: 100, y: 0, r: 180, z: 170 },
+    { s: 'portal', x: 50, y: 50, r: 0, z: 100 },
+  ]);
+  // what the server keeps is exactly what the game shows
+  expect(entryFromRow(r, null).podium).toEqual(r.podium);
+  // an older version of the game sends no podium: it stays as it was
+  await later(ANN, 10);
+  await submit(ANN, { name: 'Ann Lee' });
+  expect((await row(ANN)).podium).toHaveLength(6);
+  await later(ANN, 10);
+  await submit(ANN, { name: 'Ann Lee', podium: [] });
+  expect((await row(ANN)).podium).toEqual([]);
+});
+
 test('visitors can read but nobody can write around the rules', async () => {
   await expect(submit(null, { name: 'Ghost' })).rejects.toThrow(/permission denied/);
   await expect(as(BOB, () => db.exec(`insert into public.players (id, name) values ('${BOB}', 'Bob')`))).rejects.toThrow(/permission denied/);

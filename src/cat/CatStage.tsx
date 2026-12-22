@@ -50,6 +50,8 @@ export interface CatStageApi {
   cat: Cat;
   play(a: CatAction): void;
   equipBurst(): void;
+  /** lightning on the doom stage */
+  strike(): void;
 }
 
 interface Props {
@@ -71,9 +73,11 @@ interface Props {
   fade?: number;
   /** the cat only keeps a game company */
   aside?: boolean;
+  /** the colour everything glows in (doom stage) */
+  tint?: string;
 }
 
-export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onTapObject, tapToReact = true, zoom = 1, fade = 0, aside }: Props) {
+export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onTapObject, tapToReact = true, zoom = 1, fade = 0, aside, tint }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const catRef = useRef<Cat | null>(null);
   const handleRef = useRef<StageHandle | null>(null);
@@ -81,6 +85,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
   const [isLive, setLive] = useState(true);
   const spin = useRef({ angle: 0, vel: 0, dragging: false, lastX: 0, base: 0 });
   const burst = useRef(0);
+  const paint = useRef<((c: string) => void) | undefined>(undefined);
 
   useEffect(() => {
     const container = ref.current!;
@@ -90,6 +95,8 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     scene.add(lights.group);
     const e = buildEnvironment(env);
     scene.add(e.group);
+    paint.current = e.tint;
+    if (tint) e.tint?.(tint);
     const cat = new Cat(look);
     cat.root.position.copy(e.catPos);
     cat.root.scale.setScalar(e.catScale);
@@ -102,7 +109,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     e.camera.fov = baseFov;
     e.camera.updateProjectionMatrix();
     // keep the important part of the scene inside narrow (portrait) views
-    const fitHalf = env === 'island' ? 4.3 : env === 'pedestal' || env === 'podium' ? 1.7 : 0;
+    const fitHalf = env === 'island' ? 4.3 : env === 'pedestal' || env === 'podium' ? 1.7 : env === 'doom' ? 1.95 : 0;
     const camDist = e.camera.position.length();
     const fitView = (w: number, h: number) => {
       const aspect = w / Math.max(1, h);
@@ -241,6 +248,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
         cat.fx.burst('sparkle', 18);
         setTimeout(() => cat.play('happy'), 500);
       },
+      strike: () => e.strike?.(),
     });
 
     return () => {
@@ -262,6 +270,10 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     catRef.current?.setLook(look);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+
+  useEffect(() => {
+    if (tint) paint.current?.(tint);
+  }, [tint]);
 
   useEffect(() => {
     catRef.current?.setPose(pose);

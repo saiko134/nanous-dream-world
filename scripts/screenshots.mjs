@@ -138,6 +138,28 @@ try {
       await page.getByLabel('Back').click({ force: true });
       await wait(800);
     });
+    await step('pass', async () => {
+      await page.locator('.season-banner').click({ force: true });
+      await page.locator('.ps-screen').waitFor({ timeout: 10000 });
+      await wait(2600);
+      await shot('22-pass');
+      await page.locator('.ps-tabs button').nth(1).click({ force: true });
+      await wait(700);
+      await shot('23-pass-missions');
+      await page.getByLabel('Back').click({ force: true });
+      await wait(800);
+    });
+    await step('podium', async () => {
+      await page.getByLabel('Leaderboard').click({ force: true });
+      await wait(900);
+      await page.getByLabel('Decorate my podium').click({ force: true });
+      await wait(1500);
+      await shot('24-podium-empty');
+      await page.getByLabel('Back').last().click({ force: true });
+      await wait(600);
+      await page.getByLabel('Back').last().click({ force: true });
+      await wait(800);
+    });
     await step('jewel levels', async () => {
       await page.getByLabel('Jewel Dreams levels').click({ force: true });
       await wait(1500);
@@ -225,6 +247,16 @@ try {
       await page.getByText('Save & leave').click({ force: true });
       await wait(1500);
       await shot('21-hub-after');
+    });
+
+    // the announcement of the season comes after the first real result
+    await step('season', async () => {
+      if (await page.locator('.ss-screen').isVisible().catch(() => false)) {
+        await wait(1500);
+        await shot('25-season');
+        await page.locator('.ss-close').click({ force: true });
+        await wait(600);
+      }
     });
 
     if (w === VIEWPORTS[0][0] && h === VIEWPORTS[0][1]) {

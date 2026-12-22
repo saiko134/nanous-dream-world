@@ -14,6 +14,19 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '1.4.0',
+    date: 'December 22, 2026',
+    title: 'Doomsday is here',
+    items: [
+      { tag: 'new', text: 'The Doomsday pass: 30 rewards, completely free. Every game you play fills it with energy.' },
+      { tag: 'new', text: 'Three big outfits to earn: Crimson Hex, the Panther Princess and, on tier 30, Dr. Duddley himself.' },
+      { tag: 'new', text: 'Eight new accessories, from the Emerald Cowl to the Iron Crown.' },
+      { tag: 'new', text: 'Podium stickers! Decorate your place on the leaderboard: drag, turn and resize them. Everybody sees it.' },
+      { tag: 'new', text: 'Three daily missions for extra energy.' },
+      { tag: 'better', text: 'The Locker now shows only what is really yours.' },
+    ],
+  },
+  {
     version: '1.3.0',
     date: 'December 22, 2026',
     title: 'The leaderboard is open',

@@ -25,6 +25,8 @@ create table if not exists public.players (
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now()
 );
+-- the stickers on their podium block (added in 1.4.0)
+alter table public.players add column if not exists podium jsonb not null default '[]'::jsonb;
 
 -- what is possible in each level (filled at the end of this script)
 create table if not exists public.level_facts (
@@ -70,7 +72,9 @@ select
   coalesce(r.dr_n, 0)::int                                          as dr_completed,
   coalesce(r.jd_n, 0)::int                                          as jd_completed,
   coalesce(r.fd_n, 0)::int                                          as fd_completed,
-  (coalesce(r.dr, 0) + coalesce(r.jd, 0) + coalesce(r.fd, 0) + least(5000, coalesce(b.points, 0) / 60))::int as total_trophies
+  (coalesce(r.dr, 0) + coalesce(r.jd, 0) + coalesce(r.fd, 0) + least(5000, coalesce(b.points, 0) / 60))::int as total_trophies,
+  -- new columns go at the end, so that this script can be run again
+  p.podium
 from public.players p
 left join (
   select
@@ -121,6 +125,7 @@ declare
   before     timestamptz;
   look       text;
   extras     jsonb;
+  stuck      jsonb;
   claim      numeric;
   claim_best numeric;
   had        public.blocks_results%rowtype;
@@ -151,18 +156,40 @@ begin
   end if;
 
   look := payload ->> 'skin';
-  if look is null or look not in ('original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial') then
+  if look is null or look not in ('original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'crimsonHex', 'pantherPrincess', 'drDuddley') then
     look := 'original';
   end if;
   select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into extras
   from jsonb_each_text(case when jsonb_typeof(payload -> 'accessories') = 'object' then payload -> 'accessories' else '{}'::jsonb end) e
   where e.key in ('head', 'neck', 'face')
-    and e.value in ('pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace');
+    and e.value in ('pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace',
+                    'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles', 'stormHelm', 'moonclaw', 'starVisor', 'ironCrown');
 
-  insert into public.players (id, name, skin, accessories, updated_at)
-  values (uid, clean, look, extras, now())
+  -- the podium: at most six known stickers, each on the block and of a normal
+  -- size. An older version of the game does not send it: then nothing changes.
+  if jsonb_typeof(payload -> 'podium') = 'array' then
+    select coalesce(jsonb_agg(jsonb_build_object('s', q.s, 'x', q.x, 'y', q.y, 'r', q.r, 'z', q.z) order by q.n), '[]'::jsonb) into stuck
+    from (
+      select
+        t.n,
+        t.e ->> 's' as s,
+        case when jsonb_typeof(t.e -> 'x') = 'number' then round(least(100, greatest(0, (t.e ->> 'x')::numeric))) else 50 end as x,
+        case when jsonb_typeof(t.e -> 'y') = 'number' then round(least(100, greatest(0, (t.e ->> 'y')::numeric))) else 50 end as y,
+        case when jsonb_typeof(t.e -> 'r') = 'number' then round(least(180, greatest(-180, (t.e ->> 'r')::numeric))) else 0 end as r,
+        case when jsonb_typeof(t.e -> 'z') = 'number' then round(least(170, greatest(60, (t.e ->> 'z')::numeric))) else 100 end as z
+      from jsonb_array_elements(payload -> 'podium') with ordinality as t(e, n)
+      where jsonb_typeof(t.e) = 'object'
+        and t.e ->> 's' in ('kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish', 'ironMask')
+      order by t.n
+      limit 6
+    ) q;
+  end if;
+
+  insert into public.players as cur (id, name, skin, accessories, podium, updated_at)
+  values (uid, clean, look, extras, coalesce(stuck, '[]'::jsonb), now())
   on conflict (id) do update
-    set name = excluded.name, skin = excluded.skin, accessories = excluded.accessories, updated_at = now();
+    set name = excluded.name, skin = excluded.skin, accessories = excluded.accessories,
+        podium = coalesce(stuck, cur.podium), updated_at = now();
 
   -- levels: skip impossible claims, work out the trophies, keep improvements
   insert into public.level_results as cur (player_id, level_id, trophies, time_ms, moves, updated_at)

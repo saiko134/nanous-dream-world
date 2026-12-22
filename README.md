@@ -63,11 +63,16 @@ npm run preview      # http://localhost:4173
 **Hub**
 - Bovenbalk met profiel, trophies, munten, leaderboard en instellingen.
 - Een geanimeerd zwevend eiland met de kat, met twee vlinders die eromheen fladderen. Op het eiland staat voor elk spel iets om aan te tikken: twee poorten, een stapel quiltblokjes en een mini-koelkast.
-- Een Starlight Pass-teaser ("Coming soon"): een geheimzinnig silhouet voor een volle maan.
+- De banner van de gratis **Doomsday-pass**: de drie outfits, je tier en hoeveel beloningen er klaarliggen.
 - Vier spelkaarten met een geanimeerd voorbeeld, het huidige level (of je beste score), voortgang, een speelknop en een levelkaart.
 - Onderbalk met precies drie tabs: **PLAY**, **LOCKER** en **SHOP**.
 - Een updatelog voor spelers ("What's new"). Hij opent één keer na een update en staat ook in de instellingen. Nieuwe versies komen bovenaan in `src/config/updates.ts`.
 - Voor telefoons die het niet bijhouden wordt het 3D-beeld vanzelf iets minder scherp in plaats van schokkerig. Wat achter een venster of op een andere tab staat, staat stil.
+
+**Doomsday-pass (gratis)**
+- 30 tiers met drie outfits (Crimson Hex op 10, Panther Princess op 20, Dr. Duddley op 30), acht accessoires, tien podiumstickers en munten.
+- Alle vier de spellen geven energie, en elke dag zijn er drie missies. Er is niets te koop. Alles staat in `src/config/battlepass.ts`.
+- Met de stickers versier je je eigen podiumblok op het leaderboard: slepen, draaien en groter of kleiner maken. Iedereen ziet het resultaat.
 
 **Duddley, de kat**
 - Een 3D-model op basis van de foto's: zwarte vacht, grote ronde ogen met amberkleurige iris, roze binnenoren, witte snorharen en een gladde, zwiepende staart.
@@ -183,7 +188,7 @@ npm run preview      # http://localhost:4173
 1. **Alleen in Chromium getest.** Tests en screenshots draaiden in Edge (headless) en in de ingebouwde browser op een pc. Ze zijn nog niet gedaan op een echte iPhone of Android-telefoon, en niet in Safari/WebKit.
 2. **Trillen werkt niet op iOS.** iOS Safari ondersteunt de Vibration API niet. Daar valt trillen stil weg, op Android werkt het wel. Op een echt toestel is dit niet getest.
 3. **Een speler hoort bij één browser.** Er is geen e-mail of wachtwoord. Wie zijn browsergegevens wist of van telefoon wisselt, begint opnieuw op de ranglijst.
-4. **Starlight Pass** is een "Coming soon"-teaser, nog geen werkend systeem.
+4. **De pass heeft geen einddatum.** Er is één gratis seizoen met 30 tiers. Een volgend seizoen is nog niet gemaakt.
 5. **Begonnen levels van vóór 1.2.0 starten opnieuw.** De kamers en koelkasten zijn veranderd, dus een half afgemaakt level begint opnieuw. Wat al af was, blijft af.
 6. **Opslag per apparaat.** Voortgang staat in de browser (localStorage). Wis je de browserdata, dan ben je de voortgang kwijt, en er is geen synchronisatie tussen apparaten.
 7. **Scorecontrole heeft grenzen.** De online variant weigert onmogelijke scores, maar een vastberaden speler kan nog steeds aannemelijke resultaten vervalsen. Dat geldt voor elk spel dat in de browser draait.

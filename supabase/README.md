@@ -63,4 +63,10 @@ $env:UPDATE_FACTS = "1"; npx vitest run tests/server-facts.test.ts; Remove-Item 
 
 Then run `setup.sql` again (only with approval).
 
+**Version 1.4.0 (Doomsday pass)** adds the `podium` column (stickers on your
+leaderboard block) and the new outfits and accessories to the allowed lists.
+Run `setup.sql` once more before 1.4.0 goes online. Until then the old server
+keeps working and scores still count, but the board shows the new outfits as
+plain Duddley and leaves out the stickers.
+
 To switch the online board off, set `VITE_LEADERBOARD_MODE=offline` and rebuild.

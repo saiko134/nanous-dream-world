@@ -3,12 +3,16 @@
  * Featured item of the day (20% off), skins, accessories and collections.
  * Every purchase: preview on your own cat → confirm → animation → Locker.
  */
-import { useEffect, useRef, useState } from 'react';
-import { useGame } from '../core/store';
-import { usePlayerLook } from '../app/nav';
+import { useRef, useState } from 'react';
+import { completedCount, totalTrophies, useGame } from '../core/store';
+import { GAMES } from '../config/games';
+import { useNav, usePlayerLook } from '../app/nav';
+import { DoomLogo, EnergyIcon } from '../ui/pass';
+import { Sticker } from '../ui/stickers';
+import { useCountdown } from '../ui/useCountdown';
 import {
-  ACCESSORIES,
   ACCESSORY_MAP,
+  SHOP_ACCESSORIES,
   COLLECTIONS,
   RARITIES,
   SKINS,
@@ -40,28 +44,11 @@ function featuredSkin(): SkinId {
   return pool[hashString(dayKey()) % pool.length].id;
 }
 
-function msToMidnight() {
-  const n = new Date();
-  const m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
-  return m.getTime() - n.getTime();
-}
-
-function useCountdown() {
-  const [ms, setMs] = useState(msToMidnight());
-  useEffect(() => {
-    const t = setInterval(() => setMs(msToMidnight()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const h = Math.floor(ms / 3600000);
-  const m = Math.floor((ms % 3600000) / 60000);
-  const s = Math.floor((ms % 60000) / 1000);
-  return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
-}
 
 export function collectionPrice(c: CollectionDef, ownedSkins: SkinId[], ownedAcc: AccessoryId[]) {
   let sum = 0;
   for (const k of c.skins) if (!ownedSkins.includes(k)) sum += skinPrice(SKIN_MAP[k]) ?? 0;
-  for (const a of c.accessories) if (!ownedAcc.includes(a)) sum += ACCESSORY_MAP[a].price;
+  for (const a of c.accessories) if (!ownedAcc.includes(a)) sum += ACCESSORY_MAP[a].price ?? 0;
   return { full: sum, price: Math.round((sum * (1 - c.discount)) / 10) * 10 };
 }
 
@@ -79,7 +66,7 @@ export function ShopTab({ active }: { active: boolean }) {
   const s = useGame();
   const myLook = usePlayerLook();
   const [offer, setOffer] = useState<Offer | null>(null);
-  const countdown = useCountdown();
+  const countdown = useCountdown(true);
   const feat = featuredSkin();
   const featDef = SKIN_MAP[feat];
   const featFull = skinPrice(featDef) ?? 0;
@@ -171,7 +158,7 @@ export function ShopTab({ active }: { active: boolean }) {
 
         <SectionTitle>Accessories</SectionTitle>
         <div className="item-grid">
-          {ACCESSORIES.map((d) => {
+          {SHOP_ACCESSORIES.map((d) => {
             const own = s.ownedAccessories.includes(d.id);
             return (
               <ItemTile
@@ -196,6 +183,8 @@ export function ShopTab({ active }: { active: boolean }) {
             );
           })}
         </div>
+
+        <PassCard />
 
         <SectionTitle>Collections</SectionTitle>
         <div className="collections">
@@ -241,10 +230,35 @@ export function ShopTab({ active }: { active: boolean }) {
             );
           })}
         </div>
-        <p className="shop-foot">Coins are earned by playing Dream Rooms and Jewel Dreams. There are no real-money purchases.</p>
+        <p className="shop-foot">Coins are earned by playing the games. There are no real-money purchases.</p>
       </div>
       {offer && <PurchaseModal offer={offer} onClose={() => setOffer(null)} active={active} />}
     </div>
+  );
+}
+
+/** some things are not for sale: they are earned */
+export function PassCard() {
+  const push = useNav((n) => n.push);
+  return (
+    <button
+      className="pass-card"
+      onClick={() => {
+        sfx('open');
+        haptic('soft');
+        push({ kind: 'battlepass' });
+      }}
+    >
+      <span className="pc-art">
+        <CatAvatar look={{ skin: 'original', accessories: { head: 'stormHelm' } }} size={74} kind="bust" ring={false} />
+        <Sticker id="badFish" size={56} />
+      </span>
+      <span className="pc-text">
+        <DoomLogo width={150} />
+        <small>Outfits, accessories and podium stickers you cannot buy. Earn them for free by playing.</small>
+      </span>
+      <EnergyIcon size={30} />
+    </button>
   );
 }
 
@@ -254,6 +268,14 @@ export function PriceTag({ price, afford = true }: { price: number; afford?: boo
       <CoinIcon /> {price.toLocaleString('en-US')}
     </span>
   );
+}
+
+/** some outfits also come free with enough levels or trophies: say so before anybody pays */
+function freeWay(id: SkinId, s: ReturnType<typeof useGame.getState>): { text: string; have: number; need: number } | null {
+  const u = SKIN_MAP[id].unlock;
+  if (u.type === 'levels') return { text: `Or free: clear ${u.count} ${GAMES[u.game].name} levels`, have: Math.min(u.count, completedCount(s, u.game)), need: u.count };
+  if (u.type === 'trophies') return { text: `Or free: reach ${u.total.toLocaleString('en-US')} trophies`, have: Math.min(u.total, totalTrophies(s)), need: u.total };
+  return null;
 }
 
 function isOwned(item: ShopItem, s: ReturnType<typeof useGame.getState>) {
@@ -271,6 +293,7 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; 
   const buyRef = useRef<HTMLDivElement>(null);
   const owned = isOwned(offer.item, s);
   const short = Math.max(0, offer.price - s.coins);
+  const free = offer.item.kind === 'skin' && !owned ? freeWay(offer.item.id, s) : null;
 
   const confirm = () => {
     if (stage !== 'confirm') return;
@@ -323,6 +346,17 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; 
       <div className="pm-info">
         <RarityChip rarity={offer.rarity} />
         <p>{offer.tagline}</p>
+        {free && (
+          <div className="pm-free">
+            <span>{free.text}</span>
+            <span className="bar bar-mint">
+              <i style={{ width: `${(free.have / free.need) * 100}%` }} />
+            </span>
+            <b>
+              {free.have.toLocaleString('en-US')}/{free.need.toLocaleString('en-US')}
+            </b>
+          </div>
+        )}
       </div>
       <div className="pm-buy" ref={buyRef}>
         {stage === 'done' || owned ? (

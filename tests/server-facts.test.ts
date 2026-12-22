@@ -5,7 +5,9 @@
  */
 import { expect, test } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { ACCESSORIES, SKINS } from '../src/config/cosmetics';
 import { LEVEL_GAMES, levelCount, levelId } from '../src/config/games';
+import { MAX_PLACED, STICKER_SIZE, STICKERS } from '../src/config/stickers';
 import { BLOCKS_MAX_TROPHIES, BLOCKS_POINTS_PER_TROPHY } from '../src/config/rewards';
 import { roomLevel } from '../src/games/dreamrooms/levels';
 import { jewelLevel } from '../src/games/jeweldreams/levels';
@@ -52,6 +54,16 @@ test('the leaderboard script matches the game levels', () => {
   if (process.env.UPDATE_FACTS) writeFileSync(FILE, now);
   expect(Object.keys(facts()).length).toBe(375);
   expect(process.env.UPDATE_FACTS ? now : sql).toBe(now);
+});
+
+test('the server knows every outfit, accessory and sticker of the game', () => {
+  const sql = readFileSync(FILE, 'utf8');
+  const list = (from: RegExp) => [...(sql.match(from)?.[1] ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
+  expect(list(/look not in \(([^)]*)\)/)).toEqual(SKINS.map((s) => s.id).sort());
+  expect(list(/e\.value in \(([^)]*)\)/)).toEqual(ACCESSORIES.map((a) => a.id).sort());
+  expect(list(/->> 's' in \(([^)]*)\)/)).toEqual(STICKERS.map((s) => s.id).sort());
+  expect(sql).toContain(`limit ${MAX_PLACED}\n`.replace('\n', sql.includes('\r\n') ? '\r\n' : '\n'));
+  expect(sql).toContain(`least(${STICKER_SIZE.max}, greatest(${STICKER_SIZE.min}, `);
 });
 
 test('the goals leave room above the fastest possible run', () => {

@@ -4,7 +4,9 @@ import { useNav } from '../app/nav';
 import { useGame } from '../core/store';
 import { leaderboard, myEntry, GAME_MAX_TROPHIES, type BoardFilter, type BoardResult, type RankedEntry } from '../services/leaderboard';
 import { Btn, CatAvatar } from '../ui/components';
-import { BackIcon, TrophyIcon, CrownIcon, InfoIcon } from '../ui/icons';
+import { BackIcon, TrophyIcon, CrownIcon, InfoIcon, BrushIcon } from '../ui/icons';
+import { PodiumBlock } from '../ui/PodiumBlock';
+import { Sticker } from '../ui/stickers';
 import { SKIN_MAP } from '../config/cosmetics';
 import { GAMES, GAME_IDS, isLevelGame, levelCount } from '../config/games';
 import { GAME_LOOK } from '../ui/gameLook';
@@ -16,7 +18,12 @@ const FILTERS: { id: BoardFilter; label: string }[] = [{ id: 'all', label: 'All'
 
 export function LeaderboardScreen() {
   const pop = useNav((s) => s.pop);
+  const push = useNav((s) => s.push);
   const save = useGame();
+  const decorate = () => {
+    sfx('open');
+    push({ kind: 'podium' });
+  };
   const [filter, setFilter] = useState<BoardFilter>('all');
   const [data, setData] = useState<BoardResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +40,7 @@ export function LeaderboardScreen() {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, tries, save.records, save.blocks, save.equippedSkin, save.equipped, save.profile?.name]);
+  }, [filter, tries, save.records, save.blocks, save.equippedSkin, save.equipped, save.podium, save.profile?.name]);
 
   const top = data?.entries.slice(0, 3) ?? [];
   const rest = data?.entries.slice(3) ?? [];
@@ -46,9 +53,7 @@ export function LeaderboardScreen() {
       <header className="screen-head">
         <Btn round variant="lav" icon={<BackIcon />} sound="close" onClick={pop} ariaLabel="Back" />
         <h1 className="t-stroke">Leaderboard</h1>
-        <span className="lb-head-icon">
-          <TrophyIcon />
-        </span>
+        <Btn round variant="mint" icon={<BrushIcon />} sound={null} onClick={decorate} ariaLabel="Decorate my podium" />
       </header>
       {leaderboard.mode === 'offline' && (
         <div className="lb-note">
@@ -90,7 +95,7 @@ export function LeaderboardScreen() {
           <>
             <div className="podium">
               {[1, 0, 2].map((i) =>
-                top[i] ? <PodiumSpot key={top[i].id} e={top[i]} place={i + 1} filter={filter} /> : <div key={i} className="podium-spot is-empty" />,
+                top[i] ? <PodiumSpot key={top[i].id} e={top[i]} place={(i + 1) as 1 | 2 | 3} filter={filter} onDecorate={decorate} /> : <div key={i} className="podium-spot is-empty" />,
               )}
             </div>
             <ol className="lb-list">
@@ -110,7 +115,7 @@ export function LeaderboardScreen() {
   );
 }
 
-function PodiumSpot({ e, place, filter }: { e: RankedEntry; place: number; filter: BoardFilter }) {
+function PodiumSpot({ e, place, filter, onDecorate }: { e: RankedEntry; place: 1 | 2 | 3; filter: BoardFilter; onDecorate: () => void }) {
   return (
     <div className={`podium-spot p${place} ${e.isYou ? 'is-you' : ''}`}>
       {place === 1 && (
@@ -125,13 +130,12 @@ function PodiumSpot({ e, place, filter }: { e: RankedEntry; place: number; filte
         <b>{e.name}</b>
         {e.isYou && <span className="you-tag">YOU</span>}
       </div>
-      <div className="podium-block">
-        <span className="podium-num">{place}</span>
-        <span className="podium-score">
-          <TrophyIcon /> {formatNumber(e.score)}
-        </span>
-        {filter !== 'all' && <small>/{formatNumber(GAME_MAX_TROPHIES(filter))}</small>}
-      </div>
+      <PodiumBlock place={place} score={e.score} sub={filter !== 'all' ? `/${formatNumber(GAME_MAX_TROPHIES(filter))}` : undefined} stickers={e.podium} />
+      {e.isYou && (
+        <button className="podium-edit" onClick={onDecorate}>
+          <BrushIcon /> Decorate
+        </button>
+      )}
     </div>
   );
 }
@@ -145,6 +149,13 @@ function Row({ e, filter }: { e: RankedEntry; filter: BoardFilter }) {
         <b>
           {e.name}
           {e.isYou && <span className="you-tag">YOU</span>}
+          {e.podium.length > 0 && (
+            <span className="lb-minis" aria-hidden>
+              {e.podium.slice(-3).map((p, i) => (
+                <Sticker key={i} id={p.s} size={21} style={{ transform: `rotate(${Math.max(-18, Math.min(18, p.r))}deg)` }} />
+              ))}
+            </span>
+          )}
         </b>
         <small>
           {filter === 'all' ? (

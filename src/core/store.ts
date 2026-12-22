@@ -18,6 +18,19 @@ import { STARTING_COINS, blocksCoins, blocksTrophies, coinsFor, trophiesFor } fr
 import { uuid } from './util';
 import { validateName } from './names';
 import { SEEN_FLAG } from '../config/updates';
+import {
+  cleanPass,
+  countTowards,
+  energyForBlocks,
+  energyForLevel,
+  freshPass,
+  tierAt,
+  waitingTiers,
+  type Metric,
+  type PassReward,
+  type PassState,
+} from '../config/battlepass';
+import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
 
 export interface LevelRecord {
   completed: boolean;
@@ -68,7 +81,18 @@ export interface BlocksRun {
   timeMs: number;
 }
 
+/** What one finished level or run did for the pass. */
+export interface PassGain {
+  /** energy for the level or run itself */
+  energy: number;
+  before: number;
+  after: number;
+  /** tiers reached by it */
+  tiersUp: number;
+}
+
 export interface BlocksSummary {
+  pass: PassGain;
   run: BlocksRun;
   newBest: boolean;
   best: number;
@@ -105,6 +129,7 @@ export interface RewardSummary {
   newRecord: boolean;
   unlockedSkins: SkinId[];
   run: RunResult;
+  pass: PassGain;
 }
 
 export type ShopItem = { kind: 'skin'; id: SkinId } | { kind: 'accessory'; id: AccessoryId } | { kind: 'collection'; id: string };
@@ -125,6 +150,10 @@ export interface SaveState {
   stats: Stats;
   flags: Record<string, boolean>;
   newItems: string[];
+  pass: PassState;
+  ownedStickers: StickerId[];
+  /** the stickers on the player's own podium block */
+  podium: PlacedSticker[];
 }
 
 interface Actions {
@@ -143,6 +172,11 @@ interface Actions {
   setFeaturedArt(id: string | null): void;
   setProfileBackground(id: string | null): void;
   clearNew(id?: string): void;
+  /** collects the reward of one tier; null when there is nothing to collect */
+  claimTier(tier: number): PassReward | null;
+  setPodium(list: PlacedSticker[]): void;
+  /** the finished missions have been shown */
+  clearPassNews(): void;
   grantCoins(n: number): void;
   resetAll(): void;
 }
@@ -216,6 +250,9 @@ const initialState = (): SaveState => ({
   },
   flags: {},
   newItems: [],
+  pass: freshPass(),
+  ownedStickers: [],
+  podium: [],
 });
 
 /* ---------------- selectors (pure) ---------------- */
@@ -246,6 +283,14 @@ export function nextLevelIndex(s: Pick<SaveState, 'records'>, game: LevelGameId)
   const n = levelCount(game);
   for (let i = 0; i < n; i++) if (!s.records[levelId(game, i)]?.completed) return i;
   return n - 1;
+}
+
+const add = <T>(list: T[], item: T) => (list.includes(item) ? list : [...list, item]);
+
+/** adds energy and counts towards today's missions */
+function feedPass(pass: PassState, energy: number, delta: Partial<Record<Metric, number>>): { pass: PassState; gain: PassGain } {
+  const next = countTowards({ ...pass, energy: pass.energy + energy }, delta);
+  return { pass: next, gain: { energy, before: pass.energy, after: next.energy, tiersUp: tierAt(next.energy) - tierAt(pass.energy) } };
 }
 
 function skinsUnlockedByProgress(s: SaveState): SkinId[] {
@@ -360,7 +405,10 @@ export const useGame = create<SaveState & Actions>()(
           },
         };
         const unlockedSkins = skinsUnlockedByProgress(next);
+        const stars = (run.challenges[0] ? 1 : 0) + (run.challenges[1] ? 1 : 0);
+        const fed = feedPass(s.pass, energyForLevel(firstClear, newChallenges), { levels: 1, [game]: 1, stars });
         set({
+          pass: fed.pass,
           records,
           coins: next.coins,
           stats: next.stats,
@@ -379,6 +427,7 @@ export const useGame = create<SaveState & Actions>()(
           newRecord: runTrophies > before,
           unlockedSkins,
           run,
+          pass: fed.gain,
         };
       },
 
@@ -387,6 +436,7 @@ export const useGame = create<SaveState & Actions>()(
         set({
           blocks: { ...s.blocks, lifetime: s.blocks.lifetime + points, lines: s.blocks.lines + lines },
           stats: lines ? { ...s.stats, linesCleared: s.stats.linesCleared + lines } : s.stats,
+          pass: countTowards(s.pass, lines ? { points, lines } : { points }),
         });
       },
 
@@ -407,20 +457,26 @@ export const useGame = create<SaveState & Actions>()(
           stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
         };
         const unlockedSkins = skinsUnlockedByProgress(next);
+        const fed = feedPass(s.pass, energyForBlocks(run.points), {});
         set({
+          pass: fed.pass,
           coins: next.coins,
           blocks: next.blocks,
           stats: next.stats,
           ownedSkins: [...s.ownedSkins, ...unlockedSkins],
           newItems: [...s.newItems, ...unlockedSkins],
         });
-        return { run, newBest, best: next.blocks.best, previousBest, coins, unlockedSkins };
+        return { run, newBest, best: next.blocks.best, previousBest, coins, unlockedSkins, pass: fed.gain };
       },
 
       addStats(delta) {
         const st = { ...get().stats };
         for (const k of Object.keys(delta) as (keyof Stats)[]) st[k] += delta[k] ?? 0;
-        set({ stats: st });
+        const today: Partial<Record<Metric, number>> = {};
+        if (delta.objectsPlaced) today.objects = delta.objectsPlaced;
+        if (delta.gemsPlaced) today.gems = delta.gemsPlaced;
+        if (delta.groceriesPacked) today.groceries = delta.groceriesPacked;
+        set(Object.keys(today).length ? { stats: st, pass: countTowards(get().pass, today) } : { stats: st });
       },
 
       setSetting(key, value) {
@@ -443,6 +499,27 @@ export const useGame = create<SaveState & Actions>()(
         set({ newItems: id ? get().newItems.filter((x) => x !== id) : [] });
       },
 
+      claimTier(tier) {
+        const s = get();
+        const t = waitingTiers(s.pass).find((x) => x.tier === tier);
+        if (!t) return null;
+        const pass = { ...s.pass, claimed: [...s.pass.claimed, tier] };
+        const r = t.reward;
+        if (r.kind === 'coins') set({ pass, coins: s.coins + r.amount, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + r.amount } });
+        else if (r.kind === 'skin') set({ pass, ownedSkins: add(s.ownedSkins, r.id), newItems: add(s.newItems, r.id) });
+        else if (r.kind === 'accessory') set({ pass, ownedAccessories: add(s.ownedAccessories, r.id), newItems: add(s.newItems, r.id) });
+        else set({ pass, ownedStickers: add(s.ownedStickers, r.id), newItems: add(s.newItems, r.id) });
+        return r;
+      },
+
+      setPodium(list) {
+        set({ podium: cleanPodium(list, get().ownedStickers) });
+      },
+
+      clearPassNews() {
+        if (get().pass.news.length) set({ pass: { ...get().pass, news: [] } });
+      },
+
       grantCoins(n) {
         set({ coins: get().coins + n });
       },
@@ -457,7 +534,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks } = s;
-        const { featuredArt, profileBackground, settings, stats, flags, newItems } = s;
+        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium } = s;
         return {
           saveVersion,
           profile,
@@ -474,6 +551,9 @@ export const useGame = create<SaveState & Actions>()(
           stats,
           flags,
           newItems,
+          pass,
+          ownedStickers,
+          podium,
         };
       },
       migrate: (persisted, version) => {
@@ -492,6 +572,9 @@ export const useGame = create<SaveState & Actions>()(
         // sanitise ids from older saves
         merged.ownedSkins = Array.from(new Set(['original', ...(merged.ownedSkins ?? [])])).filter((x) => x in SKIN_MAP) as SkinId[];
         if (!merged.ownedSkins.includes(merged.equippedSkin)) merged.equippedSkin = 'original';
+        merged.pass = cleanPass(p.pass);
+        merged.ownedStickers = Array.from(new Set(Array.isArray(p.ownedStickers) ? p.ownedStickers : [])).filter((x) => x in STICKER_MAP);
+        merged.podium = cleanPodium(p.podium, merged.ownedStickers);
         return merged;
       },
     },

@@ -10,7 +10,7 @@ import { useGame, saveResume, loadResume, clearResume, gameTrophies, type Blocks
 import { BLOCKS_MAX_TROPHIES, BLOCKS_POINTS_PER_TROPHY, blocksTrophies } from '../../config/rewards';
 import { SKINS } from '../../config/cosmetics';
 import { audio, type MusicTheme } from '../../core/audio/engine';
-import { HomeGlyph, PauseMenu } from '../shared/GameUI';
+import { EnergyGain, HomeGlyph, PauseMenu } from '../shared/GameUI';
 import { Btn, CountUp, burstAt, coinShower } from '../../ui/components';
 import { CheckIcon, CoinIcon, CrownIcon, PauseIcon, RestartIcon, TrophyIcon } from '../../ui/icons';
 import { Cloud } from '../../ui/Logo';
@@ -331,6 +331,7 @@ function BlocksResults({ summary, onAgain, onHome }: { summary: BlocksSummary; o
             <span>coins</span>
           </div>
         </div>
+        <EnergyGain gain={summary.pass} show={step >= 3} onOpen={onHome} />
         <div className="rs-facts">
           <span>
             <CheckIcon /> {run.lines} lines

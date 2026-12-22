@@ -21,9 +21,11 @@ export type UnlockRule =
   | { type: 'default' }
   | { type: 'shop'; price: number }
   | { type: 'levels'; game: LevelGameId; count: number; price?: number }
-  | { type: 'trophies'; total: number; price?: number };
+  | { type: 'trophies'; total: number; price?: number }
+  /** a reward of the pass (which tier: src/config/battlepass.ts); never for sale */
+  | { type: 'pass' };
 
-export type SkinId = 'original' | 'cozy' | 'dreamer' | 'strawberry' | 'angel' | 'royal' | 'celestial';
+export type SkinId = 'original' | 'cozy' | 'dreamer' | 'strawberry' | 'angel' | 'royal' | 'celestial' | 'crimsonHex' | 'pantherPrincess' | 'drDuddley';
 
 export interface SkinDef {
   id: SkinId;
@@ -92,19 +94,58 @@ export const SKINS: SkinDef[] = [
     unlock: { type: 'trophies', total: 1000, price: 3500 },
     theme: ['#9f8cff', '#22154f'],
   },
+  {
+    id: 'crimsonHex',
+    name: 'Crimson Hex',
+    rarity: 'epic',
+    tagline: 'A little witch with a lot of chaos in the paws.',
+    unlock: { type: 'pass' },
+    theme: ['#ff7d8f', '#6d0d24'],
+  },
+  {
+    id: 'pantherPrincess',
+    name: 'Panther Princess',
+    rarity: 'legendary',
+    tagline: 'Royal blood, silver claws and brilliant ideas.',
+    unlock: { type: 'pass' },
+    theme: ['#b79bff', '#1d1540'],
+  },
+  {
+    id: 'drDuddley',
+    name: 'Dr. Duddley',
+    rarity: 'mythic',
+    tagline: 'Kneel before the Doctor. Or bring him a snack.',
+    unlock: { type: 'pass' },
+    theme: ['#7fe3a0', '#0f3a25'],
+  },
 ];
 
 export const SKIN_MAP = Object.fromEntries(SKINS.map((s) => [s.id, s])) as Record<SkinId, SkinDef>;
 
 export type AccessorySlot = 'head' | 'face' | 'neck';
-export type AccessoryId = 'pinkBow' | 'flowerCrown' | 'heartGlasses' | 'bellCollar' | 'bowTie' | 'pearlNecklace';
+export type AccessoryId =
+  | 'pinkBow'
+  | 'flowerCrown'
+  | 'heartGlasses'
+  | 'bellCollar'
+  | 'bowTie'
+  | 'pearlNecklace'
+  | 'villainMonocle'
+  | 'emeraldCowl'
+  | 'hexHalo'
+  | 'portalGoggles'
+  | 'stormHelm'
+  | 'moonclaw'
+  | 'starVisor'
+  | 'ironCrown';
 
 export interface AccessoryDef {
   id: AccessoryId;
   name: string;
   slot: AccessorySlot;
   rarity: Rarity;
-  price: number;
+  /** null: a reward of the pass, never for sale */
+  price: number | null;
   tagline: string;
 }
 
@@ -115,9 +156,20 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'heartGlasses', name: 'Heart Glasses', slot: 'face', rarity: 'rare', price: 450, tagline: 'Sees the world in pink.' },
   { id: 'flowerCrown', name: 'Flower Crown', slot: 'head', rarity: 'epic', price: 600, tagline: 'Picked in the dream meadow.' },
   { id: 'pearlNecklace', name: 'Pearl Necklace', slot: 'neck', rarity: 'epic', price: 700, tagline: 'Seven perfect moon pearls.' },
+  { id: 'villainMonocle', name: 'Villain Monocle', slot: 'face', rarity: 'rare', price: null, tagline: 'For reading evil plans. And menus.' },
+  { id: 'emeraldCowl', name: 'Emerald Cowl', slot: 'neck', rarity: 'rare', price: null, tagline: 'Held together by two golden paws.' },
+  { id: 'hexHalo', name: 'Hex Halo', slot: 'head', rarity: 'epic', price: null, tagline: 'Floating crystals, humming softly.' },
+  { id: 'portalGoggles', name: 'Portal Goggles', slot: 'head', rarity: 'rare', price: null, tagline: 'See where you are about to end up.' },
+  { id: 'stormHelm', name: 'Storm Helm', slot: 'head', rarity: 'epic', price: null, tagline: 'Winged, weatherproof and worthy.' },
+  { id: 'moonclaw', name: 'Moonclaw', slot: 'neck', rarity: 'epic', price: null, tagline: 'Silver claws that glow at night.' },
+  { id: 'starVisor', name: 'Star Visor', slot: 'face', rarity: 'epic', price: null, tagline: 'The future is bright. Wear this.' },
+  { id: 'ironCrown', name: 'Iron Crown', slot: 'head', rarity: 'legendary', price: null, tagline: 'Heavy is the head. Worth it.' },
 ];
 
 export const ACCESSORY_MAP = Object.fromEntries(ACCESSORIES.map((a) => [a.id, a])) as Record<AccessoryId, AccessoryDef>;
+
+/** what the shop sells */
+export const SHOP_ACCESSORIES = ACCESSORIES.filter((a): a is AccessoryDef & { price: number } => a.price !== null);
 
 /** Skins that occupy an accessory slot hide the accessory in that slot. */
 export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
@@ -127,6 +179,9 @@ export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   angel: [],
   celestial: ['head'],
   cozy: [],
+  crimsonHex: ['head', 'neck'],
+  pantherPrincess: ['head', 'face', 'neck'],
+  drDuddley: ['head', 'face', 'neck'],
 };
 
 export interface CollectionDef {

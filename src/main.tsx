@@ -6,6 +6,7 @@ import '@fontsource/grand-hotel/latin-400.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/screens.css';
+import './styles/pass.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { registerServiceWorker } from './pwa/register';

@@ -4,12 +4,14 @@
  *  - pedestal: the velvet showroom pedestal of the Locker and Shop
  *  - cushion:  a small plush cushion (Jewel Dreams companion corner)
  *  - podium:   the celebratory results stage
+ *  - doom:     the floating rock of the Doomsday pass (src/scenes/doom.ts)
  */
 import * as THREE from 'three';
 import { ModelBuilder, contactShadow, heartShape } from '../three/builder';
 import { mulberry32 } from '../core/util';
+import { doom } from './doom';
 
-export type EnvKind = 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch';
+export type EnvKind = 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom';
 
 export interface EnvBuild {
   group: THREE.Group;
@@ -20,6 +22,10 @@ export interface EnvBuild {
   update: (dt: number, t: number) => void;
   /** objects that react to taps: name → callback id */
   tappables: THREE.Object3D[];
+  /** gives everything that glows another colour (doom only) */
+  tint?: (color: string) => void;
+  /** a stroke of lightning, right now (doom only) */
+  strike?: () => void;
 }
 
 function glowTexture(inner: string, outer: string) {
@@ -504,5 +510,7 @@ export function buildEnvironment(kind: EnvKind): EnvBuild {
       return podium();
     case 'perch':
       return perch();
+    case 'doom':
+      return doom();
   }
 }

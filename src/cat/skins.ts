@@ -9,85 +9,12 @@ import { SKIN_OCCUPIES, type AccessoryId, type AccessorySlot, type SkinId } from
 import type { Cat, CatLook } from './CatRig';
 import { ermineTexture, galaxyTexture, knitTexture, pyjamaTexture, strawberryTexture, velvetTexture } from './textures';
 import { heartShape, starShape } from '../three/builder';
+import { bodyShell, cape, cloth, gem, glowGold, gold, mesh, plain, satin, sleeves } from './parts';
+import { DOOMSDAY_ACCESSORIES, DOOMSDAY_SKINS } from './doomsday';
 
 export interface LookBuild {
   update?: (t: number, dt: number) => void;
   dispose: () => void;
-}
-
-/* ---------------- shared materials ---------------- */
-
-let _gold: THREE.MeshStandardMaterial | null = null;
-const gold = () =>
-  (_gold ??= new THREE.MeshStandardMaterial({ color: '#f4c867', metalness: 0.95, roughness: 0.26, emissive: '#5a3a08', emissiveIntensity: 0.18 }));
-const glowGold = () => new THREE.MeshStandardMaterial({ color: '#ffe7a3', metalness: 0.4, roughness: 0.3, emissive: '#ffcf6a', emissiveIntensity: 1.1 });
-const gem = (c: string) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.05, metalness: 0, clearcoat: 1, emissive: c, emissiveIntensity: 0.25 });
-const satin = (c: string) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.38, sheen: 1, sheenColor: new THREE.Color('#ffffff'), sheenRoughness: 0.3, clearcoat: 0.3 });
-const cloth = (map: THREE.Texture, rough = 0.92) => new THREE.MeshStandardMaterial({ map, roughness: rough, side: THREE.DoubleSide });
-const plain = (c: string, rough = 0.7) => new THREE.MeshStandardMaterial({ color: c, roughness: rough });
-
-function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, parent: THREE.Object3D, p: [number, number, number] = [0, 0, 0], r: [number, number, number] = [0, 0, 0], s: [number, number, number] = [1, 1, 1]) {
-  const m = new THREE.Mesh(geo, mat);
-  m.position.set(...p);
-  m.rotation.set(...r);
-  m.scale.set(...s);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-
-/** A clothing shell that follows the torso lathe, slightly inflated. */
-function bodyShell(cat: Cat, mat: THREE.Material, inflate = 0.05, top = 0.97): THREE.Mesh {
-  const prof: [number, number][] = [
-    [0.47, 0.0],
-    [0.62, 0.1],
-    [0.66, 0.3],
-    [0.62, 0.5],
-    [0.53, 0.72],
-    [0.41, 0.9],
-    [0.33, top],
-  ];
-  const geo = new THREE.LatheGeometry(
-    prof.map(([r, y]) => new THREE.Vector2(r + inflate, y)),
-    40,
-  );
-  return mesh(geo, mat, cat.anchors.body);
-}
-
-function sleeves(cat: Cat, mat: THREE.Material, cuffMat?: THREE.Material) {
-  const out: THREE.Mesh[] = [];
-  for (const a of [cat.anchors.legFL, cat.anchors.legFR]) {
-    out.push(mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.46, 20, 1, true), mat, a, [0, -0.22, 0]));
-    if (cuffMat) out.push(mesh(new THREE.TorusGeometry(0.145, 0.04, 8, 22), cuffMat, a, [0, -0.45, 0], [Math.PI / 2, 0, 0]));
-  }
-  return out;
-}
-
-/** Cape/cloak: open cone hanging from the neck around the back. */
-function cape(cat: Cat, mat: THREE.Material, trimMat: THREE.Material) {
-  const g = new THREE.Group();
-  g.position.set(0, -0.02, -0.02);
-  cat.anchors.neck.add(g);
-  const L = 3.7;
-  const geo = new THREE.CylinderGeometry(0.36, 0.86, 1.02, 36, 6, true, Math.PI - L / 2, L);
-  // gentle folds
-  const pos = geo.getAttribute('position');
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const ang = Math.atan2(x, z);
-    const k = (0.5 - y / 1.02) * 0.06;
-    const r = Math.hypot(x, z) + Math.sin(ang * 7) * k;
-    pos.setXYZ(i, Math.sin(ang) * r, y, Math.cos(ang) * r);
-  }
-  geo.computeVertexNormals();
-  const c = mesh(geo, mat, g, [0, -0.5, 0]);
-  const trim = mesh(new THREE.TorusGeometry(0.86, 0.035, 8, 48, L), trimMat, g, [0, -1.0, 0], [Math.PI / 2, 0, 0]);
-  trim.rotation.z = -(Math.PI - L / 2) - Math.PI / 2 + Math.PI;
-  trim.rotation.set(Math.PI / 2, 0, Math.PI / 2 - (Math.PI - L / 2) - L);
-  return { group: g, mesh: c, trim };
 }
 
 /* ================================================================== */
@@ -360,29 +287,6 @@ function celestial(cat: Cat, parts: THREE.Object3D[]): LookBuild['update'] {
   };
 }
 
-/** Hidden future Battle Pass skin, only ever rendered as a silhouette. */
-function mystery(cat: Cat, parts: THREE.Object3D[]): LookBuild['update'] {
-  const m = plain('#2a1f4a', 0.6);
-  const hat = new THREE.Group();
-  hat.position.set(0, -0.08, 0);
-  hat.rotation.set(-0.1, 0, 0.15);
-  cat.anchors.headTop.add(hat);
-  parts.push(hat);
-  mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.03, 40), m, hat, [0, 0.02, 0]);
-  const coneGeo = new THREE.ConeGeometry(0.3, 0.9, 28, 12);
-  coneGeo.translate(0, 0.45, 0);
-  const pos = coneGeo.getAttribute('position');
-  for (let i = 0; i < pos.count; i++) {
-    const u = pos.getY(i) / 0.9;
-    pos.setX(i, pos.getX(i) + 0.4 * u * u * u);
-  }
-  coneGeo.computeVertexNormals();
-  mesh(coneGeo, m, hat);
-  const c = cape(cat, m, m);
-  parts.push(c.group);
-  return undefined;
-}
-
 /* ================================================================== */
 /* Accessories                                                          */
 /* ================================================================== */
@@ -541,19 +445,22 @@ export function buildLook(cat: Cat, look: CatLook): LookBuild {
     case 'celestial':
       update = celestial(cat, parts);
       break;
-    case 'mystery':
-      update = mystery(cat, parts);
-      break;
     default:
-      update = undefined;
+      update = DOOMSDAY_SKINS[look.skin]?.(cat, parts);
   }
-  const occupied = look.skin === 'mystery' ? (['head', 'neck', 'face'] as AccessorySlot[]) : (SKIN_OCCUPIES[look.skin as SkinId] ?? []);
+  const occupied = SKIN_OCCUPIES[look.skin] ?? [];
+  const updates = update ? [update] : [];
   for (const [slot, id] of Object.entries(look.accessories ?? {}) as [AccessorySlot, AccessoryId][]) {
     if (!id || occupied.includes(slot)) continue;
-    accessory(cat, id, parts);
+    const seasonal = DOOMSDAY_ACCESSORIES[id];
+    if (!seasonal) accessory(cat, id, parts);
+    else {
+      const u = seasonal(cat, parts);
+      if (u) updates.push(u);
+    }
   }
   return {
-    update,
+    update: updates.length > 1 ? (t, dt) => updates.forEach((u) => u(t, dt)) : updates[0],
     dispose() {
       for (const p of parts) {
         p.removeFromParent();

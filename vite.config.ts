@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
@@ -46,6 +47,8 @@ function serviceWorkerPlugin(): Plugin {
 }
 
 export default defineConfig({
+  // solving every level takes a while on GitHub's slower machines
+  test: { testTimeout: 60000 },
   base: './',
   plugins: [react(), serviceWorkerPlugin()],
   build: {

@@ -1,0 +1,258 @@
+// QA run on the PRODUCTION build: serves dist/ under a GitHub-Pages-like
+// subdirectory, walks through the app on four phone sizes, saves screenshots
+// and collects console errors, then checks that the app reopens offline.
+//
+//   npm run build && node scripts/screenshots.mjs
+//
+// Output: screenshots/<w>x<h>/*.png and screenshots/report.json
+// Everything runs locally; nothing is uploaded.
+import { chromium } from 'playwright-core';
+import { createServer } from 'node:http';
+import { readFile, mkdir, writeFile, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { extname, join, normalize } from 'node:path';
+
+const SUB = '/nanous-dream-world/';
+const ALL_VIEWPORTS = [
+  [375, 667],
+  [390, 844],
+  [393, 852],
+  [430, 932],
+];
+// ONLY=390x844 runs a single size; SOFTWARE=1 draws without the graphics card
+const VIEWPORTS = process.env.ONLY ? ALL_VIEWPORTS.filter(([w, h]) => `${w}x${h}` === process.env.ONLY) : ALL_VIEWPORTS;
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+};
+
+/* ---------- tiny static server for dist/ ---------- */
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    if (!url.pathname.startsWith(SUB)) {
+      res.writeHead(404).end();
+      return;
+    }
+    let p = normalize(decodeURIComponent(url.pathname.slice(SUB.length))).replace(/^([/\\])+/, '');
+    if (p.includes('..')) throw new Error('bad path');
+    let file = join('dist', p || 'index.html');
+    if (!existsSync(file) || (await stat(file)).isDirectory()) file = join('dist', 'index.html');
+    const body = await readFile(file);
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(body);
+  } catch {
+    res.writeHead(500).end();
+  }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}${SUB}`;
+
+const candidates = [
+  process.env.BROWSER_PATH,
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+].filter(Boolean);
+const executablePath = candidates.find((p) => existsSync(p));
+if (!executablePath) throw new Error('No Chromium-based browser found; set BROWSER_PATH');
+
+const gpu = process.env.SOFTWARE ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist'];
+const browser = await chromium.launch({ executablePath, args: [...gpu, '--autoplay-policy=no-user-gesture-required'] });
+const report = { base, viewports: {} };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** all sizes side by side */
+try {
+  await Promise.all(VIEWPORTS.map(async ([w, h]) => {
+    const dir = `screenshots/${w}x${h}`;
+    await mkdir(dir, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    const steps = [];
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    page.on('pageerror', (e) => errors.push(String(e)));
+    const shot = async (name) => {
+      await page.screenshot({ path: `${dir}/${name}.png` });
+      steps.push(name);
+    };
+    const step = async (name, fn) => {
+      try {
+        await fn();
+      } catch (e) {
+        errors.push(`step "${name}" failed: ${e.message.split('\n')[0]}`);
+      }
+    };
+
+    await page.goto(base);
+    await step('splash', async () => {
+      await page.getByText('Tap to start').waitFor({ timeout: 30000 });
+      await wait(800);
+      await shot('00-splash');
+      await page.getByText('Tap to start').click({ force: true });
+    });
+    await step('onboarding', async () => {
+      for (let i = 0; i < 6 && !(await page.getByLabel('Player name').isVisible().catch(() => false)); i++) {
+        await page.locator('.story-card button').click({ force: true });
+        await wait(600);
+      }
+      await page.getByLabel('Player name').fill('Tester');
+      await shot('01-join');
+      await page.getByLabel('Join').click({ force: true });
+      await page.locator('.gc-play').first().waitFor({ timeout: 30000 });
+      await wait(2500);
+      await shot('02-hub');
+    });
+    for (const [tab, name] of [
+      ['LOCKER', '03-locker'],
+      ['SHOP', '04-shop'],
+      ['PLAY', null],
+    ]) {
+      await step(tab, async () => {
+        await page.locator('.bn-label', { hasText: tab }).click({ force: true });
+        await wait(1800);
+        if (name) await shot(name);
+      });
+    }
+    await step('leaderboard', async () => {
+      await page.getByLabel('Leaderboard').click({ force: true });
+      await wait(1800);
+      await shot('05-leaderboard');
+      for (const [i, g] of ['Blocks', 'Fridge'].entries()) {
+        await page.locator('.lb-filters button, .seg button').filter({ hasText: g }).first().click({ force: true, timeout: 3000 });
+        await wait(500);
+        await shot(`05-leaderboard-${i + 2}`);
+      }
+      await page.getByLabel('Back').click({ force: true });
+      await wait(800);
+    });
+    await step('jewel levels', async () => {
+      await page.getByLabel('Jewel Dreams levels').click({ force: true });
+      await wait(1500);
+      await shot('06-jewel-levels');
+      await page.getByLabel('Back').click({ force: true });
+      await wait(800);
+    });
+    await step('jewel game', async () => {
+      await page.locator('.gc-jeweldreams .gc-play').click({ force: true });
+      await page.locator('.jd-stage-canvas').waitFor({ timeout: 30000 });
+      await wait(2500);
+      await shot('07-jewel-game');
+      // tap a jewel in the middle of the picture: it flies home or into storage
+      const b = await page.locator('.jd-board').boundingBox();
+      if (b) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+      await wait(450);
+      await shot('08-jewel-flight');
+      await wait(1500);
+      await page.getByLabel('Pause').click({ force: true });
+      await wait(700);
+      await shot('09-pause');
+      await page.getByText('Save & leave').click({ force: true });
+      await wait(1500);
+    });
+    await step('rooms game', async () => {
+      await page.locator('.gc-dreamrooms .gc-play').click({ force: true });
+      await page.locator('.dr-box-hit').waitFor({ timeout: 30000 });
+      await wait(3500);
+      await shot('10-rooms-game');
+      // open the box: its things fly up and float around the room
+      await page.locator('.dr-box-hit').dispatchEvent('pointerdown');
+      await wait(1400);
+      await shot('11-rooms-unpacked');
+      await page.getByLabel('Pause').click({ force: true });
+      await wait(700);
+      await page.getByText('Save & leave').click({ force: true });
+      await wait(1500);
+    });
+
+    await step('blocks game', async () => {
+      await page.locator('.gc-dreamblocks .gc-play').click({ force: true });
+      await page.locator('.db-screen').waitFor({ timeout: 30000 });
+      await wait(2200);
+      await shot('13-blocks-game');
+      // drag the middle piece onto the quilt
+      const y = h - 90;
+      await page.mouse.move(w / 2, y);
+      await page.mouse.down();
+      await page.mouse.move(w / 2, h * 0.55, { steps: 8 });
+      await wait(150);
+      await shot('14-blocks-drag');
+      await page.mouse.up();
+      await wait(900);
+      await shot('15-blocks-placed');
+      await page.getByLabel('Pause').click({ force: true });
+      await wait(700);
+      await shot('16-blocks-pause');
+      await page.getByText('Save & leave').click({ force: true });
+      await wait(1500);
+    });
+    await step('fridge levels', async () => {
+      await page.getByLabel('Fridge Dreams levels').click({ force: true });
+      await wait(1500);
+      await shot('17-fridge-levels');
+      await page.getByLabel('Back').click({ force: true });
+      await wait(800);
+    });
+    await step('fridge game', async () => {
+      await page.locator('.gc-fridgedreams .gc-play').click({ force: true });
+      await page.locator('.fd-stage canvas').waitFor({ timeout: 30000 });
+      await wait(3600);
+      await shot('18-fridge-game');
+      // carry something from the front row of the basket to the lowest shelf
+      await page.mouse.move(w * 0.4, h - 78);
+      await page.mouse.down();
+      await page.mouse.move(w * 0.4, h * 0.6, { steps: 6 });
+      await page.mouse.move(w * 0.55, h * 0.52, { steps: 6 });
+      await wait(200);
+      await shot('19-fridge-drag');
+      await page.mouse.up();
+      await wait(900);
+      await shot('20-fridge-placed');
+      await page.getByLabel('Pause').click({ force: true });
+      await wait(700);
+      await page.getByText('Save & leave').click({ force: true });
+      await wait(1500);
+      await shot('21-hub-after');
+    });
+
+    if (w === VIEWPORTS[0][0] && h === VIEWPORTS[0][1]) {
+      await step('offline', async () => {
+        const sw = await page.evaluate(async () => {
+          if (!('serviceWorker' in navigator)) return 'unsupported';
+          const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 15000))]);
+          return reg ? 'ready' : 'timeout';
+        });
+        steps.push(`service worker: ${sw}`);
+        await wait(2500); // let the precache finish
+        await ctx.setOffline(true);
+        await page.reload();
+        await page.getByText('Tap to start').waitFor({ timeout: 30000 });
+        await page.getByText('Tap to start').click({ force: true });
+        await page.locator('.gc-play').first().waitFor({ timeout: 30000 });
+        await wait(1500);
+        await shot('12-offline-hub');
+        await ctx.setOffline(false);
+      });
+    }
+    report.viewports[`${w}x${h}`] = { steps, errors };
+    console.log(`${w}x${h}: ${steps.length} steps, ${errors.length} errors${errors.length ? '\n  ' + errors.join('\n  ') : ''}`);
+    await ctx.close();
+  }));
+} finally {
+  await browser.close();
+  server.close();
+}
+await writeFile('screenshots/report.json', JSON.stringify(report, null, 2));
+console.log('report: screenshots/report.json');

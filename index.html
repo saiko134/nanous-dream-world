@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <title>Nanou's Dream world</title>
+    <meta name="description" content="Nanou's Dream world — a cozy, magical game world with Dream Rooms and Jewel Dreams." />
+    <meta name="theme-color" content="#2a2050" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Dream world" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="48x48" href="./icons/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #2a2050; overflow: hidden; }
+      #boot {
+        position: fixed; inset: 0; display: grid; place-items: center;
+        background: radial-gradient(120% 80% at 50% 30%, #f7b6d2 0%, #b79cf0 45%, #3b2d72 100%);
+      }
+      #boot .orb {
+        width: 72px; height: 72px; border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #fff8e6, #f7cd72 45%, #c89235 100%);
+        box-shadow: 0 0 40px 10px rgba(255, 228, 160, .55);
+        animation: bootpulse 1.6s ease-in-out infinite;
+      }
+      @keyframes bootpulse { 0%,100% { transform: scale(.92); opacity: .85 } 50% { transform: scale(1.05); opacity: 1 } }
+    </style>
+  </head>
+  <body>
+    <div id="boot"><div class="orb"></div></div>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

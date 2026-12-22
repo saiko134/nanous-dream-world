@@ -1,0 +1,139 @@
+/* ==========================================================================
+   Nanou's Dream world — Design tokens
+   One source of truth for colour, type, depth, spacing and motion.
+   ========================================================================== */
+
+:root {
+  /* ---------- Typography ---------- */
+  --font-ui: 'Baloo 2', 'Trebuchet MS', system-ui, sans-serif;
+  --font-script: 'Grand Hotel', 'Brush Script MT', cursive;
+
+  --fs-xs: 11px;
+  --fs-s: 13px;
+  --fs-m: 15px;
+  --fs-l: 18px;
+  --fs-xl: 22px;
+  --fs-2xl: 28px;
+  --fs-3xl: 36px;
+
+  /* ---------- Palette ---------- */
+  --cream-50: #fffdf8;
+  --cream-100: #fff7ea;
+  --cream-200: #fbeedb;
+  --cream-300: #f1dcbf;
+  --cream-400: #dcc09c;
+
+  --rose-50: #fff4f8;
+  --rose-100: #ffe6ef;
+  --rose-200: #ffcfe0;
+  --rose-300: #fdaac7;
+  --rose-400: #f584ad;
+  --rose-500: #e4638f;
+  --rose-600: #c24572;
+  --rose-700: #92305a;
+
+  --lav-50: #f8f5ff;
+  --lav-100: #f1ebff;
+  --lav-200: #ddd1ff;
+  --lav-300: #c3b0f7;
+  --lav-400: #a088ea;
+  --lav-500: #7f67d4;
+  --lav-600: #6450b6;
+  --lav-700: #4a3a8c;
+  --lav-800: #33276a;
+  --lav-900: #221a4a;
+  --lav-950: #160f33;
+
+  --gold-50: #fffaf0;
+  --gold-100: #fff1cf;
+  --gold-200: #ffe2a0;
+  --gold-300: #f6cb72;
+  --gold-400: #e8b04e;
+  --gold-500: #cc9033;
+  --gold-600: #a46f22;
+  --gold-700: #7a5016;
+  --gold-800: #4f330d;
+
+  --bord-300: #d0607e;
+  --bord-400: #b33d5e;
+  --bord-500: #922847;
+  --bord-600: #741a36;
+  --bord-700: #551027;
+  --bord-800: #3a0919;
+
+  --mint-200: #c6f3e4;
+  --mint-300: #9ae6cf;
+  --mint-400: #63cfb0;
+  --mint-500: #3fb595;
+  --mint-600: #2b957a;
+  --mint-700: #1f7a62;
+
+  --sky-200: #cfe8ff;
+  --sky-300: #9fd3ff;
+  --sky-400: #6db7f5;
+  --sky-500: #4a93db;
+  --sky-600: #3576bd;
+  --sky-700: #275b96;
+
+  --ink: #2b1e3f;
+  --ink-soft: #5a4a73;
+  --ink-faint: #8f80a8;
+
+  /* ---------- Rarity ---------- */
+  --r-common: #d7cfe0;
+  --r-common-deep: #8e839c;
+  --r-rare: #79c1fb;
+  --r-rare-deep: #2f6fb4;
+  --r-epic: #b48cf6;
+  --r-epic-deep: #5f3cb0;
+  --r-legendary: #f6cd6a;
+  --r-legendary-deep: #a06b16;
+  --r-mythic: #ff9bd0;
+  --r-mythic-deep: #7b2fa6;
+
+  /* ---------- Surfaces ---------- */
+  --sky-gradient: radial-gradient(130% 75% at 50% 18%, #ffd7e6 0%, #e8c3f2 28%, #a993ec 58%, #4b3a8c 88%, #2a2050 100%);
+  --night-gradient: radial-gradient(120% 80% at 50% 0%, #5a46a8 0%, #33276a 45%, #1c1540 100%);
+  --panel-cream: linear-gradient(180deg, #fffaf1 0%, #fbeedb 100%);
+  --panel-night: linear-gradient(180deg, rgba(58, 44, 118, 0.94) 0%, rgba(34, 26, 74, 0.96) 100%);
+
+  /* ---------- Spacing & radius ---------- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 28px;
+  --s-7: 36px;
+
+  --radius-xs: 8px;
+  --radius-s: 12px;
+  --radius-m: 18px;
+  --radius-l: 26px;
+  --radius-xl: 34px;
+
+  /* ---------- Safe areas ---------- */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* ---------- Depth ---------- */
+  --shadow-1: 0 2px 6px rgba(34, 20, 70, 0.22);
+  --shadow-2: 0 6px 16px rgba(34, 20, 70, 0.3);
+  --shadow-3: 0 14px 32px rgba(22, 12, 50, 0.45);
+  --glow-gold: 0 0 18px rgba(255, 214, 128, 0.65);
+  --glow-rose: 0 0 18px rgba(255, 160, 200, 0.6);
+
+  /* ---------- Motion ---------- */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms;
+  --dur-med: 240ms;
+  --dur-slow: 420ms;
+
+  /* ---------- Layout ---------- */
+  --nav-h: 78px;
+  --topbar-h: 62px;
+}

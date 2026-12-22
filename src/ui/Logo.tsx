@@ -1,0 +1,274 @@
+/** Brand marks: the Nanou's Dream world logo, the two game logos and the dreamy sky. */
+import { useMemo, type CSSProperties } from 'react';
+import { mulberry32 } from '../core/util';
+import type { GameId } from '../config/games';
+
+export function MainLogo({ width = 300, style, className }: { width?: number; style?: CSSProperties; className?: string }) {
+  return (
+    <svg viewBox="0 0 360 190" width={width} height={(width * 190) / 360} style={style} className={className} aria-label="Nanou's Dream world">
+      <defs>
+        <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fffbe8" />
+          <stop offset="0.4" stopColor="#ffe39a" />
+          <stop offset="0.7" stopColor="#f0b94e" />
+          <stop offset="1" stopColor="#c98a2d" />
+        </linearGradient>
+        <linearGradient id="lg-dream" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.35" stopColor="#ffd3e6" />
+          <stop offset="0.75" stopColor="#f58cb4" />
+          <stop offset="1" stopColor="#c9578a" />
+        </linearGradient>
+        <linearGradient id="lg-world" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.4" stopColor="#e3d8ff" />
+          <stop offset="1" stopColor="#9c84ee" />
+        </linearGradient>
+        <filter id="lg-shadow" x="-10%" y="-10%" width="120%" height="140%">
+          <feDropShadow dx="0" dy="5" stdDeviation="3" floodColor="#2a1650" floodOpacity="0.45" />
+        </filter>
+      </defs>
+      {/* crescent moon behind */}
+      <path d="M300 22a34 34 0 1 0 30 48 28 28 0 1 1-30-48z" fill="url(#lg-gold)" stroke="#7a4a12" strokeWidth="3" filter="url(#lg-shadow)" />
+      <g filter="url(#lg-shadow)">
+        <text
+          x="174"
+          y="78"
+          textAnchor="middle"
+          fontFamily="'Grand Hotel', cursive"
+          fontSize="76"
+          fill="url(#lg-gold)"
+          stroke="#6e1f3c"
+          strokeWidth="9"
+          paintOrder="stroke"
+          strokeLinejoin="round"
+        >
+          Nanou&apos;s
+        </text>
+        <text
+          x="180"
+          y="136"
+          textAnchor="middle"
+          fontFamily="'Baloo 2', sans-serif"
+          fontWeight="800"
+          fontSize="60"
+          letterSpacing="1"
+          fill="url(#lg-dream)"
+          stroke="#4a1f5c"
+          strokeWidth="10"
+          paintOrder="stroke"
+          strokeLinejoin="round"
+        >
+          DREAM
+        </text>
+        <text
+          x="180"
+          y="176"
+          textAnchor="middle"
+          fontFamily="'Baloo 2', sans-serif"
+          fontWeight="800"
+          fontSize="40"
+          letterSpacing="5"
+          fill="url(#lg-world)"
+          stroke="#33276a"
+          strokeWidth="8"
+          paintOrder="stroke"
+          strokeLinejoin="round"
+        >
+          WORLD
+        </text>
+      </g>
+      {/* sparkles */}
+      {[
+        [56, 40, 10],
+        [312, 118, 8],
+        [48, 150, 7],
+        [262, 160, 6],
+        [120, 20, 6],
+      ].map(([x, y, r], i) => (
+        <path
+          key={i}
+          d={`M${x} ${y - r}c${r * 0.15} ${r * 0.7} ${r * 0.3} ${r * 0.85} ${r} ${r}c-${r * 0.7} ${r * 0.15}-${r * 0.85} ${r * 0.3}-${r} ${r}c-${r * 0.15}-${r * 0.7}-${r * 0.3}-${r * 0.85}-${r}-${r}c${r * 0.7}-${r * 0.15} ${r * 0.85}-${r * 0.3} ${r}-${r}z`}
+          fill="#fff8d6"
+          className="logo-twinkle"
+          style={{ animationDelay: `${i * 0.37}s` }}
+        />
+      ))}
+    </svg>
+  );
+}
+
+export function DreamRoomsLogo({ width = 150 }: { width?: number }) {
+  return (
+    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Dream Rooms">
+      <defs>
+        <linearGradient id="drl-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fffaf0" />
+          <stop offset="0.45" stopColor="#ffd9b8" />
+          <stop offset="1" stopColor="#f08aa9" />
+        </linearGradient>
+        <linearGradient id="drl-roof" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ff9fc0" />
+          <stop offset="1" stopColor="#c24572" />
+        </linearGradient>
+      </defs>
+      <path d="M150 34l22-18 22 18" fill="none" stroke="#5a1b3d" strokeWidth="9" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M150 34l22-18 22 18" fill="none" stroke="url(#drl-roof)" strokeWidth="4.5" strokeLinejoin="round" strokeLinecap="round" />
+      <rect x="183" y="14" width="6" height="11" rx="1.5" fill="#c24572" stroke="#5a1b3d" strokeWidth="2" />
+      <text x="70" y="42" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="46" fill="#fff" stroke="#8f2c5a" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
+        Dream
+      </text>
+      <text x="112" y="88" textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="46" letterSpacing="2" fill="url(#drl-g)" stroke="#5a1b3d" strokeWidth="8" paintOrder="stroke" strokeLinejoin="round">
+        ROOMS
+      </text>
+      <rect x="166" y="24" width="12" height="12" rx="2" fill="#ffe08a" stroke="#5a1b3d" strokeWidth="2" className="logo-window" />
+    </svg>
+  );
+}
+
+export function JewelDreamsLogo({ width = 150 }: { width?: number }) {
+  return (
+    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Jewel Dreams">
+      <defs>
+        <linearGradient id="jdl-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.45" stopColor="#c9e6ff" />
+          <stop offset="1" stopColor="#9a86f0" />
+        </linearGradient>
+        <linearGradient id="jdl-gem" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffd6ec" />
+          <stop offset="0.5" stopColor="#f07aae" />
+          <stop offset="1" stopColor="#8f4bd6" />
+        </linearGradient>
+      </defs>
+      <text x="96" y="50" textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="48" letterSpacing="2" fill="url(#jdl-g)" stroke="#2b1f6a" strokeWidth="8" paintOrder="stroke" strokeLinejoin="round">
+        JEWEL
+      </text>
+      <text x="112" y="88" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="44" fill="#fff" stroke="#4b3a9c" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
+        Dreams
+      </text>
+      <g transform="translate(176 6)">
+        <path d="M8 4h20l8 10-18 22L0 14z" fill="url(#jdl-gem)" stroke="#2b1f6a" strokeWidth="2.6" strokeLinejoin="round" />
+        <path d="M0 14h36M8 4l4 10 6 22 6-22 4-10" fill="none" stroke="#2b1f6a" strokeWidth="1.2" opacity="0.5" />
+        <path d="M8 4h9l-5 10H0z" fill="#fff" opacity="0.55" />
+      </g>
+    </svg>
+  );
+}
+
+const BLOCK_LETTERS: [string, string, string, string][] = [
+  ['B', '#ff93a4', '#f8385c', '#a80f38'],
+  ['L', '#ffc27a', '#ff8a1e', '#b85200'],
+  ['O', '#fff2a1', '#ffc917', '#b98100'],
+  ['C', '#93f0bf', '#22c474', '#0b7a4c'],
+  ['K', '#a3d8ff', '#2f9dff', '#0e5cb8'],
+  ['S', '#c9adff', '#8a4dff', '#4f1fb8'],
+];
+
+export function DreamBlocksLogo({ width = 150 }: { width?: number }) {
+  return (
+    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Dream Blocks">
+      <defs>
+        {BLOCK_LETTERS.map(([l, a, b]) => (
+          <linearGradient key={l} id={`dbl-${l}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={a} />
+            <stop offset="0.45" stopColor={b} />
+          </linearGradient>
+        ))}
+      </defs>
+      {BLOCK_LETTERS.map(([l, , , dark], i) => (
+        <g key={l} transform={`translate(${23 + i * 35} ${66 + (i % 2 ? 2 : -2)}) rotate(${i % 2 ? 5 : -5})`}>
+          <rect x="-17.5" y="-15" width="35" height="37" rx="9" fill={dark} stroke="#241758" strokeWidth="4" />
+          <rect x="-17.5" y="-17.5" width="35" height="34" rx="9" fill={`url(#dbl-${l})`} />
+          <rect x="-13.6" y="-13.6" width="27.2" height="26.2" rx="6" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.4" strokeDasharray="3 3" />
+          <text x="0" y="10.5" textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="31" fill="#fff" stroke={dark} strokeWidth="4.5" paintOrder="stroke" strokeLinejoin="round">
+            {l}
+          </text>
+        </g>
+      ))}
+      <text x="82" y="38" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="45" fill="#fff" stroke="#2a4aa8" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
+        Dream
+      </text>
+      <path d="M170 7a15 15 0 1 0 13 21 12 12 0 1 1-13-21z" fill="#ffe08a" stroke="#2a4aa8" strokeWidth="3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function FridgeDreamsLogo({ width = 150 }: { width?: number }) {
+  return (
+    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Fridge Dreams">
+      <defs>
+        <linearGradient id="fdl-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.45" stopColor="#c9fbe9" />
+          <stop offset="1" stopColor="#38b892" />
+        </linearGradient>
+        <linearGradient id="fdl-d" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#8fe3cb" />
+        </linearGradient>
+      </defs>
+      {/* a little fridge with its light on */}
+      <g transform="translate(180 4)">
+        <rect x="0" y="0" width="30" height="50" rx="7" fill="url(#fdl-d)" stroke="#0f4f47" strokeWidth="4" />
+        <path d="M0 18h30" stroke="#0f4f47" strokeWidth="3" />
+        <path d="M23 7v6M23 24v11" stroke="#0f4f47" strokeWidth="3.4" strokeLinecap="round" />
+        <path d="M11 30c1.6-3 5-2 4 .8-.8 2-4 3.6-4 3.6s-3.200-1.600-4-3.600c-1-2.800 2.400-3.800 4-.8z" fill="#ff6f9d" />
+      </g>
+      <text x="92" y="48" textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="46" letterSpacing="1.500" fill="url(#fdl-g)" stroke="#0f4f47" strokeWidth="8" paintOrder="stroke" strokeLinejoin="round">
+        FRIDGE
+      </text>
+      <text x="108" y="87" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="44" fill="#fff" stroke="#17796a" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
+        Dreams
+      </text>
+    </svg>
+  );
+}
+
+const LOGOS: Record<GameId, (p: { width?: number }) => React.JSX.Element> = {
+  dreamrooms: DreamRoomsLogo,
+  jeweldreams: JewelDreamsLogo,
+  dreamblocks: DreamBlocksLogo,
+  fridgedreams: FridgeDreamsLogo,
+};
+export function GameLogo({ game, width }: { game: GameId; width?: number }) {
+  const L = LOGOS[game];
+  return <L width={width} />;
+}
+
+/** Dreamy sky: gradient, drifting clouds, twinkling stars and a soft moon glow. */
+export function SkyBackdrop({ night = false, stars = 34, clouds = true }: { night?: boolean; stars?: number; clouds?: boolean }) {
+  const pts = useMemo(() => {
+    const r = mulberry32(77);
+    return Array.from({ length: stars }, () => ({ x: r() * 100, y: r() * 62, s: 0.5 + r() * 1.2, d: r() * 4 }));
+  }, [stars]);
+  return (
+    <div className={`sky ${night ? 'sky-night' : ''}`} aria-hidden>
+      <div className="sky-glow" />
+      {pts.map((p, i) => (
+        <i key={i} className="sky-star" style={{ left: `${p.x}%`, top: `${p.y}%`, transform: `scale(${p.s})`, animationDelay: `${p.d}s` }} />
+      ))}
+      {clouds && (
+        <>
+          <Cloud className="sky-cloud c1" />
+          <Cloud className="sky-cloud c2" />
+          <Cloud className="sky-cloud c3" />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Cloud({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 200 80" className={className}>
+      <defs>
+        <linearGradient id="cl-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
+          <stop offset="1" stopColor="#f2e6ff" stopOpacity="0.8" />
+        </linearGradient>
+      </defs>
+      <path d="M30 70c-16 0-24-10-22-20 2-11 14-16 24-13 2-14 16-24 32-20 9-14 32-17 44-4 10-6 28-4 34 9 14-3 30 6 30 21 12 2 18 10 16 18-2 6-8 9-14 9z" fill="url(#cl-g)" />
+    </svg>
+  );
+}

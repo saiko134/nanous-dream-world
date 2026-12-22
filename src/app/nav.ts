@@ -1,0 +1,63 @@
+/**
+ * UI navigation state (not persisted): which phase the app is in, the
+ * selected hub tab, the stack of full-screen overlays and the running game.
+ */
+import { create } from 'zustand';
+import type { GameId, LevelGameId } from '../config/games';
+import type { CatLook } from '../cat/CatRig';
+import { useGame } from '../core/store';
+
+export type Overlay =
+  | { kind: 'battlepass' }
+  | { kind: 'leaderboard' }
+  | { kind: 'profile' }
+  | { kind: 'settings' }
+  | { kind: 'levels'; game: LevelGameId; focus?: number };
+
+
+export interface GameSession {
+  game: GameId;
+  /** always 0 in the endless game */
+  level: number;
+  /** changes on every (re)start so the game screen remounts cleanly */
+  key: number;
+}
+
+export type Phase = 'splash' | 'intro' | 'hub';
+
+interface NavState {
+  phase: Phase;
+  tab: number;
+  overlays: Overlay[];
+  session: GameSession | null;
+  setPhase(p: Phase): void;
+  setTab(t: number): void;
+  push(o: Overlay): void;
+  pop(): void;
+  closeAll(): void;
+  startGame(game: GameId, level?: number): void;
+  endGame(): void;
+}
+
+let sessionKey = 1;
+
+export const useNav = create<NavState>()((set, get) => ({
+  phase: 'splash',
+  tab: 0,
+  overlays: [],
+  session: null,
+  setPhase: (phase) => set({ phase }),
+  setTab: (tab) => set({ tab: Math.max(0, Math.min(2, tab)) }),
+  push: (o) => set({ overlays: [...get().overlays, o] }),
+  pop: () => set({ overlays: get().overlays.slice(0, -1) }),
+  closeAll: () => set({ overlays: [] }),
+  startGame: (game, level = 0) => set({ session: { game, level, key: sessionKey++ } }),
+  endGame: () => set({ session: null }),
+}));
+
+/** The player's currently equipped look (skin + accessories). */
+export function usePlayerLook(): CatLook {
+  const skin = useGame((s) => s.equippedSkin);
+  const equipped = useGame((s) => s.equipped);
+  return { skin, accessories: equipped };
+}

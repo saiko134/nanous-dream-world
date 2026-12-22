@@ -1,0 +1,255 @@
+/* ==========================================================================
+   Fridge Dreams — playing screen
+   ========================================================================== */
+.fd-screen {
+  --wall-a: #ffe9f1;
+  --wall-b: #ffd3e2;
+  --tile: rgba(255, 255, 255, 0.55);
+  --wood-a: #f3cfa0;
+  --wood-b: #dca86c;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fd-w1 {
+  --wall-a: #e3f4d8;
+  --wall-b: #bfe3b4;
+}
+.fd-w2 {
+  --wall-a: #e6dcff;
+  --wall-b: #c3b0f7;
+}
+.fd-w3 {
+  --wall-a: #ffeccb;
+  --wall-b: #ffcf9a;
+}
+.fd-w4 {
+  --wall-a: #54407f;
+  --wall-b: #34245f;
+  --tile: rgba(255, 255, 255, 0.09);
+  --wood-a: #b9784a;
+  --wood-b: #7f4a2c;
+}
+.fd-kitchen,
+.fd-kitchen i {
+  position: absolute;
+  inset: 0;
+}
+.fd-kitchen {
+  background: linear-gradient(180deg, var(--wall-a), var(--wall-b));
+}
+.fd-tiles {
+  background-image: linear-gradient(var(--tile) 2px, transparent 2px), linear-gradient(90deg, var(--tile) 2px, transparent 2px);
+  background-size: 46px 46px;
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), #000 60%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.35), #000 60%);
+}
+.fd-window {
+  background: radial-gradient(60% 30% at 50% 6%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 100%);
+}
+.fd-w4 .fd-window {
+  background: radial-gradient(60% 30% at 50% 6%, rgba(255, 214, 150, 0.4), rgba(255, 214, 150, 0) 100%);
+}
+/* the worktop the fridge and the basket stand on */
+.fd-kitchen .fd-counter {
+  top: calc(var(--fd-floor, 80%) - 26px);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0 4px, transparent 4px), repeating-linear-gradient(90deg, rgba(120, 66, 24, 0.1) 0 2px, transparent 2px 62px), linear-gradient(180deg, var(--wood-a), var(--wood-b));
+  box-shadow: 0 -5px 14px rgba(120, 60, 40, 0.18);
+}
+.fd-kitchen .fd-shadow {
+  top: calc(var(--fd-floor, 80%) - 20px);
+  bottom: auto;
+  left: 4%;
+  right: 4%;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(70, 30, 20, 0.5), rgba(70, 30, 20, 0));
+}
+.fd-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.fd-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: calc(var(--safe-top) + 10px) 12px 0;
+  pointer-events: none;
+  transition: transform 420ms var(--ease-out), opacity 300ms;
+}
+.fd-top > * {
+  pointer-events: auto;
+}
+.fd-left {
+  display: flex;
+  gap: 8px;
+}
+.fd-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.fd-gauge {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fffdf8, #ffeed6);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2.5px var(--gold-300), 0 5px 0 var(--gold-600), 0 10px 18px rgba(70, 30, 40, 0.25);
+}
+.fd-gauge svg {
+  position: absolute;
+  inset: 1px;
+  transform: rotate(-90deg);
+}
+.fd-gauge circle {
+  fill: none;
+  stroke: rgba(60, 40, 110, 0.14);
+  stroke-width: 7;
+}
+.fd-gauge circle.on {
+  stroke: #2fbf93;
+  stroke-linecap: round;
+  transition: stroke-dasharray 520ms var(--ease-spring);
+}
+.fd-gauge b {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--bord-500);
+  font-variant-numeric: tabular-nums;
+  animation: popIn 320ms var(--ease-spring);
+}
+.fd-gauge b small {
+  font-size: 11px;
+}
+.fd-gauge.full {
+  animation: fdFull 700ms var(--ease-spring);
+}
+.fd-gauge.full b {
+  font-size: 16px;
+  letter-spacing: -0.5px;
+}
+.fd-gauge.full b small {
+  font-size: 9px;
+}
+@keyframes fdFull {
+  40% {
+    transform: scale(1.22);
+  }
+}
+.fd-baskets {
+  display: flex;
+  gap: 4px;
+}
+.fd-baskets i {
+  width: 11px;
+  height: 11px;
+  border-radius: 4px 4px 6px 6px;
+  background: rgba(70, 40, 90, 0.28);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+}
+.fd-baskets i.now {
+  background: #ffb14a;
+  transform: scale(1.18);
+}
+.fd-baskets i.done {
+  background: #2fbf93;
+}
+.fd-word {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+.fd-word span {
+  position: absolute;
+  translate: -50% -50%;
+  white-space: nowrap;
+  font-size: 25px;
+  font-weight: 800;
+  color: #fff;
+  -webkit-text-stroke: 6px #1e8a70;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #0f5a4a;
+  animation: fdWord 1000ms var(--ease-out) both;
+}
+.fd-word.big span {
+  font-size: 36px;
+  color: #fff6cf;
+  -webkit-text-stroke: 8px #c2456f;
+  text-shadow: 0 4px 0 #7d1f45;
+  animation-duration: 1400ms;
+}
+@keyframes fdWord {
+  0% {
+    transform: scale(0.3) translateY(14px);
+    opacity: 0;
+  }
+  22% {
+    transform: scale(1.16);
+    opacity: 1;
+  }
+  34% {
+    transform: scale(1);
+  }
+  72% {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-30px) scale(0.9);
+    opacity: 0;
+  }
+}
+.fd-toast,
+.fd-lesson {
+  top: auto !important;
+  bottom: calc(var(--fd-tray, 200px) + 16px);
+}
+@media (max-height: 690px) {
+  .fd-lesson {
+    bottom: calc(var(--fd-tray, 200px) - 22px);
+  }
+}
+.fd-toast {
+  z-index: 5;
+  white-space: nowrap;
+}
+.fd-lesson {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  width: min(320px, calc(100% - 48px));
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 9px 14px 10px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #fffaf1, #fbeedb);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2.5px var(--gold-300), 0 5px 0 var(--gold-600), 0 12px 24px rgba(20, 10, 50, 0.3);
+  text-align: center;
+  pointer-events: none;
+  animation: slideUp 420ms var(--ease-spring);
+}
+.fd-lesson b {
+  color: var(--bord-500);
+  font-size: var(--fs-m);
+}
+.fd-lesson span {
+  color: var(--ink-soft);
+  font-size: var(--fs-s);
+  font-weight: 700;
+}

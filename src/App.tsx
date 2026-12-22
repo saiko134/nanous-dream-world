@@ -1,0 +1,119 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { ToastLayer } from './ui/toast';
+import { SvgDefs } from './ui/icons';
+import { bindAudioSettings } from './core/feedback';
+import { audio } from './core/audio/engine';
+import { useNav, type GameSession, type Overlay } from './app/nav';
+import { useGame } from './core/store';
+import { startScoreSync } from './services/leaderboard';
+import { Splash } from './screens/Splash';
+import { Onboarding } from './screens/Onboarding';
+import { Hub } from './screens/Hub';
+import { BattlePassScreen } from './screens/BattlePass';
+import { LeaderboardScreen } from './screens/Leaderboard';
+import { ProfileScreen } from './screens/Profile';
+import { SettingsScreen } from './screens/Settings';
+import { LevelMapScreen } from './screens/LevelMap';
+import { SkyBackdrop, MainLogo } from './ui/Logo';
+
+const DreamRoomsScreen = lazy(() => import('./games/dreamrooms/DreamRoomsScreen'));
+const JewelScreen = lazy(() => import('./games/jeweldreams/JewelScreen'));
+const BlocksScreen = lazy(() => import('./games/dreamblocks/BlocksScreen'));
+const FridgeScreen = lazy(() => import('./games/fridgedreams/FridgeScreen'));
+const DevTools = import.meta.env.DEV ? lazy(() => import('./dev/DevTools')) : null;
+// dev builds only: lets QA scripts jump straight to a level (use with ?sandbox)
+if (import.meta.env.DEV) Object.assign(window, { __nav: useNav, __game: useGame });
+
+function OverlayView({ o }: { o: Overlay }) {
+  switch (o.kind) {
+    case 'battlepass':
+      return <BattlePassScreen />;
+    case 'leaderboard':
+      return <LeaderboardScreen />;
+    case 'profile':
+      return <ProfileScreen />;
+    case 'settings':
+      return <SettingsScreen />;
+    case 'levels':
+      return <LevelMapScreen game={o.game} focus={o.focus} />;
+  }
+}
+
+function GameLoading() {
+  return (
+    <div className="full-screen game-loading">
+      <SkyBackdrop night />
+      <MainLogo width={200} />
+      <div className="gl-dots">
+        <i />
+        <i />
+        <i />
+      </div>
+    </div>
+  );
+}
+
+function GameHost({ s }: { s: GameSession }) {
+  return (
+    <Suspense fallback={<GameLoading />}>
+      {s.game === 'dreamrooms' && <DreamRoomsScreen key={s.key} level={s.level} />}
+      {s.game === 'jeweldreams' && <JewelScreen key={s.key} level={s.level} />}
+      {s.game === 'dreamblocks' && <BlocksScreen key={s.key} />}
+      {s.game === 'fridgedreams' && <FridgeScreen key={s.key} level={s.level} />}
+    </Suspense>
+  );
+}
+
+export function App() {
+  const phase = useNav((s) => s.phase);
+  const overlays = useNav((s) => s.overlays);
+  const session = useNav((s) => s.session);
+  const setPhase = useNav((s) => s.setPhase);
+  const hasProfile = useGame((s) => !!s.profile);
+  const [hash, setHash] = useState(location.hash);
+
+  useEffect(() => bindAudioSettings(), []);
+  useEffect(() => startScoreSync(), []);
+  useEffect(() => {
+    const f = () => setHash(location.hash);
+    window.addEventListener('hashchange', f);
+    return () => window.removeEventListener('hashchange', f);
+  }, []);
+  // hub music whenever no game is running
+  useEffect(() => {
+    if (phase !== 'splash' && !session) audio.setTheme('hub');
+  }, [phase, session]);
+  // Android back button / browser back closes the top overlay first
+  useEffect(() => {
+    const onPop = () => {
+      const n = useNav.getState();
+      if (n.overlays.length) n.pop();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  if (DevTools && hash.startsWith('#/dev')) {
+    return (
+      <div className="app-root">
+        <SvgDefs />
+        <Suspense fallback={null}>
+          <DevTools route={hash} />
+        </Suspense>
+        <ToastLayer />
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-root">
+      <SvgDefs />
+      {phase === 'splash' && <Splash onDone={() => setPhase(hasProfile ? 'hub' : 'intro')} />}
+      {phase === 'intro' && <Onboarding />}
+      {phase === 'hub' && hasProfile && <Hub hidden={!!session} />}
+      {phase === 'hub' && !session && overlays.map((o, i) => <OverlayView key={`${o.kind}-${i}`} o={o} />)}
+      {phase === 'hub' && session && <GameHost s={session} />}
+      <ToastLayer />
+    </div>
+  );
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+screenshots/
+.claude/
+.vitest/
+.env.local
+.env.*.local
+*.log

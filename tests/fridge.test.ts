@@ -1,0 +1,170 @@
+/** Fridge Dreams: every fridge can be packed, the rules hold, and it gets harder step by step. */
+import { describe, expect, it } from 'vitest';
+import { GOODS, GOOD_IDS, areaOf, cellsOf } from '../src/games/fridgedreams/goods';
+import { Fridge } from '../src/games/fridgedreams/logic';
+import { FRIDGE_COUNT, fridgeLevel, fridgeTheme } from '../src/games/fridgedreams/levels';
+import { levelCount } from '../src/config/games';
+import { mulberry32 } from '../src/core/util';
+
+const all = Array.from({ length: FRIDGE_COUNT }, (_, i) => fridgeLevel(i));
+
+/** packs a level along its own solution, basket by basket */
+function solve(index: number) {
+  const l = fridgeLevel(index);
+  const f = new Fridge(l);
+  for (let guard = 0; guard < 400 && !f.done; guard++) {
+    const todo = f.waiting.sort((a, b) => l.solution[a].y - l.solution[b].y);
+    if (!todo.length) {
+      if (!f.nextBasket()) break;
+      continue;
+    }
+    const i = todo[0];
+    const s = l.solution[i];
+    if (f.turned[i] !== s.turned) f.turn(i);
+    if (!f.place(i, s.bay, s.x, s.y)) return f;
+  }
+  return f;
+}
+
+describe('groceries', () => {
+  it('stand on a full base and have sane facts', () => {
+    for (const id of GOOD_IDS) {
+      const d = GOODS[id];
+      const base = d.cells.filter((c) => c[1] === 0).length;
+      expect(base, id).toBe(d.w);
+      for (const [x, y] of d.cells) if (y > 0) expect(d.cells.some((c) => c[0] === x && c[1] === y - 1), `${id} floats`).toBe(true);
+      if (d.turn) expect(d.cells.length, `${id} can only turn as a box`).toBe(d.w * d.h);
+      if (d.turn) expect(cellsOf(id, true)).toMatchObject({ w: d.h, h: d.w });
+      expect(d.v).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('levels', () => {
+  it('there is one for every name', () => expect(FRIDGE_COUNT).toBe(levelCount('fridgedreams')));
+
+  it('every fridge can be packed without moving anything twice', () => {
+    for (const l of all) {
+      const f = solve(l.index);
+      expect(f.done, `level ${l.index + 1}`).toBe(true);
+      expect(f.repacks, `level ${l.index + 1}`).toBe(0);
+      expect(f.gaps().length, `level ${l.index + 1} spare`).toBe(l.spare);
+    }
+  });
+
+  it('is the same every time', () => {
+    expect(JSON.stringify(fridgeLevel(40))).toBe(JSON.stringify(all[40]));
+  });
+
+  it('shows what the name promises', () => {
+    let hit = 0;
+    let n = 0;
+    for (const l of all) {
+      const th = new Set(fridgeTheme(l.index));
+      for (const g of th) {
+        expect(GOODS[g], `level ${l.index + 1}: ${g}`).toBeTruthy();
+        n++;
+        if (l.things.some((t) => t.good === g)) hit++;
+      }
+      expect(l.things.some((t) => th.has(t.good)), `level ${l.index + 1} has nothing of its theme`).toBe(true);
+    }
+    expect(hit / n).toBeGreaterThan(0.85);
+  });
+
+  it('grows step by step', () => {
+    const avg = (w: number, f: (l: (typeof all)[number]) => number) => all.filter((l) => l.world === w).reduce((s, l) => s + f(l), 0) / 25;
+    const rows = [0, 1, 2, 3, 4].map((w) => ({
+      things: avg(w, (l) => l.things.length),
+      cells: avg(w, (l) => l.things.reduce((n, t) => n + areaOf(t.good), 0)),
+      kinds: avg(w, (l) => new Set(l.things.map((t) => t.good)).size),
+      baskets: avg(w, (l) => l.baskets),
+      spare: avg(w, (l) => l.spare / l.bays.reduce((n, b) => n + b.w * b.h, 0)),
+      par: avg(w, (l) => l.parMs / 1000),
+    }));
+    if (process.env.SHOW) {
+      console.table(rows);
+      console.log(all.map((l) => `${l.index + 1}:${l.things.length}/${l.baskets}/${l.spare}`).join(' '));
+    }
+    for (let w = 1; w < 5; w++) {
+      expect(rows[w].things).toBeGreaterThan(rows[w - 1].things);
+      expect(rows[w].cells).toBeGreaterThan(rows[w - 1].cells);
+      expect(rows[w].spare).toBeLessThan(rows[w - 1].spare + 0.005);
+    }
+    expect(all[0].things.length).toBeLessThanOrEqual(7);
+    expect(all[0].baskets).toBe(1);
+    expect(all[124].things.length).toBeGreaterThanOrEqual(24);
+    // always readable on a small phone
+    for (const l of all) {
+      expect(l.W).toBeLessThanOrEqual(8.8);
+      expect(l.H).toBeLessThanOrEqual(11);
+      expect(l.things.length).toBeLessThanOrEqual(44);
+      for (let b = 0; b < l.baskets; b++) expect(l.things.filter((t) => t.basket === b).length).toBeLessThanOrEqual(10);
+    }
+  });
+});
+
+describe('rules', () => {
+  it('nothing floats, frozen food needs the freezer', () => {
+    for (const l of all) {
+      const f = solve(l.index);
+      l.things.forEach((t, i) => {
+        const s = f.spots[i]!;
+        expect(Fridge.zone(t.good, l.bays[s.bay].kind)).toBeNull();
+      });
+    }
+  });
+
+  it('what carries something cannot be taken out, everything else can', () => {
+    const f = solve(60);
+    f.level.things.forEach((_, i) => {
+      const heavy = f.carries(i).length > 0;
+      const g = new Fridge(f.level, f.save());
+      expect(g.takeOut(i)).toBe(!heavy);
+      if (!heavy) expect(g.repacks).toBe(1);
+    });
+  });
+
+  it('a fridge never gets stuck: from any mess you can get everything out again', () => {
+    const r = mulberry32(5);
+    for (const index of [12, 40, 66, 90, 124]) {
+      const l = fridgeLevel(index);
+      const f = new Fridge(l);
+      f.basket = l.baskets - 1;
+      for (let k = 0; k < 500; k++) {
+        const i = Math.floor(r() * l.things.length);
+        const bay = Math.floor(r() * l.bays.length);
+        if (f.spots[i] === null && r() < 0.5) f.turn(i);
+        f.place(i, bay, Math.floor(r() * l.bays[bay].w), Math.floor(r() * l.bays[bay].h));
+      }
+      expect(f.placed).toBeGreaterThan(3);
+      for (let guard = 0; guard < 200 && f.placed; guard++) f.spots.forEach((s, i) => s && f.takeOut(i));
+      expect(f.placed).toBe(0);
+    }
+  });
+
+  it('undo goes back one step and still counts as moving twice', () => {
+    const l = fridgeLevel(3);
+    const f = new Fridge(l);
+    const i = f.waiting.find((k) => l.solution[k].y === 0)!;
+    const s = l.solution[i];
+    if (f.turned[i] !== s.turned) f.turn(i);
+    expect(f.place(i, s.bay, s.x, s.y)).toBe(true);
+    expect(f.undo()).toBe(true);
+    expect(f.spots[i]).toBeNull();
+    expect(f.repacks).toBe(1);
+    expect(f.undo()).toBe(false);
+  });
+
+  it('saves and loads, and refuses a broken save', () => {
+    const l = fridgeLevel(50);
+    const f = solve(50);
+    const s = JSON.parse(JSON.stringify(f.save()));
+    expect(Fridge.valid(s, l)).toBe(true);
+    expect(new Fridge(l, s).done).toBe(true);
+    expect(Fridge.valid(s, fridgeLevel(51))).toBe(false);
+    const bad = JSON.parse(JSON.stringify(s));
+    bad.spots[0] = { bay: 0, x: 40, y: 0, turned: false };
+    expect(Fridge.valid(bad, l)).toBe(false);
+    expect(Fridge.valid(null, l)).toBe(false);
+  });
+});

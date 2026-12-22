@@ -1,6 +1,6 @@
 /**
- * The (not deployed) score function checks results against levels.json.
- * This test keeps that file in step with the game's own levels:
+ * The leaderboard script (supabase/setup.sql) checks results against a list of
+ * facts per level. This test keeps that list in step with the game's levels:
  *   UPDATE_FACTS=1 npx vitest run tests/server-facts.test.ts   rewrites it.
  */
 import { expect, test } from 'vitest';
@@ -12,7 +12,7 @@ import { jewelLevel } from '../src/games/jeweldreams/levels';
 import { fridgeLevel } from '../src/games/fridgedreams/levels';
 
 const path = (p: string) => decodeURIComponent(new URL(p, import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const FILE = path('../supabase/functions/submit-score/levels.json');
+const FILE = path('../supabase/setup.sql');
 
 function facts() {
   const out: Record<string, Record<string, number>> = {};
@@ -36,11 +36,22 @@ function facts() {
   return out;
 }
 
-test('levels.json matches the game levels', () => {
-  const now = JSON.stringify(facts(), null, 2) + '\n';
+/** the facts as the last statement of the script */
+function factsSql() {
+  const n = (v?: number) => (v === undefined ? 'null' : String(Math.round(v)));
+  const rows = Object.entries(facts()).map(([id, f]) => `('${id}',${n(f.minMs)},${n(f.parMs)},${n(f.minMoves)},${n(f.parMoves)})`);
+  const lines = [];
+  for (let i = 0; i < rows.length; i += 5) lines.push('  ' + rows.slice(i, i + 5).join(', '));
+  return `insert into public.level_facts (level_id, min_ms, par_ms, min_moves, par_moves) values\n${lines.join(',\n')}\non conflict (level_id) do update\n  set min_ms = excluded.min_ms, par_ms = excluded.par_ms, min_moves = excluded.min_moves, par_moves = excluded.par_moves;\n`;
+}
+
+test('the leaderboard script matches the game levels', () => {
+  const sql = readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n');
+  const [head, , tail] = sql.split(/-- facts:begin\n|-- facts:end\n/);
+  const now = `${head}-- facts:begin\n${factsSql()}-- facts:end\n${tail}`;
   if (process.env.UPDATE_FACTS) writeFileSync(FILE, now);
-  expect(Object.keys(JSON.parse(now)).length).toBe(375);
-  expect(readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n')).toBe(now);
+  expect(Object.keys(facts()).length).toBe(375);
+  expect(process.env.UPDATE_FACTS ? now : sql).toBe(now);
 });
 
 test('the goals leave room above the fastest possible run', () => {
@@ -51,6 +62,6 @@ test('the goals leave room above the fastest possible run', () => {
 });
 
 test('the database turns Dream Blocks points into the same trophies as the game', () => {
-  const sql = readFileSync(path('../supabase/schema.sql'), 'utf8');
+  const sql = readFileSync(path('../supabase/setup.sql'), 'utf8');
   expect(sql).toContain(`least(${BLOCKS_MAX_TROPHIES}, coalesce(b.points, 0) / ${BLOCKS_POINTS_PER_TROPHY})`);
 });

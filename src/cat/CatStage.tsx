@@ -13,6 +13,39 @@ import { useEnv } from '../three/env';
 import { disposeObject } from '../three/builder';
 import { haptic } from '../core/feedback';
 
+/** Softens the bottom edge inside the 3D picture; a CSS mask over a live canvas is far more expensive. */
+function bottomFade(px: number) {
+  const scene = new THREE.Scene();
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uH: { value: 1 } },
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform float uH; void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, clamp(gl_FragCoord.y / uH, 0.0, 1.0)); }',
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.ZeroFactor,
+    blendDst: THREE.SrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.SrcAlphaFactor,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  quad.frustumCulled = false;
+  scene.add(quad);
+  const cam = new THREE.Camera();
+  return {
+    draw(r: THREE.WebGLRenderer) {
+      mat.uniforms.uH.value = px * r.getPixelRatio();
+      r.render(scene, cam);
+    },
+    dispose() {
+      quad.geometry.dispose();
+      mat.dispose();
+    },
+  };
+}
+
 export interface CatStageApi {
   cat: Cat;
   play(a: CatAction): void;
@@ -34,14 +67,16 @@ interface Props {
   /** react to taps with a random cat reaction */
   tapToReact?: boolean;
   zoom?: number;
+  /** let the lowest n pixels melt into the page */
+  fade?: number;
 }
 
-export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onTapObject, tapToReact = true, zoom = 1 }: Props) {
+export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onTapObject, tapToReact = true, zoom = 1, fade = 0 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const catRef = useRef<Cat | null>(null);
   const handleRef = useRef<StageHandle | null>(null);
-  const [still, setStill] = useState<string | null>(null);
-  const [isLive, setLive] = useState(false);
+  const stillRef = useRef<HTMLCanvasElement>(null);
+  const [isLive, setLive] = useState(true);
   const spin = useRef({ angle: 0, vel: 0, dragging: false, lastX: 0, base: 0 });
   const burst = useRef(0);
 
@@ -80,11 +115,16 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     };
 
     const ring = e.group.getObjectByName('equipRing') as THREE.Mesh | undefined;
+    const melt = fade ? bottomFade(fade) : null;
 
     const handle = stage.attach(container, {
       scene,
       camera: e.camera,
       maxPixelRatio: 2,
+      shadowEvery: 3,
+      maxFps: 60,
+      warmUp: true,
+      afterRender: melt ? (r) => melt.draw(r) : undefined,
       resize: fitView,
       update: (dt, t) => {
         e.update(dt, t);
@@ -112,17 +152,23 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
       },
       onActive: (on) => {
         setLive(on);
-        if (!on) {
-          try {
-            const r = stage.renderer!;
-            r.render(scene, e.camera);
-            setStill(r.domElement.toDataURL('image/png'));
-          } catch {
-            /* ignore */
+        const copy = stillRef.current;
+        if (!on && copy && handle?.ready) {
+          // keep the last picture: copied on the graphics chip, no slow image encoding
+          const r = stage.renderer!;
+          r.render(scene, e.camera);
+          if (melt) {
+            r.autoClear = false;
+            melt.draw(r);
+            r.autoClear = true;
           }
+          const k = Math.min(1, 1.5 / r.getPixelRatio());
+          copy.width = Math.max(1, Math.round(r.domElement.width * k));
+          copy.height = Math.max(1, Math.round(r.domElement.height * k));
+          copy.getContext('2d')?.drawImage(r.domElement, 0, 0, copy.width, copy.height);
         }
       },
-    });
+    }, !active);
     handleRef.current = handle;
 
     const ray = new THREE.Raycaster();
@@ -202,6 +248,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
       stage.detach(handle);
       cat.dispose();
       disposeObject(e.group);
+      melt?.dispose();
       catRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -218,12 +265,15 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
   }, [pose]);
 
   useEffect(() => {
-    if (active && handleRef.current) stage.activate(handleRef.current);
-  }, [active]);
+    const h = handleRef.current;
+    if (!h) return;
+    if (active) stage.activate(h);
+    stage.setPaused(h, !active);
+  }, [active, env]);
 
   return (
     <div ref={ref} className={`cat-stage ${className ?? ''}`} style={{ position: 'relative', touchAction: turntable ? 'none' : 'pan-y', ...style }} data-noswipe={turntable ? '' : undefined}>
-      {!isLive && still && <img src={still} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', pointerEvents: 'none' }} />}
+      <canvas ref={stillRef} className="cat-still" width={1} height={1} aria-hidden style={{ display: isLive ? 'none' : 'block' }} />
     </div>
   );
 }

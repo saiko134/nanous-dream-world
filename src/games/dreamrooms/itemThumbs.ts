@@ -1,13 +1,15 @@
 /** Little studio renders of single items for the unpacking tray. */
 import * as THREE from 'three';
 import { useEffect, useState } from 'react';
+import { getImage, putImage } from '../../core/imageCache';
+import { addJob } from '../../core/idle';
 import { snapshot, dreamyLights } from '../../three/stage';
 import { useEnv } from '../../three/env';
 import { itemKey, ItemFactory } from './items';
 import { paintingTexture } from './textures';
 import type { PostCtx } from './itemTypes';
 
-const cache = new Map<string, string>();
+const thumbKey = (kind: string, v: number | string | undefined, size = 160) => `item|${itemKey(kind, v)}|${size}`;
 let studio: { scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 const ctx: PostCtx = { color: '#fff', art: (seed) => paintingTexture(seed + 1) };
 const factory = new ItemFactory(ctx);
@@ -25,8 +27,8 @@ function getStudio() {
 }
 
 export function itemThumb(kind: string, v: number | string | undefined, size = 160): string {
-  const key = `${itemKey(kind, v)}|${size}`;
-  const hit = cache.get(key);
+  const key = thumbKey(kind, v, size);
+  const hit = getImage(key);
   if (hit) return hit;
   const { scene, cam } = getStudio();
   const obj = factory.make(kind, v);
@@ -43,37 +45,24 @@ export function itemThumb(kind: string, v: number | string | undefined, size = 1
   cam.updateProjectionMatrix();
   const url = snapshot(scene, cam, size, size, 'image/png');
   scene.remove(obj);
-  cache.set(key, url);
+  putImage(key, url);
   return url;
 }
 
-const queue: { key: string; run: () => void; alive: () => boolean }[] = [];
-let pumping = false;
-function pump() {
-  if (pumping) return;
-  pumping = true;
-  const step = () => {
-    let job = queue.shift();
-    while (job && !job.alive()) job = queue.shift();
-    if (job) job.run();
-    if (queue.length) requestAnimationFrame(step);
-    else pumping = false;
-  };
-  requestAnimationFrame(step);
-}
-
 export function useItemThumb(kind: string, v: number | string | undefined): string | null {
-  const key = `${itemKey(kind, v)}|160`;
-  const [url, setUrl] = useState<string | null>(() => cache.get(key) ?? null);
+  const key = thumbKey(kind, v);
+  const [url, setUrl] = useState<string | null>(() => getImage(key) ?? null);
   useEffect(() => {
-    const hit = cache.get(key);
+    const hit = getImage(key);
     if (hit) {
       setUrl(hit);
       return;
     }
     let alive = true;
-    queue.push({ key, alive: () => alive, run: () => setUrl(itemThumb(kind, v)) });
-    pump();
+    addJob(
+      () => setUrl(itemThumb(kind, v)),
+      () => alive,
+    );
     return () => {
       alive = false;
     };
@@ -85,9 +74,6 @@ export function useItemThumb(kind: string, v: number | string | undefined): stri
 /** Warm the cache for a list of items (spread over frames). */
 export function preloadThumbs(list: { kind: string; v?: number | string }[]) {
   for (const it of list) {
-    const key = `${itemKey(it.kind, it.v)}|160`;
-    if (cache.has(key)) continue;
-    queue.push({ key, alive: () => true, run: () => void itemThumb(it.kind, it.v) });
+    if (!getImage(thumbKey(it.kind, it.v))) addJob(() => void itemThumb(it.kind, it.v));
   }
-  pump();
 }

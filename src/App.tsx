@@ -14,6 +14,7 @@ import { LeaderboardScreen } from './screens/Leaderboard';
 import { ProfileScreen } from './screens/Profile';
 import { SettingsScreen } from './screens/Settings';
 import { LevelMapScreen } from './screens/LevelMap';
+import { UpdatesScreen } from './screens/Updates';
 import { SkyBackdrop, MainLogo } from './ui/Logo';
 
 const DreamRoomsScreen = lazy(() => import('./games/dreamrooms/DreamRoomsScreen'));
@@ -34,6 +35,8 @@ function OverlayView({ o }: { o: Overlay }) {
       return <ProfileScreen />;
     case 'settings':
       return <SettingsScreen />;
+    case 'updates':
+      return <UpdatesScreen />;
     case 'levels':
       return <LevelMapScreen game={o.game} focus={o.focus} />;
   }

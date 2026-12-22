@@ -22,6 +22,12 @@ export interface StageOptions {
   clearColor?: THREE.ColorRepresentation | null;
   /** extra passes after the main render (overlays drawn on top, inset views) */
   afterRender?: (renderer: THREE.WebGLRenderer, w: number, h: number) => void;
+  /** redraw the shadows only every n-th frame (calm scenes) */
+  shadowEvery?: number;
+  /** calm scenes need no more than this, even on a 120 Hz screen */
+  maxFps?: number;
+  /** prepare the shaders in the background instead of freezing the first frame */
+  warmUp?: boolean;
 }
 
 export interface StageHandle {
@@ -29,7 +35,16 @@ export interface StageHandle {
   container: HTMLElement;
   opts: StageOptions;
   size: { w: number; h: number };
+  /** nobody can see it properly: keep the last picture and draw nothing */
+  paused: boolean;
+  /** needs at least one new picture, even when paused */
+  dirty: boolean;
+  ready: boolean;
 }
+
+/** a frame slower than this (about 48 per second) counts as "too slow" */
+const SLOW_MS = 21;
+const WINDOW = 40;
 
 class StageRenderer {
   renderer: THREE.WebGLRenderer | null = null;
@@ -42,6 +57,14 @@ class StageRenderer {
   private current: StageHandle | null = null;
   /** frames per second (smoothed) — handy for the dev overlay */
   fps = 60;
+  private frame = 0;
+  /** sharpness factor: lowered step by step on phones that cannot keep up */
+  scale = 1;
+  private settle = 60;
+  private count = 0;
+  private sum = 0;
+  private trial: { scale: number; avg: number } | null = null;
+  private locked = false;
 
   private ensure() {
     if (this.renderer) return this.renderer;
@@ -57,17 +80,34 @@ class StageRenderer {
     r.domElement.style.display = 'block';
     r.domElement.style.touchAction = 'none';
     r.domElement.className = 'stage-canvas';
+    // reading shader logs makes the browser wait for the graphics chip
+    r.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer = r;
     this.ro = new ResizeObserver(() => this.resize());
     return r;
   }
 
-  attach(container: HTMLElement, opts: StageOptions): StageHandle {
-    this.ensure();
-    const h: StageHandle = { id: this.nextId++, container, opts, size: { w: 1, h: 1 } };
-    this.stack.push(h);
+  /** `background`: prepare the scene without taking the picture away from the current one. */
+  attach(container: HTMLElement, opts: StageOptions, background = false): StageHandle {
+    const r = this.ensure();
+    const h: StageHandle = { id: this.nextId++, container, opts, size: { w: 1, h: 1 }, paused: false, dirty: true, ready: !opts.warmUp };
+    if (background) this.stack.unshift(h);
+    else this.stack.push(h);
+    if (opts.warmUp) {
+      const done = () => {
+        h.ready = true;
+      };
+      applyEnv(r, opts.scene);
+      r.compileAsync(opts.scene, opts.camera).then(done, done);
+      setTimeout(done, 1500);
+    }
     this.activateTop();
     return h;
+  }
+
+  setPaused(h: StageHandle, paused: boolean) {
+    if (h.paused && !paused) h.dirty = true;
+    h.paused = paused;
   }
 
   /** Bring a still-mounted stage to the front (e.g. when its tab is shown). */
@@ -110,6 +150,12 @@ class StageRenderer {
       return;
     }
     applyEnv(r, top.opts.scene);
+    top.dirty = true;
+    this.settle = 45;
+    this.count = this.sum = 0;
+    this.trial = null;
+    r.setClearColor(0x000000, 0);
+    r.clear(); // never show the previous scene in the new place
     top.container.appendChild(r.domElement);
     this.ro?.observe(top.container);
     this.resize();
@@ -127,8 +173,9 @@ class StageRenderer {
     const w = Math.max(1, Math.round(rect.width));
     const hh = Math.max(1, Math.round(rect.height));
     h.size = { w, h: hh };
+    h.dirty = true;
     const pr = Math.min(window.devicePixelRatio || 1, h.opts.maxPixelRatio ?? 2);
-    this.renderer.setPixelRatio(pr);
+    this.renderer.setPixelRatio(Math.max(Math.min(pr, 1), pr * this.scale));
     this.renderer.setSize(w, hh, false);
     const cam = h.opts.camera as THREE.PerspectiveCamera | THREE.OrthographicCamera;
     if ((cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
@@ -138,16 +185,54 @@ class StageRenderer {
     h.opts.resize?.(w, hh);
   }
 
+  /**
+   * Phones that cannot keep up get a slightly softer picture instead of a
+   * stuttering one. If drawing fewer pixels does not help (battery saver
+   * limits every page to 30 frames), the sharp picture comes back for good.
+   */
+  private adapt(ms: number) {
+    if (this.locked) return;
+    if (this.settle > 0) {
+      this.settle--;
+      return;
+    }
+    this.sum += Math.min(ms, 100);
+    if (++this.count < WINDOW) return;
+    const avg = this.sum / this.count;
+    this.count = this.sum = 0;
+    if (this.trial) {
+      if (avg > this.trial.avg * 0.9) {
+        this.scale = this.trial.scale;
+        this.locked = true;
+        this.resize();
+      }
+      this.trial = null;
+    } else if (avg > SLOW_MS && this.scale > 0.5 && this.renderer!.getPixelRatio() > 1) {
+      this.trial = { scale: this.scale, avg };
+      this.scale *= 0.8;
+      this.settle = 8;
+      this.resize();
+    }
+  }
+
   private loop = (now: number) => {
     this.raf = requestAnimationFrame(this.loop);
+    const h = this.current;
+    if (!h || !this.renderer || document.hidden || !h.ready || (h.paused && !h.dirty)) {
+      this.last = now;
+      return;
+    }
+    if (h.opts.maxFps && now - this.last < 1000 / h.opts.maxFps - 4) return;
     // a frame's timestamp may lie before the moment the loop was started, so never go back in time
     const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
+    this.adapt(now - this.last);
     this.last = now;
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     this.elapsed += dt;
-    const h = this.current;
-    if (!h || !this.renderer) return;
-    if (document.hidden) return;
+    const every = h.opts.shadowEvery ?? 1;
+    this.renderer.shadowMap.autoUpdate = every <= 1;
+    if (every > 1) this.renderer.shadowMap.needsUpdate = h.dirty || this.frame++ % every === 0;
+    h.dirty = false;
     h.opts.update?.(dt, this.elapsed);
     if (h.opts.clearColor !== undefined && h.opts.clearColor !== null) this.renderer.setClearColor(h.opts.clearColor, 1);
     else this.renderer.setClearColor(0x000000, 0);
@@ -187,6 +272,7 @@ export function snapshot(scene: THREE.Scene, camera: THREE.Camera, w: number, h:
     snapRenderer.shadowMap.enabled = true;
     snapRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
     snapRenderer.setClearColor(0x000000, 0);
+    snapRenderer.debug.checkShaderErrors = import.meta.env.DEV;
   }
   snapRenderer.setPixelRatio(1);
   snapRenderer.setSize(w, h, false);

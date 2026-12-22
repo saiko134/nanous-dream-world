@@ -49,9 +49,12 @@ export function LeaderboardScreen() {
           <TrophyIcon />
         </span>
       </header>
-      {leaderboard.mode === 'local-test' && (
-        <div className="lb-test-banner">
-          <InfoIcon /> <b>LOCAL TEST MODE</b> — players marked TEST are sample data on this device, not real people.
+      {leaderboard.mode === 'offline' && (
+        <div className="lb-note">
+          <InfoIcon />
+          <span>
+            <b>Opening soon!</b> Until then you only see yourself. Keep collecting: your trophies are saved on this device.
+          </span>
         </div>
       )}
       <div className="lb-filters">
@@ -111,7 +114,6 @@ function PodiumSpot({ e, place, filter }: { e: RankedEntry; place: number; filte
       </div>
       <div className="podium-name">
         <b>{e.name}</b>
-        {e.isTest && <span className="test-tag">TEST</span>}
         {e.isYou && <span className="you-tag">YOU</span>}
       </div>
       <div className="podium-block">
@@ -133,7 +135,6 @@ function Row({ e, filter }: { e: RankedEntry; filter: BoardFilter }) {
       <span className="lb-who">
         <b>
           {e.name}
-          {e.isTest && <span className="test-tag">TEST</span>}
           {e.isYou && <span className="you-tag">YOU</span>}
         </b>
         <small>

@@ -1,7 +1,8 @@
 /** Small looping preview for the Dream Blocks card: three pieces drop in, two lines burst. */
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { BLOCK_COLORS, blockSprite, roundRect, starSprite } from './blockArt';
 import { clamp, easeOutBack } from '../../core/util';
+import { usePreview } from '../../ui/previewLoop';
 
 const COLS = 9;
 const ROWS = 4;
@@ -16,33 +17,8 @@ const DROPS: { c: number; t: number; cells: [number, number][] }[] = [
 const BURST = 2.75;
 const LOOP = 5.4;
 
-export function BlocksPreview() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const cv = ref.current!;
-    const c = cv.getContext('2d')!;
-    let raf = 0;
-    let w = 0;
-    let h = 0;
-    let dpr = 1;
-    const t0 = performance.now();
-    const resize = () => {
-      const r = cv.getBoundingClientRect();
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      w = r.width;
-      h = r.height;
-      cv.width = Math.round(w * dpr);
-      cv.height = Math.round(h * dpr);
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(cv);
-    const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
-      if (document.hidden || cv.offsetParent === null || !w) return;
-      const t = ((now - t0) / 1000) % LOOP;
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      c.clearRect(0, 0, w, h);
+function draw(c: CanvasRenderingContext2D, w: number, h: number, seconds: number, dpr: number) {
+      const t = seconds % LOOP;
       const s = Math.max(w / COLS, h / (ROWS + 0.2));
       const ox = (w - s * COLS) / 2;
       const oy = h - s * ROWS + s * 0.08;
@@ -81,12 +57,10 @@ export function BlocksPreview() {
         for (const [x, y] of d.cells) put(x, y, d.c, 0.8 + 0.2 * Math.min(1, e), (e - 1) * s * 2.6);
       }
       c.globalAlpha = 1;
-    };
-    raf = requestAnimationFrame(frame);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, []);
+}
+
+export function BlocksPreview() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  usePreview(ref, draw);
   return <canvas ref={ref} className="gp-canvas" />;
 }

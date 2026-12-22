@@ -17,6 +17,7 @@ import { GAME_IDS, isLevelGame, levelCount, levelId, type GameId, type LevelGame
 import { STARTING_COINS, blocksCoins, blocksTrophies, coinsFor, trophiesFor } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
+import { SEEN_FLAG } from '../config/updates';
 
 export interface LevelRecord {
   completed: boolean;
@@ -266,7 +267,8 @@ export const useGame = create<SaveState & Actions>()(
       createProfile(raw) {
         const check = validateName(raw);
         if (!check.ok) return { ok: false, reason: check.reason };
-        set({ profile: { id: uuid(), name: check.name, createdAt: Date.now() } });
+        // a new player has no older version to compare with: no update log at the door
+        set({ profile: { id: uuid(), name: check.name, createdAt: Date.now() }, flags: { ...get().flags, [SEEN_FLAG]: true } });
         return { ok: true };
       },
 

@@ -8,20 +8,23 @@ import { Cat, type CatLook, type CatPose } from './CatRig';
 import { dreamyLights, snapshot } from '../three/stage';
 import { useEnv } from '../three/env';
 import { useEffect, useState } from 'react';
+import { getImage, putImage } from '../core/imageCache';
+import { addJob } from '../core/idle';
 
 /** head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat */
 export type PortraitKind = 'head' | 'bust' | 'full' | 'silhouette' | 'loaf';
 
-const cache = new Map<string, string>();
 
 export function lookKey(look: CatLook) {
   const acc = look.accessories ?? {};
   return `${look.skin}|${acc.head ?? ''}|${acc.face ?? ''}|${acc.neck ?? ''}`;
 }
 
+const portraitKey = (look: CatLook, kind: PortraitKind, size: number) => `cat|${lookKey(look)}|${kind}|${size}`;
+
 export function catPortrait(look: CatLook, kind: PortraitKind = 'head', size = 256): string {
-  const key = `${lookKey(look)}|${kind}|${size}`;
-  const hit = cache.get(key);
+  const key = portraitKey(look, kind, size);
+  const hit = getImage(key);
   if (hit) return hit;
 
   const scene = new THREE.Scene();
@@ -71,49 +74,26 @@ export function catPortrait(look: CatLook, kind: PortraitKind = 'head', size = 2
 
   const url = snapshot(scene, cam, size, size);
   cat.dispose();
-  cache.set(key, url);
+  putImage(key, url);
   return url;
-}
-
-/* Portrait jobs are spread over frames (one render per frame) so a list
-   full of new looks never causes a long stall. */
-type Job = { key: string; run: () => void; alive: () => boolean };
-const queue: Job[] = [];
-let pumping = false;
-function pump() {
-  if (pumping) return;
-  pumping = true;
-  const step = () => {
-    let job = queue.shift();
-    while (job && !job.alive()) job = queue.shift();
-    if (job) job.run();
-    if (queue.length) requestAnimationFrame(step);
-    else pumping = false;
-  };
-  requestAnimationFrame(step);
-}
-
-export function cachedPortrait(look: CatLook, kind: PortraitKind = 'head', size = 256): string | null {
-  return cache.get(`${lookKey(look)}|${kind}|${size}`) ?? null;
 }
 
 /** React hook: portrait URL for a look (generated after first paint). */
 export function usePortrait(look: CatLook, kind: PortraitKind = 'head', size = 256): string | null {
-  const key = `${lookKey(look)}|${kind}|${size}`;
-  const [url, setUrl] = useState<string | null>(() => cache.get(key) ?? null);
+  const key = portraitKey(look, kind, size);
+  const [url, setUrl] = useState<string | null>(() => getImage(key) ?? null);
   useEffect(() => {
-    const hit = cache.get(key);
+    const hit = getImage(key);
     if (hit) {
       setUrl(hit);
       return;
     }
     let alive = true;
-    queue.push({
-      key,
-      alive: () => alive,
-      run: () => setUrl(catPortrait(look, kind, size)),
-    });
-    pump();
+    // spread out, so a list full of new looks never causes a long stall
+    addJob(
+      () => setUrl(catPortrait(look, kind, size)),
+      () => alive,
+    );
     return () => {
       alive = false;
     };

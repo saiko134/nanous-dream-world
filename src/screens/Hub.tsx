@@ -2,8 +2,10 @@
  * The hub: top bar, three swipeable tabs (PLAY · LOCKER · SHOP) and the
  * bottom navigation. Hidden while a game is running.
  */
-import { useEffect, useRef, useState, type ComponentType } from 'react';
-import { useNav, usePlayerLook } from '../app/nav';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { isFloating, useNav, usePlayerLook } from '../app/nav';
+import { addJob, holdJobs } from '../core/idle';
+import { SEEN_FLAG } from '../config/updates';
 import { useGame, totalTrophies } from '../core/store';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
 import { GearIcon, PodiumIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
@@ -92,15 +94,37 @@ export function BottomNav() {
   );
 }
 
-/** Horizontal pager with swipe between tabs. Elements with [data-noswipe] opt out. */
+/**
+ * Horizontal pager with swipe between tabs. Elements with [data-noswipe] opt
+ * out. The finger moves the track directly (no re-render), and only the tab in
+ * view is drawn once everything stands still.
+ */
 function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number) => void; children: React.ReactNode[] }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState(0);
+  const track = useRef<HTMLDivElement>(null);
+  const rest = useRef(0);
+  const place = (tabNow: number, px: number) => {
+    track.current!.style.transform = `translate3d(calc(${-tabNow * 100}% + ${px}px), 0, 0)`;
+  };
+  /** show the neighbours while something moves, hide them again afterwards */
+  const moving = (dragging: boolean) => {
+    clearTimeout(rest.current);
+    ref.current!.classList.add('is-moving');
+    track.current!.classList.toggle('is-dragging', dragging);
+    if (!dragging) rest.current = window.setTimeout(() => ref.current?.classList.remove('is-moving'), 480);
+  };
+  const shown = useRef(-1);
+  useLayoutEffect(() => {
+    if (shown.current >= 0 && shown.current !== tab) moving(false);
+    shown.current = tab;
+    place(tab, 0);
+  }, [tab]);
   const st = useRef({ active: false, decided: false, horizontal: false, x: 0, y: 0, t: 0, dx: 0, suppress: false });
 
   useEffect(() => {
     const el = ref.current!;
     const down = (e: PointerEvent) => {
+      st.current.suppress = false; // whatever happened before, a new touch starts clean
       const target = e.target as HTMLElement;
       if (target.closest('[data-noswipe], input, textarea, .h-scroll')) return;
       st.current = { active: true, decided: false, horizontal: false, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, suppress: false };
@@ -125,7 +149,9 @@ function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number)
       const tabNow = useNav.getState().tab;
       let d = dx;
       if ((tabNow === 0 && d > 0) || (tabNow === 2 && d < 0)) d *= 0.28; // rubber band
-      setDrag(Math.max(-w, Math.min(w, d)));
+      holdJobs(200);
+      moving(true);
+      place(tabNow, Math.max(-w, Math.min(w, d)));
     };
     const up = () => {
       const s = st.current;
@@ -138,7 +164,8 @@ function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number)
       let next = tabNow;
       if (s.dx < -w * 0.2 || v < -0.55) next = Math.min(2, tabNow + 1);
       if (s.dx > w * 0.2 || v > 0.55) next = Math.max(0, tabNow - 1);
-      setDrag(0);
+      moving(false);
+      place(tabNow, 0);
       if (next !== tabNow) {
         sfx('tab', { pitch: 0.9 + next * 0.1 });
         haptic('light');
@@ -168,10 +195,7 @@ function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number)
 
   return (
     <div className="pager" ref={ref}>
-      <div
-        className={`pager-track ${drag !== 0 ? 'is-dragging' : ''}`}
-        style={{ transform: `translate3d(calc(${-tab * 100}% + ${drag}px), 0, 0)` }}
-      >
+      <div className="pager-track" ref={track}>
         {children.map((c, i) => (
           <section className="pane" key={i} aria-hidden={tab !== i}>
             {c}
@@ -186,6 +210,8 @@ export function Hub({ hidden }: { hidden: boolean }) {
   const tab = useNav((s) => s.tab);
   const setTab = useNav((s) => s.setTab);
   const overlays = useNav((s) => s.overlays.length);
+  const covered = useNav((s) => s.overlays.some((o) => !isFloating(o)));
+  const push = useNav((s) => s.push);
   // mount heavy tabs lazily, keep them alive afterwards
   const [seen, setSeen] = useState<boolean[]>([true, false, false]);
   useEffect(() => {
@@ -193,8 +219,35 @@ export function Hub({ hidden }: { hidden: boolean }) {
   }, [tab, seen]);
   const active = !hidden && overlays === 0;
 
+  // get LOCKER and SHOP ready in a quiet moment, so opening them is instant
+  useEffect(() => {
+    const quiet = () => !useNav.getState().session;
+    const t = setTimeout(() => {
+      for (const i of [1, 2]) addJob(() => setSeen((s) => s.map((v, k) => v || k === i)), quiet);
+    }, 2600);
+    return () => clearTimeout(t);
+  }, [hidden]);
+
+  // after an update: show once what changed
+  useEffect(() => {
+    if (useGame.getState().flags[SEEN_FLAG]) return;
+    const t = setTimeout(() => {
+      const n = useNav.getState();
+      if (!n.session && !n.overlays.length) push({ kind: 'updates' });
+    }, 900);
+    return () => clearTimeout(t);
+  }, [push]);
+
+  // a screen that covers the hub completely: stop drawing the hub behind it
+  const [gone, setGone] = useState(false);
+  useEffect(() => {
+    if (!covered) return setGone(false);
+    const t = setTimeout(() => setGone(true), 380);
+    return () => clearTimeout(t);
+  }, [covered]);
+
   return (
-    <div className="hub" style={hidden ? { visibility: 'hidden' } : undefined}>
+    <div className={`hub ${active ? '' : 'is-still'}`} style={hidden || (covered && gone) ? { visibility: 'hidden' } : undefined}>
       <SkyBackdrop />
       <TopBar />
       <Pager tab={tab} onChange={setTab}>

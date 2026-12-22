@@ -28,7 +28,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_LEADERBOARD_MODE: local
+          VITE_LEADERBOARD_MODE: offline
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

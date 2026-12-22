@@ -1,0 +1,47 @@
+/**
+ * The update log players see under "What's new". Newest first.
+ * Every published version gets an entry here; the version number also decides
+ * when stored pictures are made again, so raise it with every release.
+ */
+export type UpdateTag = 'new' | 'better' | 'fixed';
+
+export interface UpdateEntry {
+  version: string;
+  date: string;
+  title: string;
+  items: { tag: UpdateTag; text: string }[];
+}
+
+export const UPDATES: UpdateEntry[] = [
+  {
+    version: '1.1.0',
+    date: 'December 22, 2026',
+    title: 'Smoother dreams',
+    items: [
+      { tag: 'new', text: "This page! Every update now tells you what's new." },
+      { tag: 'new', text: 'Sound check in Settings: hear at once whether your phone plays the game.' },
+      { tag: 'better', text: 'The menu runs much smoother on phones and opens its screens faster.' },
+      { tag: 'better', text: 'Music and sounds are a lot louder, also on small phone speakers.' },
+      { tag: 'better', text: 'The leaderboard no longer shows made-up test players.' },
+      { tag: 'fixed', text: 'Swiping between Play, Locker and Shop no longer gets stuck halfway.' },
+      { tag: 'fixed', text: 'The first tap after a swipe always counts now.' },
+      { tag: 'fixed', text: 'After a phone call or switching apps, every tap wakes the sound up again.' },
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: 'December 22, 2026',
+    title: 'The dream world opens',
+    items: [
+      { tag: 'new', text: 'Dream Rooms: 125 rooms to unpack and decorate before the clock runs out.' },
+      { tag: 'new', text: 'Jewel Dreams: 125 jumbled jewel pictures to put back in order.' },
+      { tag: 'new', text: 'Dream Blocks: an endless block puzzle on a cozy quilt.' },
+      { tag: 'new', text: 'Fridge Dreams: 125 fridges to fill, down to the last gap.' },
+      { tag: 'new', text: 'A little black cat with skins, accessories and plenty of opinions.' },
+    ],
+  },
+];
+
+export const APP_VERSION = UPDATES[0].version;
+/** save flag that remembers which update the player has already read */
+export const SEEN_FLAG = `seen-update-${APP_VERSION}`;

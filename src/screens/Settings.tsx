@@ -4,8 +4,10 @@ import { useNav } from '../app/nav';
 import { GAME_IDS } from '../config/games';
 import { useGame, clearResume, type Settings } from '../core/store';
 import { Btn, Modal } from '../ui/components';
-import { MusicIcon, SoundIcon, VibrateIcon, ShapesIcon, InfoIcon, EditIcon } from '../ui/icons';
+import { MusicIcon, SoundIcon, VibrateIcon, ShapesIcon, InfoIcon, EditIcon, SparkleIcon } from '../ui/icons';
 import { sfx, haptic } from '../core/feedback';
+import { audio } from '../core/audio/engine';
+import { APP_VERSION } from '../config/updates';
 import { leaderboard } from '../services/leaderboard';
 import { RenameModal } from './Profile';
 import { toast } from '../ui/toast';
@@ -26,8 +28,49 @@ function Row({ icon, label, hint, children }: { icon: ReactNode; label: string; 
   );
 }
 
+/** Plays two chimes and says what the phone reports, so silence can be explained. */
+function SoundCheck({ off }: { off: boolean }) {
+  const [report, setReport] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = () => {
+    if (busy) return;
+    setBusy(true);
+    audio
+      .soundCheck()
+      .catch((e) => String(e))
+      .then((r) => {
+        setReport(r);
+        setTimeout(() => setBusy(false), 1400);
+      });
+  };
+  return (
+    <>
+      <Row icon={<SoundIcon />} label="Sound check" hint="Two chimes: first low, then high">
+        <Btn size="s" variant="mint" sound={null} onClick={run}>
+          {busy ? 'Playing…' : 'Play'}
+        </Btn>
+      </Row>
+      {report && (
+        <div className="set-sound">
+          {off && <b>Music and sound effects are both switched off above.</b>}
+          <span>
+            <b>Heard nothing?</b> Turn silent mode off, press the volume-up button while it plays, and check that your phone isn&apos;t connected to earbuds or a speaker.
+          </span>
+          <span>
+            <b>Only the high one?</b> Close the game completely and open it again.
+          </span>
+          <code>
+            {report} · v{APP_VERSION}
+          </code>
+        </div>
+      )}
+    </>
+  );
+}
+
 export function SettingsScreen() {
   const pop = useNav((s) => s.pop);
+  const push = useNav((s) => s.push);
   const settings = useGame((s) => s.settings);
   const setSetting = useGame((s) => s.setSetting);
   const resetAll = useGame((s) => s.resetAll);
@@ -77,6 +120,7 @@ export function SettingsScreen() {
           aria-label="Sound effects volume"
         />
       )}
+      <SoundCheck off={!settings.music && !settings.sfx} />
       <Row icon={<VibrateIcon off={!settings.haptics} />} label="Vibration" hint="Haptic feedback on supported phones">
         <button className={`toggle ${settings.haptics ? 'on' : ''}`} onClick={() => toggle('haptics')} aria-pressed={settings.haptics} aria-label="Vibration" />
       </Row>
@@ -88,11 +132,16 @@ export function SettingsScreen() {
           Rename
         </Btn>
       </Row>
+      <Row icon={<SparkleIcon />} label="What's new" hint={`Version ${APP_VERSION}`}>
+        <Btn size="s" variant="gold" onClick={() => push({ kind: 'updates' })}>
+          Read
+        </Btn>
+      </Row>
       <div className="set-info">
         <InfoIcon />
         <span>
-          {leaderboard.mode === 'local-test'
-            ? 'Leaderboard: local test mode. Nothing leaves this device.'
+          {leaderboard.mode === 'offline'
+            ? 'The online leaderboard is not open yet. Nothing leaves this device.'
             : 'Leaderboard: online. Only your name, cat look and best level results are shared.'}
         </span>
       </div>

@@ -6,12 +6,14 @@ import { create } from 'zustand';
 import type { GameId, LevelGameId } from '../config/games';
 import type { CatLook } from '../cat/CatRig';
 import { useGame } from '../core/store';
+import { holdJobs } from '../core/idle';
 
 export type Overlay =
   | { kind: 'battlepass' }
   | { kind: 'leaderboard' }
   | { kind: 'profile' }
   | { kind: 'settings' }
+  | { kind: 'updates' }
   | { kind: 'levels'; game: LevelGameId; focus?: number };
 
 
@@ -47,13 +49,31 @@ export const useNav = create<NavState>()((set, get) => ({
   overlays: [],
   session: null,
   setPhase: (phase) => set({ phase }),
-  setTab: (tab) => set({ tab: Math.max(0, Math.min(2, tab)) }),
-  push: (o) => set({ overlays: [...get().overlays, o] }),
-  pop: () => set({ overlays: get().overlays.slice(0, -1) }),
+  setTab: (tab) => {
+    holdJobs();
+    set({ tab: Math.max(0, Math.min(2, tab)) });
+  },
+  push: (o) => {
+    holdJobs();
+    set({ overlays: [...get().overlays, o] });
+  },
+  pop: () => {
+    holdJobs(160);
+    set({ overlays: get().overlays.slice(0, -1) });
+  },
   closeAll: () => set({ overlays: [] }),
   startGame: (game, level = 0) => set({ session: { game, level, key: sessionKey++ } }),
   endGame: () => set({ session: null }),
 }));
+
+/** Overlays that float above the hub; every other one covers it completely. */
+export const isFloating = (o: Overlay) => o.kind === 'settings' || o.kind === 'updates';
+
+/** The PLAY tab is in full view: only then its little animations need to run. */
+export const playTabLive = () => {
+  const s = useNav.getState();
+  return s.phase === 'hub' && s.tab === 0 && !s.session && !s.overlays.length;
+};
 
 /** The player's currently equipped look (skin + accessories). */
 export function usePlayerLook(): CatLook {

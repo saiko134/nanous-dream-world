@@ -7,6 +7,7 @@ import { haptic } from '../core/feedback';
 import { useGame } from '../core/store';
 import { sparkleBurst } from '../ui/components';
 import { wait } from '../core/util';
+import { imagesReady } from '../core/imageCache';
 
 /** A puffy cartoon cloud for the cat to nap on: round puffs, flat-ish bottom, lilac underside. */
 const PUFFS: [number, number, number][] = [
@@ -63,7 +64,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
       const s = useGame.getState();
       const look = { skin: s.equippedSkin, accessories: s.equipped };
       const steps: (() => unknown)[] = [
-        () => document.fonts?.ready,
+        () => Promise.all([document.fonts?.ready, imagesReady]),
         () => setCat(catPortrait({ skin: 'original' }, 'loaf', 384)),
         () => catPortrait(look, 'head', 128),
         () => catPortrait(look, 'full', 256),

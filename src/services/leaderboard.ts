@@ -2,13 +2,12 @@
  * Leaderboard service.
  *
  * Two implementations share one interface:
- *  - LocalLeaderboardService (default): runs fully on this device and fills
- *    the board with clearly labelled TEST players so the screens can be
- *    reviewed. Nothing is sent anywhere.
- *  - OnlineLeaderboardService: Supabase (anonymous auth + RLS + server-side
- *    score validation, see /supabase). It is only used when the build is
- *    configured with VITE_LEADERBOARD_MODE=online and the Supabase URL/anon
- *    key — which must not happen before the owner approves going online.
+ *  - OfflineLeaderboardService (default): shows only the player on this
+ *    device. No made-up players, and nothing is sent anywhere.
+ *  - OnlineLeaderboardService: Supabase (automatic sign-in under the player's
+ *    own name + RLS + server-side score checks, see /supabase). Only used when
+ *    the build is configured with VITE_LEADERBOARD_MODE=online and the public
+ *    Supabase URL/key, which needs the owner's approval.
  *
  * Ranking is by trophies (never coins). Per level only the best result
  * counts (max 40), so a game is capped at 125 × 40 = 5,000 trophies; the
@@ -16,8 +15,8 @@
  */
 import { GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, levelId, type GameId, type LevelGameId } from '../config/games';
 import { BLOCKS_MAX_TROPHIES, TROPHIES_MAX_PER_LEVEL } from '../config/rewards';
-import type { AccessoryId, AccessorySlot, SkinId } from '../config/cosmetics';
-import { mulberry32 } from '../core/util';
+import { SKIN_MAP, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
+
 import { completedCount, gameTrophies, SANDBOX, useGame, type SaveState } from '../core/store';
 
 export type BoardFilter = 'all' | GameId;
@@ -32,7 +31,6 @@ export interface BoardEntry {
   completed: Record<LevelGameId, number>;
   /** Dream Blocks high score */
   blocksBest: number;
-  isTest: boolean;
   isYou: boolean;
 }
 
@@ -48,7 +46,7 @@ export interface BoardResult {
 }
 
 export interface LeaderboardService {
-  readonly mode: 'local-test' | 'online';
+  readonly mode: 'offline' | 'online';
   fetch(filter: BoardFilter, me: BoardEntry | null, limit?: number): Promise<BoardResult>;
   /** Send the player's best per-level results (online mode validates server-side). */
   submit(save: BoardSave): Promise<void>;
@@ -89,71 +87,24 @@ export function myEntry(save: BoardSave): BoardEntry | null {
     trophies: Object.fromEntries(GAME_IDS.map((g) => [g, gameTrophies(save, g)])) as Record<GameId, number>,
     completed: Object.fromEntries(LEVEL_GAMES.map((g) => [g, completedCount(save, g)])) as Record<LevelGameId, number>,
     blocksBest: save.blocks.best,
-    isTest: false,
     isYou: true,
   };
 }
 
 /* ------------------------------------------------------------------ */
-/* Local test board                                                     */
+/* Not online: just the player on this device                           */
 /* ------------------------------------------------------------------ */
 
-const TEST_NAMES = [
-  'Mira', 'Pixel', 'Juno', 'Biscuit', 'Comet', 'Lulu', 'Maple', 'Nova', 'Sunny', 'Willow',
-  'Pebble', 'Ziggy', 'Olive', 'Clover', 'Mochi', 'Peach', 'Rosie', 'Indigo', 'Toffee', 'Echo',
-];
-const TEST_SKINS: SkinId[] = ['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial'];
-const TEST_ACC: Partial<Record<AccessorySlot, AccessoryId>>[] = [
-  {}, { head: 'pinkBow' }, { neck: 'bellCollar' }, { face: 'heartGlasses' }, { head: 'flowerCrown' }, { neck: 'pearlNecklace' }, { neck: 'bowTie' },
-];
+class OfflineLeaderboardService implements LeaderboardService {
+  readonly mode = 'offline' as const;
 
-/** Deterministic, clearly marked test players (never presented as real people). */
-export function makeTestPlayers(count = TEST_NAMES.length): BoardEntry[] {
-  const r = mulberry32(2026);
-  const out: BoardEntry[] = [];
-  for (let i = 0; i < count; i++) {
-    // a smooth spread from very strong to beginner
-    const strength = Math.pow(1 - i / count, 1.35);
-    const trophies = {} as Record<GameId, number>;
-    const completed = {} as Record<LevelGameId, number>;
-    for (const g of LEVEL_GAMES) {
-      const n = levelCount(g);
-      const done = Math.max(1, Math.min(n, Math.round(n * strength * (0.75 + r() * 0.35))));
-      completed[g] = done;
-      let t = 0;
-      for (let l = 0; l < done; l++) t += 30 + (r() < 0.25 + strength * 0.6 ? 5 : 0) + (r() < 0.15 + strength * 0.5 ? 5 : 0);
-      trophies[g] = Math.min(GAME_MAX_TROPHIES(g), t);
-    }
-    trophies.dreamblocks = Math.min(BLOCKS_MAX_TROPHIES, Math.round(BLOCKS_MAX_TROPHIES * strength * (0.6 + r() * 0.4)) + 20);
-    const blocksBest = Math.round((900 + strength * 21000 * (0.6 + r() * 0.6)) / 10) * 10;
-    out.push({
-      id: `test-${i + 1}`,
-      name: `Test ${TEST_NAMES[i % TEST_NAMES.length]}`,
-      tag: 'TEST',
-      skin: TEST_SKINS[Math.floor(r() * TEST_SKINS.length)],
-      accessories: TEST_ACC[Math.floor(r() * TEST_ACC.length)],
-      trophies,
-      completed,
-      blocksBest,
-      isTest: true,
-      isYou: false,
-    });
-  }
-  return out;
-}
-
-class LocalLeaderboardService implements LeaderboardService {
-  readonly mode = 'local-test' as const;
-  private players = makeTestPlayers();
-
-  async fetch(filter: BoardFilter, me: BoardEntry | null, limit = 50): Promise<BoardResult> {
-    const all = me ? [...this.players, me] : [...this.players];
-    const ranked = rank(all, filter);
-    return { entries: ranked.slice(0, limit), you: ranked.find((e) => e.isYou) ?? null, total: ranked.length };
+  async fetch(filter: BoardFilter, me: BoardEntry | null): Promise<BoardResult> {
+    const entries = rank(me ? [me] : [], filter);
+    return { entries, you: entries[0] ?? null, total: entries.length };
   }
 
   async submit() {
-    /* local mode: the board reads the save directly */
+    /* nothing leaves this device */
   }
 }
 
@@ -166,59 +117,95 @@ interface OnlineConfig {
   anonKey: string;
 }
 
+const COLUMN: Record<BoardFilter, string> = {
+  all: 'total_trophies',
+  dreamrooms: 'dr_trophies',
+  jeweldreams: 'jd_trophies',
+  dreamblocks: 'db_trophies',
+  fridgedreams: 'fd_trophies',
+};
+
+/** One row of the public `leaderboard` view. */
+export function entryFromRow(row: Record<string, any>, myId: string | null): BoardEntry {
+  return {
+    id: row.player_id,
+    name: row.name,
+    tag: String(row.player_id).replace(/-/g, '').slice(-4).toUpperCase(),
+    skin: SKIN_MAP[row.skin as SkinId] ? row.skin : 'original',
+    accessories: row.accessories ?? {},
+    trophies: { dreamrooms: row.dr_trophies ?? 0, jeweldreams: row.jd_trophies ?? 0, dreamblocks: row.db_trophies ?? 0, fridgedreams: row.fd_trophies ?? 0 },
+    completed: { dreamrooms: row.dr_completed ?? 0, jeweldreams: row.jd_completed ?? 0, fridgedreams: row.fd_completed ?? 0 },
+    blocksBest: row.db_best ?? 0,
+    isYou: row.player_id === myId,
+  };
+}
+
+/** What the server gets to see: the best result per level, never a trophy total. */
+export function payloadOf(save: BoardSave) {
+  const results = [];
+  for (const g of LEVEL_GAMES)
+    for (let i = 0; i < levelCount(g); i++) {
+      const rec = save.records[levelId(g, i)];
+      if (rec?.completed) results.push({ level_id: levelId(g, i), challenges: rec.challenges, time_ms: rec.bestTimeMs ?? null, moves: rec.bestMoves ?? null });
+    }
+  return { name: save.profile!.name, skin: save.equippedSkin, accessories: save.equipped, results, blocks: { points: save.blocks.lifetime, best: save.blocks.best } };
+}
+
 class OnlineLeaderboardService implements LeaderboardService {
   readonly mode = 'online' as const;
   private client: Promise<any> | null = null;
+  private signingIn: Promise<string> | null = null;
   constructor(private cfg: OnlineConfig) {}
 
-  private async sb() {
-    if (!this.client) {
-      this.client = import('@supabase/supabase-js').then(async ({ createClient }) => {
-        const c = createClient(this.cfg.url, this.cfg.anonKey, { auth: { persistSession: true, storageKey: 'ndw-auth' } });
-        const { data } = await c.auth.getSession();
-        if (!data.session) await c.auth.signInAnonymously();
-        return c;
-      });
-    }
+  private sb() {
+    this.client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(this.cfg.url, this.cfg.anonKey, { auth: { persistSession: true, storageKey: 'ndw-auth' } }));
     return this.client;
+  }
+
+  /** The player's account on the server; made once, for players with a name. */
+  private signIn(): Promise<string> {
+    this.signingIn ??= (async () => {
+      const c = await this.sb();
+      const { data } = await c.auth.getSession();
+      if (data.session) return data.session.user.id as string;
+      const made = await c.auth.signInAnonymously();
+      if (made.error) throw made.error;
+      return made.data.user.id as string;
+    })().catch((e) => {
+      this.signingIn = null;
+      throw e;
+    });
+    return this.signingIn;
   }
 
   async fetch(filter: BoardFilter, me: BoardEntry | null, limit = 50): Promise<BoardResult> {
     const c = await this.sb();
-    const COLS: Record<BoardFilter, string> = { all: 'total_trophies', dreamrooms: 'dr_trophies', jeweldreams: 'jd_trophies', dreamblocks: 'db_trophies', fridgedreams: 'fd_trophies' };
-    const col = COLS[filter];
-    const { data, error } = await c.from('leaderboard').select('*').order(col, { ascending: false }).limit(limit);
+    const myId = me ? await this.signIn() : null;
+    const col = COLUMN[filter];
+    let query = c.from('leaderboard').select('*', { count: 'exact' }).order(col, { ascending: false }).order('name').limit(limit);
+    if (filter !== 'all') query = query.gt(col, 0);
+    const { data, error, count } = await query;
     if (error) throw error;
-    const entries: BoardEntry[] = (data ?? []).map((row: any) => ({
-      id: row.player_id,
-      name: row.name,
-      tag: String(row.player_id).replace(/-/g, '').slice(-4).toUpperCase(),
-      skin: row.skin ?? 'original',
-      accessories: row.accessories ?? {},
-      trophies: { dreamrooms: row.dr_trophies ?? 0, jeweldreams: row.jd_trophies ?? 0, dreamblocks: row.db_trophies ?? 0, fridgedreams: row.fd_trophies ?? 0 },
-      completed: { dreamrooms: row.dr_completed ?? 0, jeweldreams: row.jd_completed ?? 0, fridgedreams: row.fd_completed ?? 0 },
-      blocksBest: row.db_best ?? 0,
-      isTest: false,
-      isYou: !!me && row.player_id === me.id,
-    }));
-    const ranked = rank(entries, filter);
-    return { entries: ranked, you: ranked.find((e) => e.isYou) ?? null, total: ranked.length };
+    const entries = rank((data ?? []).map((row: any) => entryFromRow(row, myId)), filter);
+    let you = entries.find((e) => e.isYou) ?? null;
+    if (!you && myId) {
+      // further down the list: look up the own row and count who is ahead
+      const mine = await c.from('leaderboard').select('*').eq('player_id', myId).maybeSingle();
+      if (mine.data) {
+        const ahead = await c.from('leaderboard').select('player_id', { count: 'exact', head: true }).gt(col, mine.data[col]);
+        const entry = entryFromRow(mine.data, myId);
+        you = { ...entry, score: scoreOf(entry, filter), rank: (ahead.count ?? 0) + 1 };
+      }
+    }
+    return { entries, you, total: count ?? entries.length };
   }
 
   async submit(save: BoardSave) {
     if (!save.profile) return;
+    await this.signIn();
     const c = await this.sb();
-    const results = [];
-    for (const g of LEVEL_GAMES)
-      for (let i = 0; i < levelCount(g); i++) {
-        const rec = save.records[levelId(g, i)];
-        if (rec?.completed)
-          results.push({ level_id: levelId(g, i), challenges: rec.challenges, time_ms: rec.bestTimeMs ?? null, moves: rec.bestMoves ?? null });
-      }
-    // The edge function recomputes trophies from validated results — the client never sends a score.
-    await c.functions.invoke('submit-score', {
-      body: { name: save.profile.name, skin: save.equippedSkin, accessories: save.equipped, results, blocks: { points: save.blocks.lifetime, best: save.blocks.best } },
-    });
+    const { error } = await c.rpc('submit_score', { payload: payloadOf(save) });
+    if (error) throw error;
   }
 }
 
@@ -227,24 +214,28 @@ function createService(): LeaderboardService {
   if (!SANDBOX && env.VITE_LEADERBOARD_MODE === 'online' && env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY) {
     return new OnlineLeaderboardService({ url: env.VITE_SUPABASE_URL, anonKey: env.VITE_SUPABASE_ANON_KEY });
   }
-  return new LocalLeaderboardService();
+  return new OfflineLeaderboardService();
 }
 
 export const leaderboard: LeaderboardService = createService();
 
 /**
- * Online mode only: send the best results a few seconds after progress
- * changes. In local test mode this does nothing at all.
+ * Online mode only: send the best results shortly after the start and a few
+ * seconds after progress changes; without a connection, try again later.
  */
 export function startScoreSync(): () => void {
   if (leaderboard.mode !== 'online') return () => {};
   let timer = 0;
-  const unsub = useGame.subscribe((s, prev) => {
-    if (s.records === prev.records && s.blocks === prev.blocks && s.profile === prev.profile && s.equippedSkin === prev.equippedSkin && s.equipped === prev.equipped) return;
+  const plan = (ms: number) => {
     clearTimeout(timer);
     timer = window.setTimeout(() => {
-      leaderboard.submit(useGame.getState()).catch(() => undefined);
-    }, 6000);
+      leaderboard.submit(useGame.getState()).catch(() => plan(60_000));
+    }, ms);
+  };
+  plan(5000);
+  const unsub = useGame.subscribe((s, prev) => {
+    if (s.records === prev.records && s.blocks === prev.blocks && s.profile === prev.profile && s.equippedSkin === prev.equippedSkin && s.equipped === prev.equipped) return;
+    plan(6000);
   });
   return () => {
     clearTimeout(timer);

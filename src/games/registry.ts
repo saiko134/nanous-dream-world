@@ -5,6 +5,8 @@
  */
 import { useEffect, useState } from 'react';
 import type { LevelGameId } from '../config/games';
+import { getImage, putImage } from '../core/imageCache';
+import { addJob } from '../core/idle';
 import { drLevelInfo } from './dreamrooms/levelInfo';
 import { jdLevelInfo } from './jeweldreams/levelInfo';
 import { fdLevelInfo } from './fridgedreams/levelInfo';
@@ -32,38 +34,38 @@ const THUMBS: Record<LevelGameId, (index: number) => Promise<string>> = {
   fridgedreams: async (i) => (await import('./fridgedreams/thumbs')).fridgeThumb(i),
 };
 
-const thumbCache = new Map<string, string>();
+const thumbKey = (game: LevelGameId, index: number) => `level|${game}:${index}`;
 
 export async function thumbnail(game: LevelGameId, index: number): Promise<string> {
-  const key = `${game}:${index}`;
-  const hit = thumbCache.get(key);
+  const key = thumbKey(game, index);
+  const hit = getImage(key);
   if (hit) return hit;
   const url = await THUMBS[game](index);
-  thumbCache.set(key, url);
+  putImage(key, url);
   return url;
 }
 
-/* one thumbnail render per frame so long galleries stay smooth */
-let chain: Promise<unknown> = Promise.resolve();
-
 export function useThumbnail(game: LevelGameId, index: number, enabled = true): string | null {
-  const key = `${game}:${index}`;
-  const [url, setUrl] = useState<string | null>(() => thumbCache.get(key) ?? null);
+  const key = thumbKey(game, index);
+  const [url, setUrl] = useState<string | null>(() => getImage(key) ?? null);
   useEffect(() => {
     if (!enabled) return;
-    const hit = thumbCache.get(key);
+    const hit = getImage(key);
     if (hit) {
       setUrl(hit);
       return;
     }
     let alive = true;
-    chain = chain
-      .then(() => new Promise((r) => requestAnimationFrame(r)))
-      .then(() => (alive ? thumbnail(game, index) : null))
-      .then((u) => {
-        if (alive && u) setUrl(u);
-      })
-      .catch(() => undefined);
+    // one at a time, so long galleries stay smooth
+    addJob(
+      () =>
+        void thumbnail(game, index)
+          .then((u) => {
+            if (alive) setUrl(u);
+          })
+          .catch(() => undefined),
+      () => alive,
+    );
     return () => {
       alive = false;
     };

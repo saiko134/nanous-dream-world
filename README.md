@@ -14,8 +14,8 @@ afbeeldingen of geluiden van anderen gebruikt.
 
 > **Spelen:** https://saiko134.github.io/nanous-dream-world/
 >
-> Het online leaderboard is voorbereid, maar staat uit. De ranglijst toont
-> testspelers.
+> Het online leaderboard is voorbereid, maar staat uit. Tot die tijd staat
+> alleen de speler zelf op de ranglijst.
 
 ---
 
@@ -40,7 +40,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (171): levelvalidatie Dream Rooms, regels en levels van Jewel Dreams, Dream Blocks en Fridge Dreams, save-omzetting, serverfeiten |
+| `npm test` | Alle tests (177): levelvalidatie Dream Rooms, regels en levels van Jewel Dreams, Dream Blocks en Fridge Dreams, save-omzetting, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -66,6 +66,8 @@ npm run preview      # http://localhost:4173
 - Een Starlight Pass-teaser ("Coming soon"): een geheimzinnig silhouet voor een volle maan.
 - Vier spelkaarten met een geanimeerd voorbeeld, het huidige level (of je beste score), voortgang, een speelknop en een levelkaart.
 - Onderbalk met precies drie tabs: **PLAY**, **LOCKER** en **SHOP**.
+- Een updatelog voor spelers ("What's new"). Hij opent één keer na een update en staat ook in de instellingen. Nieuwe versies komen bovenaan in `src/config/updates.ts`.
+- Voor telefoons die het niet bijhouden wordt het 3D-beeld vanzelf iets minder scherp in plaats van schokkerig. Wat achter een venster of op een andere tab staat, staat stil.
 
 **De kat**
 - Een 3D-model op basis van de foto's: zwarte vacht, grote ronde ogen met amberkleurige iris, roze binnenoren, witte snorharen en een gladde, zwiepende staart.
@@ -139,10 +141,11 @@ npm run preview      # http://localhost:4173
 
 **Leaderboard**
 - Podium, filters (All, Rooms, Jewels, Blocks, Fridge) en je eigen positie.
-- Lokaal draait het in een duidelijk aangegeven **LOCAL TEST MODE**. Voorbeeldspelers zijn gemarkeerd als **TEST**.
+- Geen verzonnen spelers. Zolang de online ranglijst uit staat, zie je alleen jezelf. Staat hij aan, dan zie je iedereen die in het spel een naam heeft gekozen.
 
 **Audio**
 - Muziek en geluidseffecten worden live gemaakt met Web Audio. Er is eigen muziek voor de hub, voor elke wereld van de drie levelspellen en voor elke fase van Dream Blocks.
+- Op de iPhone loopt een stil mediaspoor mee, zodat het spel ook in de stille stand te horen hoort te zijn. In de instellingen zit een geluidstest ("Sound check") die laat zien wat de telefoon meldt.
 
 **PWA**
 - Manifest, iconen (ook maskable en Apple touch icon) en een service worker die alles vooraf cachet. Na het eerste bezoek is het spel volledig offline speelbaar.
@@ -156,13 +159,14 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 171 geslaagd.
+- **Unit- en leveltests**: 177 geslaagd.
   - Dream Rooms (130): alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - De klok (3): elke kamer heeft een haalbare tijd per voorwerp, elke wereld is krapper dan de vorige.
   - Jewel Dreams (10): de regels, het kleurverschil binnen elk plaatje, en alle 125 levels uitgespeeld door een automatische speler binnen de opslag.
   - Dream Blocks (9): de regels, een automatische speler die laat zien hoe punten en trofeeën zich verhouden, en opslaan en hervatten.
   - Fridge Dreams (11): de regels, en alle 125 levels met een bewezen oplossing die stap voor stap is nagespeeld.
-  - Save-omzetting (4) en de gegevens voor de (niet actieve) scoreserver (3).
+  - Save-omzetting (4) en het starten van het geluid (1).
+  - De (niet actieve) ranglijstserver (9): het databasescript draait in een lokale Postgres en houdt onmogelijke scores, foute namen en directe schrijfacties tegen.
 - **Productie-QA** (`scripts/screenshots.mjs`):
   - Serveert `dist/` onder `/nanous-dream-world/`, zoals GitHub Pages dat doet.
   - Doorloopt per formaat de onboarding, hub, Locker, Shop, leaderboard, levelkaarten en alle vier de spellen.
@@ -176,7 +180,7 @@ npm run preview      # http://localhost:4173
 
 1. **Alleen in Chromium getest.** Tests en screenshots draaiden in Edge (headless) en in de ingebouwde browser op een pc. Ze zijn nog niet gedaan op een echte iPhone of Android-telefoon, en niet in Safari/WebKit.
 2. **Trillen werkt niet op iOS.** iOS Safari ondersteunt de Vibration API niet. Daar valt trillen stil weg, op Android werkt het wel. Op een echt toestel is dit niet getest.
-3. **Online leaderboard staat uit.** Het is voorbereid (`supabase/`), maar niet geactiveerd. Het lokale leaderboard toont gemarkeerde TEST-spelers en is geen echte online ranglijst.
+3. **Online leaderboard staat uit.** Het is voorbereid (`supabase/`) en lokaal getest, maar niet geactiveerd en nog nooit op Supabase zelf gedraaid.
 4. **Starlight Pass** is een "Coming soon"-teaser, nog geen werkend systeem.
 5. **De kat heeft geen naam.** Ik heb niet aangenomen dat "Nanou" de naam van de kat is. Nanou staat alleen in de titel van de wereld.
 6. **Opslag per apparaat.** Voortgang staat in de browser (localStorage). Wis je de browserdata, dan ben je de voortgang kwijt, en er is geen synchronisatie tussen apparaten.
@@ -230,14 +234,14 @@ src/
     fridgedreams/ regels, 125 levels, 3D-boodschappen, koelkast, engine, scherm
     shared/     HUD, pauze en resultaten
   screens/      hub, tabs, levelkaart, galerie, leaderboard, profiel, instellingen
-  services/     leaderboard (lokale testmodus / online via Supabase)
+  services/     leaderboard (alleen jezelf / online via Supabase)
   three/        gedeelde WebGL-stage en de modelbouwer
   pwa/          service worker-template en registratie
   dev/          ontwikkelhulpmiddelen (niet in de game-UI)
 public/         manifest + iconen
-supabase/       schema, edge function en README (niet geactiveerd)
+supabase/       databasescript en README (niet geactiveerd)
 scripts/        iconen maken, QA-screenshots
-tests/          level-, spelregel-, save- en serverfeitentests
+tests/          level-, spelregel-, save-, geluids- en ranglijsttests
 ```
 
 ---

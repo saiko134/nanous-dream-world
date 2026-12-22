@@ -236,7 +236,10 @@ export function GameLogo({ game, width }: { game: GameId; width?: number }) {
   return <L width={width} />;
 }
 
-/** Dreamy sky: gradient, drifting clouds, twinkling stars and a soft moon glow. */
+/**
+ * Dreamy sky: gradient, drifting clouds, twinkling stars and a soft moon glow.
+ * The stars twinkle in two groups: two moving layers instead of one per star.
+ */
 export function SkyBackdrop({ night = false, stars = 34, clouds = true }: { night?: boolean; stars?: number; clouds?: boolean }) {
   const pts = useMemo(() => {
     const r = mulberry32(77);
@@ -245,8 +248,10 @@ export function SkyBackdrop({ night = false, stars = 34, clouds = true }: { nigh
   return (
     <div className={`sky ${night ? 'sky-night' : ''}`} aria-hidden>
       <div className="sky-glow" />
-      {pts.map((p, i) => (
-        <i key={i} className="sky-star" style={{ left: `${p.x}%`, top: `${p.y}%`, transform: `scale(${p.s})`, animationDelay: `${p.d}s` }} />
+      {[0, 1].map((g) => (
+        <div key={g} className={`sky-twinkle t${g}`}>
+          {pts.map((p, i) => i % 2 === g && <i key={i} className="sky-star" style={{ left: `${p.x}%`, top: `${p.y}%`, transform: `scale(${(p.s * 0.72).toFixed(2)})`, opacity: 0.45 + (p.d / 4) * 0.55 }} />)}
+        </div>
       ))}
       {clouds && (
         <>

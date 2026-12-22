@@ -1,66 +1,64 @@
 # Online leaderboard (prepared, NOT active)
 
-The game ships with a **local test leaderboard**: everything runs on the
-device, and the sample players are clearly marked **TEST**. Nothing is sent
-anywhere.
+Until this is switched on, the leaderboard only shows the player on the device
+and nothing is sent anywhere. There are no made-up players.
 
-This folder contains everything needed to switch to a real online
-leaderboard later. **Do not run any of these steps until the owner has
-explicitly approved going online.** Creating a Supabase project, running the
-SQL and deploying the function are all actions that publish or create things
+**Do not run any of these steps until the owner has explicitly approved going
+online.** Creating a Supabase project and running the script create things
 outside this machine.
 
 ## What is here
 
-| File | Purpose |
-| --- | --- |
-| `schema.sql` | Tables `players`, `level_results` and `blocks_results`, the `leaderboard` view, row level security (public read, no client writes). |
-| `functions/submit-score/index.ts` | Edge function: checks the caller (anonymous auth), validates every level result against `levels.json`, recomputes trophies (max 40 per level) and stores only improvements. Includes a small rate limit and origin check. |
-| `functions/submit-score/levels.json` | Per-level facts for all 375 levels (125 in Dream Rooms, Jewel Dreams and Fridge Dreams), generated from the game's own levels: minimum plausible time, par time (Dream Rooms, Fridge Dreams), and minimum plausible moves plus move goal (Jewel Dreams). A test keeps it in step with the levels. |
+`setup.sql` is the whole server: tables, the `leaderboard` view, the access
+rules, the function `submit_score()` that checks every result, and the facts
+per level (375 levels) those checks need. Running it twice is safe and never
+deletes players or results.
 
-## How the security works
+`npm test` runs this script in a local in-memory Postgres
+(`tests/leaderboard.test.ts`) and checks that the facts still match the levels
+(`tests/server-facts.test.ts`). It has not run on Supabase itself yet.
 
-* Players sign in with Supabase **anonymous auth**. No e-mail or password.
-* The browser only ever gets the public **anon key**. It can read the
-  leaderboard but cannot write to any table (RLS + revoked grants).
-* Scores go through the edge function, which uses the **service role key**
-  (stored as a function secret on Supabase, never in the app or the repo).
-* The client never sends a trophy total; the server recomputes it from the
-  per-level results and rejects impossible times or move counts.
+## How it works
+
+* A player is somebody who chose a name in the game. The game signs them in
+  automatically with Supabase **anonymous sign-in**: no e-mail, no password.
+  The account lives in the browser, so clearing the browser data or switching
+  phones starts a new one.
+* The browser only gets the public **anon key**. It can read the board but
+  cannot write to any table; results go through `submit_score()`.
+* The game never sends a trophy total. The server works it out from the results
+  per level and ignores impossible times or move counts.
 * Per level only the best result counts; each game is capped at 5000 trophies.
 * Dream Blocks is endless: its points become trophies (60 points each, same cap
-  of 5000). The server lets the stored points grow only as fast as somebody
-  could really play; anything above that is trimmed, not rejected.
+  of 5000). Stored points grow only as fast as somebody could really play, on
+  top of at most 60,000 points from before the first submit.
 
-Known limits: a determined player can still fake *plausible* results (any
-client-side game can be scripted). The checks stop impossible scores, totals
-above the cap and spam, which is the right level for a casual game.
+Known limit: a determined player can still fake *plausible* results, as in any
+game that runs in the browser. The checks stop impossible scores and spam.
 
 ## Step plan (only after approval)
 
-1. Create a Supabase project (free tier is enough).
-2. Authentication → Providers → enable **Anonymous sign-ins**.
-3. SQL editor → run `schema.sql`.
-4. Install the Supabase CLI, then from the project root:
-   ```bash
-   supabase link --project-ref <your-project-ref>
-   supabase secrets set ALLOWED_ORIGIN=https://<user>.github.io
-   supabase functions deploy submit-score
-   ```
-   (`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are
-   provided to functions automatically.)
-5. Copy `.env.example` to `.env.local` and fill in:
+1. Create a Supabase project (the free tier is enough) and choose a database
+   password yourself. Region: Frankfurt or another EU region.
+2. Authentication → Sign In / Providers → enable **Anonymous sign-ins**.
+3. SQL Editor → paste `setup.sql` → Run.
+4. Copy the project URL and the public **anon** key (never the `service_role`
+   key) into `.env.local`:
    ```
    VITE_LEADERBOARD_MODE=online
    VITE_SUPABASE_URL=https://<project-ref>.supabase.co
    VITE_SUPABASE_ANON_KEY=<anon public key>
    ```
-6. `npm run build` and test locally with `npm run preview` before publishing.
-7. After changing levels, `npm test` fails until `levels.json` is regenerated:
-   ```powershell
-   $env:UPDATE_FACTS = "1"; npx vitest run tests/server-facts.test.ts; Remove-Item Env:UPDATE_FACTS
-   ```
-   then redeploy the function (again only with approval).
+5. `npm run build` and test locally with `npm run preview`.
+6. For the published game, set the same three values in the build step of
+   `.github/workflows/deploy.yml`.
 
-To turn the online board off again, set `VITE_LEADERBOARD_MODE=local` and
-rebuild; the game falls back to the on-device test board.
+After changing levels, `npm test` fails until the facts are written again:
+
+```powershell
+$env:UPDATE_FACTS = "1"; npx vitest run tests/server-facts.test.ts; Remove-Item Env:UPDATE_FACTS
+```
+
+Then run `setup.sql` again (only with approval).
+
+To switch the online board off, set `VITE_LEADERBOARD_MODE=offline` and rebuild.

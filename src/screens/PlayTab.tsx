@@ -32,7 +32,7 @@ export function PlayTab({ active }: { active: boolean }) {
   return (
     <div className="play-tab">
       <div className="island-wrap">
-        <CatStage env="island" look={look} active={active} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
+        <CatStage env="island" look={look} active={active} fade={46} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
         <div className="island-logo">
           <MainLogo width={176} />
         </div>

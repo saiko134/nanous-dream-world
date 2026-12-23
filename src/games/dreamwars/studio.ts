@@ -95,6 +95,8 @@ const PAINT: Record<SkinId, Paint> = {
   captainCosmo: { main: '#eef0f8', light: '#ffb067', trim: '#ff7a1c', nose: '#2f6bff' },
   sakuraShogun: { main: '#9c0a1c', light: '#ffb3cd', trim: '#f4c867', nose: '#ff7fae' },
   sunPharaoh: { main: '#1c43b0', light: '#ffe28a', trim: '#f5bd3c', nose: '#16a59a' },
+  captainBlackpaw: { main: '#7a1428', light: '#ff9a6a', trim: '#f4c867', nose: '#1fb6a6' },
+  moonwing: { main: '#5b3fc4', light: '#a9f5b0', trim: '#fff0b8', nose: '#ff8fd0' },
 };
 
 /** Three pictures next to each other: Duddley flying straight, leaning, leaning far. */

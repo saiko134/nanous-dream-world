@@ -279,7 +279,8 @@ class StageRenderer {
     const half = this.halved || power.half || (power.eco && !!h.opts.calm);
     if (!this.pace.due(now, half ? 30 : 60)) return;
     // a frame's timestamp may lie before the moment the loop was started, so never go back in time
-    const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
+    // (a heavy show keeps up with real time down to ten pictures a second)
+    const dt = Math.max(0, Math.min(h.opts.heavy ? 0.1 : 0.05, (now - this.last) / 1000));
     if (!half) this.adapt(now - this.last);
     this.last = now;
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;

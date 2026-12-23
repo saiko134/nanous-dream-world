@@ -362,7 +362,7 @@ export class FxLayer {
   }
 
   private draw = (now: number) => {
-    const dt = Math.max(0, Math.min(0.04, (now - this.last) / 1000));
+    const dt = Math.max(0, Math.min(0.1, (now - this.last) / 1000));
     this.last = now;
     const { g, k, w, h } = this;
     g.setTransform(1, 0, 0, 1, 0, 0);

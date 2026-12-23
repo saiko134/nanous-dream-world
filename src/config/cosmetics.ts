@@ -40,7 +40,9 @@ export type SkinId =
   | 'frostPrince'
   | 'captainCosmo'
   | 'sakuraShogun'
-  | 'sunPharaoh';
+  | 'sunPharaoh'
+  | 'captainBlackpaw'
+  | 'moonwing';
 
 export interface SkinDef {
   id: SkinId;
@@ -181,6 +183,22 @@ export const SKINS: SkinDef[] = [
     unlock: { type: 'album' },
     theme: ['#ffd76a', '#16357f'],
   },
+  {
+    id: 'captainBlackpaw',
+    name: 'Captain Blackpaw',
+    rarity: 'legendary',
+    tagline: 'Feared on every sea. Except at bedtime.',
+    unlock: { type: 'album' },
+    theme: ['#ff9a6a', '#4a0f20'],
+  },
+  {
+    id: 'moonwing',
+    name: 'Moonwing Monarch',
+    rarity: 'mythic',
+    tagline: 'Where he lands, flowers grow.',
+    unlock: { type: 'album' },
+    theme: ['#a9f5b0', '#3a2286'],
+  },
 ];
 
 export const SKIN_MAP = Object.fromEntries(SKINS.map((s) => [s.id, s])) as Record<SkinId, SkinDef>;
@@ -277,6 +295,8 @@ export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   captainCosmo: ['head', 'face', 'neck'],
   sakuraShogun: ['head', 'neck'],
   sunPharaoh: ['head', 'face', 'neck'],
+  captainBlackpaw: ['head', 'neck'],
+  moonwing: ['head', 'neck'],
 };
 
 export interface CollectionDef {

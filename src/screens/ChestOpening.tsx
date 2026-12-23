@@ -5,8 +5,9 @@
  * and in the end it all lies on the table.
  *
  * What is in it goes into the save at the very first tap, so nothing gets lost
- * when somebody closes the game halfway. A tap always goes on to the next
- * thing and SKIP goes straight to the table.
+ * when somebody closes the game halfway. Once it has started it always plays
+ * to the very end, on every phone: tapping only makes sparks. A device that
+ * asks for less motion gets the same show with softer flashes and less shaking.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
@@ -18,7 +19,7 @@ import { audio } from '../core/audio/engine';
 import { bestOf, gradeOf, showOrder } from '../core/chestOrder';
 import { haptic, sfx } from '../core/feedback';
 import { chestsToOpen, itemFor, waitingChests, waitingPrizes, type Loot } from '../core/road';
-import { Script } from '../core/script';
+import { Script, Stopped } from '../core/script';
 import { useGame, type Opened } from '../core/store';
 import { prefersReducedMotion } from '../core/util';
 import { BREATH, type ChestShow } from '../scenes/chestShow';
@@ -30,7 +31,7 @@ import { FoodPic } from '../ui/home';
 import { CheckIcon, HangerIcon, PodiumIcon } from '../ui/icons';
 import { CARD_COUNT_MS, Letters, LootReveal, LootToken, moodOf, shineOf, type Step } from '../ui/LootReveal';
 import { CoinPile } from '../ui/pass';
-import { ItemArt, PictureCard, chestTint, itemName, itemRarity, setStyle } from '../ui/road';
+import { ItemArt, PieceCard, chestTint, itemName, itemRarity, setStyle } from '../ui/road';
 import { DoublesIcon } from './Road';
 
 /** taps it takes */
@@ -65,14 +66,12 @@ export function ChestOpening({ which: first, onClose, onPage }: Props) {
 }
 
 const pageOf = (id: string) => ALBUM.find((s) => s.pictures.some((p) => p.id === id))!;
-/** pictures of the page of this one, without the ones that are still to come out of this chest */
-function haveAt(list: readonly Loot[], i: number) {
-  const l = list[i];
-  if (l?.kind !== 'picture') return 0;
-  const page = pageOf(l.id).pictures.map((p) => p.id);
-  const later = list.slice(i + 1).filter((x) => x.kind === 'picture' && x.isNew && page.includes(x.id)).length;
-  return useGame.getState().road.pics.filter((id) => page.includes(id)).length - later;
+/** the pieces you have at this moment: without the ones that are still to come out of this chest */
+function ownedAt(list: readonly Loot[], i: number): string[] {
+  const later = list.slice(i + 1).flatMap((x) => (x.kind === 'picture' && x.isNew ? [x.id] : []));
+  return useGame.getState().road.pics.filter((id) => !later.includes(id));
 }
+const NONE: string[] = [];
 
 type Act = 'drop' | 'ready' | 'charge' | 'open' | 'done';
 
@@ -108,6 +107,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (ms: number, f: () => void) => timers.current.push(setTimeout(f, ms));
   const state = useRef({ hits: 0, done: false, started: false });
+  const soft = useRef(prefersReducedMotion()).current;
 
   useEffect(() => {
     const layer = new FxLayer(canvas.current!);
@@ -136,17 +136,19 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     const b = root.current!.getBoundingClientRect();
     return [b.width / 2, b.height * CARD_AT];
   };
-  const shake = (px: number, ms = 420) => {
+  const shake = (strength: number, ms = 420) => {
+    const px = soft ? strength * 0.25 : strength;
     const f = [0, 1, 2, 3, 4, 5, 6].map((i) => {
       const k = i === 6 ? 0 : px * (1 - i / 6);
       return { transform: `translate(${(i % 2 ? 1 : -1) * k * (0.6 + Math.random() * 0.4)}px, ${(i % 3 ? 1 : -1) * k * (0.5 + Math.random() * 0.4)}px) rotate(${(i % 2 ? 1 : -1) * k * 0.045}deg)` };
     });
-    shaker.current?.animate(f, { duration: ms, easing: 'linear' });
+    shaker.current?.animate?.(f, { duration: ms, easing: 'linear' });
   };
   const light = (peak: number, ms: number, color = '#ffffff') => {
     if (!flash.current) return;
+    const top = soft ? peak * 0.4 : peak;
     flash.current.style.background = color;
-    flash.current.animate([{ opacity: peak }, { opacity: peak * 0.85, offset: 0.12 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
+    flash.current.animate?.([{ opacity: top }, { opacity: top * 0.85, offset: 0.12 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
   };
 
   /* ---------------- act one: three taps ---------------- */
@@ -172,7 +174,6 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       if (!o) return onClose();
       st.started = true;
       setGot(o);
-      if (prefersReducedMotion()) return finish(o);
       play.current = o;
     }
     st.hits++;
@@ -189,7 +190,16 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     fx.current.ring(x, y, tint.glow, 130 + n * 60, 0.5, 14 + n * 6);
     fx.current.burst(x, y, { n: 16 + n * 10, kinds: ['spark', 'spark', 'star'], colors: [tint.glow, '#ffffff', tint.trim], speed: 560 + n * 130, size: 24 + n * 4, life: 0.65, g: 700 });
     if (n > 1) for (let i = 0; i < n; i++) fx.current.bolt(x, y, x + (Math.random() - 0.5) * 420, y - 120 - Math.random() * 260, tint.glow, 3 + n);
-    if (n === HITS) void script.current.play(() => perform(play.current!));
+    if (n === HITS) {
+      const o = play.current!;
+      // whatever goes wrong on some phone: it ends with everything on the table
+      script.current
+        .play(() => perform(o))
+        .catch((e) => {
+          console.warn('chest show', e);
+          finish(o);
+        });
+    }
   };
   const play = useRef<Opened | null>(null);
   const order = useRef<Loot[]>([]);
@@ -236,11 +246,17 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     f.burst(x, y, { n: 60, kinds: ['spark', 'star', 'spark'], colors: [BEAM[best], '#ffffff', '#ffd35c', '#ff86b6', '#8fd8ff'], speed: 980, size: 34, life: 1.1, g: 420, drag: 1.3 });
     f.burst(x, y, { n: 34, kinds: ['paper'], colors: ['#ff86b6', '#8fd8ff', '#ffd35c', '#c9a6ff', '#9df0c8'], speed: 900, size: 17, life: 2.4, g: 460, drag: 1.4, up: 0.45 });
     if (best === 4) f.rain(['star', 'glow'], ['#ffd35c', '#ffffff', '#ff86b6'], 1.4, { rate: 26, size: 26 });
-    await s.wait(1650, true);
+    await s.wait(1650);
     c.present();
 
     for (let i = 0; i < all.length; i++) {
-      await reveal(all[i], i);
+      try {
+        await reveal(all[i], i);
+      } catch (e) {
+        if (e instanceof Stopped) throw e;
+        // one entrance that fails must not take the others along
+        console.warn('chest show', e);
+      }
       setTaken(i + 1);
     }
     finish(o);
@@ -267,7 +283,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       for (let k = 0; k < 5; k++) {
         const [x, y] = from();
         f.burst(x, y, { n: 9, kinds: ['coin', 'spark'], colors: ['#ffc93c', '#fff0b8'], speed: 1150, size: 30, life: 1.5, g: 1500, drag: 0.7, up: 0.75 });
-        await s.wait(CARD_COUNT_MS / 5, true);
+        await s.wait(CARD_COUNT_MS / 5);
       }
       sfx('cardSlam', { pitch: 2 });
       haptic('slam');
@@ -275,7 +291,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       c.slam(0.5);
       f.ring(...mid, m.c, 230, 0.6, 20);
       f.burst(...mid, { n: 26, kinds: ['star', 'spark'], colors: ['#ffd35c', '#ffffff'], speed: 620, size: 28, life: 0.8, g: 260, from: 60 });
-      await s.wait(1150, true);
+      await s.wait(1150);
       await fly(i);
       c.rest();
       return;
@@ -287,7 +303,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       sfx('orbRise', { pitch: i, dur: 0.6 });
       step('fly');
       void f.orb(from(), mid, { ms: 620, colors: [m.c, '#ffffff', m.a], size: 40, turns: 1, wide: 60 });
-      await s.wait(620, true);
+      await s.wait(620);
       f.calm();
       step('show');
       sfx('cardSlam', { pitch: 0 });
@@ -295,7 +311,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       c.slam(0.4);
       f.ring(...mid, m.c, 190, 0.5, 16);
       f.burst(...mid, { n: 24, kinds: m.bits, colors: m.colors, speed: 460, size: 22, life: 1.2, g: 620, up: 0.3, from: 50 });
-      await s.wait(1500, true);
+      await s.wait(1500);
       step('out');
       sfx('pawGrab');
       await s.wait(230);
@@ -314,7 +330,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     sfx('orbRise', { pitch: i, dur: 0.85 });
     step('fly');
     void f.orb(from(), mid, { ms: 860, colors: [m.c, '#ffffff', ...m.colors], size: g >= 3 ? 58 : 48, turns: g >= 3 ? 2.5 : 1.75, wide: 96 });
-    await s.wait(860, true);
+    await s.wait(860);
     f.calm();
     f.ring(...mid, '#ffffff', 150, 0.4, 14);
     step('spin');
@@ -324,7 +340,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     if (g >= 3) sfx('drumRoll', { dur: spin / 1000 });
     for (let t = 0; t < spin; t += 130) {
       f.burst(...mid, { n: g >= 3 ? 5 : 3, kinds: ['glow', 'star'], colors: [m.c, '#ffffff'], speed: 240, size: 24, life: 0.7, g: -80, from: 86 });
-      await s.wait(130, true);
+      await s.wait(130);
     }
     step('show');
     sfx('cardSlam', { pitch: g, important: true });
@@ -338,7 +354,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       f.burst(...mid, { n: 8 + g * 8, kinds: m.bits, colors: m.colors, speed: 520, size: 30, life: 1.9, g: m.rise ? -160 : 340, drag: 1.7, from: 70 });
       f.rain(m.bits, m.colors, 2.4, { rate: g >= 3 ? 20 : 12, rise: m.rise, size: 26 });
     }
-    await s.wait(430, true);
+    await s.wait(430);
     if (l.kind === 'picture') {
       sfx(l.isNew ? 'stamp' : 'cardFlip');
       haptic('medium');
@@ -348,29 +364,30 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       if (r && l.isNew) f.burst(r.right - b.left - 14, r.top - b.top + 14, { n: 14, kinds: ['star', 'spark'], colors: ['#a6f7c8', '#ffffff'], speed: 420, size: 24, life: 0.6, g: 200 });
     }
     if (g >= 3) {
-      confetti(36, [...m.colors, '#ffffff', '#ffd35c']);
+      confetti(36, [...m.colors, '#ffffff', '#ffd35c'], true);
       sfx('fanfare', { pitch: 1 });
       f.rain(['star', 'glow', 'star'], ['#ffd35c', '#fff6cf', '#ffffff'], 2.6, { rate: 20, size: 24 });
     }
     const page = l.kind === 'picture' && l.isNew ? pageOf(l.id) : null;
-    if (page && haveAt(order.current, i) >= page.pictures.length) {
+    const owned = page ? ownedAt(order.current, i) : NONE;
+    if (page?.pictures.every((p) => owned.includes(p.id))) {
       // the last one of the page: that is a party of its own
-      await s.wait(950, true);
+      await s.wait(950);
       sfx('fanfare', { pitch: 3, important: true });
       haptic('success');
       shake(14, 420);
       c.slam(1);
-      confetti(60, [page.color, page.sky[0], '#ffffff', '#ffd35c']);
+      confetti(60, [page.color, page.sky[0], '#ffffff', '#ffd35c'], true);
       for (let k = 0; k < 5; k++) {
         const b = root.current!.getBoundingClientRect();
         const [x, y] = [b.width * (0.1 + 0.2 * k), b.height * (k % 2 ? 0.17 : 0.27)];
         f.ring(x, y, page.sky[0], 90, 0.5, 8);
         f.burst(x, y, { n: 18, kinds: ['spark', 'star'], colors: [page.color, '#ffffff', '#ffd35c'], speed: 420, size: 24, life: 0.95, g: 260, drag: 2 });
         sfx('confetti', { pitch: k });
-        await s.wait(230, true);
+        await s.wait(230);
       }
     }
-    await s.wait(g >= 3 ? 2700 : g === 2 ? 2150 : 1500, true);
+    await s.wait(g >= 3 ? 2700 : g === 2 ? 2150 : 1500);
     await fly(i);
     c.rest();
   };
@@ -389,7 +406,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     c.hush();
     c.mood({ a: m.a, b: '#07030f', c: m.c });
     setNow({ i, step: 'hush' });
-    await s.wait(900, true);
+    await s.wait(900);
     for (const gap of [900, 700, 520, 380]) {
       c.thump();
       sfx('heartbeat', { important: true });
@@ -398,7 +415,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       const [x, y] = place(c.middle());
       f.ring(x, y, rarity.color, 150, 0.5, 12);
       f.burst(x, y, { n: 10, kinds: ['spark', 'star'], colors: [rarity.color, '#ffffff'], speed: 430, size: 24, life: 0.6, g: 500 });
-      await s.wait(gap, true);
+      await s.wait(gap);
     }
 
     // a comet, bigger and slower than all the others
@@ -410,7 +427,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     light(0.5, 420, rarity.color);
     setNow({ i, step: 'fly' });
     void f.orb(place(c.mouth()), mid, { ms: 1500, colors: [rarity.color, '#ffffff', '#ffd35c'], size: 78, turns: 3, wide: 128 });
-    await s.wait(1500, true);
+    await s.wait(1500);
     f.calm();
 
     // only its shadow
@@ -420,7 +437,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     for (let k = 0; k < 6; k++) {
       f.burst(...mid, { n: 6, kinds: ['glow', 'star'], colors: [rarity.color, '#ffffff'], speed: 280, size: 26, life: 0.8, g: -60, from: 110 });
       if (k > 2) f.bolt(mid[0] + (Math.random() - 0.5) * 360, mid[1] - 260, mid[0] + (Math.random() - 0.5) * 120, mid[1] + 60, rarity.color, 5);
-      await s.wait(320, true);
+      await s.wait(320);
     }
 
     // and there it is
@@ -431,11 +448,10 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       light(0.55, 380);
       sfx('orbRise', { pitch: 6, dur: 0.8 });
       f.burst(...place(c.mouth()), { n: 24, kinds: ['spark', 'star'], colors: [rarity.color, '#ffffff'], speed: 800, size: 30, life: 0.9, g: 500, up: 0.6 });
-      await new Promise<void>((r) => {
-        catLands.current = r;
-        later(1300, r);
-      });
-      if (s.over) return;
+      // until he is down (or a little longer, should he never get there)
+      catLands.current = () => s.cut();
+      await s.wait(3500);
+      catLands.current = null;
     }
     c.slam(1.25);
     sfx('fanfare', { pitch: rarity.order, important: true });
@@ -445,9 +461,9 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     f.ring(...mid, rarity.color, 430, 0.9, 40);
     f.ring(...mid, '#ffffff', 280, 0.7, 20);
     f.burst(...mid, { n: 70, kinds: ['spark', 'star', 'spark'], colors: [rarity.color, '#ffffff', '#ffd35c'], speed: 1050, size: 36, life: 1.1, g: 240, from: 90 });
-    confetti(70, [rarity.color, '#ffffff', '#ffd35c', '#ff86b6', '#8fd8ff']);
+    confetti(70, [rarity.color, '#ffffff', '#ffd35c', '#ff86b6', '#8fd8ff'], true);
     f.rain(m.bits, m.colors, 4, { rate: 15, size: 22 });
-    await s.wait(500, true);
+    await s.wait(500);
     if (cat) c.catPlay('victory');
     // fireworks
     for (let k = 0; k < 7; k++) {
@@ -459,9 +475,9 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       f.burst(x, y, { n: 20, kinds: ['spark', 'star'], colors: [col, '#ffffff'], speed: 430, size: 24, life: 0.95, g: 260, drag: 2 });
       sfx('confetti', { pitch: k });
       if (k === 4 && cat) c.catPlay('happy');
-      await s.wait(430, true);
+      await s.wait(430);
     }
-    await s.wait(1700, true);
+    await s.wait(1700);
   };
 
   /** the card in the middle flies to its place on the tray */
@@ -473,8 +489,12 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     if (a?.width && b) {
       const x = b.left + b.width / 2 - a.left - a.width / 2;
       const y = b.top + b.height / 2 - a.top - a.height / 2;
-      item.current!.animate(
-        [{ transform: 'none' }, { transform: `translate(${-x * 0.12}px, 26px) scale(1.06) rotate(-4deg)`, offset: 0.24, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' }, { transform: `translate(${x}px, ${y}px) scale(0.14) rotate(26deg)` }],
+      item.current!.animate?.(
+        [
+          { transform: 'none' },
+          { transform: `translate(${-x * 0.12}px, 26px) scale(1.06) rotate(-4deg)`, offset: 0.24, easing: 'cubic-bezier(0.5, 0, 0.9, 0.6)' },
+          { transform: `translate(${x}px, ${y}px) scale(0.14) rotate(26deg)` },
+        ],
         { duration: 430, fill: 'forwards' },
       );
     }
@@ -508,18 +528,30 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
         shake(3 + g, 200);
         const el = root.current?.querySelectorAll('.lc')[i]?.getBoundingClientRect();
         const b = root.current?.getBoundingClientRect();
-        if (el && b) fx.current?.burst(el.left + el.width / 2 - b.left, el.top + el.height / 2 - b.top, { n: 6 + g * 5, kinds: ['star', 'spark'], colors: [moodOf(l).c, '#ffffff'], speed: 330 + g * 60, size: 22, life: 0.6, g: 240, from: 34 });
+        if (el && b)
+          fx.current?.burst(el.left + el.width / 2 - b.left, el.top + el.height / 2 - b.top, {
+            n: 6 + g * 5,
+            kinds: ['star', 'spark'],
+            colors: [moodOf(l).c, '#ffffff'],
+            speed: 330 + g * 60,
+            size: 22,
+            life: 0.6,
+            g: 240,
+            from: 34,
+          });
       }),
     );
     later(320 + o.loot.length * BEAT, () => {
       sfx('unlock');
-      if (gradeOf(o.loot[0]) >= 3 || bestOf(o.loot) >= 3) confetti(46, [tint.gem, tint.trim, tint.glow, '#ffffff']);
+      if (gradeOf(o.loot[0]) >= 3 || bestOf(o.loot) >= 3) confetti(46, [tint.gem, tint.trim, tint.glow, '#ffffff'], true);
     });
   };
 
-  const tap = () => {
-    if (act === 'ready') hitIt();
-    else if (act === 'open') script.current.next();
+  /** during the show a finger makes sparks, and nothing else */
+  const sparkle = (e: React.PointerEvent) => {
+    if (act !== 'charge' && act !== 'open') return;
+    const b = root.current!.getBoundingClientRect();
+    fx.current?.burst(e.clientX - b.left, e.clientY - b.top, { n: 7, kinds: ['star', 'spark'], colors: ['#ffffff', '#ffd35c', tint.glow], speed: 260, size: 18, life: 0.5, g: 160 });
   };
   const more = chestsToOpen(road);
   const settled = act === 'done' && landed >= (got?.loot.length ?? 99);
@@ -527,17 +559,25 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
   const special_ = got?.loot.find((l) => l.kind === 'accessory' || l.kind === 'sticker');
   const cur = now ? list[now.i] : null;
 
-  const have = now ? haveAt(list, now.i) : 0;
+  const at = now?.i;
+  const owned = useMemo(() => (at === undefined ? NONE : ownedAt(list, at)), [list, at]);
 
   return (
-    <div ref={root} className={`co-screen is-abs is-${act} co-${kind}`} role="dialog" aria-label="Opening a chest" style={{ ['--glow' as string]: tint.glow, ['--w0' as string]: tint.wood[0], ['--wd' as string]: tint.dark, ['--at' as string]: `${CARD_AT * 100}%` }}>
+    <div
+      ref={root}
+      onPointerDown={sparkle}
+      className={`co-screen is-abs is-${act} co-${kind}`}
+      role="dialog"
+      aria-label="Opening a chest"
+      style={{ ['--glow' as string]: tint.glow, ['--w0' as string]: tint.wood[0], ['--wd' as string]: tint.dark, ['--at' as string]: `${CARD_AT * 100}%` }}
+    >
       <div className="co-shake" ref={shaker}>
-        <ChestStage kind={kind} api={show} className="co-stage" events={{ onFall: () => sfx('chestFall'), onLand, onCat: () => catLands.current?.() }} />
-        {cur && now && <LootReveal key={now.i} l={cur} step={now.step} itemRef={item} have={have} onCat={withCat} />}
+        <ChestStage kind={kind} api={show} className="co-stage" events={{ onFall: () => sfx('chestFall'), onLand, onCat: () => catLands.current?.(), onFrame: (ms) => script.current.tick(ms) }} />
+        {cur && now && <LootReveal key={now.i} l={cur} step={now.step} itemRef={item} owned={owned} onCat={withCat} />}
       </div>
       <canvas ref={canvas} className="co-fx" aria-hidden />
       <div ref={flash} className="co-flash" aria-hidden />
-      {(act === 'ready' || act === 'open') && <button className="co-tap" onClick={tap} aria-label={act === 'ready' ? 'Hit the chest' : 'Go on'} />}
+      {act === 'ready' && <button className="co-tap" onClick={hitIt} aria-label="Hit the chest" />}
       {(act === 'drop' || act === 'ready' || act === 'done') && (
         <div className="co-head">
           <h2 className="t-stroke">{number ? `${TITLE[kind]} ${number}` : TITLE[kind]}</h2>
@@ -615,11 +655,6 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
           </button>
         )}
       </div>
-      {got && act !== 'done' && (
-        <button className="co-skip" onClick={() => (sfx('tap'), finish(got))}>
-          SKIP
-        </button>
-      )}
     </div>
   );
 }
@@ -670,7 +705,7 @@ function LootCard({ l, i }: { l: Loot; i: number }) {
   const body = useMemo(() => {
     if (l.kind === 'picture') {
       const p = PICTURE_MAP[l.id];
-      return <PictureCard p={p} owned tag={l.isNew ? <span className="lc-new">NEW</span> : <span className="lc-double">{l.coins ? `+${l.coins} coins` : 'DOUBLE'}</span>} />;
+      return <PieceCard p={p} tag={l.isNew ? <span className="lc-new">NEW</span> : <span className="lc-double">{l.coins ? `+${l.coins} coins` : 'DOUBLE'}</span>} />;
     }
     if (l.kind === 'accessory' || l.kind === 'sticker') {
       const r = RARITIES[itemRarity(l)];

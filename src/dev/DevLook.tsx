@@ -14,6 +14,10 @@ const VIEWS: Record<string, [number, number, number, number, number]> = {
   three: [0.65, 1.9, 5.9, 1.02, 30],
   side: [1.57, 1.6, 5.9, 1.02, 30],
   back: [2.7, 2.1, 5.9, 1.02, 30],
+  full: [0.08, 1.9, 7.4, 1.42, 30],
+  full3: [0.65, 2.1, 7.4, 1.42, 30],
+  hat: [0.25, 2.6, 4.2, 2.1, 24],
+  ear: [1.25, 2.3, 3.6, 1.95, 24],
   face: [0.0, 1.62, 3.6, 1.5, 24],
   face3: [0.6, 1.75, 3.6, 1.5, 24],
   faceL: [-0.7, 1.75, 3.6, 1.5, 24],
@@ -61,13 +65,34 @@ export function DevLook({ route }: { route: string }) {
     const out: string[] = [];
     for (const skin of looks)
       for (const head of heads)
-        for (const v of views) out.push(shoot({ skin, accessories: { head: head || undefined, face: g('face'), neck: g('neck') } } as CatLook, v, (g('pose') ?? 'sit') as CatPose, size, g('action') as CatAction, Number(g('at') ?? 0.4)));
+        for (const v of views)
+          out.push(
+            shoot(
+              { skin, accessories: { head: head || undefined, face: g('face'), neck: g('neck') } } as CatLook,
+              v,
+              (g('pose') ?? 'sit') as CatPose,
+              size,
+              g('action') as CatAction,
+              Number(g('at') ?? 0.4),
+            ),
+          );
     setUrls(out);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
   const cols = Number(q.get('cols') ?? 3);
   return (
-    <div className="dev-look" style={{ position: 'fixed', inset: 0, overflow: 'auto', background: q.get('bg') ?? 'linear-gradient(#b9a2ee, #6d58b8)', display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, alignContent: 'start' }}>
+    <div
+      className="dev-look"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        overflow: 'auto',
+        background: q.get('bg') ?? 'linear-gradient(#b9a2ee, #6d58b8)',
+        display: 'grid',
+        gridTemplateColumns: `repeat(${cols}, 1fr)`,
+        alignContent: 'start',
+      }}
+    >
       {urls.map((u, i) => (
         <img key={i} src={u} alt="" style={{ width: '100%' }} />
       ))}

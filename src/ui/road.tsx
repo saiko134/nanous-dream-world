@@ -1,5 +1,5 @@
 /** Parts of the Dream Road that appear in several places: paw steps, chests, album pictures, what a level did. */
-import { memo, useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useNav } from '../app/nav';
 import { setOf, PICTURE_MAP, type AlbumSet, type Picture } from '../config/album';
 import { ENERGY, passOver } from '../config/battlepass';
@@ -13,6 +13,7 @@ import { bigItem, chestAt, chestsToOpen, nextWeek, roadCalls, roadProgress, wait
 import { useGame } from '../core/store';
 import { CatAvatar, burstAt } from './components';
 import { CheckIcon } from './icons';
+import { PieceArt } from './painting';
 import { Sticker } from './stickers';
 
 /** one paw step: what the road is measured in */
@@ -68,36 +69,25 @@ export const AlbumPic = ({ id, ...p }: { id: string; size?: number | string; cla
 
 export const setStyle = (s: AlbumSet) => ({ '--pc': s.color, '--pd': s.deep, '--s0': s.sky[0], '--s1': s.sky[1] }) as CSSProperties;
 
-/** A picture card of the album. Without it: only its shadow. */
-export const PictureCard = memo(function PictureCard({ p, owned, tag, className, onClick }: { p: Picture; owned: boolean; tag?: React.ReactNode; className?: string; onClick?: () => void }) {
-  const inside = (
-    <>
-      <span className="pic-art">
-        <AlbumPic id={p.id} size="100%" />
-        {owned && p.gold && <i className="pic-shine" />}
-      </span>
-      <small>{owned ? p.name : '???'}</small>
-      {tag}
-    </>
-  );
-  const cls = `pic-card ${p.gold ? 'is-gold' : ''} ${owned ? 'is-owned' : 'is-missing'} ${className ?? ''}`;
-  return onClick ? (
-    <button className={cls} style={setStyle(setOf(p.id))} onClick={onClick} aria-label={owned ? p.name : `Missing picture ${p.id}`}>
-      {inside}
-    </button>
-  ) : (
-    <span className={cls} style={setStyle(setOf(p.id))}>
-      {inside}
+/** A piece of the painting on a card, as it lies on the table after a chest. */
+export const PieceCard = ({ p, tag }: { p: Picture; tag?: React.ReactNode }) => (
+  <span className={`pic-card ${p.gold ? 'is-gold' : ''}`} style={setStyle(setOf(p.id))}>
+    <span className="pic-art">
+      <PieceArt id={p.id} size={92} />
+      {p.gold && <i className="pic-shine" />}
     </span>
-  );
-});
+    <small>{p.name}</small>
+    {tag}
+  </span>
+);
 
 /* ---------------- items of the big chests ---------------- */
 
 export const itemName = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].name : STICKER_MAP[r.id].name);
 export const itemLine = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].tagline : STICKER_MAP[r.id].tagline);
 export const itemRarity = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].rarity : STICKER_MAP[r.id].rarity);
-export const ownsItem = (s: { ownedAccessories: readonly string[]; ownedStickers: readonly string[] }, r: RoadItem) => (r.kind === 'accessory' ? s.ownedAccessories.includes(r.id) : s.ownedStickers.includes(r.id));
+export const ownsItem = (s: { ownedAccessories: readonly string[]; ownedStickers: readonly string[] }, r: RoadItem) =>
+  r.kind === 'accessory' ? s.ownedAccessories.includes(r.id) : s.ownedStickers.includes(r.id);
 export function ItemArt({ item, size }: { item: RoadItem; size: number }) {
   if (item.kind === 'sticker') return <Sticker id={item.id} size={size} />;
   return <CatAvatar look={{ skin: 'original', accessories: { [ACCESSORY_MAP[item.id].slot]: item.id } }} size={size} kind="bust" ring={false} />;
@@ -215,7 +205,15 @@ export function RoadGainRow({ gain, show, onOpen }: { gain: RoadGain; show: bool
   const steps = gain.after - gain.before;
   if (!steps) return null;
   const part = phase === 0 ? from.part : gain.chests && phase === 1 ? 1 : to.part;
-  const kind: ChestKind = gain.chests ? (Array.from({ length: gain.chests }, (_, i) => from.next + i).some((n) => n % 5 === 0) ? 'big' : 'small') : gain.gifts ? 'week1' : to.next % 5 ? 'small' : 'big';
+  const kind: ChestKind = gain.chests
+    ? Array.from({ length: gain.chests }, (_, i) => from.next + i).some((n) => n % 5 === 0)
+      ? 'big'
+      : 'small'
+    : gain.gifts
+      ? 'week1'
+      : to.next % 5
+        ? 'small'
+        : 'big';
   return (
     <button
       className={`rs-road ${show ? 'show' : ''} ${phase === 2 ? 'is-up' : ''}`}

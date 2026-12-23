@@ -10,13 +10,18 @@ const picName = (url) => url.slice(url.lastIndexOf('/') + 1);
    script would not be recognised any more when the page asks for it: without internet, no game. */
 const ANY = { ignoreSearch: true, ignoreVary: true };
 
+/* What is in assets/ has its contents in its name: a file this device has from an older version is still good. */
+async function store(cache, url) {
+  if (url.includes('/assets/')) {
+    const old = await caches.match(url, ANY);
+    if (old) return cache.put(url, old);
+  }
+  return cache.add(new Request(url, { cache: 'no-cache' }));
+}
+/* It does not take over by itself: somebody may be halfway a level, with files of the older version.
+   The page says when (pwa/update.ts); with no page open the browser does it. */
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
-      .then(() => self.skipWaiting()),
-  );
+  event.waitUntil(caches.open(CACHE).then((cache) => Promise.all(PRECACHE.map((url) => store(cache, url)))));
 });
 
 self.addEventListener('activate', (event) => {
@@ -49,6 +54,7 @@ async function fillPics() {
 }
 self.addEventListener('message', (event) => {
   if (event.data === 'pics') event.waitUntil(fillPics());
+  if (event.data === 'go') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
@@ -56,13 +62,18 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // never cache third-party requests
+  if (url.pathname.endsWith('/version.json')) return; // which version is the newest: only the site itself knows
   if (req.mode === 'navigate') {
     // network first for the page, fall back to the cached shell when offline
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
+          // keep it for later without internet, but only the page that belongs to these files
+          if (res.ok) {
+            const copy = res.clone();
+            const keep = res.clone();
+            copy.text().then((html) => html.includes(VERSION) && caches.open(CACHE).then((c) => c.put('./', keep)), () => undefined);
+          }
           return res;
         })
         .catch(() => caches.match('./', ANY)),

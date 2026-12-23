@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { PICS } from '../src/core/pics';
 import { ACCESSORIES, SKINS } from '../src/config/cosmetics';
 import { levelCount } from '../src/config/games';
-import { PICTURES } from '../src/config/album';
+import { ALBUM, PICTURES } from '../src/config/album';
 import { CHESTS } from '../src/config/road';
 import { DECOR, FOODS } from '../src/config/home';
 // @ts-expect-error plain script without types
@@ -24,6 +24,7 @@ describe('ready-made pictures', () => {
     for (const f of FOODS) expect(pics[`food|${f.id}`], f.id).toBeTruthy();
     for (const d of DECOR) expect(pics[`decor|${d.id}`], d.id).toBeTruthy();
     for (const p of PICTURES) expect(pics[`album|${p.id}`], p.id).toBeTruthy();
+    for (const s of ALBUM) expect(pics[`art|${s.id}`], s.id).toBeTruthy();
     for (const c of Object.keys(CHESTS)) for (const k of [c, `${c}-open`]) expect(pics[`chest|${k}`], k).toBeTruthy();
     for (const k of ['sheet', 'card', ...SKINS.map((s) => `plane|${s.id}`)]) expect(pics[`wars|${k}`], k).toBeTruthy();
     for (const g of ['dreamrooms', 'fridgedreams'] as const) {
@@ -40,6 +41,6 @@ describe('ready-made pictures', () => {
     for (const f of Object.values(pics)) expect(existsSync(`public/pics/${f}.webp`), f).toBe(true);
     const files = readdirSync('public/pics');
     expect(new Set(files)).toEqual(new Set(Object.values(pics).map((f) => `${f}.webp`)));
-    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(7);
+    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(8.5);
   });
 });

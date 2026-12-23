@@ -32,6 +32,8 @@ export const MAX_WEAPON = 6;
 export const MAX_HEARTS = 3;
 export const CHAIN_STEP = 25;
 export const MAX_MULT = 4;
+/** how much harder every wave after the second one gets (1 = a full step) */
+const CLIMB = 0.5;
 /** seconds of flying before the next wave is announced */
 const WAVE_TIME = 27;
 
@@ -186,13 +188,24 @@ export class World {
   get mult() {
     return 1 + Math.min(MAX_MULT - 1, Math.floor(this.chain / CHAIN_STEP));
   }
+  /**
+   * How hard it is by now. The first two waves teach the game; after that it
+   * climbs half as fast as the waves are counted, and the wave after a boss is
+   * a little breather. So a good run lasts, and the end never comes at once.
+   */
+  get heat() {
+    const w = this.wave;
+    if (w <= 2) return w;
+    const rest = w % BOSS_EVERY === 1 ? 0.6 : 0;
+    return 2 + (w - 2) * CLIMB - rest;
+  }
   /** how strong the nightmares are by now */
   private get tough() {
-    const w = Math.max(0, this.wave - 1);
+    const w = Math.max(0, this.heat - 1);
     return 1 + w * 0.24 + w * w * 0.03;
   }
   private get haste() {
-    return Math.min(2.5, 1 + Math.max(0, this.wave - 1) * 0.1);
+    return Math.min(2.2, 1 + Math.max(0, this.heat - 1) * 0.1);
   }
   private rnd(a: number, b: number) {
     return a + this.r() * (b - a);
@@ -360,11 +373,11 @@ export class World {
     }
     if (this.crateIn <= 0) this.crate();
     // later on one group does not wait for the other
-    if (this.queue.length > (this.wave >= 7 ? 4 : this.wave >= 4 ? 2 : 0)) return;
+    if (this.queue.length > (this.heat >= 7 ? 4 : this.heat >= 4 ? 2 : 0)) return;
     this.rest -= dt;
     if (this.rest > 0 && this.foes.length > 1) return;
     this.pattern();
-    this.rest = Math.max(0.15, 1.35 - this.wave * 0.14) * this.rnd(0.8, 1.2);
+    this.rest = Math.max(0.15, 1.35 - this.heat * 0.14) * this.rnd(0.8, 1.2);
   }
 
   private nextWave() {
@@ -380,18 +393,19 @@ export class World {
 
   /** One group of nightmares. New ones join as the waves go by. */
   private pattern() {
-    const w = this.wave;
+    const wave = this.wave;
+    const w = this.heat;
     const all: [string, number][] = [
       ['shower', 3],
-      ['bats', w >= 1 ? 2 : 0],
-      ['ghosts', w >= 2 ? 2 : 0],
-      ['clocks', w >= 2 ? 1.2 : 0],
-      ['comets', w >= 3 ? 1.6 : 0],
-      ['yarn', w >= 3 ? 1.3 : 0],
-      ['clouds', w >= 4 ? 1.6 : 0],
-      ['ufos', w >= 5 ? 1.7 : 0],
-      ['wall', w >= 4 ? 1.1 : 0],
-      ['gold', w >= 2 ? 0.45 : 0],
+      ['bats', wave >= 1 ? 2 : 0],
+      ['ghosts', wave >= 2 ? 2 : 0],
+      ['clocks', wave >= 2 ? 1.2 : 0],
+      ['comets', wave >= 3 ? 1.6 : 0],
+      ['yarn', wave >= 4 ? 1.3 : 0],
+      ['clouds', wave >= 5 ? 1.6 : 0],
+      ['ufos', wave >= 7 ? 1.7 : 0],
+      ['wall', wave >= 5 ? 1.1 : 0],
+      ['gold', wave >= 2 ? 0.45 : 0],
     ];
     const list = all.filter(([k, n]) => n > 0 && k !== this.lastPattern);
     let roll = this.r() * list.reduce((n, [, v]) => n + v, 0);
@@ -400,7 +414,7 @@ export class World {
     const more = Math.min(12, w);
     switch (name) {
       case 'shower': {
-        const n = 4 + more;
+        const n = Math.round(4 + more);
         for (let i = 0; i < n; i++)
           this.later(i * Math.max(0.13, 0.42 - w * 0.03), () => {
             const big = this.r();
@@ -559,7 +573,7 @@ export class World {
           if (f.t > 1.6 && f.actT <= 0) {
             if (f.act === 'aim') {
               f.act = '';
-              f.actT = Math.max(0.8, 2.4 - this.wave * 0.13);
+              f.actT = Math.max(0.8, 2.4 - this.heat * 0.13);
               this.fire('zap', f.x, f.y + 22, 0, 330);
             } else {
               f.act = 'aim';
@@ -577,8 +591,8 @@ export class World {
           f.y += Math.sin(f.t * 2.2) * 18 * dt;
           f.actT -= dt;
           if (f.t > 1 && f.actT <= 0) {
-            f.actT = Math.max(0.7, 2 - this.wave * 0.1);
-            this.aim('bubble', f.x, f.y + 14, Math.min(240, 118 + this.wave * 9));
+            f.actT = Math.max(0.7, 2 - this.heat * 0.1);
+            this.aim('bubble', f.x, f.y + 14, Math.min(240, 118 + this.heat * 9));
           }
           break;
         }
@@ -652,7 +666,7 @@ export class World {
       f.actT += gap;
     };
     const down = Math.PI / 2;
-    const quick = Math.min(1.9, 1 + this.bosses * 0.14);
+    const quick = Math.min(1.8, 1 + this.bosses * 0.1);
     const fan = (what: ShotKind, n: number, wide: number, speed: number, mid = down) => {
       for (let i = 0; i < n; i++) {
         const a = mid + (n > 1 ? (i / (n - 1) - 0.5) * wide : 0);

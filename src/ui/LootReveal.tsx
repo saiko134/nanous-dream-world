@@ -15,7 +15,8 @@ import { DoublesIcon } from '../screens/Road';
 import type { Bit } from './fxLayer';
 import { FoodPic } from './home';
 import { CoinPile } from './pass';
-import { AlbumPic, ItemArt, itemLine, itemName, itemRarity, setStyle } from './road';
+import { PageArt, PieceArt } from './painting';
+import { ItemArt, itemLine, itemName, itemRarity, setStyle } from './road';
 
 export type Step = 'fly' | 'spin' | 'hush' | 'shadow' | 'show' | 'out';
 
@@ -32,7 +33,13 @@ export interface Mood {
 const setOf = (id: string): AlbumSet => ALBUM.find((s) => s.pictures.some((p) => p.id === id))!;
 const mix = (hex: string, to: number, k: number) => {
   const n = parseInt(hex.slice(1), 16);
-  return `#${[16, 8, 0].map((s) => Math.round(((n >> s) & 255) * (1 - k) + to * k).toString(16).padStart(2, '0')).join('')}`;
+  return `#${[16, 8, 0]
+    .map((s) =>
+      Math.round(((n >> s) & 255) * (1 - k) + to * k)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
 };
 /** what belongs to each page of the album */
 const PAGE_BITS: Record<string, { bits: Bit[]; rise?: boolean; colors?: string[] }> = {
@@ -155,7 +162,19 @@ const PawArm = () => (
 
 export const CARD_COUNT_MS = 1500;
 
-export function LootReveal({ l, step, itemRef, have, onCat }: { l: Loot; step: Step; itemRef: Ref<HTMLSpanElement>; /** pictures of this page so far, this one included */ have: number; /** Duddley himself shows it */ onCat: boolean }) {
+export function LootReveal({
+  l,
+  step,
+  itemRef,
+  owned,
+  onCat,
+}: {
+  l: Loot;
+  step: Step;
+  itemRef: Ref<HTMLSpanElement>;
+  /** the pieces so far, this one included */ owned: readonly string[];
+  /** Duddley himself shows it */ onCat: boolean;
+}) {
   const g = gradeOf(l);
   const m = moodOf(l);
   const style = { '--c': m.c, '--a': m.a, '--b': m.b } as CSSProperties;
@@ -163,21 +182,38 @@ export function LootReveal({ l, step, itemRef, have, onCat }: { l: Loot; step: S
   return (
     <div className={`rv is-${step} rv-${l.kind} g${g}`} style={style}>
       <span className="rv-item" ref={itemRef}>
-        {l.kind === 'accessory' || l.kind === 'sticker' ? <Special l={l} step={step} onCat={onCat} /> : l.kind === 'coins' ? <Coins amount={l.amount} shown={shown} /> : l.kind === 'food' ? shown && <Snack id={l.id} /> : (step === 'spin' || shown) && <Card l={l} />}
+        {l.kind === 'accessory' || l.kind === 'sticker' ? (
+          <Special l={l} step={step} onCat={onCat} />
+        ) : l.kind === 'coins' ? (
+          <Coins amount={l.amount} shown={shown} />
+        ) : l.kind === 'food' ? (
+          shown && <Snack id={l.id} />
+        ) : (
+          (step === 'spin' || shown) && <Card l={l} />
+        )}
       </span>
       {shown && (l.kind === 'picture' || l.kind === 'wild') && g >= 3 && (
         <b className="rv-shout" aria-hidden>
           <Letters text={l.kind === 'wild' ? 'Lucky you!' : 'Golden!'} className="t-stroke" from={240} each={52} />
         </b>
       )}
-      {shown && l.kind !== 'accessory' && l.kind !== 'sticker' && <Words l={l} have={have} />}
+      {shown && l.kind !== 'accessory' && l.kind !== 'sticker' && <Words l={l} owned={owned} />}
       <span className="rv-say" role="status">
         {shown && spoken(l)}
       </span>
     </div>
   );
 }
-const spoken = (l: Loot) => (l.kind === 'coins' ? `${l.amount} coins` : l.kind === 'food' ? FOOD_MAP[l.id].name : l.kind === 'wild' ? 'A picture of your choice' : l.kind === 'picture' ? `${PICTURE_MAP[l.id].name}, ${l.isNew ? 'new' : 'a double'}` : itemName(l));
+const spoken = (l: Loot) =>
+  l.kind === 'coins'
+    ? `${l.amount} coins`
+    : l.kind === 'food'
+      ? FOOD_MAP[l.id].name
+      : l.kind === 'wild'
+        ? 'A piece of your choice'
+        : l.kind === 'picture'
+          ? `${PICTURE_MAP[l.id].name}, ${l.isNew ? 'new' : 'a double'}`
+          : itemName(l);
 
 const Coins = ({ amount, shown }: { amount: number; shown: boolean }) =>
   shown ? (
@@ -205,7 +241,7 @@ function Card({ l }: { l: Extract<Loot, { kind: 'picture' | 'wild' }> }) {
         <em>{s.name}</em>
         <span className="rv-art">
           <i className="rv-burst" />
-          <AlbumPic id={l.id} size="100%" />
+          <PieceArt id={l.id} size={300} className="rv-piece" />
         </span>
         <b>{p.name}</b>
         <i className="rv-foil" />
@@ -220,7 +256,7 @@ function Card({ l }: { l: Extract<Loot, { kind: 'picture' | 'wild' }> }) {
           <i className="rv-burst" />
           <DoublesIcon size={120} />
         </span>
-        <b>Any picture you like</b>
+        <b>A piece you pick</b>
         <i className="rv-foil" />
         <i className="rv-veil" />
       </span>
@@ -235,13 +271,25 @@ function Card({ l }: { l: Extract<Loot, { kind: 'picture' | 'wild' }> }) {
         </span>
         {front}
       </span>
-      {l.kind === 'picture' && <span className={`rv-stamp ${l.isNew ? 'is-new' : 'is-double'}`}>{l.isNew ? 'NEW!' : 'DOUBLE'}</span>}
+      {l.kind === 'picture' && <span className={`rv-stamp ${!l.isNew ? 'is-double' : PICTURE_MAP[l.id].gold ? 'is-golden' : 'is-new'}`}>{!l.isNew ? 'DOUBLE' : 'NEW!'}</span>}
     </span>
   );
 }
 
+/** Its page: the new piece drops into its place, and you hear it click. */
+function NewPiece({ id, owned }: { id: string; owned: readonly string[] }) {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      sfx('pieceClick');
+      haptic('medium');
+    }, 1300);
+    return () => clearTimeout(t);
+  }, []);
+  return <PageArt set={setOf(id)} owned={owned} drop={id} className="rv-page" />;
+}
+
 /** What is written under it. */
-function Words({ l, have }: { l: Exclude<Loot, RoadItem>; have: number }) {
+function Words({ l, owned }: { l: Exclude<Loot, RoadItem>; owned: readonly string[] }) {
   if (l.kind === 'coins')
     return (
       <span className="rv-words">
@@ -259,23 +307,24 @@ function Words({ l, have }: { l: Exclude<Loot, RoadItem>; have: number }) {
     return (
       <span className="rv-words">
         <Letters text="Pick one yourself!" className="t-stroke" from={260} />
-        <small>Choose any picture you miss in the album</small>
+        <small>{SWAP} doubles: good for any piece that is not golden</small>
       </span>
     );
   const s = setOf(l.id);
+  const have = s.pictures.filter((p) => owned.includes(p.id)).length;
   return (
-    <span className="rv-words">
+    <span className="rv-words is-piece">
       {l.isNew ? (
         <>
-          <span className="rv-dots" aria-hidden>
-            {s.pictures.map((p, i) => (
-              <i key={p.id} className={i < have - 1 ? 'on' : i === have - 1 ? 'on now' : ''} />
-            ))}
-          </span>
-          {have >= s.pictures.length ? <Letters text={`${s.name} is full!`} className="t-stroke rv-full" from={900} each={34} /> : <small>{`${have} of ${s.pictures.length} for ${s.name}`}</small>}
+          <NewPiece id={l.id} owned={owned} />
+          {have >= s.pictures.length ? (
+            <Letters text={`${s.name} is full!`} className="t-stroke rv-full" from={900} each={34} />
+          ) : (
+            <small>{`${PICTURE_MAP[l.id].gold ? 'The rare one! ' : ''}${have} of ${s.pictures.length} for ${s.name}`}</small>
+          )}
         </>
       ) : (
-        <small>{l.coins ? `Your album is full: +${l.coins} coins` : `${SWAP} doubles are 1 picture of your choice`}</small>
+        <small>{l.coins ? `Your painting is finished: +${l.coins} coins` : `${SWAP} doubles are 1 piece of your choice`}</small>
       )}
     </span>
   );
@@ -326,7 +375,7 @@ function Special({ l, step, onCat }: { l: RoadItem; step: Step; onCat: boolean }
 
 /** What a thing looks like as a little token on the tray. */
 export function LootToken({ l }: { l: Loot }) {
-  if (l.kind === 'picture') return <AlbumPic id={l.id} size={34} />;
+  if (l.kind === 'picture') return <PieceArt id={l.id} size={38} />;
   if (l.kind === 'food') return <FoodPic id={l.id} size={34} />;
   if (l.kind === 'wild') return <DoublesIcon size={30} />;
   if (l.kind === 'coins') return <CoinPile amount={200} size={34} />;

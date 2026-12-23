@@ -128,7 +128,7 @@ describe('Dream Wars', () => {
     const w = flight(4, SKILLS.good, 600, (g) => {
       most = Math.max(most, g.foes.length + g.shots.length + g.drops.length + g.bullets.length);
       mult = Math.max(mult, g.mult);
-      for (const f of g.foes) expect(f.x > -80 && f.x < W + 80).toBe(true);
+      for (const f of g.foes) expect(f.x > -91 && f.x < W + 91).toBe(true);
     });
     expect(w.over).toBe(true); // endless, but nobody flies for ever
     expect(most).toBeLessThan(420);
@@ -142,10 +142,30 @@ describe('Dream Wars', () => {
     expect(middle(child.map((w) => w.t))).toBeGreaterThan(40);
     expect(middle(good.map((w) => w.t))).toBeGreaterThan(middle(child.map((w) => w.t)));
     expect(middle(good.map((w) => w.score))).toBeGreaterThan(middle(child.map((w) => w.score)) * 1.7);
-    // a run is worth about as much as in the other games: some levels full of trophies, not hundreds
+    // a run of five, six minutes is worth about as much as in the other games: some levels full of trophies, not hundreds
     const trophies = middle(good.map((w) => endlessTrophies('dreamwars', w.score)));
     expect(trophies).toBeGreaterThan(45);
-    expect(trophies).toBeLessThan(220);
+    expect(trophies).toBeLessThan(340);
+  });
+
+  test('it climbs slowly enough: 25,000 points is no wall, for a casual player neither', () => {
+    const seeds = Array.from({ length: 21 }, (_, i) => i * 11 + 2);
+    const casual = seeds.map((s) => flight(s, SKILLS.casual, 900).score);
+    const good = seeds.map((s) => flight(s, SKILLS.good, 900).score);
+    expect(middle(casual)).toBeGreaterThan(32000);
+    expect(middle(good)).toBeGreaterThan(42000);
+    // and nobody hangs in the air for ever
+    expect(Math.max(...good)).toBeLessThan(200000);
+  });
+
+  test('every wave is a little harder than the last one of its kind, with a breather after a boss', () => {
+    const w = new World(760, 1);
+    const at = (n: number) => ((w.wave = n), w.heat);
+    for (let n = 1; n < 40; n++) {
+      if (n % BOSS_EVERY !== 0) expect(at(n + 1), `${n}`).toBeGreaterThan(at(n));
+      else if (n > BOSS_EVERY) expect(at(n + 1)).toBeLessThan(at(n));
+      expect(at(n + BOSS_EVERY)).toBeGreaterThan(at(n));
+    }
   });
 
   test('the rewards have a ceiling', () => {

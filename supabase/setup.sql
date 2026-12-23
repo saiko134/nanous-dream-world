@@ -144,7 +144,7 @@ as $$
 declare
   -- everything there is to wear and to stick (tests/server-facts checks these)
   all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'crimsonHex', 'pantherPrincess', 'drDuddley',
-                                        'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh'];
+                                        'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh', 'captainBlackpaw', 'moonwing'];
   all_wear     constant text[] := array['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace',
                                         'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles', 'stormHelm', 'moonclaw', 'starVisor', 'ironCrown',
                                         'propellerCap', 'rubberDuck', 'butterflies', 'captainHat', 'toadstool', 'rainCloud', 'pixelShades', 'snorkel',

@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { UPDATES } from './src/config/updates';
 
 /**
  * Generates dist/sw.js after the build with a precache list of every emitted
@@ -33,11 +34,17 @@ function serviceWorkerPlugin(): Plugin {
         .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('screenshots/') && !f.startsWith('pics/'))
         .map((f) => './' + f);
       const hash = createHash('sha256');
-      for (const f of precache) hash.update(f + statSync(join(outDir, f)).size);
+      for (const f of [...precache].sort()) hash.update(f).update(readFileSync(join(outDir, f)));
       const version = hash.digest('hex').slice(0, 12);
+      // the page knows its own number, and version.json says which one is the newest (src/pwa/update.ts)
+      const page = join(outDir, 'index.html');
+      const html = readFileSync(page, 'utf8');
+      if (!html.includes('name="build" content="dev"')) throw new Error('index.html has no place for the build number');
+      writeFileSync(page, html.replace('name="build" content="dev"', `name="build" content="${version}"`));
+      writeFileSync(join(outDir, 'version.json'), JSON.stringify({ build: version, version: UPDATES[0].version, title: UPDATES[0].title, files: precache.length + 1 }));
       const template = readFileSync('src/pwa/sw-template.js', 'utf8');
       // the ready-made pictures: fetched later on, in a quiet moment, and only the ones that are new
-      const pics = files.filter((f) => f.startsWith('pics/')).sort((a, b) => Number(b.includes('/cat-')) - Number(a.includes('/cat-')));
+      const pics = files.filter((f) => f.startsWith('pics/')).sort((a, b) => Number(/\/(cat|art)-/.test(b)) - Number(/\/(cat|art)-/.test(a)));
       const sw = template
         .replace('__VERSION__', version)
         .replace('__PICS__', JSON.stringify(pics.map((f) => './' + f)))

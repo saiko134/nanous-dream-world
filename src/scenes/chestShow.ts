@@ -34,6 +34,8 @@ export interface ShowEvents {
   onFall?: () => void;
   /** Duddley has landed on his stage */
   onCat?: () => void;
+  /** every picture, with the time since the one before: the script runs on it */
+  onFrame?: (ms: number) => void;
 }
 
 /** a thing with its own weight: it flies, bounces and stays on the floor */
@@ -692,6 +694,7 @@ export class ChestShow {
   }
 
   update = (raw: number, clock: number) => {
+    this.events.onFrame?.(raw * 1000);
     // right after the bang time almost stands still
     this.slow = Math.min(1, this.slow + raw * (this.slow < 0.35 ? 0.42 : 2.4));
     const dt = raw * this.slow;

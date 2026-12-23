@@ -5,16 +5,19 @@
  *
  * Kind on purpose: a chest you have reached stays yours, also when the week or
  * the season is over, and with enough doubles you always get the picture you
- * are missing. Luck only decides the order.
+ * are missing. The golden one of a page is rare: it only comes from big chests
+ * and chests of the week, so an outfit is something to work towards.
  */
-import { ALBUM, PICTURES, PICTURE_MAP, SET_MAP, type AlbumSet } from '../config/album';
-import { ENERGY, FULL_ENERGY, dayKey, missionsFor, type Metric, type PassState } from '../config/battlepass';
-import type { AccessoryId } from '../config/cosmetics';
+import { ALBUM, PICTURES, PICTURE_MAP, SET_MAP, type AlbumSet, type Picture } from '../config/album';
+import { ENERGY, dayKey, missionsFor, type Metric, type PassState } from '../config/battlepass';
+import type { AccessoryId, AccessorySlot, SkinId } from '../config/cosmetics';
 import type { FoodId } from '../config/home';
-import { BIG_AFTER, BIG_EVERY, BIG_ITEMS, CHESTS, CHEST_SNACKS, DOUBLE_COINS, ODDS, SWAP, WEEK_CHESTS, WEEK_GOALS, chestCost, isBig, type ChestKind, type RoadItem } from '../config/road';
+import { BIG_AFTER, BIG_EVERY, BIG_ITEMS, CHESTS, CHEST_SNACKS, DOUBLE_COINS, GOLD_SWAP, ODDS, ROUND, ROUND_1_DECOR, SWAP, WEEK_CHESTS, WEEK_GOALS, chestCost, isBig, type ChestKind, type RoadItem } from '../config/road';
 import type { StickerId } from '../config/stickers';
 
 export interface RoadState {
+  /** the round it belongs to: an older one starts again (ROUND in config/road) */
+  round: number;
   /** every step ever */
   steps: number;
   /** chests of the road that have been opened */
@@ -26,6 +29,7 @@ export interface RoadState {
   /** pictures in the album */
   pics: string[];
   doubles: number;
+
   /** the page you follow (its pictures come more often); null = the first one that is not full */
   focus: string | null;
   /** full pages whose prize has been collected */
@@ -137,17 +141,30 @@ export function feedRoad(r: RoadState, steps: number, delta: Partial<Record<Metr
 
 /* ---------------- opening ---------------- */
 
-/** One picture out of a chest: usually from the page you follow, sometimes a double. */
-export function drawPicture(r: RoadState, rnd: () => number): { road: RoadState; loot: Loot } {
-  const missing = PICTURES.filter((p) => !r.pics.includes(p.id));
+const COMMON = PICTURES.filter((p) => !p.gold);
+
+/**
+ * One picture out of a chest: often from the page you follow, sometimes a
+ * double. `gold` is the chance that it is a golden one you do not have.
+ */
+export function drawPicture(r: RoadState, rnd: () => number, gold = 0): { road: RoadState; loot: Loot } {
+  const missing = (list: Picture[]) => list.filter((p) => !r.pics.includes(p.id));
   const pick = <T>(list: T[]) => list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
-  if (!missing.length) return { road: r, loot: { kind: 'picture', id: pick(PICTURES).id, isNew: false, coins: DOUBLE_COINS } };
-  const luck = rnd();
+  const found = (p: Picture): { road: RoadState; loot: Loot } => ({ road: { ...r, pics: [...r.pics, p.id] }, loot: { kind: 'picture', id: p.id, isNew: true } });
+  const open = missing(PICTURES);
+  if (!open.length) return { road: r, loot: { kind: 'picture', id: pick(PICTURES).id, isNew: false, coins: DOUBLE_COINS } };
   const page = followed(r);
-  const from = luck < ODDS.followed && page ? page.pictures.filter((p) => !r.pics.includes(p.id)) : luck < ODDS.followed + ODDS.fresh ? missing : PICTURES;
-  const p = pick(from);
-  if (r.pics.includes(p.id)) return { road: { ...r, doubles: r.doubles + 1 }, loot: { kind: 'picture', id: p.id, isNew: false } };
-  return { road: { ...r, pics: [...r.pics, p.id] }, loot: { kind: 'picture', id: p.id, isNew: true } };
+  const golden = open.filter((p) => p.gold);
+  if (gold > 0 && golden.length && rnd() < gold) {
+    const own = golden.find((p) => page?.pictures.includes(p));
+    return found(own && rnd() < ODDS.goldFollowed ? own : pick(golden));
+  }
+  const luck = rnd();
+  const mine = page ? missing(page.pictures).filter((p) => !p.gold) : [];
+  const fresh = missing(COMMON);
+  const p = pick(luck < ODDS.followed && mine.length ? mine : luck < ODDS.followed + ODDS.fresh && fresh.length ? fresh : COMMON);
+  if (!r.pics.includes(p.id)) return found(p);
+  return { road: { ...r, doubles: r.doubles + 1 }, loot: { kind: 'picture', id: p.id, isNew: false } };
 }
 
 export interface Owned {
@@ -179,7 +196,7 @@ export function openChest(r: RoadState, which: 'road' | 'week', owned: Owned, rn
     }
   }
   for (let i = 0; i < fill.pictures; i++) {
-    const d = drawPicture(road, rnd);
+    const d = drawPicture(road, rnd, i ? 0 : fill.gold);
     road = d.road;
     loot.push(d.loot);
   }
@@ -197,11 +214,20 @@ export const lootCoins = (loot: Loot[]) => loot.reduce((n, l) => n + (l.kind ===
 
 /* ---------------- the album ---------------- */
 
-export const swaps = (r: RoadState) => (r.pics.length >= PICTURES.length ? 0 : Math.floor(r.doubles / SWAP));
+/** what a missing picture costs in doubles */
+export const swapCost = (p: Picture) => (p.gold ? GOLD_SWAP : SWAP);
+/** you have the doubles for this one, and not the picture */
+export const canSwap = (r: RoadState, p: Picture) => !r.pics.includes(p.id) && r.doubles >= swapCost(p);
+/** how many missing pictures you may pick right now: ordinary ones, and golden ones */
+export function swaps(r: RoadState): { common: number; gold: number } {
+  const left = (gold: boolean) => PICTURES.filter((p) => p.gold === gold && !r.pics.includes(p.id)).length;
+  return { common: Math.min(left(false), Math.floor(r.doubles / SWAP)), gold: Math.min(left(true), Math.floor(r.doubles / GOLD_SWAP)) };
+}
 /** Hands in doubles for a picture you choose yourself. */
 export function swapFor(r: RoadState, id: string): RoadState | null {
-  if (!Object.hasOwn(PICTURE_MAP, id) || r.pics.includes(id) || swaps(r) < 1) return null;
-  return { ...r, doubles: r.doubles - SWAP, pics: [...r.pics, id] };
+  const p = Object.hasOwn(PICTURE_MAP, id) ? PICTURE_MAP[id] : null;
+  if (!p || !canSwap(r, p)) return null;
+  return { ...r, doubles: r.doubles - swapCost(p), pics: [...r.pics, id] };
 }
 /** Collects the prize of a full page; null when there is nothing to collect. */
 export function takePrize(r: RoadState, set: string): { road: RoadState; set: AlbumSet } | null {
@@ -212,22 +238,48 @@ export function takePrize(r: RoadState, set: string): { road: RoadState; set: Al
 
 /* ---------------- the save ---------------- */
 
-export const freshRoad = (): RoadState => ({ steps: 0, opened: 0, week: { key: '', steps: 0, won: 0 }, gifts: [], pics: [], doubles: 0, focus: null, prizes: [], day: { date: '', counts: {}, done: [] }, news: [] });
+export const freshRoad = (): RoadState => ({ round: ROUND, steps: 0, opened: 0, week: { key: '', steps: 0, won: 0 }, gifts: [], pics: [], doubles: 0, focus: null, prizes: [], day: { date: '', counts: {}, done: [] }, news: [] });
 
+/** A save from before the road: everybody starts at the first step, and today's missions are not counted twice. */
+export const startRoad = (pass: PassState): RoadState => ({ ...freshRoad(), day: { ...pass.day, counts: { ...pass.day.counts }, done: [...pass.day.done] } });
+
+/** The save belongs to a round that is over. */
+export const oldRound = (raw: unknown) => !!raw && typeof raw === 'object' && (raw as Partial<RoadState>).round !== ROUND;
+
+interface Wardrobe {
+  ownedSkins: SkinId[];
+  ownedAccessories: AccessoryId[];
+  ownedStickers: StickerId[];
+  equipped: Partial<Record<AccessorySlot, AccessoryId>>;
+  newItems: string[];
+  home: { owned: string[] };
+}
 /**
- * A save from before the road: the energy that had nowhere to go after the
- * last tier of the pass counts at once, and whoever has played before finds a
- * first chest waiting.
+ * Everything from the chests and the album goes back: outfits, accessories,
+ * stickers and furniture. Nothing of it was ever for sale, so whatever came
+ * from the shop, the pass or the games stays. The rest of the save is cleaned
+ * after this, and that takes off what is no longer owned.
  */
-export function startRoad(pass: PassState, played: boolean): RoadState {
-  const spare = Math.max(0, pass.energy - FULL_ENERGY);
-  return { ...freshRoad(), steps: played ? Math.max(chestTotal(1), spare) : 0, day: { ...pass.day, counts: { ...pass.day.counts }, done: [...pass.day.done] } };
+export function withoutRoad<T extends Wardrobe>(s: T): T {
+  const decor = new Set(ROUND_1_DECOR);
+  const skins = new Set<string>(ALBUM.map((a) => a.prize));
+  const items = new Set<string>(BIG_ITEMS.map((x) => x.id));
+  const list = <X extends string>(x: X[] | undefined, gone: Set<string>) => (Array.isArray(x) ? x.filter((id) => !gone.has(id)) : []);
+  return {
+    ...s,
+    ownedSkins: list(s.ownedSkins, skins),
+    ownedAccessories: list(s.ownedAccessories, items),
+    ownedStickers: list(s.ownedStickers, items),
+    equipped: Object.fromEntries(Object.entries(s.equipped ?? {}).filter(([, id]) => !items.has(id))) as Wardrobe['equipped'],
+    newItems: list(s.newItems, new Set([...skins, ...items])),
+    home: { ...s.home, owned: list(s.home?.owned, decor) },
+  };
 }
 
 const whole = (v: unknown, max = Number.MAX_SAFE_INTEGER) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
 const words = (v: unknown) => (Array.isArray(v) ? Array.from(new Set(v.filter((x): x is string => typeof x === 'string'))) : []);
 
-/** Whatever is in the save becomes a road that works. */
+/** Whatever is in the save becomes a road that works; one from an older round begins again. */
 export function cleanRoad(raw: unknown): RoadState {
   const f = freshRoad();
   if (!raw || typeof raw !== 'object') return f;
@@ -235,8 +287,11 @@ export function cleanRoad(raw: unknown): RoadState {
   const steps = whole(r.steps);
   const w = (r.week && typeof r.week === 'object' ? r.week : f.week) as RoadState['week'];
   const d = (r.day && typeof r.day === 'object' ? r.day : f.day) as RoadState['day'];
+  const day = { date: typeof d.date === 'string' ? d.date : '', counts: d.counts && typeof d.counts === 'object' ? { ...d.counts } : {}, done: words(d.done) };
+  if (oldRound(r)) return { ...f, day };
   const pics = words(r.pics).filter((id) => Object.hasOwn(PICTURE_MAP, id));
   return {
+    round: ROUND,
     steps,
     opened: Math.min(whole(r.opened), chestAt(steps)),
     week: { key: typeof w.key === 'string' ? w.key : '', steps: whole(w.steps), won: whole(w.won, WEEK_GOALS.length) },
@@ -245,7 +300,7 @@ export function cleanRoad(raw: unknown): RoadState {
     doubles: whole(r.doubles, 9999),
     focus: typeof r.focus === 'string' && Object.hasOwn(SET_MAP, r.focus) ? r.focus : null,
     prizes: words(r.prizes).filter((id) => Object.hasOwn(SET_MAP, id) && SET_MAP[id].pictures.every((p) => pics.includes(p.id))),
-    day: { date: typeof d.date === 'string' ? d.date : '', counts: d.counts && typeof d.counts === 'object' ? { ...d.counts } : {}, done: words(d.done) },
+    day,
     news: words(r.news),
   };
 }

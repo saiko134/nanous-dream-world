@@ -414,6 +414,13 @@ export const SFX = {
     noise(a, t, { dur: 0.35, gain: 0.03, type: 'highpass', freq: 7000, attack: 0.08, wet: 1 });
     return 0.7;
   },
+  /** a piece of the puzzle drops into its place */
+  pieceClick: (a, t) => {
+    noise(a, t, { dur: 0.04, gain: 0.3, type: 'bandpass', freq: 1700, Q: 1.4, wet: 0.1 });
+    tone(a, t, { freq: 230, freqEnd: 110, dur: 0.1, gain: 0.32, type: 'triangle', wet: 0.1 });
+    [1174.7, 1568].forEach((f, i) => bell(a, t + 0.05 + i * 0.07, f, 0.5, 0.065, [1, 2.01], 0, 1));
+    return 0.6;
+  },
   /** a chest lands on the results */
   chestHop: (a, t) => {
     tone(a, t, { freq: 240, freqEnd: 620, dur: 0.12, gain: 0.16, wet: 0.2 });

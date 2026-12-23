@@ -125,7 +125,7 @@ export function SeasonScreen() {
         <small>
           Completely free. Every game you play fills the pass.
           <b className="ss-ends">
-            <ClockIcon /> Only {PASS.weeks} weeks: {clock.left} left
+            <ClockIcon /> Only {clock.left} left
           </b>
         </small>
       </div>

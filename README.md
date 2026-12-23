@@ -46,7 +46,7 @@ npm run preview      # http://localhost:4173
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
-| `node scripts/bake-pics.mjs all` | Maakt de kant-en-klare plaatjes in `public/pics` opnieuw (dev-server moet draaien). Ook los: `cats`, `rooms`, `fridges`, `wars`. `npm test` meldt het als een plaatje verouderd is. |
+| `node scripts/bake-pics.mjs all` | Maakt de kant-en-klare plaatjes in `public/pics` opnieuw (dev-server moet draaien). Ook los: `art` (het schilderij van het album), `cats`, `rooms`, `fridges`, `wars`. `npm test` meldt het als een plaatje verouderd is. |
 | `npx vitest run --config tests/tune/vitest.config.ts <naam>` | Afstelhulp: laat automatische spelers levels spelen en schrijft een verslag naar het bestand in `OUT` (`rooms`, `places`, `sizes`, `fridge`, `wars`, `sort`) |
 
 ### Ontwikkelhulpmiddelen (alleen in dev)
@@ -85,17 +85,21 @@ npm run preview      # http://localhost:4173
 
 **Doomsday-pass (gratis)**
 - 30 tiers met drie outfits (Crimson Hex op 10, Panther Princess op 20, Dr. Duddley op 30), acht accessoires, tien podiumstickers en munten.
-- De pass is twee weken open (`PASS.starts` en `PASS.weeks`). Een klokje telt af op de banner en in de pass. Daarna is hij dicht: geen energie, geen missies, en wat niet is opgehaald, is weg.
+- De pass sluit op 28 december 2026 om 21:00 (`PASS.starts` en `PASS.ends`). Een klokje telt af op de banner en in de pass. Daarna is hij dicht: geen energie, geen missies, en wat niet is opgehaald, is weg.
 - Alle spellen geven energie, en elke dag zijn er drie missies. Er is niets te koop. Alles staat in `src/config/battlepass.ts`.
 - Met de stickers versier je je eigen podiumblok op het leaderboard: slepen, draaien en groter of kleiner maken. Iedereen ziet het resultaat.
 
 **Dream Road (eindeloos)**
 - Elke energie die je verdient is ook een stap op de weg, ook als de pass vol of voorbij is. Om de paar levels staat er een kist (na het begin elke 300 stappen), en elke vijfde kist is een grote. De weg houdt nooit op en heeft geen klok.
 - Een grote kist heeft altijd een accessoire of podiumsticker die je nog niet had: 24 in totaal. Daarna zit er een joker en extra munten in.
-- **Album**: 8 pagina's met elk 8 plaatjes. Een volle pagina geeft iets dat nergens te koop is: zes outfits en twee sets meubels voor het huis. Kies welke pagina je volgt, dan komen er vaker plaatjes van die pagina uit de kisten. Twee dubbele ruil je voor een plaatje naar keuze.
+- De eerste kist is gratis: die staat al klaar bij het begin (`chestCost` in `road.ts`).
+- **Album**: één groot schilderij, "Duddley's Big Dream", in 64 puzzelstukjes. Het bestaat uit 8 pagina's (werelden) van elk 8 stukjes, met Duddley slapend in het midden. Een volle pagina geeft altijd een outfit die nergens te koop is. Kies welke pagina je volgt, dan komen er vaker stukjes van die pagina uit de kisten. Vier dubbele ruil je voor een stukje naar keuze. Eén stukje van elke pagina is goud en zeldzaam: dat zit alleen soms in een grote kist of een weekkist, of je ruilt er twintig dubbele voor. Een outfit kost zo ongeveer 25 kisten, het hele schilderij ongeveer 100 (`ODDS`, `SWAP`, `GOLD_SWAP` en `gold` in `road.ts`).
+- Het schilderij wordt getekend door `src/art` (modellen uit de meubelbibliotheek, geschilderde landschappen, en daaroverheen olieverfstreken) en als acht plaatjes klaargezet met `node scripts/bake-pics.mjs art`. `src/ui/puzzle.ts` snijdt er in het spel de puzzelstukjes uit, `src/ui/painting.tsx` toont ze.
 - **Weekkisten**: elke maandag een nieuw doel, met kisten op 600, 1.500 en 3.000 stappen.
 - Een kist openen is een show in bedrijven: `src/screens/ChestOpening.tsx` heeft de regie, `src/scenes/chestShow.ts` doet het 3D-werk, `src/ui/fxLayer.ts` de vonken en `src/ui/LootReveal.tsx` de onthulling per prijs. De inhoud staat al na de eerste tik in de save.
-- Alles staat in `src/config/road.ts` en `src/config/album.ts`; de regels staan in `src/core/road.ts`. Een nieuwe pagina is een extra blok in `album.ts`.
+- De kist-show speelt altijd helemaal af: er is geen knop om hem over te slaan en tikken kapt niets af. Hij loopt op de getekende beelden (`src/core/script.ts`), dus op een traag toestel duurt hij iets langer in plaats van vooruit te lopen, en hij wacht als het scherm uit is. Staat "minder beweging" aan, dan zijn alleen de flitsen en het schudden zachter.
+- Iedereen opnieuw laten beginnen: verhoog `ROUND` in `road.ts`. De weg, het album en alles wat eruit kwam gaan dan terug; munten, snacks, de winkel, de pass en alle levels blijven. Ronde 2 begon met versie 1.7.1.
+- Alles staat in `src/config/road.ts` en `src/config/album.ts`; de regels staan in `src/core/road.ts`. Welk stukje waar ligt en wat de prijs is, staat in `album.ts`.
 
 **Hints**
 - In Dream Rooms, Jewel Dreams, Fridge Dreams en Color Sort koop je voor 250 munten een hint (`HINT_PRICE` in `src/config/rewards.ts`). Je betaalt pas als er echt iets te wijzen valt, en je houdt je sterren.
@@ -199,6 +203,7 @@ npm run preview      # http://localhost:4173
 
 **PWA**
 - Manifest, iconen (ook maskable en Apple touch icon) en een service worker die alles vooraf cachet. Na het eerste bezoek is het spel volledig offline speelbaar.
+- **Eerst bijwerken, dan spelen**: staat er een nieuwere versie online, dan start er geen spel meer tot het toestel is bijgewerkt (`src/pwa/update.ts`, `src/screens/UpdateGate.tsx`). Een level dat al bezig is mag af. De build schrijft `version.json`; het spel kijkt daar bij het openen, bij terugkomst, bij elk nieuw spel en elke tien minuten. Zonder internet speel je gewoon door, en lukt bijwerken twee keer niet, dan mag je tien minuten verder spelen.
 - Werkt vanuit een submap, dus geschikt voor GitHub Pages.
 
 **Toegankelijkheid**

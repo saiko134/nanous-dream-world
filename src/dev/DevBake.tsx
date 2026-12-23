@@ -1,7 +1,8 @@
 /** Dev page behind scripts/bake-pics.mjs: draws the ready-made pictures one by one. */
 import { useEffect } from 'react';
 import { ACCESSORIES, SKINS, type AccessoryId, type SkinId } from '../config/cosmetics';
-import { PICTURES, PICTURE_MAP } from '../config/album';
+import { compose, painting, panel } from '../art/painting';
+import { ALBUM, ART_EDGE, PICTURES, PICTURE_MAP, SET_MAP } from '../config/album';
 import { CHESTS, type ChestKind } from '../config/road';
 import { chestPic } from '../scenes/chestPics';
 import { DECOR, FOODS } from '../config/home';
@@ -17,27 +18,34 @@ import type { GoodId } from '../games/fridgedreams/goods';
 import { cardStrip } from '../games/dreamwars/card';
 import { drawPlane, drawSheet } from '../games/dreamwars/studio';
 
-type Group = 'cats' | 'rooms' | 'fridges' | 'wars' | 'home' | 'album';
+type Group = 'cats' | 'rooms' | 'fridges' | 'wars' | 'home' | 'album' | 'art';
 
 const CAT = (skin: string, acc: string, slot: string, kind: PortraitKind) => `cat|${skin}|${slot === 'head' ? acc : ''}|${slot === 'face' ? acc : ''}|${slot === 'neck' ? acc : ''}|${kind}`;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 /** three different groceries of a level for its card */
 const goodsOf = (i: number) => {
   const t = fridgeLevel(i).things;
-  return t.filter((a, k) => t.findIndex((b) => b.good === a.good) === k).slice(0, 3).map((a) => `good|${a.good}|0`);
+  return t
+    .filter((a, k) => t.findIndex((b) => b.good === a.good) === k)
+    .slice(0, 3)
+    .map((a) => `good|${a.good}|0`);
 };
 
 const list = (g: Group): string[] => {
+  if (g === 'art') return ALBUM.map((s) => `art|${s.id}`);
   if (g === 'album') return [...PICTURES.map((p) => `album|${p.id}`), ...(Object.keys(CHESTS) as ChestKind[]).flatMap((c) => [`chest|${c}`, `chest|${c}-open`])];
   if (g === 'home') return [...FOODS.map((f) => `food|${f.id}`), ...DECOR.map((d) => `decor|${d.id}`)];
   if (g === 'wars') return ['wars|sheet', 'wars|card', ...SKINS.map((s) => `wars|plane|${s.id}`)];
-  if (g === 'cats')
+  if (g === 'cats') return ['cat|original||||loaf', ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]), ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust'))];
+  if (g === 'rooms')
     return [
-      'cat|original||||loaf',
-      ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]),
-      ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust')),
+      ...range(ROOM_COUNT).map((i) => `level|dreamrooms:${i}`),
+      ...new Set(
+        range(ROOM_COUNT)
+          .flatMap(cardItems)
+          .map((q) => q.key),
+      ),
     ];
-  if (g === 'rooms') return [...range(ROOM_COUNT).map((i) => `level|dreamrooms:${i}`), ...new Set(range(ROOM_COUNT).flatMap(cardItems).map((q) => q.key))];
   return [...range(FRIDGE_COUNT).map((i) => `level|fridgedreams:${i}`), ...new Set(range(FRIDGE_COUNT).flatMap(goodsOf))];
 };
 
@@ -61,6 +69,10 @@ async function make(key: string): Promise<{ name: string; data: string }> {
     const cv = p[0] === 'sheet' ? await drawSheet() : p[0] === 'card' ? cardStrip(await drawSheet()) : await drawPlane({ skin: p[1] as SkinId });
     return { name: `wars-${p.join('-')}`, data: cv.toDataURL('image/webp', 0.86) };
   }
+  if (type === 'art') return { name: `art-${p[0]}`, data: (await panel(SET_MAP[p[0]].at, ART_EDGE)).toDataURL('image/webp', 0.86) };
+  // for looking at it in the workshop: the whole painting, before and after the brushes
+  if (type === 'sketch') return { name: 'sketch', data: (await compose()).toDataURL('image/webp', 0.92) };
+  if (type === 'painting') return { name: 'painting', data: (await painting()).toDataURL('image/webp', 0.92) };
   if (type === 'chest') return { name: `chest-${p[0]}`, data: await shrink(chestPic(p[0]), 240, 240) };
   if (type === 'album') {
     const q = PICTURE_MAP[p[0]];
@@ -79,14 +91,26 @@ async function make(key: string): Promise<{ name: string; data: string }> {
     return { name: `${game === 'dreamrooms' ? 'room' : 'fridge'}-${Number(i) + 1}`, data: await shrink(url, 360, 300) };
   }
   if (type === 'good') return { name: `good-${p[0]}-${p[1]}`, data: await shrink(goodThumb(p[0] as GoodId, Number(p[1]), 256), 128, 128) };
-  const item = range(ROOM_COUNT).flatMap(cardItems).find((q) => q.key === key)!;
-  return { name: `item-${key.slice(5).replace(/[^\w]+/g, '-').toLowerCase()}`, data: await shrink(itemThumb(item.kind, item.v, 288), 144, 144) };
+  const item = range(ROOM_COUNT)
+    .flatMap(cardItems)
+    .find((q) => q.key === key)!;
+  return {
+    name: `item-${key
+      .slice(5)
+      .replace(/[^\w]+/g, '-')
+      .toLowerCase()}`,
+    data: await shrink(itemThumb(item.kind, item.v, 288), 144, 144),
+  };
 }
 
 export function DevBake() {
   useEffect(() => {
     const cards = (g: Group) =>
-      g === 'rooms' ? { dreamrooms: range(ROOM_COUNT).map((i) => cardItems(i).map((q) => q.key.slice(5))) } : g === 'fridges' ? { fridgedreams: range(FRIDGE_COUNT).map((i) => goodsOf(i).map((k) => k.slice(5))) } : null;
+      g === 'rooms'
+        ? { dreamrooms: range(ROOM_COUNT).map((i) => cardItems(i).map((q) => q.key.slice(5))) }
+        : g === 'fridges'
+          ? { fridgedreams: range(FRIDGE_COUNT).map((i) => goodsOf(i).map((k) => k.slice(5))) }
+          : null;
     Object.assign(window, { __bake: { list, make, cards } });
   }, []);
   return <p style={{ padding: 20 }}>Ready to bake pictures (scripts/bake-pics.mjs).</p>;

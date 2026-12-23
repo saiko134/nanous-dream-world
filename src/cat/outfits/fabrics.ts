@@ -868,3 +868,355 @@ export const sparkDot = () =>
     g.fillStyle = grd;
     g.fillRect(0, 0, 64, 64);
   });
+
+/* ---------------- the high seas ---------------- */
+
+/** a curl of gold thread with leaves */
+function scroll(g: G, r: number, c: string, w: number) {
+  g.strokeStyle = c;
+  g.lineWidth = w;
+  g.lineCap = 'round';
+  for (const m of [1, -1]) {
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.bezierCurveTo(r * 0.5 * m, -r * 0.7, r * 1.2 * m, -r * 0.5, r * 0.95 * m, r * 0.05);
+    g.bezierCurveTo(r * 0.8 * m, r * 0.35, r * 0.45 * m, r * 0.15, r * 0.62 * m, -r * 0.08);
+    g.stroke();
+    g.fillStyle = c;
+    for (const [x, y, a] of [[0.42, -0.55, -0.6], [0.82, -0.52, 0.2], [1.02, -0.2, 1.1]]) {
+      g.beginPath();
+      g.ellipse(x * r * m, y * r, r * 0.17, r * 0.07, a * m, 0, TAU);
+      g.fill();
+    }
+  }
+}
+function anchor(g: G, r: number, c: string) {
+  g.strokeStyle = c;
+  g.lineWidth = r * 0.17;
+  g.lineCap = g.lineJoin = 'round';
+  g.beginPath();
+  g.arc(0, -r * 0.82, r * 0.18, 0, TAU);
+  g.moveTo(0, -r * 0.62);
+  g.lineTo(0, r * 0.85);
+  g.moveTo(-r * 0.4, -r * 0.36);
+  g.lineTo(r * 0.4, -r * 0.36);
+  g.moveTo(-r * 0.78, r * 0.18);
+  g.quadraticCurveTo(-r * 0.62, r * 0.84, 0, r * 0.86);
+  g.quadraticCurveTo(r * 0.62, r * 0.84, r * 0.78, r * 0.18);
+  g.stroke();
+  for (const m of [1, -1]) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.moveTo(r * 0.78 * m, -r * 0.04);
+    g.lineTo(r * 1.0 * m, r * 0.36);
+    g.lineTo(r * 0.54 * m, r * 0.32);
+    g.fill();
+  }
+}
+/** oxblood brocade with anchors and curls in gold thread */
+export const captainVelvet = () =>
+  tile('captainVelvet', 512, (g, s) => {
+    g.fillStyle = '#6d0f22';
+    g.fillRect(0, 0, s, s);
+    speckle(g, s, 9000, 'rgba(255,150,150,0.05)', 'rgba(20,0,10,0.1)');
+    // a pattern pressed into the velvet
+    for (const [x, y] of [[0, 0], [256, 256]])
+      around(g, s, x, y, 180, () => {
+        g.globalAlpha = 0.35;
+        for (let i = 0; i < 8; i++) {
+          g.rotate(TAU / 8);
+          g.fillStyle = '#4a0716';
+          petalPath(g, 118);
+          g.fill();
+        }
+        g.globalAlpha = 1;
+      });
+    for (const [x, y] of [[128, 118], [384, 374]])
+      around(g, s, x, y, 90, () => {
+        g.shadowColor = 'rgba(30,0,8,0.8)';
+        g.shadowBlur = 5;
+        g.shadowOffsetY = 3;
+        anchor(g, 44, '#f0be55');
+      });
+    for (const [x, y] of [[384, 130], [128, 386]])
+      around(g, s, x, y, 90, () => {
+        g.shadowColor = 'rgba(30,0,8,0.8)';
+        g.shadowBlur = 5;
+        g.shadowOffsetY = 3;
+        scroll(g, 52, '#e2a942', 6);
+        dot(g, 0, 6, 8, '#fff0b8');
+      });
+  });
+/** the broad golden border: rope, waves and paw prints */
+export const captainHem = () =>
+  tile('captainHem', 256, (g, s) => {
+    g.fillStyle = '#e0a63c';
+    g.fillRect(0, 0, s, s);
+    speckle(g, s, 3000, 'rgba(255,244,190,0.2)', 'rgba(110,50,0,0.16)');
+    g.fillStyle = '#5c0c1e';
+    g.fillRect(0, 62, s, 132);
+    for (const y of [48, 208]) for (let x = 0; x < s; x += 16) line(g, [[x, y - 9], [x + 11, y + 9]], 6, x % 32 ? '#fff0b4' : '#8a5410');
+    for (let k = 0; k < 2; k++) {
+      const x = 64 + k * 128;
+      g.save();
+      g.translate(x, 132);
+      g.fillStyle = '#ffd77a';
+      g.beginPath();
+      g.ellipse(0, 14, 24, 19, 0, 0, TAU);
+      g.fill();
+      for (const [a, b] of [[-28, -8], [-11, -25], [11, -25], [28, -8]]) {
+        g.beginPath();
+        g.ellipse(a, b, 9, 12, a * 0.012, 0, TAU);
+        g.fill();
+      }
+      g.restore();
+      line(g, [[x + 64, 84], [x + 52, 104], [x + 64, 128], [x + 76, 152], [x + 64, 174]], 6, '#ffd77a');
+    }
+  });
+/** a sailor's shirt */
+export const sailorStripes = () =>
+  tile('sailorStripes', 256, (g, s) => {
+    g.fillStyle = '#fbf3e2';
+    g.fillRect(0, 0, s, s);
+    for (let y = 0; y < s; y += 64) {
+      g.fillStyle = '#12636b';
+      g.fillRect(0, y, s, 27);
+      g.fillStyle = 'rgba(255,255,255,0.16)';
+      g.fillRect(0, y + 3, s, 5);
+    }
+    speckle(g, s, 5000, 'rgba(255,255,255,0.09)', 'rgba(30,20,40,0.07)');
+  });
+/** oiled wood with a long grain */
+export const deckWood = () =>
+  tile('deckWood', 256, (g, s) => {
+    g.fillStyle = '#8f5228';
+    g.fillRect(0, 0, s, s);
+    const r = dice(31);
+    for (let i = 0; i < 90; i++) {
+      const y = r() * s;
+      const a = r() * 9;
+      line(g, Array.from({ length: 9 }, (_, k): [number, number] => [(k * s) / 8, y + Math.sin((k / 8) * TAU + a) * 5]), 1 + r() * 3, r() < 0.5 ? 'rgba(70,30,8,0.35)' : 'rgba(255,190,110,0.22)');
+    }
+  });
+/** a compass rose for the floor */
+export const compassFloor = () =>
+  make('compassFloor', 512, (g, s) => {
+    g.translate(s / 2, s / 2);
+    g.shadowColor = '#ffffff';
+    g.shadowBlur = 10;
+    ring(g, 236, 5);
+    ring(g, 222, 2);
+    ring(g, 160, 3);
+    for (let i = 0; i < 72; i++) {
+      g.save();
+      g.rotate((i / 72) * TAU);
+      g.fillStyle = '#fff';
+      g.fillRect(-1.5, -220, 3, i % 9 ? 10 : 24);
+      g.restore();
+    }
+    for (const [n, R, r, a] of [[8, 150, 34, 0.5], [4, 214, 44, 0.95]] as const)
+      for (let i = 0; i < n; i++) {
+        g.save();
+        g.rotate((i / n) * TAU + (n === 8 ? TAU / 16 : 0));
+        for (const m of [1, -1]) {
+          g.fillStyle = `rgba(255,255,255,${m > 0 ? a : a * 0.35})`;
+          g.beginPath();
+          g.moveTo(0, -R);
+          g.lineTo(r * 0.7 * m, -r * 0.7);
+          g.lineTo(0, 0);
+          g.fill();
+        }
+        g.restore();
+      }
+  });
+/** a doubloon that spins through the air */
+export const coinDot = () =>
+  make('coinDot', 64, (g) => {
+    dot(g, 32, 32, 28, '#b86f10');
+    dot(g, 32, 31, 25, '#ffd45c');
+    g.translate(32, 32);
+    ring(g, 19, 2.5, '#d08a1c');
+    g.fillStyle = '#d08a1c';
+    g.beginPath();
+    g.ellipse(0, 5, 8, 6.5, 0, 0, TAU);
+    g.fill();
+    for (const [x, y] of [[-9, -2], [-3.5, -8], [3.5, -8], [9, -2]]) dot(g, x, y, 3, '#d08a1c');
+    dot(g, -9, -11, 5, 'rgba(255,255,255,0.75)');
+  });
+
+/* ---------------- the forest at night ---------------- */
+
+/** a wing of moonlit glass: `hind` is the lower one. The root is in the middle of the left edge. */
+export const moonWing = (hind: boolean) =>
+  make('moonWing' + hind, 1024, (g, s) => {
+    g.scale(s, s);
+    wingPath(g, hind);
+    g.save();
+    g.clip();
+    const root: [number, number] = hind ? [0.02, 0.12] : [0.02, 0.86];
+    const grd = g.createRadialGradient(...root, 0.05, ...root, 1.15);
+    for (const [k, c] of hind ? ([[0, '#fff6c0'], [0.16, '#a8ffb0'], [0.4, '#3fc9a8'], [0.66, '#5a55e0'], [0.88, '#3a1f96'], [1, '#1c0f52']] as const) : ([[0, '#fff6c0'], [0.13, '#b4ff9c'], [0.33, '#46d6b8'], [0.55, '#6a6cf5'], [0.76, '#b45cf0'], [0.9, '#5a2ab8'], [1, '#1c0f52']] as const)) grd.addColorStop(k, c);
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 1, 1);
+    // cells between the veins, each with light in its middle
+    const fan = hind ? 7 : 8;
+    const [a0, a1] = hind ? [-0.1, 1.42] : [-1.42, 0.12];
+    const end = (i: number): [number, number] => {
+      const a = a0 + ((a1 - a0) * i) / fan;
+      return [root[0] + Math.cos(a) * 1.15, root[1] + Math.sin(a) * 1.15];
+    };
+    const r = dice(hind ? 5 : 9);
+    for (let i = 0; i < fan; i++) {
+      const a = a0 + ((a1 - a0) * (i + 0.5)) / fan;
+      for (let k = 0; k < 5; k++) {
+        const d = 0.22 + k * 0.155 + (i % 2) * 0.05;
+        g.save();
+        g.translate(root[0] + Math.cos(a) * d, root[1] + Math.sin(a) * d);
+        g.rotate(a);
+        const q = g.createRadialGradient(0, 0, 0, 0, 0, 0.09);
+        q.addColorStop(0, `rgba(255,255,230,${0.5 - k * 0.06})`);
+        q.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = q;
+        g.scale(1.1, 0.62);
+        g.fillRect(-0.1, -0.1, 0.2, 0.2);
+        g.restore();
+      }
+    }
+    // dust of silver
+    for (let i = 0; i < 900; i++) {
+      const d = 0.25 + r() * 0.95;
+      const a = a0 + (a1 - a0) * r();
+      dot(g, root[0] + Math.cos(a) * d, root[1] + Math.sin(a) * d, 0.0008 + r() * 0.0022, `rgba(255,255,255,${0.25 + r() * 0.55})`);
+    }
+    // the veins
+    for (const [w, c] of [[0.02, '#170a40'], [0.007, '#8f7cff']] as const) {
+      for (let i = 0; i <= fan; i++) {
+        const [x, y] = end(i);
+        g.strokeStyle = c;
+        g.lineWidth = w * (i % 2 ? 0.75 : 1);
+        g.beginPath();
+        g.moveTo(...root);
+        g.quadraticCurveTo(root[0] + (x - root[0]) * 0.5 + (hind ? 0.02 : -0.02), root[1] + (y - root[1]) * 0.4, x, y);
+        g.stroke();
+      }
+      for (const d of [0.34, 0.62]) {
+        g.lineWidth = w * 0.6;
+        g.beginPath();
+        for (let i = 0; i <= fan * 6; i++) {
+          const a = a0 + ((a1 - a0) * i) / (fan * 6);
+          const q = d + 0.045 * Math.cos((i / 6) * TAU);
+          g.lineTo(root[0] + Math.cos(a) * q, root[1] + Math.sin(a) * q);
+        }
+        g.stroke();
+      }
+    }
+    // the moon on it: a great eye
+    const [ex, ey, er] = hind ? [0.5, 0.42, 0.12] : [0.62, 0.36, 0.145];
+    for (const [k, c] of [[1.24, '#170a40'], [1.1, '#ffe48a'], [0.96, '#2a1470'], [0.84, '#46e0c8'], [0.6, '#160838']] as const) dot(g, ex, ey, er * k, c);
+    g.fillStyle = '#fff8d8';
+    g.beginPath();
+    g.arc(ex, ey, er * 0.44, 0, TAU);
+    g.arc(ex + er * 0.2, ey - er * 0.08, er * 0.36, 0, TAU, true);
+    g.fill('evenodd');
+    dot(g, ex - er * 0.62, ey - er * 0.66, er * 0.1, '#ffffff');
+    g.restore();
+    // a dark edge with a row of moons
+    wingPath(g, hind);
+    g.strokeStyle = '#170a40';
+    g.lineWidth = 0.05;
+    g.stroke();
+    g.strokeStyle = '#a99aff';
+    g.lineWidth = 0.007;
+    g.stroke();
+    wingEdge(hind).forEach(([x, y], i) => {
+      dot(g, x, y, i % 2 ? 0.0075 : 0.0125, i % 2 ? '#8ffce0' : '#fff6cf');
+    });
+  });
+const WING = {
+  front: [[0.0, 0.88], [0.05, 0.6], [0.22, 0.3], [0.5, 0.06], [0.84, 0.02], [0.985, 0.13], [0.95, 0.34], [0.83, 0.5], [0.84, 0.66], [0.7, 0.8], [0.42, 0.88], [0.16, 0.95], [0.0, 0.9]],
+  hind: [[0.0, 0.08], [0.2, 0.03], [0.5, 0.07], [0.78, 0.15], [0.9, 0.32], [0.84, 0.5], [0.68, 0.58], [0.64, 0.74], [0.71, 0.93], [0.6, 0.985], [0.47, 0.84], [0.33, 0.62], [0.14, 0.38], [0.0, 0.14]],
+} as const;
+/** points along the edge of a wing, from the root and back to it */
+export const wingLine = (hind: boolean, n = 90): [number, number][] => new THREE.SplineCurve((hind ? WING.hind : WING.front).map(([x, y]) => new THREE.Vector2(x, y))).getSpacedPoints(n).map((p) => [p.x, p.y]);
+function wingPath(g: G, hind: boolean) {
+  g.beginPath();
+  wingLine(hind).forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  g.closePath();
+}
+function wingEdge(hind: boolean): [number, number][] {
+  const all = wingLine(hind, 64);
+  const [mx, my] = hind ? [0.45, 0.4] : [0.5, 0.5];
+  return all.slice(9, 56).map(([x, y]) => [x + (mx - x) * 0.055, y + (my - y) * 0.055]);
+}
+
+/** leaves that overlap like scales, each with its own veins */
+export const leafCloth = (key: string, c: [string, string, string, string]) =>
+  tile('leafCloth-' + key, 512, (g, s) => {
+    g.fillStyle = c[0];
+    g.fillRect(0, 0, s, s);
+    const n = 6;
+    const w = s / n;
+    const r = dice(17);
+    for (let y = n * 2 + 1; y >= -1; y--)
+      for (let x = -1; x <= n; x++) {
+        const k = ((((y % 4) + 4) % 4) * 7 + (((x % n) + n) % n) * 3) % 5;
+        g.save();
+        g.translate((x + (y % 2 ? 0.5 : 0)) * w + w / 2, (y * w) / 2 - w * 0.1);
+        g.rotate((r() - 0.5) * 0.001 + (k - 2) * 0.05);
+        const grd = g.createLinearGradient(0, -w * 0.5, 0, w * 0.75);
+        grd.addColorStop(0, c[0]);
+        grd.addColorStop(0.55, k % 2 ? c[1] : c[2]);
+        grd.addColorStop(1, c[3]);
+        g.fillStyle = grd;
+        g.shadowColor = 'rgba(8,4,40,0.7)';
+        g.shadowBlur = 9;
+        g.shadowOffsetY = 4;
+        g.beginPath();
+        g.moveTo(0, -w * 0.62);
+        g.bezierCurveTo(w * 0.62, -w * 0.42, w * 0.56, w * 0.34, 0, w * 0.78);
+        g.bezierCurveTo(-w * 0.56, w * 0.34, -w * 0.62, -w * 0.42, 0, -w * 0.62);
+        g.fill();
+        g.shadowColor = 'transparent';
+        line(g, [[0, -w * 0.5], [0, w * 0.66]], 2.4, c[3]);
+        g.globalAlpha = 0.55;
+        for (let i = 0; i < 4; i++) for (const m of [1, -1]) line(g, [[0, w * (0.42 - i * 0.2)], [m * w * 0.26, w * (0.2 - i * 0.2)]], 1.4, c[3]);
+        g.restore();
+      }
+  });
+/** a ring of flowers and moonlight around him */
+export const fairyRing = () =>
+  make('fairyRing', 512, (g, s) => {
+    g.translate(s / 2, s / 2);
+    const q = g.createRadialGradient(0, 0, 40, 0, 0, 250);
+    q.addColorStop(0, 'rgba(255,255,220,0.55)');
+    q.addColorStop(0.6, 'rgba(150,255,190,0.28)');
+    q.addColorStop(1, 'rgba(120,90,255,0)');
+    g.fillStyle = q;
+    g.fillRect(-256, -256, 512, 512);
+    const r = dice(3);
+    for (let i = 0; i < 150; i++) {
+      const a = r() * TAU;
+      const d = 158 + (r() + r() - 1) * 46;
+      g.save();
+      g.rotate(a);
+      g.translate(d, 0);
+      g.rotate(r() * TAU);
+      const z = 7 + r() * 10;
+      if (i % 3 === 0) drawBlossom(g, z, ['#ffd0f4', '#d8c8ff', '#fffbe0'][i % 9 ? (i % 2) : 2], ['#ff8fdc', '#9f86ff', '#fff0a0'][i % 9 ? (i % 2) : 2]);
+      else {
+        g.fillStyle = ['#8fe89a', '#4fc48a', '#c8ffa0'][i % 3];
+        petalPath(g, z);
+        g.fill();
+      }
+      g.restore();
+    }
+  });
+/** a leaf that whirls down, and a seed of light */
+export const leafDot = () =>
+  make('leafDot', 64, (g) => {
+    g.translate(32, 60);
+    g.fillStyle = '#ffffff';
+    petalPath(g, 56);
+    g.fill();
+    line(g, [[0, -4], [0, -46]], 3, 'rgba(60,60,120,0.35)');
+  });

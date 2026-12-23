@@ -37,7 +37,7 @@ import { DECOR_MAP, HAPPY_COINS, type FoodId } from '../config/home';
 import { afterGame, cleanHome, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
 import { SET_MAP, type AlbumSet } from '../config/album';
 import type { ChestKind } from '../config/road';
-import { cleanRoad, countOnRoad, feedRoad, freshRoad, lootCoins, openChest, startRoad, swapFor, takePrize, type Loot, type RoadGain, type RoadState } from './road';
+import { cleanRoad, countOnRoad, feedRoad, freshRoad, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
 
 export interface LevelRecord {
   completed: boolean;
@@ -704,8 +704,7 @@ export const useGame = create<SaveState & Actions>()(
         const done = takePrize(s.road, id);
         if (!done) return null;
         const { prize } = done.set;
-        if (prize.kind === 'skin') set({ road: done.road, ownedSkins: add(s.ownedSkins, prize.id), newItems: add(s.newItems, prize.id) });
-        else set({ road: done.road, home: { ...s.home, owned: Array.from(new Set([...s.home.owned, ...prize.ids])) } });
+        set({ road: done.road, ownedSkins: add(s.ownedSkins, prize), newItems: add(s.newItems, prize) });
         return done.set;
       },
 
@@ -794,6 +793,10 @@ export const useGame = create<SaveState & Actions>()(
         const base = initialState();
         return { ...base, ...migrateSave((persisted ?? {}) as Partial<SaveState>, version) } as SaveState & Actions;
       },
+      // write down at once what loading has cleaned up (a new round of the road, for example)
+      onRehydrateStorage: () => (s) => {
+        if (s?.profile) queueMicrotask(() => useGame.setState({}));
+      },
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<SaveState>;
         const merged = {
@@ -804,23 +807,19 @@ export const useGame = create<SaveState & Actions>()(
           blocks: { ...current.blocks, ...(p.blocks ?? {}) },
           wars: { ...current.wars, ...(p.wars ?? {}) },
         };
+        // a new round of the Dream Road: what came off it goes back
+        if (oldRound(p.road)) Object.assign(merged, withoutRoad(merged));
         // sanitise ids from older saves
         merged.ownedSkins = Array.from(new Set(['original', ...(merged.ownedSkins ?? [])])).filter((x) => x in SKIN_MAP) as SkinId[];
         if (!merged.ownedSkins.includes(merged.equippedSkin)) merged.equippedSkin = 'original';
         merged.pass = cleanPass(p.pass);
-        merged.ownedStickers = Array.from(new Set(Array.isArray(p.ownedStickers) ? p.ownedStickers : [])).filter((x) => x in STICKER_MAP);
+        merged.ownedStickers = Array.from(new Set(Array.isArray(merged.ownedStickers) ? merged.ownedStickers : [])).filter((x) => x in STICKER_MAP);
         merged.podium = cleanPodium(p.podium, merged.ownedStickers);
         merged.favs = Array.from(new Set(Array.isArray(p.favs) ? p.favs : [])).filter((g) => GAME_IDS.includes(g));
-        merged.home = cleanHome(p.home);
-        // a save from before the road starts with what was left over from the pass
-        const played = Object.keys(merged.records ?? {}).length > 0 || merged.blocks.runs > 0 || merged.wars.runs > 0;
-        merged.road = p.road ? cleanRoad(p.road) : startRoad(merged.pass, played);
+        merged.home = cleanHome(merged.home);
+        merged.road = p.road ? cleanRoad(p.road) : startRoad(merged.pass);
         // a prize that has been collected is never lost
-        for (const id of merged.road.prizes) {
-          const { prize } = SET_MAP[id];
-          if (prize.kind === 'skin') merged.ownedSkins = add(merged.ownedSkins, prize.id);
-          else merged.home = { ...merged.home, owned: Array.from(new Set([...merged.home.owned, ...prize.ids])) };
-        }
+        for (const id of merged.road.prizes) merged.ownedSkins = add(merged.ownedSkins, SET_MAP[id].prize);
         return merged;
       },
     },

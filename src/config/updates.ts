@@ -19,6 +19,33 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '1.7.1',
+    date: 'December 23, 2026',
+    title: 'One big painting',
+    show: { skins: ['captainBlackpaw', 'moonwing'], button: 'To the painting', to: { kind: 'road', view: 'album' } },
+    items: [
+      {
+        tag: 'new',
+        text: "The album is one big painting now: Duddley's Big Dream. 64 puzzle pieces, eight worlds, and somebody fast asleep in the middle. Every new piece drops right into its place.",
+      },
+      { tag: 'new', text: "Two new outfits: Captain Blackpaw, with his ship's wheel, a chest of gold and a parrot, and the Moonwing Monarch, with wings of moonlight and a moon of his own." },
+      { tag: 'better', text: "Every full page is worth an outfit. The furniture of the pirates and the fairies is now for sale in Duddley's house." },
+      {
+        tag: 'new',
+        text: 'The Dream Road starts again, for everybody! You are back at the first step, and everything from its chests and its album went back in. Your coins, snacks, levels, and all that came from the shop or the pass are still yours.',
+      },
+      { tag: 'new', text: 'The very first chest is a present. It is waiting for you at the start of the road.' },
+      {
+        tag: 'better',
+        text: 'The golden piece of every page is rare now: only big chests and chests of the week can hold one. Four doubles are one piece of your choice, and twenty are a golden one.',
+      },
+      { tag: 'fixed', text: 'On some phones the chest show stopped halfway or was skipped. It now plays all the way to the end on every device.' },
+      { tag: 'better', text: 'Dream Wars builds up more slowly. There is a breather after every boss, and the really wild waves come later. How far can you fly now?' },
+      { tag: 'new', text: 'When there is a new version, you get it first and then play on. One tap and it is done.' },
+      { tag: 'better', text: 'The Doomsday pass closes sooner: on Monday, December 28. Collect your rewards before the clock runs out!' },
+    ],
+  },
+  {
     version: '1.7.0',
     date: 'December 23, 2026',
     title: 'The Dream Road',
@@ -26,13 +53,12 @@ export const UPDATES: UpdateEntry[] = [
     items: [
       { tag: 'new', text: 'The Dream Road never ends! Every game takes you a few steps further, and there is a chest every few levels.' },
       { tag: 'new', text: 'Every fifth chest is a big one, with an accessory or a podium sticker you did not have yet: 24 in all.' },
-      { tag: 'new', text: 'Opening one is a show: break the chains, hold your breath, and see what bursts out. Duddley comes to try on what he gets. In a hurry? Tap or skip.' },
+      { tag: 'new', text: 'Opening one is a show: break the chains, hold your breath, and see what bursts out. Duddley comes to try on what he gets.' },
       { tag: 'new', text: 'A picture album with eight pages. Fill a page and you win something nobody can buy.' },
       { tag: 'new', text: 'Six new outfits in the album, from the Sakura Shogun to the Tidal King. And two rooms full of furniture for Duddley.' },
-      { tag: 'new', text: 'Got a picture twice? Trade two doubles for any picture you like.' },
+      { tag: 'new', text: 'Got a picture twice? Trade your doubles for a picture you like.' },
       { tag: 'new', text: 'Chests of the week: a new goal every Monday, with three chests to win.' },
       { tag: 'new', text: 'Stuck? Buy a hint for 250 coins in Dream Rooms, Jewel Dreams, Fridge Dreams and Color Sort. You keep your stars.' },
-      { tag: 'better', text: 'Your first chest is already waiting. And if you had finished the pass: all energy you earned after that counts as well!' },
     ],
   },
   {

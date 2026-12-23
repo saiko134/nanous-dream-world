@@ -718,8 +718,11 @@ canvas {
   opacity: 0;
 }
 
+/* not in the chest show: that one always plays, with softer flashes (see ChestOpening) */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *:not(.co-screen):not(.co-screen *),
+  *:not(.co-screen):not(.co-screen *)::before,
+  *:not(.co-screen):not(.co-screen *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

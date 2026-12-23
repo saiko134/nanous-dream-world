@@ -20,6 +20,8 @@ import { LevelMapScreen } from './screens/LevelMap';
 import { UpdatesScreen } from './screens/Updates';
 import { SkyBackdrop, MainLogo } from './ui/Logo';
 import { RoadScreen } from './screens/Road';
+import { UpdateGate } from './screens/UpdateGate';
+import { mustUpdate, useUpdate } from './pwa/update';
 
 const DreamRoomsScreen = lazy(() => import('./games/dreamrooms/DreamRoomsScreen'));
 const JewelScreen = lazy(() => import('./games/jeweldreams/JewelScreen'));
@@ -88,6 +90,7 @@ export function App() {
   const overlays = useNav((s) => s.overlays);
   const session = useNav((s) => s.session);
   const setPhase = useNav((s) => s.setPhase);
+  const update = useUpdate((s) => mustUpdate(s));
   const hasProfile = useGame((s) => !!s.profile);
   const [hash, setHash] = useState(location.hash);
 
@@ -132,6 +135,7 @@ export function App() {
       {phase === 'hub' && hasProfile && <Hub hidden={!!session} />}
       {phase === 'hub' && !session && overlays.map((o, i) => <OverlayView key={`${o.kind}-${i}`} o={o} />)}
       {phase === 'hub' && session && <GameHost s={session} />}
+      {phase === 'hub' && hasProfile && !session && !overlays.length && update && <UpdateGate />}
       <ToastLayer />
     </div>
   );

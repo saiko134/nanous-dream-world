@@ -10,6 +10,7 @@ const CLOTHES = [...['CatRig', 'skins', 'parts', 'doomsday', 'dress', 'textures'
 export const SOURCES = {
   cats: [...LIGHT, ...CLOTHES, 'src/cat/portraits.ts', 'src/config/cosmetics.ts'],
   album: [...LIGHT, 'src/config/album.ts', 'src/config/chestLook.ts', 'src/scenes/chest.ts', 'src/scenes/chestPics.ts', `${DR}/items`, `${DR}/textures.ts`, `${DR}/itemThumbs.ts`],
+  art: [...LIGHT, 'src/art', 'src/config/album.ts', ...['CatRig', 'parts', 'textures'].map((f) => `src/cat/${f}.ts`), `${DR}/items`, `${DR}/textures.ts`],
   wars: [...LIGHT, ...CLOTHES, ...['sheet', 'models', 'studio'].map((f) => `src/games/dreamwars/${f}.ts`)],
   rooms: [...LIGHT, `${DR}/items`, `${DR}/levels`, `${DR}/places`, `${DR}/roomShell.ts`, `${DR}/roomScene.ts`, `${DR}/textures.ts`, `${DR}/thumbs.ts`, `${DR}/itemThumbs.ts`],
   home: [...LIGHT, 'src/config/home.ts', ...['food', 'props', 'rooms', 'pics'].map((f) => `src/home/${f}.ts`), `${DR}/items`, `${DR}/textures.ts`],

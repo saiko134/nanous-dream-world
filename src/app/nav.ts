@@ -9,6 +9,7 @@ import type { BoardFilter, RankedEntry } from '../services/leaderboard';
 import { useGame } from '../core/store';
 import { holdJobs, setPlaying } from '../core/idle';
 import type { RoomId } from '../config/home';
+import { checkForUpdate, mustUpdate } from '../pwa/update';
 
 /** the tabs of the hub, from left to right */
 export const TAB = { play: 0, home: 1, locker: 2, shop: 3 } as const;
@@ -86,6 +87,13 @@ export const useNav = create<NavState>()((set, get) => ({
   },
   closeAll: () => set({ overlays: [] }),
   startGame: (game, level = 0) => {
+    // a newer version comes first: the screen for it appears as soon as nothing else is open
+    if (mustUpdate()) {
+      get().closeAll();
+      return get().endGame();
+    }
+    // ask again for every game, without waiting for the answer
+    void checkForUpdate();
     setPlaying(true);
     set({ session: { game, level, key: sessionKey++ } });
   },

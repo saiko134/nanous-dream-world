@@ -98,12 +98,14 @@ describe('claiming', () => {
   });
 });
 
-describe('after two weeks it is over', () => {
+describe('after five days it is over', () => {
   const day = 86400_000;
   const g = useGame.getState;
 
   test('the clock', () => {
-    expect(PASS_ENDS - PASS.starts).toBe(14 * day);
+    const open = (PASS_ENDS - PASS.starts) / day;
+    expect(open).toBeGreaterThan(5);
+    expect(open).toBeLessThan(6);
     expect([passOver(PASS_ENDS - 1), passOver(PASS_ENDS), passGone(PASS_ENDS), passGone(PASS_ENDS + 8 * day)]).toEqual([false, true, false, true]);
     expect([timeLeft(14 * day), timeLeft(13 * day + 21.5 * 3600_000), timeLeft(day - 1), timeLeft(3600_000 * 5 + 60_000 * 2), timeLeft(728_000), timeLeft(-5)]).toEqual(['14d 0h', '13d 21h', '23h 59m', '5h 02m', '12m 08s', '0m 00s']);
   });

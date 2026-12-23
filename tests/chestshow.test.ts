@@ -64,28 +64,79 @@ describe('the clock of the show', () => {
         seen.push(i);
       }
     });
-    await vi.advanceTimersByTimeAsync(210);
+    for (let i = 0; i < 13; i++) {
+      s.tick(16);
+      await flush();
+    }
     expect(seen).toEqual([0, 1]);
-    await vi.advanceTimersByTimeAsync(100);
+    for (let i = 0; i < 7; i++) {
+      s.tick(16);
+      await flush();
+    }
     expect(seen).toEqual([0, 1, 2]);
   });
-  it('a tap ends a soft wait, never a hard one', async () => {
+  it('runs on the pictures: a slow phone takes longer, and nothing runs ahead of what you see', async () => {
     const s = new Script();
     const seen: string[] = [];
     void s.play(async () => {
-      await s.wait(5000);
-      seen.push('hard');
-      await s.wait(5000, true);
-      seen.push('soft');
+      await s.wait(1000);
+      seen.push('a');
+      await s.wait(1000);
+      seen.push('b');
     });
-    expect(s.next()).toBe(false);
+    // every fifth of a second a picture, that moves only a tenth of a second on
+    for (let i = 0; i < 9; i++) {
+      await vi.advanceTimersByTimeAsync(200);
+      s.tick(100);
+    }
     await flush();
     expect(seen).toEqual([]);
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(s.next()).toBe(true);
+    s.tick(100);
     await flush();
-    expect(seen).toEqual(['hard', 'soft']);
-    expect(s.next()).toBe(false);
+    expect(seen).toEqual(['a']);
+    for (let i = 0; i < 10; i++) {
+      s.tick(100);
+      await flush();
+    }
+    expect(seen).toEqual(['a', 'b']);
+  });
+  it('waits while nobody looks, and goes on where it was', async () => {
+    let awake = true;
+    const s = new Script(() => awake);
+    const seen: string[] = [];
+    void s.play(async () => {
+      await s.wait(1000);
+      seen.push('a');
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    awake = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(seen).toEqual([]);
+    awake = true;
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(seen).toEqual(['a']);
+  });
+  it('reaches the end without a single picture', async () => {
+    const s = new Script();
+    let end = false;
+    void s.play(async () => {
+      for (let i = 0; i < 40; i++) await s.wait(500);
+      end = true;
+    });
+    await vi.advanceTimersByTimeAsync(24_000);
+    expect(end).toBe(true);
+  });
+  it('goes on at once when what it waited for has happened', async () => {
+    const s = new Script();
+    const seen: string[] = [];
+    void s.play(async () => {
+      await s.wait(3500);
+      seen.push('down');
+    });
+    s.cut();
+    await flush();
+    expect(seen).toEqual(['down']);
+    expect(() => s.cut()).not.toThrow();
   });
   it('stops for good, also halfway a wait', async () => {
     const s = new Script();

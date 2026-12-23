@@ -251,7 +251,7 @@ export function ItemTile({
       <span className="it-art">
         <CatAvatar look={look} size={78} rarity={rarity} ring={false} kind={look.accessories && Object.keys(look.accessories).length ? 'bust' : 'full'} />
       </span>
-      <span className="it-name">{name}</span>
+      <span className={`it-name ${name.length > 13 ? 'is-long' : ''}`}>{name}</span>
       {price !== undefined ? <span className="it-price">{price}</span> : null}
       {equipped && (
         <span className="it-equipped" aria-label="Equipped">

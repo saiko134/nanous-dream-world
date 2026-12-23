@@ -427,7 +427,7 @@ try {
         await page.locator('.chest-stage').waitFor({ timeout: 10000 });
         await wait(1600);
         await shot('46-chest');
-        // three taps, the bang, and then a tap for everything in it
+        // three taps, the bang, and then the whole show: it cannot be skipped
         for (let i = 0; i < 3; i++) {
           await page.locator('.is-ready .co-tap').click({ force: true });
           await wait(450);
@@ -439,8 +439,7 @@ try {
         await page.locator('.rv.is-show .rv-stamp').waitFor({ timeout: 10000 });
         await wait(900);
         await shot('48-chest-card');
-        await page.locator('.co-skip').click({ force: true });
-        await page.locator('.co-row').waitFor({ timeout: 10000 });
+        await page.locator('.co-row').waitFor({ timeout: 60000 });
         await wait(900);
         await shot('49-chest-table');
         await page.locator('.co-later').first().click({ force: true });

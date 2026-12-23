@@ -30,18 +30,18 @@ export const PASS = {
   name: 'Doomsday',
   tagline: 'The end of the world never looked this cute.',
   energy: 'Energy',
-  /** the day it opens; it runs for exactly two weeks and is then gone for good */
+  /** the moment it opened, and the moment it closes for good (nine in the evening in Amsterdam) */
   starts: Date.parse('2026-12-23T09:00:00Z'),
-  weeks: 2,
+  ends: Date.parse('2026-12-28T20:00:00Z'),
 } as const;
 
-export const PASS_ENDS = PASS.starts + PASS.weeks * 7 * 24 * 3600_000;
+export const PASS_ENDS = PASS.ends;
 /** After this moment there is no more energy, there are no missions, and nothing can be claimed. */
 export const passOver = (now = Date.now()) => now >= PASS_ENDS;
 /** The banner says goodbye for a week, then the front page is free for the games. */
 export const passGone = (now = Date.now()) => now >= PASS_ENDS + 7 * 24 * 3600_000;
 
-/** "13d 21h", on the last day "5h 12m", in the last hour "12m 08s" */
+/** "4d 21h", on the last day "5h 12m", in the last hour "12m 08s" */
 export function timeLeft(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const two = (n: number) => String(n).padStart(2, '0');

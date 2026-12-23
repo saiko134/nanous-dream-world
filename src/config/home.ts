@@ -244,7 +244,7 @@ export const DECOR: Decor[] = [
   d('lTree-teepee', 'Play Tent', 280, p(['teepee', 0, 1.7]), 3),
   d('lTree-arcade', 'Arcade Machine', 420, p(['arcade', 0, 1.6]), 8),
   d('lTree-statue', 'Statue of Duddley', null, p(['catStatue', 0, 2])),
-  d('lTree-ship', 'The Black Purr', null, p(['pirateShip', 0, 1.62])),
+  d('lTree-ship', 'The Black Purr', 640, p(['pirateShip', 0, 1.62])),
   d('lArt-frame', 'Dream Meadow', 0, p(['frame', 0, 1.9])),
   d('lArt-butterflies', 'Butterflies', 90, p(['butterflies', 2, 1.8])),
   d('lArt-poster', 'Movie Poster', 120, p(['posterCat', 0, 1.8])),
@@ -258,12 +258,12 @@ export const DECOR: Decor[] = [
   d('lWall-hearts', 'Little Hearts', 110, { wall: ['hearts', '#ffe3ec', '#fbbfd2'] }),
   d('lWall-panel', 'Cream Panels', 160, { wall: ['panel', '#fff5e6', '#f3dcbf'] }),
   d('lWall-damask', 'Royal Damask', 260, { wall: ['damask', '#cdb8f3', '#b79ce9'] }, 6),
-  d('lWall-sea', 'High Seas', null, { wall: ['waves', '#a9e2f2', '#6fc3e0'] }),
+  d('lWall-sea', 'High Seas', 180, { wall: ['waves', '#a9e2f2', '#6fc3e0'] }),
   d('lFloor-wood', 'Warm Wood', 0, { floor: ['wood', '#eabf93', '#dda978'] }),
   d('lFloor-carpet', 'Soft Carpet', 90, { floor: ['carpet', '#f5d3e2', '#efc1d5'] }),
   d('lFloor-white', 'Snowy Wood', 140, { floor: ['wood', '#f7ebe2', '#ead7ca'] }),
   d('lFloor-grass', 'Indoor Meadow', 260, { floor: ['grass', '#a9dd9b', '#8fcb84'] }, 7),
-  d('lFloor-deck', "Ship's Deck", null, { floor: ['wood', '#c98d58', '#a86b3c'] }),
+  d('lFloor-deck', "Ship's Deck", 180, { floor: ['wood', '#c98d58', '#a86b3c'] }),
 
   /* bathroom */
   d('bTub-rose', 'Rose Tub', 0, { tub: ['#ffc9da', '#fff3f7'] }),
@@ -301,8 +301,8 @@ export const DECOR: Decor[] = [
   d('nFriend-chest', 'Toy Chest', 150, p(['toyChest', 0, 1.85])),
   d('nFriend-horse', 'Rocking Horse', 230, p(['rockingHorse', 0, 1.8]), 3),
   d('nFriend-unicorn', 'Dream Unicorn', null, p(['unicorn', 0, 1.6])),
-  d('nFriend-mushroom', 'Mushroom House', null, p(['mushroomHouse', 0, 1.42])),
-  d('nLight-firefly', 'Jar of Fireflies', null, p(['toadstoolTable', 1, 1.75], ['fireflyJar', 0, 3, [0, 1.04, 0]], ['toadstoolSeat', 3, 1.3, [-0.75, 0, 0.55]])),
+  d('nFriend-mushroom', 'Mushroom House', 640, p(['mushroomHouse', 0, 1.42])),
+  d('nLight-firefly', 'Jar of Fireflies', 340, p(['toadstoolTable', 1, 1.75], ['fireflyJar', 0, 3, [0, 1.04, 0]], ['toadstoolSeat', 3, 1.3, [-0.75, 0, 0.55]])),
   d('nArt-moons', 'Moon Phases', 0, p(['moonPhases', 0, 1.5])),
   d('nArt-catcher', 'Dreamcatcher', 100, p(['dreamcatcher', 0, 1.8])),
   d('nArt-lights', 'Fairy Lights', 140, p(['stringLights', 0, 1.6])),
@@ -313,9 +313,9 @@ export const DECOR: Decor[] = [
   d('nWall-rose', 'Pillow Stripes', 110, { wall: ['stripes', '#f3dcf0', '#e7c8e6'] }),
   d('nFloor-carpet', 'Lilac Carpet', 0, { floor: ['carpet', '#cfc0f0', '#c0afe8'] }),
   d('nFloor-cloud', 'Cloud Floor', 240, { floor: ['cloud', '#eef0ff', '#ffffff'] }, 5),
-  d('nWall-forest', 'Fairy Forest', null, { wall: ['leaves', '#bfe3cf', '#8cc9a6'] }),
+  d('nWall-forest', 'Fairy Forest', 180, { wall: ['leaves', '#bfe3cf', '#8cc9a6'] }),
   d('nFloor-wood', 'Dark Wood', 90, { floor: ['wood', '#a77b6b', '#94695a'] }),
-  d('nFloor-moss', 'Forest Moss', null, { floor: ['grass', '#8fcf9a', '#74b884'] }),
+  d('nFloor-moss', 'Forest Moss', 180, { floor: ['grass', '#8fcf9a', '#74b884'] }),
 ];
 export const DECOR_MAP = Object.fromEntries(DECOR.map((x) => [x.id, x])) as Record<string, Decor>;
 export const decorOf = (slot: string) => DECOR.filter((x) => x.slot === slot);

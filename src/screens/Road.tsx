@@ -4,20 +4,21 @@
  * stage on top of it.
  */
 import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNav, usePlayerLook } from '../app/nav';
-import { ALBUM, PICTURES, SET_MAP, prizeName, type AlbumSet, type Picture } from '../config/album';
+import { ALBUM, PAINTING, PANELS, PICTURES, SET_MAP, prizeName, prizeRarity, type AlbumSet, type Picture } from '../config/album';
 import { dayKey } from '../config/battlepass';
-import { DECOR_MAP, SLOT_MAP } from '../config/home';
-import { BIG_EVERY, CHESTS, ROAD, SWAP, WEEK_CHESTS, WEEK_GOALS, isBig, type ChestKind } from '../config/road';
+import { RARITIES } from '../config/cosmetics';
+import { BIG_EVERY, CHESTS, DOUBLE_COINS, GOLD_SWAP, ROAD, SWAP, WEEK_CHESTS, WEEK_GOALS, isBig, type ChestKind } from '../config/road';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { haptic, sfx } from '../core/feedback';
-import { bigItem, chestAt, chestTotal, countIn, followed, isFull, roadProgress, swaps, waitingChests, waitingPrizes, weekOf } from '../core/road';
+import { bigItem, canSwap, chestAt, chestTotal, countIn, followed, isFull, roadProgress, swapCost, swaps, waitingChests, waitingPrizes, weekOf } from '../core/road';
 import { useGame } from '../core/store';
 import { Btn, CatAvatar, CoinPill, Modal, RarityChip, burstAt } from '../ui/components';
 import { confetti } from '../ui/confetti';
-import { HomePic } from '../ui/home';
-import { BackIcon, CheckIcon, ClockIcon, HangerIcon, LockIcon, PlayIcon, TabHomeIcon } from '../ui/icons';
-import { AlbumPic, ChestPic, ItemArt, PawIcon, PictureCard, itemLine, itemName, itemRarity, ownsItem, setStyle, useWeekLeft, weekPart } from '../ui/road';
+import { BackIcon, CheckIcon, ClockIcon, HangerIcon, LockIcon, PlayIcon } from '../ui/icons';
+import { PageArt, PaintingArt, PieceArt } from '../ui/painting';
+import { AlbumPic, ChestPic, ItemArt, PawIcon, itemLine, itemName, itemRarity, ownsItem, setStyle, useWeekLeft, weekPart } from '../ui/road';
 import { Missions } from './BattlePass';
 import { ChestOpening } from './ChestOpening';
 
@@ -32,6 +33,7 @@ export function RoadScreen({ view: start = 'road', page: first }: { view?: View;
   const [page, setPage] = useState<string | null>(first ?? null);
   const [opening, setOpening] = useState<'road' | 'week' | null>(null);
   const prizes = waitingPrizes(road).length;
+  const free = swaps(road);
   const done = road.day.date === dayKey() ? road.day.done.length : 0;
   const tab = (v: View) => {
     sfx('tab');
@@ -51,7 +53,7 @@ export function RoadScreen({ view: start = 'road', page: first }: { view?: View;
         </button>
         <button className={view === 'album' ? 'on' : ''} onClick={() => tab('album')}>
           Album {road.pics.length}/{PICTURES.length}
-          {(prizes > 0 || swaps(road) > 0) && <i className="tab-dot" />}
+          {(prizes > 0 || free.common + free.gold > 0) && <i className="tab-dot" />}
         </button>
         <button className={view === 'missions' ? 'on' : ''} onClick={() => tab('missions')}>
           Missions {done}/3
@@ -81,9 +83,9 @@ export function RoadScreen({ view: start = 'road', page: first }: { view?: View;
               </span>
             </li>
             <li>
-              <DoublesIcon size={32} />
+              <PieceArt id="fairy-8" size={42} />
               <span>
-                <b>A full page</b> in the album is worth an outfit or furniture you cannot buy.
+                <b>Every piece</b> belongs to one big painting. Eight pieces fill a page, and a full page is an outfit you cannot buy.
               </span>
             </li>
           </ul>
@@ -502,8 +504,10 @@ function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => 
       )}
       <ul className="pk-list">
         <li>
-          <b>{fill.pictures}</b> {fill.pictures > 1 ? 'pictures' : 'picture'} for the album
+          <b>{fill.pictures}</b> {fill.pictures > 1 ? 'pieces' : 'piece'} of the painting
         </li>
+        {fill.gold > 0 && <li className="is-gold">Maybe a rare golden piece!</li>}
+        {n === 1 && <li className="is-gold">The first chest is a present</li>}
         <li>
           <b>{fill.coins}</b> coins
         </li>
@@ -532,33 +536,72 @@ function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => 
 
 /* ---------------- the album ---------------- */
 
-export function PrizeArt({ set, size }: { set: AlbumSet; size: number }) {
-  if (set.prize.kind === 'skin') return <CatAvatar look={{ skin: set.prize.id }} size={size} kind="full" ring={false} />;
-  return <HomePic k={`decor|${set.prize.ids[0]}`} size={size} />;
-}
+export const PrizeArt = ({ set, size }: { set: AlbumSet; size: number }) => <CatAvatar look={{ skin: set.prize }} size={size} kind="full" ring={false} />;
 
 function AlbumView({ onPage }: { onPage: (id: string) => void }) {
   const road = useGame((s) => s.road);
   const now = followed(road);
   const free = swaps(road);
+  const [close, setClose] = useState(false);
+  const done = road.pics.length === PICTURES.length;
+  const go = (id: string) => {
+    sfx('open');
+    haptic('soft');
+    onPage(id);
+  };
   return (
     <div className="al-view hidden-scroll">
+      <div className="al-title">
+        <h2 className="t-stroke-s">{PAINTING.name}</h2>
+        <button
+          className="al-zoom"
+          onClick={() => {
+            sfx('open');
+            setClose(true);
+          }}
+          aria-label="Look at the painting up close"
+        >
+          <LensIcon /> {done ? 'Finished!' : `${road.pics.length}/${PICTURES.length}`}
+        </button>
+      </div>
+      <PaintingArt
+        owned={road.pics}
+        onPage={go}
+        badge={(s) => {
+          const have = countIn(road, s);
+          if (have === s.pictures.length && !road.prizes.includes(s.id)) return <span className="sb-claim">CLAIM</span>;
+          return now?.id === s.id && have < s.pictures.length ? (
+            <span className="pz-now">
+              <PawIcon size={14} />
+            </span>
+          ) : null;
+        }}
+      />
       <p className="al-line">
-        {free > 0 ? (
+        {done ? (
           <span>
-            You may pick <b>{free}</b> missing {free > 1 ? 'pictures' : 'picture'} yourself!
+            The painting is finished! From now on every piece in a chest is <b>{DOUBLE_COINS} coins</b>.
+          </span>
+        ) : free.gold > 0 ? (
+          <span>
+            You have the doubles for a <b>golden piece</b>. Pick one!
+          </span>
+        ) : free.common > 0 ? (
+          <span>
+            You may pick <b>{free.common}</b> missing {free.common > 1 ? 'pieces' : 'piece'} yourself!
           </span>
         ) : (
           <span>
-            Chests hold pictures. {SWAP} doubles are 1 picture <b>of your choice</b>.
+            {SWAP} doubles are 1 piece <b>of your choice</b>, {GOLD_SWAP} a <b>golden</b> one. Those are rare: only in big and weekly chests.
           </span>
         )}
         <span className="al-doubles">
           <DoublesIcon /> {road.doubles}
         </span>
       </p>
+      <h2 className="al-sub t-stroke-s">Eight parts, eight outfits</h2>
       <div className="al-grid">
-        {ALBUM.map((s) => {
+        {PANELS.map((s) => {
           const have = countIn(road, s);
           const got = road.prizes.includes(s.id);
           const ready = have === s.pictures.length && !got;
@@ -567,18 +610,14 @@ function AlbumView({ onPage }: { onPage: (id: string) => void }) {
               key={s.id}
               className={`al-cover ${ready ? 'is-ready' : ''} ${got ? 'is-got' : ''}`}
               style={setStyle(s)}
-              onClick={() => {
-                sfx('open');
-                haptic('soft');
-                onPage(s.id);
-              }}
-              aria-label={`${s.name}, ${have} of ${s.pictures.length}`}
+              onClick={() => go(s.id)}
+              aria-label={`${prizeName(s)}: ${s.name}, ${have} of ${s.pictures.length}`}
             >
               <span className="al-spine" />
               <span className="al-prize">
                 <PrizeArt set={s} size={112} />
               </span>
-              <b className="t-stroke-s">{s.name}</b>
+              <b className="t-stroke-s">{prizeName(s)}</b>
               <span className="al-dots">
                 {s.pictures.map((p) => (
                   <i key={p.id} className={`${road.pics.includes(p.id) ? 'on' : ''} ${p.gold ? 'gold' : ''}`} />
@@ -595,7 +634,39 @@ function AlbumView({ onPage }: { onPage: (id: string) => void }) {
           );
         })}
       </div>
+      {close && <CloseUp owned={road.pics} onClose={() => setClose(false)} />}
     </div>
+  );
+}
+
+const LensIcon = () => (
+  <svg viewBox="0 0 48 48" width={22} height={22} aria-hidden>
+    <path d="M30 30l12 12" stroke="#3a2560" strokeWidth="9" strokeLinecap="round" />
+    <path d="M31 31l10.5 10.5" stroke="#ffc23c" strokeWidth="4.5" strokeLinecap="round" />
+    <circle cx="20" cy="20" r="14" fill="#c9f0ff" stroke="#3a2560" strokeWidth="4" />
+    <path d="M12 18c1-4 4-6 8-6" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" fill="none" />
+  </svg>
+);
+
+/** The painting, large enough to walk around in. */
+function CloseUp({ owned, onClose }: { owned: readonly string[]; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  // begin with Duddley, in the middle
+  useLayoutEffect(() => {
+    const el = box.current!;
+    el.scrollTo((el.scrollWidth - el.clientWidth) / 2, (el.scrollHeight - el.clientHeight) / 2);
+  }, []);
+  return createPortal(
+    <div className="cu is-abs" role="dialog" aria-label={PAINTING.name}>
+      <div className="cu-scroll hidden-scroll" ref={box}>
+        <div className="cu-wall">
+          <PaintingArt owned={owned} />
+        </div>
+      </div>
+      <Btn round variant="lav" icon={<BackIcon />} sound="close" onClick={onClose} ariaLabel="Back to the album" className="cu-back" />
+      <span className="cu-hint">Drag to look around</span>
+    </div>,
+    document.querySelector('.rd-screen') ?? document.body,
   );
 }
 
@@ -612,26 +683,21 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
   const claimPage = useGame((s) => s.claimPage);
   const swapPicture = useGame((s) => s.swapPicture);
   const followPage = useGame((s) => s.followPage);
-  const placeDecor = useGame((s) => s.placeDecor);
-  const placed = useGame((s) => s.home.placed);
   const equipSkin = useGame((s) => s.equipSkin);
   const clearNew = useGame((s) => s.clearNew);
   const worn = useGame((s) => s.equippedSkin);
-  const goHome = useNav((s) => s.goHome);
-  const closeAll = useNav((s) => s.closeAll);
   const api = useRef<CatStageApi | null>(null);
   const hero = useRef<HTMLDivElement>(null);
   const [look, setLook] = useState<Picture | null>(null);
   const have = countIn(road, set);
   const full = isFull(road, set);
   const got = road.prizes.includes(set.id);
-  const free = swaps(road);
   const following = followed(road)?.id === set.id;
   const { prize } = set;
-  const index = ALBUM.indexOf(set);
+  const index = PANELS.indexOf(set);
   const turn = (d: number) => {
     sfx('cardFlip');
-    onPage(ALBUM[(index + d + ALBUM.length) % ALBUM.length].id);
+    onPage(PANELS[(index + d + PANELS.length) % PANELS.length].id);
   };
   const claim = () => {
     if (!claimPage(set.id)) return;
@@ -645,15 +711,9 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
   const use = () => {
     sfx('equip');
     haptic('success');
-    if (prize.kind === 'skin') {
-      equipSkin(prize.id);
-      clearNew(prize.id);
-      api.current?.equipBurst();
-    } else {
-      prize.ids.forEach(placeDecor);
-      closeAll();
-      goHome(SLOT_MAP[DECOR_MAP[prize.ids[0]].slot].room);
-    }
+    equipSkin(prize);
+    clearNew(prize);
+    api.current?.equipBurst();
   };
   // the page turns first, then the outfit is put on: that takes a moment on a slow phone
   // until then its picture stands there
@@ -663,7 +723,7 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
     const t = setTimeout(() => setTurned(set.id), 280);
     return () => clearTimeout(t);
   }, [set.id]);
-  const inUse = prize.kind === 'skin' ? worn === prize.id : prize.ids.every((id) => placed[DECOR_MAP[id].slot] === id);
+  const inUse = worn === prize;
   return (
     <div className="full-screen pg-screen" style={setStyle(set)} key={set.id}>
       <header className="screen-head">
@@ -675,21 +735,11 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
       </header>
       <div className="pg-hero" ref={hero}>
         <i className="ps-halo pg-halo" />
-        {prize.kind === 'skin' ? (
-          <>
-            <span className={`pg-wait ${alive === set.id ? 'is-gone' : ''}`} aria-hidden>
-              <CatAvatar look={{ skin: prize.id }} size={236} kind="full" ring={false} />
-            </span>
-            {turned === set.id && (
-              <CatStage env="pedestal" look={{ skin: prize.id }} active={live && !look} turntable fade={30} onReady={(a) => (api.current = a)} onShown={() => setAlive(set.id)} className="pg-stage" />
-            )}
-          </>
-        ) : (
-          <span className="pg-decor">
-            {prize.ids.map((id, i) => (
-              <HomePic key={id} k={`decor|${id}`} size={i ? 92 : 236} className={i ? `pg-small s${i}` : 'pg-main'} />
-            ))}
-          </span>
+        <span className={`pg-wait ${alive === set.id ? 'is-gone' : ''}`} aria-hidden>
+          <CatAvatar look={{ skin: prize }} size={236} kind="full" ring={false} />
+        </span>
+        {turned === set.id && (
+          <CatStage env="pedestal" look={{ skin: prize }} active={live && !look} turntable fade={30} onReady={(a) => (api.current = a)} onShown={() => setAlive(set.id)} className="pg-stage" />
         )}
         <button className="pg-turn l" onClick={() => turn(-1)} aria-label="Previous page">
           ‹
@@ -698,26 +748,21 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
           ›
         </button>
         <span className="pg-name">
-          <small>{got ? 'Yours!' : 'For a full page'}</small>
-          <b className="t-stroke-s">{prizeName(prize)}</b>
+          <small>{got ? 'Yours!' : `${RARITIES[prizeRarity(set)].label} outfit for all 8 pieces`}</small>
+          <b className="t-stroke-s">{prizeName(set)}</b>
         </span>
       </div>
       <div className="pg-sheet hidden-scroll">
-        <div className="pg-grid">
-          {set.pictures.map((p) => (
-            <PictureCard
-              key={p.id}
-              p={p}
-              owned={road.pics.includes(p.id)}
-              tag={!road.pics.includes(p.id) && free > 0 ? <span className="pic-pick">PICK</span> : undefined}
-              onClick={() => {
-                sfx('select');
-                haptic('soft');
-                setLook(p);
-              }}
-            />
-          ))}
-        </div>
+        <PageArt
+          set={set}
+          owned={road.pics}
+          tag={(p) => (canSwap(road, p) ? <span className="pic-pick">PICK</span> : p.gold && !road.pics.includes(p.id) ? <span className="pic-rare">RARE</span> : null)}
+          onPick={(p) => {
+            sfx('select');
+            haptic('soft');
+            setLook(p);
+          }}
+        />
         <p className="pg-tag">{set.tagline}</p>
       </div>
       <div className="pg-foot">
@@ -728,11 +773,11 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
         ) : got ? (
           inUse ? (
             <span className="equipped-badge">
-              <CheckIcon /> {prize.kind === 'skin' ? 'WEARING IT' : "IN DUDDLEY'S HOUSE"}
+              <CheckIcon /> WEARING IT
             </span>
           ) : (
-            <Btn variant="mint" shine icon={prize.kind === 'skin' ? <HangerIcon /> : <TabHomeIcon />} sound={null} onClick={use}>
-              {prize.kind === 'skin' ? 'WEAR IT' : 'PUT IT IN HIS HOUSE'}
+            <Btn variant="mint" shine icon={<HangerIcon />} sound={null} onClick={use}>
+              WEAR IT
             </Btn>
           )
         ) : (
@@ -766,13 +811,18 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
       {look && (
         <Modal onClose={() => setLook(null)} className="pic-modal">
           <div style={setStyle(set)} className="pm-wrap">
-            <PictureCard p={look} owned={road.pics.includes(look.id)} className="is-large" />
+            <span className={`pm-piece ${road.pics.includes(look.id) ? '' : 'is-missing'} ${look.gold ? 'is-gold' : ''}`}>
+              <i className="rv-burst" />
+              <PieceArt id={look.id} size={218} />
+              {!road.pics.includes(look.id) && <b>?</b>}
+            </span>
+            <h3>{road.pics.includes(look.id) ? look.name : look.gold ? 'The golden piece' : 'Not found yet'}</h3>
             {road.pics.includes(look.id) ? (
-              <p>{look.gold ? `The golden one of ${set.name}.` : `Number ${look.id.split('-').pop()} of ${set.name}.`}</p>
-            ) : free > 0 ? (
+              <p>{look.gold ? `The golden piece of ${set.name}.` : `A piece of ${set.name}.`}</p>
+            ) : canSwap(road, look) ? (
               <>
                 <p>
-                  Hand in {SWAP} doubles for this one? You have <b>{road.doubles}</b>.
+                  Hand in {swapCost(look)} doubles for this {look.gold ? 'golden ' : ''}piece? You have <b>{road.doubles}</b>.
                 </p>
                 <Btn
                   variant="gold"
@@ -783,7 +833,7 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
                     sfx('cardNew');
                     sfx('sparkle');
                     haptic('success');
-                    burstAt(document.querySelector('.pic-modal .pic-card'), 24, 130);
+                    burstAt(document.querySelector('.pic-modal .pm-piece'), 24, 130);
                   }}
                 >
                   YES, THIS ONE
@@ -791,7 +841,8 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
               </>
             ) : (
               <p>
-                Not found yet. It is in one of the chests, or you pick it for {SWAP} doubles (you have <b>{road.doubles}</b>).
+                {look.gold ? 'It is rare: only big chests and chests of the week can hold it. Or you pick it' : 'It is in one of the chests, or you pick it'} for {swapCost(look)} doubles (you have{' '}
+                <b>{road.doubles}</b>).
               </p>
             )}
             <Btn variant="cream" sound="close" onClick={() => setLook(null)}>

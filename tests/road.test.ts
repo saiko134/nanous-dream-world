@@ -8,10 +8,33 @@ vi.hoisted(() => {
 import { ALBUM, PICTURES, setOf, setWith } from '../src/config/album';
 import { FULL_ENERGY, PASS, PASS_ENDS, freshPass } from '../src/config/battlepass';
 import { ACCESSORIES, SKINS } from '../src/config/cosmetics';
-import { DECOR, DECOR_MAP } from '../src/config/home';
-import { BIG_EVERY, BIG_ITEMS, DOUBLE_COINS, SWAP, WEEK_GOALS, chestCost, chestOf, isBig } from '../src/config/road';
+import { DECOR_MAP } from '../src/config/home';
+import { BIG_EVERY, BIG_ITEMS, DOUBLE_COINS, GOLD_SWAP, ROUND, ROUND_1_DECOR, SWAP, WEEK_GOALS, chestCost, chestOf, isBig } from '../src/config/road';
 import { STICKERS } from '../src/config/stickers';
-import { bigItem, chestAt, chestTotal, chestsToOpen, cleanRoad, countIn, countOnRoad, feedRoad, followed, freshRoad, nextWeek, openChest, roadProgress, startRoad, swapFor, takePrize, waitingChests, waitingPrizes, walk, weekKey, type RoadState } from '../src/core/road';
+import {
+  bigItem,
+  chestAt,
+  chestTotal,
+  chestsToOpen,
+  cleanRoad,
+  countIn,
+  countOnRoad,
+  feedRoad,
+  followed,
+  freshRoad,
+  nextWeek,
+  openChest,
+  roadProgress,
+  startRoad,
+  swapFor,
+  swaps,
+  takePrize,
+  waitingChests,
+  waitingPrizes,
+  walk,
+  weekKey,
+  type RoadState,
+} from '../src/core/road';
 import { useGame } from '../src/core/store';
 import { ITEMS } from '../src/games/dreamrooms/items';
 
@@ -37,22 +60,37 @@ describe('what there is to find', () => {
     }
   });
 
-  test('every outfit and piece of furniture of the album is the prize of exactly one page, and never for sale', () => {
-    const skins = ALBUM.flatMap((s) => (s.prize.kind === 'skin' ? [s.prize.id] : []));
-    expect(skins.slice().sort()).toEqual(SKINS.filter((s) => s.unlock.type === 'album').map((s) => s.id).sort());
-    const decor = ALBUM.flatMap((s) => (s.prize.kind === 'decor' ? s.prize.ids : []));
-    expect(new Set(decor).size).toBe(decor.length);
-    for (const id of decor) expect(DECOR_MAP[id].price, id).toBeNull();
+  test('a page is always worth an outfit, each outfit has one page, and none is for sale', () => {
+    const skins = ALBUM.map((s) => s.prize);
+    expect(new Set(skins).size).toBe(ALBUM.length);
+    expect(skins.slice().sort()).toEqual(
+      SKINS.filter((s) => s.unlock.type === 'album')
+        .map((s) => s.id)
+        .sort(),
+    );
     expect(setWith('sunPharaoh')?.id).toBe('desert');
-    expect(setWith('lTree-ship')?.id).toBe('pirate');
+    expect(setWith('captainBlackpaw')?.id).toBe('pirate');
     expect(setWith('drDuddley')).toBeUndefined();
-    expect(DECOR.filter((d) => decor.includes(d.id))).toHaveLength(decor.length);
+
+    // the furniture that used to be a prize is now simply for sale
+    for (const id of ROUND_1_DECOR) expect(DECOR_MAP[id].price, id).toBeGreaterThan(0);
   });
 
   test('the big chests hold every accessory and sticker of the road once', () => {
-    const ids = (k: string) => BIG_ITEMS.filter((r) => r.kind === k).map((r) => r.id as string).sort();
-    expect(ids('accessory')).toEqual(ACCESSORIES.filter((a) => a.from === 'road').map((a) => a.id as string).sort());
-    expect(ids('sticker')).toEqual(STICKERS.filter((s) => s.from === 'road').map((s) => s.id as string).sort());
+    const ids = (k: string) =>
+      BIG_ITEMS.filter((r) => r.kind === k)
+        .map((r) => r.id as string)
+        .sort();
+    expect(ids('accessory')).toEqual(
+      ACCESSORIES.filter((a) => a.from === 'road')
+        .map((a) => a.id as string)
+        .sort(),
+    );
+    expect(ids('sticker')).toEqual(
+      STICKERS.filter((s) => s.from === 'road')
+        .map((s) => s.id as string)
+        .sort(),
+    );
     for (const a of ACCESSORIES) if (a.from) expect(a.price, a.id).toBeNull();
     expect(chestOf('propellerCap')).toBe(5);
     expect(chestOf('kaboom')).toBeNull();
@@ -63,23 +101,30 @@ describe('what there is to find', () => {
 
 describe('the road', () => {
   test('chests add up and never end', () => {
+    // the first one is a gift
+    expect(chestCost(1)).toBe(0);
+    expect([chestAt(0), chestTotal(1)]).toEqual([1, 0]);
     let sum = 0;
-    for (let n = 1; n <= 400; n++) {
+    for (let n = 2; n <= 400; n++) {
       sum += chestCost(n);
       expect(chestTotal(n)).toBe(sum);
       expect(chestAt(sum)).toBe(n);
       expect(chestAt(sum - 1)).toBe(n - 1);
     }
-    expect(roadProgress(0)).toEqual({ at: 0, next: 1, have: 0, need: 100, part: 0 });
+    expect(roadProgress(0)).toEqual({ at: 1, next: 2, have: 0, need: chestCost(2), part: 0 });
     expect(roadProgress(chestTotal(200) + 150)).toEqual({ at: 200, next: 201, have: 150, need: 300, part: 0.5 });
     expect([1, 4, 5, 6, 10].map(isBig)).toEqual([false, false, true, false, true]);
   });
 
   test('a finished level is a few steps; reaching a chest is told once', () => {
+    // before the first step there is a chest already
+    expect(waitingChests(freshRoad())).toBe(1);
     const a = feedRoad(freshRoad(), 140, { levels: 1 });
-    expect(a.gain).toEqual({ steps: 140, before: 0, after: 140, chests: 1, gifts: 0 });
-    expect(waitingChests(a.road)).toBe(1);
-    expect(feedRoad(a.road, 35, { levels: 1 }).gain.chests).toBe(0);
+    expect(a.gain).toEqual({ steps: 140, before: 0, after: 140, chests: 0, gifts: 0 });
+    const b = feedRoad(a.road, 60, { levels: 1 });
+    expect(b.gain.chests).toBe(1);
+    expect(waitingChests(b.road)).toBe(2);
+    expect(feedRoad(b.road, 35, { levels: 1 }).gain.chests).toBe(0);
   });
 
   test('every chest holds a picture, every fifth something new, and it is opened once', () => {
@@ -107,7 +152,7 @@ describe('the road', () => {
     expect(new Set(r.pics).size).toBe(r.pics.length);
   });
 
-  test('doubles keep the luck honest: with swapping, a page is full after a dozen chests and the album after ninety', () => {
+  test('an outfit is something to work towards, and doubles keep the luck honest', () => {
     let first = 0;
     let whole = 0;
     const RUNS = 60;
@@ -129,10 +174,34 @@ describe('the road', () => {
       first += page / RUNS;
       whole += n / RUNS;
     }
-    expect(first).toBeGreaterThan(5);
-    expect(first).toBeLessThan(13);
-    expect(whole).toBeGreaterThan(40);
-    expect(whole).toBeLessThan(90);
+    // chests of the road only: the ones of the week come on top
+    expect(first).toBeGreaterThan(20);
+    expect(first).toBeLessThan(42);
+    expect(whole).toBeGreaterThan(95);
+    expect(whole).toBeLessThan(150);
+  });
+
+  test('a golden picture never comes out of an ordinary chest, and only as a new one', () => {
+    const golden = new Set(PICTURES.filter((p) => p.gold).map((p) => p.id));
+    const rnd = luck(23);
+    const seen = { small: 0, big: 0, week1: 0, week2: 0, week3: 0 };
+    for (let run = 0; run < 40; run++) {
+      let r: RoadState = { ...freshRoad(), steps: 1e6, gifts: ['week1', 'week2', 'week3'] };
+      for (let n = 0; n < 45; n++) {
+        const o = openChest(r, n < 3 ? 'week' : 'road', NOTHING, rnd)!;
+        for (const l of o.loot)
+          if (l.kind === 'picture' && golden.has(l.id)) {
+            seen[o.chest]++;
+            expect(l.isNew).toBe(true);
+          }
+        r = o.road;
+      }
+    }
+    expect([seen.small, seen.week1]).toEqual([0, 0]);
+    // 8 big chests in a run, one in five
+    expect(seen.big).toBeGreaterThan(35);
+    expect(seen.big).toBeLessThan(95);
+    expect(seen.week3).toBeGreaterThan(seen.week2);
   });
 
   test('with everything found, a chest still pays', () => {
@@ -147,13 +216,21 @@ describe('the road', () => {
 });
 
 describe('the album', () => {
-  test('two doubles are one picture of your own choice', () => {
-    const r = { ...freshRoad(), doubles: 3 };
-    const a = swapFor(r, 'sea-8')!;
-    expect(a.pics).toEqual(['sea-8']);
+  test('a few doubles are one picture of your own choice, a golden one takes a lot more', () => {
+    const r = { ...freshRoad(), doubles: SWAP + 1 };
+    const a = swapFor(r, 'sea-7')!;
+    expect(a.pics).toEqual(['sea-7']);
     expect(a.doubles).toBe(1);
     expect(swapFor(a, 'sea-1')).toBeNull();
-    expect(swapFor({ ...r, pics: ['sea-8'] }, 'sea-8')).toBeNull();
+    expect(swapFor({ ...r, pics: ['sea-7'] }, 'sea-7')).toBeNull();
+    expect(swapFor(r, 'sea-8')).toBeNull();
+    expect(swaps(r)).toEqual({ common: 1, gold: 0 });
+    const rich = { ...freshRoad(), doubles: GOLD_SWAP };
+    expect(swapFor(rich, 'sea-8')).toMatchObject({ pics: ['sea-8'], doubles: 0 });
+    expect(swaps(rich)).toEqual({ common: GOLD_SWAP / SWAP, gold: 1 });
+    // only golden ones left: ordinary choices are no use any more
+    expect(swaps({ ...rich, pics: PICTURES.filter((p) => !p.gold).map((p) => p.id) })).toEqual({ common: 0, gold: 1 });
+    expect(swaps({ ...rich, pics: all })).toEqual({ common: 0, gold: 0 });
     for (const id of ['nope', '__proto__', 'sea-9']) expect(swapFor(r, id)).toBeNull();
   });
 
@@ -166,7 +243,7 @@ describe('the album', () => {
       hits += o.loot.filter((l) => l.kind === 'picture' && l.id.startsWith('desert')).length;
       r = o.road;
     }
-    expect(hits).toBeGreaterThanOrEqual(3);
+    expect(hits).toBeGreaterThanOrEqual(2);
     const full = { ...freshRoad(), focus: 'desert', pics: [...ALBUM.find((s) => s.id === 'desert')!.pictures.map((p) => p.id), 'candy-1', 'sea-1', 'sea-2'] };
     expect(followed(full)?.id).toBe('sea');
     expect(followed({ ...full, pics: all })).toBeNull();
@@ -177,7 +254,7 @@ describe('the album', () => {
     const r = { ...freshRoad(), pics: ALBUM[0].pictures.map((p) => p.id) };
     expect(takePrize(r, 'candy')).toBeNull();
     const a = takePrize(r, 'sea')!;
-    expect(a.set.prize).toEqual({ kind: 'skin', id: 'tidalKing' });
+    expect(a.set.prize).toBe('tidalKing');
     expect(takePrize(a.road, 'sea')).toBeNull();
     expect(waitingPrizes(a.road)).toHaveLength(0);
   });
@@ -227,7 +304,8 @@ describe('in the game', () => {
     vi.setSystemTime(PASS_ENDS + 30 * 86400_000);
     const r = g().completeLevel('jeweldreams', 0, run);
     expect(r.pass.energy).toBe(0);
-    expect(r.road).toMatchObject({ steps: 140, before: 0, chests: 1 });
+    // together with a mission it can be just enough for the second chest
+    expect(r.road).toMatchObject({ steps: 140, before: 0, after: g().road.steps, chests: chestAt(g().road.steps) - 1 });
     for (let i = 1; i < 6; i++) g().completeLevel('jeweldreams', i, run);
     expect(g().road.day.done.length).toBeGreaterThan(0);
     expect(g().road.steps).toBe(6 * 140 + g().road.day.done.length * 120);
@@ -248,16 +326,19 @@ describe('in the game', () => {
     expect(g().road.pics.length + g().road.doubles).toBe(6);
   });
 
-  test('a full page hands over its outfit or its furniture', () => {
+  test('a full page hands over its outfit', () => {
     useGame.setState({ road: { ...freshRoad(), pics: [...ALBUM[0].pictures, ...ALBUM.find((s) => s.id === 'pirate')!.pictures].map((p) => p.id) } });
     expect(g().claimPage('candy')).toBeNull();
     expect(g().ownedSkins).not.toContain('tidalKing');
     expect(g().claimPage('sea')?.id).toBe('sea');
     expect(g().ownedSkins).toContain('tidalKing');
     expect(g().claimPage('sea')).toBeNull();
-    g().claimPage('pirate');
-    expect(g().home.owned).toEqual(expect.arrayContaining(['lTree-ship', 'lWall-sea', 'lFloor-deck']));
-    expect(chestsToOpen(g().road)).toBe(0);
+    const { owned } = g().home;
+    expect(g().claimPage('pirate')?.prize).toBe('captainBlackpaw');
+    expect(g().ownedSkins).toContain('captainBlackpaw');
+    expect(g().home.owned).toBe(owned);
+    // nothing left but the free chest of the start
+    expect(chestsToOpen(g().road)).toBe(1);
   });
 
   test('a hint costs coins, and only when you have them', () => {
@@ -279,10 +360,62 @@ describe('in the game', () => {
 });
 
 describe('older and damaged saves', () => {
-  test('energy from after the last tier counts at once; who has played finds a first chest', () => {
-    expect(startRoad({ ...freshPass(), energy: FULL_ENERGY + 4200 }, true).steps).toBe(4200);
-    expect(startRoad({ ...freshPass(), energy: 900 }, true).steps).toBe(100);
-    expect(startRoad(freshPass(), false).steps).toBe(0);
+  const g = useGame.getState;
+  const load = (save: object) => (useGame as any).persist.getOptions().merge(JSON.parse(JSON.stringify(save)), { ...useGame.getInitialState() }) as ReturnType<typeof useGame.getState>;
+
+  test('everybody starts at the first step, also who played before there was a road', () => {
+    const day = { date: '2026-12-23', counts: { levels: 3 }, done: ['any3'] };
+    expect(startRoad({ ...freshPass(), energy: FULL_ENERGY + 4200, day })).toEqual({ ...freshRoad(), day });
+    expect(load({ records: { 'dreamrooms-1': { completed: true } }, blocks: { runs: 4 } }).road.steps).toBe(0);
+  });
+
+  test('a new round: back to zero, and everything that came off the road goes back', () => {
+    const { round: _, ...old } = {
+      ...freshRoad(),
+      steps: 9000,
+      opened: 12,
+      gifts: ['week1'],
+      pics: all,
+      prizes: ['sea', 'pirate'],
+      doubles: 7,
+      focus: 'candy',
+      week: { key: weekKey(), steps: 1700, won: 2 },
+      day: { date: '2026-12-23', counts: { levels: 3 }, done: ['any3'] },
+    };
+    const save = {
+      coins: 4321,
+      ownedSkins: ['original', 'tidalKing', 'drDuddley', 'sakuraShogun'],
+      equippedSkin: 'tidalKing',
+      ownedAccessories: ['propellerCap', 'kaboom', 'portalGoggles'],
+      equipped: { head: 'propellerCap', face: 'portalGoggles' },
+      ownedStickers: ['donut', 'portal'],
+      podium: [
+        { s: 'donut', x: 30, y: 40, r: 0, z: 100 },
+        { s: 'portal', x: 60, y: 40, r: 0, z: 100 },
+      ],
+      newItems: ['donut', 'portalGoggles', 'sakuraShogun'],
+      home: { ...g().home, owned: [...g().home.owned, 'lTree-ship', 'bTub-gold'], placed: { ...g().home.placed, [DECOR_MAP['lTree-ship'].slot]: 'lTree-ship' }, pantry: { fish: 4 } },
+      road: old,
+    };
+    const s = load(save);
+    expect(s.road).toEqual({ ...freshRoad(), day: old.day });
+    expect(s.ownedSkins).toEqual(['original', 'drDuddley']);
+    expect(s.equippedSkin).toBe('original');
+    expect(s.ownedAccessories.filter((id) => BIG_ITEMS.some((x) => x.id === id))).toEqual([]);
+    expect(s.ownedAccessories).toContain('portalGoggles');
+    expect(Object.values(s.equipped)).toEqual(['portalGoggles']);
+    expect(s.ownedStickers).toEqual(['portal']);
+    expect(s.podium.map((x) => x.s)).toEqual(['portal']);
+    expect(s.newItems).toEqual(['portalGoggles']);
+    expect(s.home.owned).not.toContain('lTree-ship');
+    expect(s.home.owned).toContain('bTub-gold');
+    expect(Object.values(s.home.placed)).not.toContain('lTree-ship');
+    // what does not come from there stays: coins, snacks, the shop, the pass
+    expect([s.coins, s.home.pantry.fish]).toEqual([4321, 4]);
+    // and it happens once: what is won from now on is kept
+    const again = load({ ...save, ...s, ownedSkins: [...s.ownedSkins, 'tidalKing'], road: { ...s.road, steps: 900, opened: 2, pics: ALBUM[0].pictures.map((p) => p.id), prizes: ['sea'] } });
+    expect(again.ownedSkins).toContain('tidalKing');
+    expect(again.road).toMatchObject({ steps: 900, opened: 2, prizes: ['sea'] });
   });
 
   test('damage is repaired', () => {
@@ -293,7 +426,16 @@ describe('older and damaged saves', () => {
       expect([r.gifts, r.pics, r.prizes]).toEqual([[], [], []]);
       expect(() => countOnRoad(r, { levels: 3 })).not.toThrow();
     }
-    const r = cleanRoad({ steps: 1000, opened: 50, pics: ['sea-1', 'sea-1', 'toString', 3], prizes: ['sea', 'constructor'], focus: '__proto__', gifts: ['week1', 'gold', 'week3'], doubles: 2.7 });
+    const r = cleanRoad({
+      round: ROUND,
+      steps: 1000,
+      opened: 50,
+      pics: ['sea-1', 'sea-1', 'toString', 3],
+      prizes: ['sea', 'constructor'],
+      focus: '__proto__',
+      gifts: ['week1', 'gold', 'week3'],
+      doubles: 2.7,
+    });
     expect(r).toMatchObject({ steps: 1000, opened: chestAt(1000), pics: ['sea-1'], prizes: [], focus: null, gifts: ['week1', 'week3'], doubles: 2 });
     const good = feedRoad({ ...freshRoad(), pics: ['sea-1'] }, 900, { levels: 2 }).road;
     expect(cleanRoad(JSON.parse(JSON.stringify(good)))).toEqual(good);

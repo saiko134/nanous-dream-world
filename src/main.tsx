@@ -10,9 +10,12 @@ import './styles/pass.css';
 import './styles/road.css';
 import './styles/chest.css';
 import './styles/hint.css';
+import './styles/update.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { registerServiceWorker } from './pwa/register';
+import { watchForUpdates } from './pwa/update';
+import { TAB, useNav } from './app/nav';
 
 const root = createRoot(document.getElementById('root')!);
 root.render(<App />);
@@ -27,3 +30,8 @@ const hideBoot = () => {
 (document.fonts?.ready ?? Promise.resolve()).then(() => setTimeout(hideBoot, 60));
 
 registerServiceWorker();
+// not halfway something in Duddley's house: he is asked when you leave it
+watchForUpdates(() => {
+  const s = useNav.getState();
+  return !!s.session || s.tab !== TAB.home;
+});

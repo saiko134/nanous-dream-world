@@ -1,5 +1,5 @@
 /** Registers the generated service worker in production builds only. */
-import { toast } from '../ui/toast';
+import { checkForUpdate } from './update';
 
 /** Fetches the remaining pictures for playing offline; not for people who watch their data. */
 export function fetchPictures() {
@@ -14,12 +14,12 @@ export function registerServiceWorker() {
     navigator.serviceWorker
       .register('./sw.js', { scope: './' })
       .then((reg) => {
+        // a newer one is ready and waits: pwa/update.ts knows whether it belongs to this page or to the next one
+        if (reg.waiting) void checkForUpdate();
         reg.addEventListener('updatefound', () => {
           const sw = reg.installing;
           sw?.addEventListener('statechange', () => {
-            if (sw.state === 'installed' && navigator.serviceWorker.controller) {
-              toast('A new version is ready — reopen the app to update.');
-            }
+            if (sw.state === 'installed' && navigator.serviceWorker.controller) void checkForUpdate();
           });
         });
       })

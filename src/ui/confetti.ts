@@ -1,8 +1,10 @@
 /** A shower of paper over the whole screen. Only transforms move, so it never makes a phone stutter. */
 const COLORS = ['#35f07f', '#8f5bff', '#ff2f55', '#ffd36e', '#ffffff', '#4aa8ff'];
 
-export function confetti(count = 46, colors = COLORS) {
-  if (typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+/** `always`: also on a device that asks for less motion (it belongs to a show) */
+export function confetti(count = 46, colors = COLORS, always = false) {
+  if (!always && (typeof window.matchMedia !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  if (!document.body.animate) return;
   const host = document.createElement('div');
   host.className = 'paper-rain';
   document.body.appendChild(host);

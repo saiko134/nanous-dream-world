@@ -16,6 +16,7 @@ import { SKIN_MAP } from '../config/cosmetics';
 import { sfx, haptic } from '../core/feedback';
 import { preparePass } from '../ui/pass';
 import { fetchPictures } from '../pwa/register';
+import { mustUpdate } from '../pwa/update';
 import { PlayTab } from './PlayTab';
 import { LockerTab } from './LockerTab';
 import { ShopTab } from './ShopTab';
@@ -261,7 +262,7 @@ export function Hub({ hidden }: { hidden: boolean }) {
     if (!what || announced) return;
     const t = setTimeout(() => {
       const n = useNav.getState();
-      if (n.session || n.overlays.length) return;
+      if (n.session || n.overlays.length || mustUpdate()) return;
       announced = true;
       push({ kind: what });
     }, 900);

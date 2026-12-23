@@ -345,6 +345,49 @@ export function SkyBackdrop({ night = false, stars = 34, clouds = true }: { nigh
   );
 }
 
+/** A puffy cartoon cloud for the cat to nap on: round puffs, flat-ish bottom, lilac underside. */
+export const PUFFS: [number, number, number][] = [
+  [62, 88, 30],
+  [118, 70, 48],
+  [192, 58, 58],
+  [268, 68, 50],
+  [330, 86, 32],
+  [100, 96, 22],
+  [300, 96, 22],
+];
+export function SleepyCloud() {
+  const shape = (
+    <>
+      {PUFFS.map(([cx, cy, r], i) => (
+        <circle key={i} cx={cx} cy={cy} r={r} />
+      ))}
+      <rect x={40} y={84} width={320} height={34} rx={17} />
+    </>
+  );
+  return (
+    <svg viewBox="0 0 400 128" preserveAspectRatio="xMidYMax meet" aria-hidden>
+      <defs>
+        <linearGradient id="splash-cloud-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0.35" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#f3e9ff" />
+        </linearGradient>
+        <clipPath id="splash-cloud-clip">{shape}</clipPath>
+        <filter id="splash-cloud-blur" x="-20%" y="-50%" width="140%" height="200%">
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
+      </defs>
+      <g fill="#e0d0fc" transform="translate(0 7)">{shape}</g>
+      <g fill="url(#splash-cloud-g)">{shape}</g>
+      {/* where the cat's paws press into the fluff */}
+      <g clipPath="url(#splash-cloud-clip)">
+        <ellipse cx={196} cy={10} rx={74} ry={12} fill="#c4aef0" opacity={0.55} filter="url(#splash-cloud-blur)" />
+      </g>
+      <ellipse cx={112} cy={34} rx={18} ry={6} fill="#fff" opacity={0.95} />
+      <ellipse cx={272} cy={32} rx={16} ry={5} fill="#fff" opacity={0.9} />
+    </svg>
+  );
+}
+
 export function Cloud({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 200 80" className={className}>

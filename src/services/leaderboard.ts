@@ -17,8 +17,9 @@ import { ENDLESS_GAMES, GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, levelId,
 import { ENDLESS_MAX_TROPHIES, TROPHIES_MAX_PER_LEVEL } from '../config/rewards';
 import { SKIN_MAP, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { cleanPodium, type PlacedSticker } from '../config/stickers';
-import { completedCount, endlessOf, gameTrophies, SANDBOX, useGame, type SaveState } from '../core/store';
+import { completedCount, endlessOf, gameTrophies, useGame, type SaveState } from '../core/store';
 import { cardOf, cleanCard, type PlayerCard } from './playerCard';
+import { ONLINE, call, playerId, server } from './server';
 
 export type BoardFilter = 'all' | GameId;
 
@@ -122,11 +123,6 @@ class OfflineLeaderboardService implements LeaderboardService {
 /* Online board (Supabase) — inactive until explicitly configured       */
 /* ------------------------------------------------------------------ */
 
-interface OnlineConfig {
-  url: string;
-  anonKey: string;
-}
-
 const COLUMN: Record<BoardFilter, string> = {
   all: 'total_trophies',
   dreamrooms: 'dr_trophies',
@@ -145,7 +141,14 @@ export function entryFromRow(row: Record<string, any>, myId: string | null): Boa
     tag: String(row.player_id).replace(/-/g, '').slice(-4).toUpperCase(),
     skin: SKIN_MAP[row.skin as SkinId] ? row.skin : 'original',
     accessories: row.accessories ?? {},
-    trophies: { dreamrooms: row.dr_trophies ?? 0, jeweldreams: row.jd_trophies ?? 0, dreamwars: row.dw_trophies ?? 0, colorsort: row.cs_trophies ?? 0, dreamblocks: row.db_trophies ?? 0, fridgedreams: row.fd_trophies ?? 0 },
+    trophies: {
+      dreamrooms: row.dr_trophies ?? 0,
+      jeweldreams: row.jd_trophies ?? 0,
+      dreamwars: row.dw_trophies ?? 0,
+      colorsort: row.cs_trophies ?? 0,
+      dreamblocks: row.db_trophies ?? 0,
+      fridgedreams: row.fd_trophies ?? 0,
+    },
     completed: { dreamrooms: row.dr_completed ?? 0, jeweldreams: row.jd_completed ?? 0, colorsort: row.cs_completed ?? 0, fridgedreams: row.fd_completed ?? 0 },
     best: { dreamblocks: row.db_best ?? 0, dreamwars: row.dw_best ?? 0 },
     podium: cleanPodium(row.podium),
@@ -177,42 +180,21 @@ export function payloadOf(save: BoardSave) {
 
 class OnlineLeaderboardService implements LeaderboardService {
   readonly mode = 'online' as const;
-  private client: Promise<any> | null = null;
-  private signingIn: Promise<string> | null = null;
-  constructor(private cfg: OnlineConfig) {}
-
-  private sb() {
-    this.client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(this.cfg.url, this.cfg.anonKey, { auth: { persistSession: true, storageKey: 'ndw-auth' } }));
-    return this.client;
-  }
-
-  /** The player's account on the server; made once, for players with a name. */
-  private signIn(): Promise<string> {
-    this.signingIn ??= (async () => {
-      const c = await this.sb();
-      const { data } = await c.auth.getSession();
-      if (data.session) return data.session.user.id as string;
-      const made = await c.auth.signInAnonymously();
-      if (made.error) throw made.error;
-      return made.data.user.id as string;
-    })().catch((e) => {
-      this.signingIn = null;
-      throw e;
-    });
-    return this.signingIn;
-  }
 
   async fetch(filter: BoardFilter, me: BoardEntry | null, limit = 50): Promise<BoardResult> {
-    const c = await this.sb();
-    const myId = me ? await this.signIn() : null;
+    const c = await server();
     // new results first, so the board never shows you behind your own trophies
     await sendScores().catch(() => {});
+    const myId = me ? await playerId() : null;
     const col = COLUMN[filter];
     let query = c.from('leaderboard').select('*', { count: 'exact' }).order(col, { ascending: false }).order('name').limit(limit);
     if (filter !== 'all') query = query.gt(col, 0);
     const { data, error, count } = await query;
     if (error) throw error;
-    const entries = rank((data ?? []).map((row: any) => entryFromRow(row, myId)), filter);
+    const entries = rank(
+      (data ?? []).map((row: any) => entryFromRow(row, myId)),
+      filter,
+    );
     let you = entries.find((e) => e.isYou) ?? null;
     if (!you && myId) {
       // further down the list: look up the own row and count who is ahead
@@ -227,23 +209,12 @@ class OnlineLeaderboardService implements LeaderboardService {
   }
 
   async submit(save: BoardSave) {
-    if (!save.profile) return;
-    await this.signIn();
-    const c = await this.sb();
-    const { error } = await c.rpc('submit_score', { payload: payloadOf(save) });
-    if (error) throw error;
+    // (when the dream is awake on another device the server leaves everything as it is; services/backup notices that too)
+    if (save.profile) await call('submit_score', { payload: payloadOf(save) });
   }
 }
 
-function createService(): LeaderboardService {
-  const env = import.meta.env;
-  if (!SANDBOX && env.VITE_LEADERBOARD_MODE === 'online' && env.VITE_SUPABASE_URL && env.VITE_SUPABASE_ANON_KEY) {
-    return new OnlineLeaderboardService({ url: env.VITE_SUPABASE_URL, anonKey: env.VITE_SUPABASE_ANON_KEY });
-  }
-  return new OfflineLeaderboardService();
-}
-
-export const leaderboard: LeaderboardService = createService();
+export const leaderboard: LeaderboardService = ONLINE ? new OnlineLeaderboardService() : new OfflineLeaderboardService();
 
 /** a change in one of these is worth sending (stats travel along with them) */
 const SENT = ['records', 'blocks', 'wars', 'profile', 'equippedSkin', 'equipped', 'podium', 'ownedSkins', 'ownedAccessories', 'ownedStickers'] as const satisfies readonly (keyof BoardSave)[];

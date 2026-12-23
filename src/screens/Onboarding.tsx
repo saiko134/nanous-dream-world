@@ -7,6 +7,8 @@ import { useGame } from '../core/store';
 import { useNav } from '../app/nav';
 import { NAME_MAX, validateName } from '../core/names';
 import { sfx, haptic } from '../core/feedback';
+import { HAS_BACKUP } from '../services/backup';
+import { RestoreScreen } from './Backup';
 
 const STORY = [
   { title: 'High above the clouds…', text: 'a little black cat called Duddley dreams up whole worlds.' },
@@ -19,6 +21,7 @@ export function Onboarding() {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [joined, setJoined] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const api = useRef<CatStageApi | null>(null);
   const createProfile = useGame((s) => s.createProfile);
   const setPhase = useNav((s) => s.setPhase);
@@ -105,12 +108,18 @@ export function Onboarding() {
               {name.trim().length}/{NAME_MAX}
             </span>
           </div>
-          <p className={`join-hint ${error ? 'is-error' : ''}`}>{error ?? 'No email, no password. Your progress is saved on this device.'}</p>
+          <p className={`join-hint ${error ? 'is-error' : ''}`}>{error ?? (HAS_BACKUP ? 'No email, no password. Your progress is saved by itself.' : 'No email, no password. Your progress is saved on this device.')}</p>
           <Btn variant="gold" size="l" block shine sound="select" onClick={() => undefined} className="join-btn" ariaLabel="Join">
             JOIN
           </Btn>
         </form>
       )}
+      {HAS_BACKUP && !joined && (
+        <button className="onboard-have" onClick={() => (sfx('open'), setRestoring(true))}>
+          I already have a dream code
+        </button>
+      )}
+      {restoring && <RestoreScreen onClose={() => setRestoring(false)} />}
     </div>
   );
 }

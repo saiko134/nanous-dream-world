@@ -1,4 +1,4 @@
-# Online leaderboard
+# Online leaderboard and backups
 
 A build made with the three values below shows every real player. Without them
 the leaderboard only shows the player on the device and nothing is sent
@@ -24,8 +24,9 @@ ones were tested.
 
 * A player is somebody who chose a name in the game. The game signs them in
   automatically with Supabase **anonymous sign-in**: no e-mail, no password.
-  The account lives in the browser, so clearing the browser data or switching
-  phones starts a new one.
+  The account lives in the browser. Clearing the browser data or switching phones
+  starts a new one; with the dream code the player goes on as the same person
+  (`player_devices` remembers which accounts belong to which player).
 * The browser only gets the public **publishable key**. It can read the board but
   cannot write to any table; results go through `submit_score()`.
 * The game never sends a trophy total. The server works it out from the results
@@ -34,6 +35,20 @@ ones were tested.
 * Dream Blocks and Dream Wars are endless: their points become trophies (same
   cap of 5000). Stored points grow only as fast as somebody could really play, on
   top of at most 60,000 points from before the first submit.
+
+### Backups (dream codes)
+
+* `dream_backups` holds one save per dream, with a SHA-256 fingerprint of its
+  code. The code itself is never stored, and no client can read the table:
+  everything goes through `save_backup()` and `open_backup()`.
+* A dream is awake on one device. `open_backup(code, 'take')` moves it; the old
+  device hears `moved` at its next save and asks what to do. When a player keeps
+  the other version, the replaced save stays in `save_before`.
+* Twenty wrong codes per hour and account, five dreams per player, 400,000
+  characters per save.
+* `leave_board()` takes a player off the leaderboard when they start over. The
+  backup stays, so the old code still works.
+* Lost codes cannot be recovered, not even by the owner of the server.
 
 Known limit: a determined player can still fake *plausible* results, as in any
 game that runs in the browser. The checks stop impossible scores and spam.
@@ -74,5 +89,10 @@ plain Duddley and leaves out the stickers.
 to the `leaderboard` view, and the columns behind a player's profile (`about`,
 `joined_at`). Run `setup.sql` once more **before** 1.5.0 goes online: the new
 filters ask for the new columns.
+
+**Version 1.8.0 (dream codes)** adds the tables `dream_backups`,
+`player_devices` and `code_misses`, the functions for the backups, and a new
+`submit_score()`. Run `setup.sql` once more **before** 1.8.0 goes online.
+Players on 1.7.1 keep working with the new script.
 
 To switch the online board off, set `VITE_LEADERBOARD_MODE=offline` and rebuild.

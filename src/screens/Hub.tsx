@@ -17,6 +17,7 @@ import { sfx, haptic } from '../core/feedback';
 import { preparePass } from '../ui/pass';
 import { fetchPictures } from '../pwa/register';
 import { mustUpdate } from '../pwa/update';
+import { CODE_SEEN, HAS_BACKUP } from '../services/backup';
 import { PlayTab } from './PlayTab';
 import { LockerTab } from './LockerTab';
 import { ShopTab } from './ShopTab';
@@ -39,6 +40,8 @@ export function TopBar() {
   const trophies = useGame((s) => totalTrophies(s));
   const push = useNav((s) => s.push);
   const setTab = useNav((s) => s.setTab);
+  // as soon as there is something to lose
+  const unseenCode = useGame((s) => HAS_BACKUP && !s.flags[CODE_SEEN] && Object.keys(s.records).length >= 3);
   return (
     <header className="topbar">
       <button
@@ -65,7 +68,10 @@ export function TopBar() {
           }}
         />
         <Btn round size="s" variant="lav" className="tb-btn" icon={<PodiumIcon />} sound="leaderboard" ariaLabel="Leaderboard" onClick={() => push({ kind: 'leaderboard' })} />
-        <Btn round size="s" variant="lav" className="tb-btn" icon={<GearIcon />} sound="open" ariaLabel="Settings" onClick={() => push({ kind: 'settings' })} />
+        <span className="tb-dot">
+          <Btn round size="s" variant="lav" className="tb-btn" icon={<GearIcon />} sound="open" ariaLabel="Settings" onClick={() => push({ kind: 'settings' })} />
+          {unseenCode && <i />}
+        </span>
       </div>
     </header>
   );

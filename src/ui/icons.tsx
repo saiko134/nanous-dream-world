@@ -424,6 +424,14 @@ export const MoonIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const CloudIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M13 38a9.5 9.5 0 0 1-1.6-18.9A13 13 0 0 1 36.200 17.600 10.300 10.300 0 0 1 35 38z" fill="url(#g-sky)" stroke={OUT} strokeWidth="2.4" strokeLinejoin="round" />
+    <path d="M17 17.500a8 8 0 0 1 7-4.500" stroke="#fff" strokeWidth="3" strokeLinecap="round" fill="none" opacity="0.85" />
+    <path d="M24 34.500s-7-4-7-8.300c0-3.400 4.600-4.600 7-1.400 2.400-3.200 7-2 7 1.400 0 4.300-7 8.300-7 8.300z" fill="url(#g-rose)" stroke="#fff" strokeWidth="1.800" strokeLinejoin="round" />
+  </Svg>
+);
+
 export const PlusIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M24 10v28M10 24h28" stroke={OUT} strokeWidth="9" strokeLinecap="round" />

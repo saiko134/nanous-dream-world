@@ -11,9 +11,10 @@ import { useEffect, useState } from 'react';
 import { checkImage, getImage, putImage } from '../core/imageCache';
 import { addJob } from '../core/idle';
 
-/** head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat */
-export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf';
-
+/** head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat · loaf: lying down · sleep: eyes closed */
+export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf' | 'sleep';
+/** crowns that need more air above them */
+const TALL: Partial<Record<CatLook['skin'], number>> = { moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06 };
 
 export function lookKey(look: CatLook) {
   const acc = look.accessories ?? {};
@@ -70,9 +71,15 @@ export function catPortrait(look: CatLook, kind: PortraitKind = 'head', size = 2
   const key = portraitKey(look, kind, size);
   const hit = getImage(key);
   if (hit) return hit;
+  const url = drawPortrait(look, kind, size);
+  putImage(key, url);
+  return url;
+}
 
+/** Always a new picture, as sharp as you ask for. */
+export function drawPortrait(look: CatLook, kind: PortraitKind, size: number): string {
   const { scene, cat, ground } = studio(size <= 128 ? 'low' : 'high', look);
-  const pose: CatPose = kind === 'loaf' ? 'loaf' : 'sit';
+  const pose: CatPose = kind === 'loaf' || kind === 'sleep' ? kind : 'sit';
   cat.setPose(pose, 0);
   cat.lookAt(new THREE.Vector3(0.3, 1.6, 6));
   for (let i = 0; i < 40; i++) cat.update(1 / 30);
@@ -91,14 +98,16 @@ export function catPortrait(look: CatLook, kind: PortraitKind = 'head', size = 2
   } else if (kind === 'loaf') {
     cam.position.set(0.4, 1.6, 5.6);
     cam.lookAt(0, 0.62, 0);
+  } else if (kind === 'sleep') {
+    cam.position.set(0.9, 1.5, 5.2);
+    cam.lookAt(0, 0.6, 0);
   } else {
-    cam.position.set(0.45, 1.68, 5.9);
-    cam.lookAt(0, 1.13, 0);
+    const more = TALL[look.skin] ?? 0;
+    cam.position.set(0.45, 1.68 + more * 1.2, 5.9 * (1 + more));
+    cam.lookAt(0, 1.13 + more * 1.2, 0);
   }
 
-  const url = snapshot(scene, cam, size, size);
-  putImage(key, url);
-  return url;
+  return snapshot(scene, cam, size, size);
 }
 
 /** React hook: portrait URL for a look (generated after first paint). */

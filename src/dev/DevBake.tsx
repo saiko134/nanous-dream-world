@@ -36,7 +36,7 @@ const list = (g: Group): string[] => {
   if (g === 'album') return [...PICTURES.map((p) => `album|${p.id}`), ...(Object.keys(CHESTS) as ChestKind[]).flatMap((c) => [`chest|${c}`, `chest|${c}-open`])];
   if (g === 'home') return [...FOODS.map((f) => `food|${f.id}`), ...DECOR.map((d) => `decor|${d.id}`)];
   if (g === 'wars') return ['wars|sheet', 'wars|card', ...SKINS.map((s) => `wars|plane|${s.id}`)];
-  if (g === 'cats') return ['cat|original||||loaf', ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]), ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust'))];
+  if (g === 'cats') return ['cat|original||||loaf', 'cat|original||||sleep', ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]), ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust'))];
   if (g === 'rooms')
     return [
       ...range(ROOM_COUNT).map((i) => `level|dreamrooms:${i}`),
@@ -81,7 +81,7 @@ async function make(key: string): Promise<{ name: string; data: string }> {
   if (type === 'food' || type === 'decor') return { name: `${type}-${p[0].toLowerCase()}`, data: await shrink(homePic(key, 320), 144, 144) };
   if (type === 'cat') {
     const [skin, head, face, neck, kind] = p as [SkinId, string, string, string, PortraitKind];
-    const size = { loaf: 384, full: 288, bust: 192, head: 160 }[kind];
+    const size = { loaf: 384, sleep: 384, full: 288, bust: 192, head: 160 }[kind];
     const accessories = Object.fromEntries(Object.entries({ head, face, neck }).filter(([, v]) => v)) as Partial<Record<'head' | 'face' | 'neck', AccessoryId>>;
     return { name: `cat-${skin}${head}${face}${neck ? neck : ''}-${kind}`, data: await shrink(catPortrait({ skin, accessories }, kind, size * 2), size, size) };
   }

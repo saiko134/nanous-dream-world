@@ -210,6 +210,52 @@ try {
         await page.getByLabel('Back').click({ force: true });
         await wait(800);
       });
+      // the sandbox has a pretend server: every tab is a device of its own
+      await step('backup', async () => {
+        const device = async () => {
+          const p = await ctx.newPage();
+          p.setDefaultTimeout(15000);
+          p.on('pageerror', (e) => errors.push(`backup: ${e}`));
+          await p.goto(`${base}?sandbox`);
+          await p.getByText('Tap to start').click({ force: true });
+          await wait(1200);
+          return p;
+        };
+        const see = async (p, name) => {
+          await p.screenshot({ path: `${dir}/${name}.png` });
+          steps.push(name);
+        };
+        const old = await device();
+        for (let i = 0; i < 6 && !(await old.getByLabel('Player name').isVisible()); i++) {
+          await old.locator('.story-card button').click({ force: true });
+          await wait(600);
+        }
+        await old.getByLabel('Player name').fill('Traveller');
+        await old.getByLabel('Join').click({ force: true });
+        await old.locator('.gc-play').first().waitFor();
+        await wait(1500);
+        await old.getByLabel('Settings').click({ force: true });
+        await wait(700);
+        await old.getByText('Show', { exact: true }).click({ force: true });
+        await old.getByText('Everything is saved').first().waitFor();
+        await wait(900);
+        await see(old, '05-dream-code');
+        const code = (await old.locator('.bk-code').getAttribute('aria-label')).slice(-14);
+        const fresh = await device();
+        await fresh.getByText('I already have a dream code').click({ force: true });
+        await fresh.getByLabel('Dream code', { exact: true }).fill(code);
+        await wait(900);
+        await see(fresh, '05-dream-code-2');
+        await fresh.getByText('FIND MY DREAM').click({ force: true });
+        await fresh.getByText('YES, WAKE HIM UP').waitFor();
+        await wait(1200);
+        await see(fresh, '05-dream-code-3');
+        await fresh.getByText('YES, WAKE HIM UP').click({ force: true });
+        await fresh.getByText('Welcome back, Traveller!').waitFor();
+        await old.close();
+        await fresh.close();
+        await page.bringToFront();
+      });
       await step('pass', async () => {
         await page.locator('.season-banner').click({ force: true });
         await page.locator('.ps-screen').waitFor({ timeout: 10000 });

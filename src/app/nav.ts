@@ -30,6 +30,10 @@ export type Overlay =
   | { kind: 'player'; entry: RankedEntry; filter: BoardFilter }
   | { kind: 'settings' }
   | { kind: 'updates' }
+  /** the ticket with the dream code */
+  | { kind: 'backup' }
+  /** wake up a dream with its code */
+  | { kind: 'restore' }
   | { kind: 'levels'; game: LevelGameId; focus?: number };
 
 
@@ -105,7 +109,7 @@ export const useNav = create<NavState>()((set, get) => ({
 }));
 
 /** Overlays that float above the hub; every other one covers it completely. */
-export const isFloating = (o: Overlay) => o.kind === 'settings' || o.kind === 'updates';
+export const isFloating = (o: Overlay) => o.kind === 'settings' || o.kind === 'updates' || o.kind === 'backup';
 
 /** The PLAY tab is in full view: only then its little animations need to run. */
 export const playTabLive = () => {

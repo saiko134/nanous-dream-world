@@ -65,6 +65,36 @@ create table if not exists public.wars_results (
   updated_at  timestamptz not null default now()
 );
 
+-- Backups (added in 1.8.0): one row per dream, which is what a save is called
+-- in the game. Whoever has the code of a dream can wake it up on any device,
+-- so the code itself is not stored, only its hash. Nobody can read this table;
+-- the functions further down are the only way in.
+create table if not exists public.dream_backups (
+  dream_id     uuid primary key,
+  player_id    uuid not null references auth.users (id) on delete cascade,
+  device_id    uuid not null,          -- the device the dream is played on now
+  code_hash    bytea not null unique,
+  save         jsonb not null,
+  saved_at     timestamptz not null default now(),
+  moved_at     timestamptz not null default now(),
+  save_before  jsonb                   -- what another device had, the last time one took over with its own save
+);
+create index if not exists dream_backups_player on public.dream_backups (player_id);
+
+-- devices that play as a player who began on another device
+create table if not exists public.player_devices (
+  device_id  uuid primary key references auth.users (id) on delete cascade,
+  player_id  uuid not null references auth.users (id) on delete cascade
+);
+create index if not exists player_devices_player on public.player_devices (player_id);
+
+-- wrong codes, to stop somebody who keeps guessing
+create table if not exists public.code_misses (
+  device_id  uuid primary key references auth.users (id) on delete cascade,
+  misses     integer not null,
+  since      timestamptz not null
+);
+
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
 create or replace view public.leaderboard
@@ -118,6 +148,10 @@ alter table public.level_facts    enable row level security;
 alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
 alter table public.wars_results   enable row level security;
+-- no rules at all for these three: closed to everybody
+alter table public.dream_backups  enable row level security;
+alter table public.player_devices enable row level security;
+alter table public.code_misses    enable row level security;
 
 drop policy if exists "players are public" on public.players;
 create policy "players are public" on public.players for select to anon, authenticated using (true);
@@ -129,11 +163,24 @@ drop policy if exists "wars are public" on public.wars_results;
 create policy "wars are public" on public.wars_results for select to anon, authenticated using (true);
 
 revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.leaderboard from anon, authenticated;
+revoke all on public.dream_backups, public.player_devices, public.code_misses from anon, authenticated;
 grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.leaderboard to anon, authenticated;
 
+-- which player a device plays as: itself, unless it woke up a dream from another device
+create or replace function public.player_of(device uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((select d.player_id from public.player_devices d where d.device_id = device), device);
+$$;
+revoke all on function public.player_of(uuid) from public, anon, authenticated;
+
 -- ---------------------------------------------------------------------------
--- The only way in. Runs with the rights of the owner of these tables, but only
--- ever writes rows of the player who is calling.
+-- The only way in for scores. Runs with the rights of the owner of these
+-- tables, but only ever writes rows of the player who is calling.
 -- ---------------------------------------------------------------------------
 create or replace function public.submit_score(payload jsonb)
 returns jsonb
@@ -174,6 +221,13 @@ begin
   end if;
   if payload is null or jsonb_typeof(payload) <> 'object' or length(payload::text) > 120000 then
     raise exception 'bad payload' using errcode = '22023';
+  end if;
+
+  -- when the dream has moved on to another device, this one is behind: it changes nothing
+  uid := public.player_of(uid);
+  if exists (select 1 from public.dream_backups b where b.player_id = uid)
+    and not exists (select 1 from public.dream_backups b where b.player_id = uid and b.device_id = auth.uid()) then
+    return jsonb_build_object('ok', false, 'reason', 'moved', 'player', uid);
   end if;
 
   -- the name: same rules as in the game
@@ -329,12 +383,167 @@ begin
     end if;
   end if;
 
-  return jsonb_build_object('ok', true);
+  return jsonb_build_object('ok', true, 'player', uid);
 end;
 $$;
 
 revoke all on function public.submit_score(jsonb) from public, anon;
 grant execute on function public.submit_score(jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Backups. A dream is played on one device at a time: the last one that woke
+-- it up. Any other device is told that it moved and cannot write over it.
+-- ---------------------------------------------------------------------------
+
+-- this device plays as that player from now on
+create or replace function public.play_as(device uuid, player uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if device = player then
+    delete from public.player_devices d where d.device_id = device;
+    return;
+  end if;
+  insert into public.player_devices as cur (device_id, player_id) values (device, player)
+  on conflict (device_id) do update set player_id = excluded.player_id;
+  -- who it was before leaves the board, so nobody is on it twice (unless another device plays on as them)
+  delete from public.players p
+  where p.id = device
+    and not exists (select 1 from public.player_devices d where d.player_id = device)
+    and not exists (select 1 from public.dream_backups b where b.player_id = device and b.device_id <> device);
+end;
+$$;
+revoke all on function public.play_as(uuid, uuid) from public, anon, authenticated;
+
+-- Keeps the save of a dream. payload: { dream, code, save, take }
+create or replace function public.save_backup(payload jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me     uuid := auth.uid();
+  mine   uuid;
+  dream  uuid;
+  fresh  jsonb;
+  hash   bytea;
+  had    public.dream_backups%rowtype;
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  if payload is null or jsonb_typeof(payload) <> 'object' or length(payload::text) > 400000
+    or coalesce(payload ->> 'code', '') !~ '^[0-9A-HJKMNP-TV-Z]{12}$'
+    or coalesce(payload ->> 'dream', '') !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    or jsonb_typeof(payload -> 'save' -> 'state') is distinct from 'object' then
+    raise exception 'bad payload' using errcode = '22023';
+  end if;
+  dream := (payload ->> 'dream')::uuid;
+  fresh := payload -> 'save';
+  hash := sha256(convert_to(payload ->> 'code', 'UTF8'));
+
+  select * into had from public.dream_backups b where b.dream_id = dream for update;
+  if had.dream_id is null then
+    mine := public.player_of(me);
+    insert into public.dream_backups (dream_id, player_id, device_id, code_hash, save) values (dream, mine, me, hash, fresh);
+    -- five dreams per player is plenty
+    delete from public.dream_backups b
+    where b.dream_id in (select o.dream_id from public.dream_backups o where o.player_id = mine order by o.saved_at desc, o.dream_id = dream desc offset 5);
+    return jsonb_build_object('ok', true, 'player', mine);
+  end if;
+
+  if had.device_id = me then
+    update public.dream_backups b set save = fresh, saved_at = now(), code_hash = hash where b.dream_id = dream;
+  elsif had.code_hash <> hash then
+    return jsonb_build_object('ok', false, 'reason', 'code');
+  elsif payload -> 'take' is distinct from 'true'::jsonb then
+    return jsonb_build_object('ok', false, 'reason', 'moved');
+  else
+    update public.dream_backups b
+    set save = fresh, save_before = had.save, saved_at = now(), moved_at = now(), device_id = me
+    where b.dream_id = dream;
+    perform public.play_as(me, had.player_id);
+  end if;
+  return jsonb_build_object('ok', true, 'player', had.player_id);
+end;
+$$;
+
+-- Finds a dream by its code. how: 'check' (is it still here?), 'look' (what is
+-- in it?) or 'take' (wake it up on this device)
+create or replace function public.open_backup(code text, how text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me     uuid := auth.uid();
+  tried  public.code_misses%rowtype;
+  had    public.dream_backups%rowtype;
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  if how is null or how not in ('check', 'look', 'take') then
+    raise exception 'bad request' using errcode = '22023';
+  end if;
+  select * into tried from public.code_misses m where m.device_id = me for update;
+  if tried.misses >= 20 and now() - tried.since < interval '1 hour' then
+    return jsonb_build_object('ok', false, 'reason', 'wait');
+  end if;
+
+  select * into had from public.dream_backups b where b.code_hash = sha256(convert_to(coalesce(open_backup.code, ''), 'UTF8')) for update;
+  if had.dream_id is null then
+    -- (a refusal and not an error: an error would forget that this was a miss)
+    insert into public.code_misses as cur (device_id, misses, since) values (me, 1, now())
+    on conflict (device_id) do update
+      set misses = case when now() - cur.since < interval '1 hour' then cur.misses + 1 else 1 end,
+          since = case when now() - cur.since < interval '1 hour' then cur.since else now() end;
+    return jsonb_build_object('ok', false, 'reason', 'unknown');
+  end if;
+
+  if how = 'take' then
+    update public.dream_backups b
+    set device_id = me, moved_at = case when b.device_id = me then b.moved_at else now() end
+    where b.dream_id = had.dream_id;
+    perform public.play_as(me, had.player_id);
+  end if;
+  return jsonb_build_object('ok', true, 'dream', had.dream_id, 'here', had.device_id = me, 'saved_at', had.saved_at)
+    || case when how = 'check' then '{}'::jsonb else jsonb_build_object('save', had.save) end
+    || case when how = 'take' then jsonb_build_object('player', had.player_id) else '{}'::jsonb end;
+end;
+$$;
+
+-- "Reset progress": the player leaves the board. The backup stays, for whoever still has the code.
+create or replace function public.leave_board()
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  me    uuid := auth.uid();
+  mine  uuid;
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  mine := public.player_of(me);
+  delete from public.player_devices d where d.device_id = me;
+  -- not when the dream lives on somewhere else
+  delete from public.players p
+  where p.id = mine
+    and not exists (select 1 from public.dream_backups b where b.player_id = mine and b.device_id <> me);
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke all on function public.save_backup(jsonb), public.open_backup(text, text), public.leave_board() from public, anon;
+grant execute on function public.save_backup(jsonb), public.open_backup(text, text), public.leave_board() to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- What is possible in each level: made from the game's own levels.

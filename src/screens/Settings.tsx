@@ -4,11 +4,14 @@ import { useNav } from '../app/nav';
 import { GAME_IDS } from '../config/games';
 import { useGame, clearResume, type Settings } from '../core/store';
 import { Btn, Modal } from '../ui/components';
-import { MusicIcon, SoundIcon, VibrateIcon, ShapesIcon, InfoIcon, EditIcon, SparkleIcon } from '../ui/icons';
+import { CloudIcon, MusicIcon, SoundIcon, VibrateIcon, ShapesIcon, InfoIcon, EditIcon, SparkleIcon } from '../ui/icons';
 import { sfx, haptic } from '../core/feedback';
 import { audio } from '../core/audio/engine';
 import { APP_VERSION } from '../config/updates';
 import { leaderboard } from '../services/leaderboard';
+import { HAS_BACKUP, forgetDream, sayGoodbye, useBackup } from '../services/backup';
+import { showCode } from '../core/dreamCode';
+import { useBackupStatus } from './Backup';
 import { RenameModal } from './Profile';
 import { toast } from '../ui/toast';
 
@@ -76,6 +79,9 @@ export function SettingsScreen() {
   const resetAll = useGame((s) => s.resetAll);
   const setPhase = useNav((s) => s.setPhase);
   const [confirmReset, setConfirmReset] = useState(0);
+  const [erasing, setErasing] = useState(false);
+  const code = useBackup((b) => b.code);
+  const backup = useBackupStatus();
   const [renaming, setRenaming] = useState(false);
 
   const toggle = (k: keyof Settings) => {
@@ -87,6 +93,13 @@ export function SettingsScreen() {
 
   return (
     <Modal title="Settings" onClose={pop} className="settings-modal">
+      {HAS_BACKUP && (
+        <Row icon={<CloudIcon />} label="Dream code" hint={backup.text}>
+          <Btn size="s" variant="gold" onClick={() => push({ kind: 'backup' })}>
+            Show
+          </Btn>
+        </Row>
+      )}
       <Row icon={<MusicIcon off={!settings.music} />} label="Music">
         <button className={`toggle ${settings.music ? 'on' : ''}`} onClick={() => toggle('music')} aria-pressed={settings.music} aria-label="Music" />
       </Row>
@@ -142,7 +155,7 @@ export function SettingsScreen() {
         <span>
           {leaderboard.mode === 'offline'
             ? 'The online leaderboard is not open yet. Nothing leaves this device.'
-            : 'Leaderboard: online. Only your name, Duddley’s look and your best results are shared.'}
+            : 'Leaderboard: online. Others see your name, Duddley’s look, your collection and your best results. Your backup is private: only your dream code opens it.'}
         </span>
       </div>
       <div className="set-danger">
@@ -152,7 +165,14 @@ export function SettingsScreen() {
           </Btn>
         ) : (
           <div className="set-confirm">
-            <span>Erase all progress, coins and skins on this device? This cannot be undone.</span>
+            {code ? (
+              <span>
+                Start over, and leave the leaderboard? Write your code down first: it can bring this dream back.
+                <b className="bk-keep">{showCode(code)}</b>
+              </span>
+            ) : (
+              <span>Erase all progress, coins and skins on this device? This cannot be undone.</span>
+            )}
             <div className="pm-row">
               <Btn size="s" variant="cream" sound="close" onClick={() => setConfirmReset(0)}>
                 Keep
@@ -160,8 +180,12 @@ export function SettingsScreen() {
               <Btn
                 size="s"
                 variant="bord"
-                onClick={() => {
+                onClick={async () => {
+                  if (erasing) return;
+                  setErasing(true);
+                  await sayGoodbye();
                   resetAll();
+                  forgetDream();
                   try {
                     GAME_IDS.forEach(clearResume);
                   } catch {
@@ -172,7 +196,7 @@ export function SettingsScreen() {
                   setPhase('intro');
                 }}
               >
-                Erase
+                {erasing ? 'One moment…' : 'Erase'}
               </Btn>
             </div>
           </div>

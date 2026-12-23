@@ -17,7 +17,8 @@ afbeeldingen of geluiden van anderen gebruikt.
 > **Spelen:** https://saiko134.github.io/nanous-dream-world/
 >
 > Het online leaderboard draait op Supabase. Er staan alleen echte spelers op:
-> iedereen die in het spel een naam heeft gekozen.
+> iedereen die in het spel een naam heeft gekozen. Op dezelfde server staat van
+> elke speler een back-up, die je met je droomcode terughaalt.
 
 ---
 
@@ -42,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (249): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (340): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -197,6 +198,15 @@ npm run preview      # http://localhost:4173
 - Tik op een speler voor het hele profiel: Duddley in hun outfit, trofeeën per spel, verzameling en statistieken.
 - Geen verzonnen spelers. Je ziet iedereen die in het spel een naam heeft gekozen. In een versie zonder online ranglijst (zoals `npm run dev` zonder `.env.local`) zie je alleen jezelf.
 
+**Back-up van je voortgang (droomcode)**
+- Alles wordt vanzelf bewaard op de server: acht seconden na een verandering, hooguit één keer per minuut, en altijd als je het spel wegveegt.
+- Elke droom heeft een eigen code van twaalf tekens (Settings → Dream code). Daarmee haal je alles terug op een nieuwe telefoon: levels, munten, outfits, het schilderij en Duddley's huis. De code kun je kopiëren of als plaatje bewaren.
+- Een droom is op één toestel tegelijk wakker. Speelde je ergens anders verder, dan vraagt het spel dat bij het openen. Speelde je op allebei, dan kies je zelf welke je houdt.
+- Op het leaderboard blijf je dezelfde speler, ook op een ander toestel.
+- De server bewaart alleen een vingerafdruk van de code (SHA-256), niemand kan back-ups opvragen zonder code, en na twintig foute codes moet je een uur wachten.
+- Opnieuw beginnen haalt je van het leaderboard. Met de oude code komt alles terug.
+- Uitproberen zonder server: open het spel met `?sandbox` in twee tabbladen. Elk tabblad doet dan alsof het een eigen telefoon is.
+
 **Audio**
 - Muziek en geluidseffecten worden live gemaakt met Web Audio. Er is eigen muziek voor de hub, voor elke wereld van de drie levelspellen en voor elke fase van Dream Blocks.
 - Op de iPhone loopt een stil mediaspoor mee, zodat het spel ook in de stille stand te horen hoort te zijn. In de instellingen zit een geluidstest ("Sound check") die laat zien wat de telefoon meldt.
@@ -214,7 +224,7 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 267 geslaagd.
+- **Unit- en leveltests**: 340 geslaagd.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.
   - Jewel Dreams (10): de regels, het kleurverschil binnen elk plaatje, en alle 125 levels uitgespeeld door een automatische speler binnen de opslag.
@@ -224,6 +234,7 @@ npm run preview      # http://localhost:4173
   - Color Sort (18): de regels, en alle 125 levels uitgespeeld door de oplosser.
   - Duddley's huis (17): de meters, het slapen, snacks, vriendschap, dagtaken, de stempelkaart en alle meubels.
   - Save-omzetting (4) en het starten van het geluid (1).
+  - De back-up (20): de code, de regels op de server, twee toestellen, geen internet, opnieuw beginnen, en een oude of nieuwere versie van het spel.
   - De ranglijstserver: het databasescript draait in een lokale Postgres en houdt onmogelijke scores, foute namen en directe schrijfacties tegen.
 - **Productie-QA** (`scripts/screenshots.mjs`):
   - Serveert `dist/` onder `/nanous-dream-world/`, zoals GitHub Pages dat doet.
@@ -238,10 +249,10 @@ npm run preview      # http://localhost:4173
 
 1. **Alleen in Chromium getest.** Tests en screenshots draaiden in Edge (headless) en in de ingebouwde browser op een pc. Ze zijn nog niet gedaan op een echte iPhone of Android-telefoon, en niet in Safari/WebKit.
 2. **Trillen werkt niet op iOS.** iOS Safari ondersteunt de Vibration API niet. Daar valt trillen stil weg, op Android werkt het wel. Op een echt toestel is dit niet getest.
-3. **Een speler hoort bij één browser.** Er is geen e-mail of wachtwoord. Wie zijn browsergegevens wist of van telefoon wisselt, begint opnieuw op de ranglijst.
+3. **Zonder droomcode geen herstel.** Er is geen e-mail of wachtwoord. Wie zijn browsergegevens wist en de code nergens heeft bewaard, begint opnieuw.
 4. **Er is één seizoen.** De Doomsday-pass sluit na twee weken. Een volgend seizoen is nog niet gemaakt.
 5. **Begonnen levels van vóór 1.5.0 starten opnieuw** als de kamer of koelkast is veranderd. De inhoud is anders, dus een half afgemaakt level begint opnieuw. Wat al af was, blijft af.
-6. **Opslag per apparaat.** Voortgang staat in de browser (localStorage). Wis je de browserdata, dan ben je de voortgang kwijt, en er is geen synchronisatie tussen apparaten.
+6. **Eén toestel tegelijk.** De voortgang van twee toestellen wordt niet samengevoegd: je gaat verder met de een of de ander. In een versie zonder server is er geen back-up en staat alles alleen in de browser.
 7. **Scorecontrole heeft grenzen.** De online variant weigert onmogelijke scores, maar een vastberaden speler kan nog steeds aannemelijke resultaten vervalsen. Dat geldt voor elk spel dat in de browser draait.
 8. **Lettertypen bevatten alleen Latijnse tekens.** Namen in andere schriften vallen terug op het systeemlettertype.
 9. **Prestaties op oudere toestellen zijn onbekend.** Gemeten op een pc met een 6× vertraagde processor halen alle spellen 56 tot 60 beelden per seconde, ook de volste kamer. Een echte telefoon is niet gemeten. Three.js en de leveldata maken de eerste download ongeveer 430 kB (gzip) aan JavaScript. De render-resolutie is begrensd op 2×.
@@ -293,12 +304,12 @@ src/
     shared/     HUD, pauze en resultaten
   home/         Duddley's huis: kamers, voeren, wassen, spelen, slapen, inrichten
   screens/      hub, tabs, levelkaart, galerie, leaderboard, profiel, instellingen
-  services/     leaderboard (alleen jezelf / online via Supabase)
+  services/     leaderboard (alleen jezelf / online via Supabase) en de back-up
   three/        gedeelde WebGL-stage en de modelbouwer
   pwa/          service worker-template en registratie
   dev/          ontwikkelhulpmiddelen (niet in de game-UI)
 public/         manifest + iconen
-supabase/       databasescript en README van het online leaderboard
+supabase/       databasescript en README van het online leaderboard en de back-ups
 scripts/        iconen maken, QA-screenshots
 tests/          level-, spelregel-, save-, geluids- en ranglijsttests
 ```

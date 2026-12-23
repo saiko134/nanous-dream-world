@@ -11,6 +11,7 @@ import './styles/road.css';
 import './styles/chest.css';
 import './styles/hint.css';
 import './styles/update.css';
+import './styles/backup.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { registerServiceWorker } from './pwa/register';

@@ -1499,6 +1499,7 @@
 }
 .pe-remove,
 .pe-handle {
+  pointer-events: auto; /* this one is for turning */
   position: absolute;
   width: 34px;
   height: 34px;

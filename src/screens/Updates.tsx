@@ -5,6 +5,9 @@ import { useGame } from '../core/store';
 import { SEEN_FLAG, UPDATES, type UpdateTag } from '../config/updates';
 import { Btn, CatAvatar, Modal } from '../ui/components';
 import { ChestPic } from '../ui/road';
+import { SleepyCloud } from '../ui/Logo';
+import { usePortrait } from '../cat/portraits';
+import { HAS_BACKUP } from '../services/backup';
 
 const TAGS: Record<UpdateTag, string> = { new: 'NEW', better: 'BETTER', fixed: 'FIXED' };
 
@@ -12,7 +15,9 @@ export function UpdatesScreen() {
   const pop = useNav((s) => s.pop);
   const push = useNav((s) => s.push);
   const setFlag = useGame((s) => s.setFlag);
-  const { show } = UPDATES[0];
+  const latest = UPDATES[0].show;
+  const show = latest?.to.kind === 'backup' && !HAS_BACKUP ? undefined : latest;
+  const asleep = usePortrait({ skin: 'original' }, 'sleep', 384);
   useEffect(() => setFlag(SEEN_FLAG), [setFlag]);
 
   return (
@@ -55,7 +60,18 @@ export function UpdatesScreen() {
               <small>{u.date}</small>
             </span>
           </header>
-          {i === 0 && u.show && (
+          {i === 0 && u.show && !u.show.skins.length && (
+            <div className="upd-show is-dream" aria-hidden>
+              {asleep && <img src={asleep} alt="" />}
+              <SleepyCloud />
+              <span className="bk-code">
+                <span>D0DD</span>
+                <span>LEYZ</span>
+                <span>ZZZZ</span>
+              </span>
+            </div>
+          )}
+          {i === 0 && u.show && u.show.skins.length > 0 && (
             <div className="upd-show" aria-hidden>
               <span className={`upd-row ${u.show.skins.length < 4 ? 'is-few' : ''}`} style={{ ['--mid' as string]: (u.show.skins.length - 1) / 2 }}>
                 {u.show.skins.map((id, n) => (

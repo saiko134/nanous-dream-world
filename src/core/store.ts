@@ -826,6 +826,32 @@ export const useGame = create<SaveState & Actions>()(
   ),
 );
 
+/* ---------------- a whole save at once (backups) ---------------- */
+
+/** a save as it is stored: with the number of its format, so an old one can still be read later */
+export interface SavedDream {
+  version: number;
+  state: Partial<SaveState>;
+}
+/** where this device keeps its things (the sandbox has a place of its own) */
+export const saveStorage = kv;
+
+export function exportSave(): SavedDream {
+  const { partialize } = useGame.persist.getOptions();
+  return { version: SAVE_VERSION, state: JSON.parse(JSON.stringify(partialize!(useGame.getState()))) };
+}
+
+/** Puts another save in the place of this one, read in just like at the start of the game. */
+export function importSave(d: SavedDream): boolean {
+  if (!d?.state?.profile?.id || !(d.version <= SAVE_VERSION)) return false;
+  for (const g of GAME_IDS) clearResume(g);
+  // first empty, so nothing of the old one shines through
+  useGame.setState(initialState());
+  kv().setItem(useGame.persist.getOptions().name!, JSON.stringify({ state: d.state, version: d.version }));
+  void useGame.persist.rehydrate();
+  return useGame.getState().profile?.id === d.state.profile.id;
+}
+
 /* ---------------- resume (in-progress level) storage ---------------- */
 
 // a hoisted function: the save migration (which runs while the store is

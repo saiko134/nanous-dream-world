@@ -12,12 +12,26 @@ export interface UpdateEntry {
   version: string;
   date: string;
   title: string;
-  /** big news: outfits in the window, and a button to the new place */
+  /** big news: outfits in the window (none: Duddley with his dream code), and a button to the new place */
   show?: { skins: SkinId[]; button: string; to: Overlay };
   items: { tag: UpdateTag; text: string }[];
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '1.8.0',
+    date: 'December 23, 2026',
+    title: 'Never lose your dream',
+    show: { skins: [], button: 'Show my code', to: { kind: 'backup' } },
+    items: [
+      { tag: 'new', text: 'Your progress has a backup now. It goes all by itself, so a lost or broken phone no longer means starting over.' },
+      { tag: 'new', text: "Every dream has its own code. Type it in on a new phone, and your levels, coins, outfits, the painting and Duddley's house are back." },
+      { tag: 'new', text: 'Playing on two devices? Open the game on the other one, wake Duddley up with your code, and go on where you stopped.' },
+      { tag: 'better', text: 'On the leaderboard you stay the same player, wherever you play.' },
+      { tag: 'better', text: 'You find your code in Settings. Save it as a picture, and keep it to yourself!' },
+      { tag: 'fixed', text: 'On small phones the back button in the album sometimes did nothing. Now it always listens.' },
+    ],
+  },
   {
     version: '1.7.1',
     date: 'December 23, 2026',

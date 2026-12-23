@@ -21,6 +21,8 @@ import { UpdatesScreen } from './screens/Updates';
 import { SkyBackdrop, MainLogo } from './ui/Logo';
 import { RoadScreen } from './screens/Road';
 import { UpdateGate } from './screens/UpdateGate';
+import { BackupScreen, MovedGate, RestoreScreen } from './screens/Backup';
+import { startBackups, useBackup } from './services/backup';
 import { mustUpdate, useUpdate } from './pwa/update';
 
 const DreamRoomsScreen = lazy(() => import('./games/dreamrooms/DreamRoomsScreen'));
@@ -53,6 +55,10 @@ function OverlayView({ o }: { o: Overlay }) {
       return <SettingsScreen />;
     case 'updates':
       return <UpdatesScreen />;
+    case 'backup':
+      return <BackupScreen />;
+    case 'restore':
+      return <RestoreScreen onClose={useNav.getState().pop} />;
     case 'levels':
       return <LevelMapScreen game={o.game} focus={o.focus} />;
   }
@@ -91,11 +97,13 @@ export function App() {
   const session = useNav((s) => s.session);
   const setPhase = useNav((s) => s.setPhase);
   const update = useUpdate((s) => mustUpdate(s));
+  const moved = useBackup((s) => !!s.moved);
   const hasProfile = useGame((s) => !!s.profile);
   const [hash, setHash] = useState(location.hash);
 
   useEffect(() => bindAudioSettings(), []);
   useEffect(() => startScoreSync(), []);
+  useEffect(() => startBackups(), []);
   useEffect(() => {
     const f = () => setHash(location.hash);
     window.addEventListener('hashchange', f);
@@ -135,7 +143,7 @@ export function App() {
       {phase === 'hub' && hasProfile && <Hub hidden={!!session} />}
       {phase === 'hub' && !session && overlays.map((o, i) => <OverlayView key={`${o.kind}-${i}`} o={o} />)}
       {phase === 'hub' && session && <GameHost s={session} />}
-      {phase === 'hub' && hasProfile && !session && !overlays.length && update && <UpdateGate />}
+      {phase === 'hub' && hasProfile && !session && !overlays.length && (update ? <UpdateGate /> : moved && <MovedGate />)}
       <ToastLayer />
     </div>
   );

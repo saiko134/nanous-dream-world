@@ -49,6 +49,11 @@ h3 {
   text-wrap: balance;
 }
 
+/* every <i> is decoration (rays, halos, sparkles): it may turn over a button, but never catch its tap */
+i {
+  pointer-events: none;
+}
+
 button {
   font-family: inherit;
   cursor: pointer;

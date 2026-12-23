@@ -553,6 +553,8 @@ export class DreamRoomGame {
   }
 
   private save() {
+    // something that was still flying when the player started over
+    if (this.disposed) return;
     this.events.onSave({
       room: roomStamp(this.room),
       placed: [...this.placed],

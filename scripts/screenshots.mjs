@@ -473,7 +473,7 @@ try {
         await page.locator('.chest-stage').waitFor({ timeout: 10000 });
         await wait(1600);
         await shot('46-chest');
-        // three taps, the bang, and then the whole show: it cannot be skipped
+        // three taps, the bang, and then the whole show (the button to skip it only comes after the third tap)
         for (let i = 0; i < 3; i++) {
           await page.locator('.is-ready .co-tap').click({ force: true });
           await wait(450);

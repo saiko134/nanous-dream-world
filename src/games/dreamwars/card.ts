@@ -1,35 +1,19 @@
-/** The few stickers of Dream Wars that fly over the card in the menu: one little strip instead of the whole sheet. */
+/** The few stickers of Dream Wars that fly over the card in the menu: one little strip instead of the whole sheet (cut in cardStrip.ts). */
 import { SHEET, type SpriteName } from './sheet';
 
-export const CARD_SPRITES: SpriteName[] = ['rock0', 'rock1', 'rock2', 'bat0', 'bat1', 'ghost', 'cucumber'];
-const H = 112;
+/** the seventh is a boss, posing for the picture */
+export const CARD_SPRITES: SpriteName[] = ['rock0', 'rock1', 'rock2', 'bat0', 'bat1', 'ghost'];
+export const CARD_BOSS = { w: 176, h: 178 };
 const PAD = 4;
 
 /** where each one lies on the strip */
 export const CARD_CELLS = (() => {
   let x = PAD;
-  return CARD_SPRITES.map((n) => {
-    const c = SHEET.cells[n];
-    const k = Math.min(1, H / c.h);
-    const w = Math.round(c.w * k);
-    const cell = { x, y: 0, w, h: Math.round(c.h * k) };
+  const cells = CARD_SPRITES.map((n) => {
+    const { w, h } = SHEET.cells[n];
+    const cell = { x, y: 0, w, h };
     x += w + PAD;
     return cell;
   });
+  return [...cells, { x, y: 0, ...CARD_BOSS }];
 })();
-
-/** Cut from the sheet (used by the baker). */
-export function cardStrip(sheet: CanvasImageSource): HTMLCanvasElement {
-  const last = CARD_CELLS[CARD_CELLS.length - 1];
-  const cv = document.createElement('canvas');
-  cv.width = last.x + last.w + PAD;
-  cv.height = H;
-  const g = cv.getContext('2d')!;
-  g.imageSmoothingQuality = 'high';
-  CARD_SPRITES.forEach((n, i) => {
-    const c = SHEET.cells[n];
-    const d = CARD_CELLS[i];
-    g.drawImage(sheet, c.x, c.y, c.w, c.h, d.x, d.y, d.w, d.h);
-  });
-  return cv;
-}

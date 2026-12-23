@@ -20,6 +20,8 @@ export type Overlay =
   | { kind: 'battlepass'; tier?: number }
   /** the Dream Road, or straight to one page of its album */
   | { kind: 'road'; view?: 'road' | 'album' | 'missions'; page?: string }
+  /** presents that wait to be opened */
+  | { kind: 'collect' }
   /** the season's big announcement */
   | { kind: 'season' }
   /** decorate your own podium block */
@@ -109,7 +111,7 @@ export const useNav = create<NavState>()((set, get) => ({
 }));
 
 /** Overlays that float above the hub; every other one covers it completely. */
-export const isFloating = (o: Overlay) => o.kind === 'settings' || o.kind === 'updates' || o.kind === 'backup';
+export const isFloating = (o: Overlay) => o.kind === 'settings' || o.kind === 'updates' || o.kind === 'backup' || o.kind === 'collect';
 
 /** The PLAY tab is in full view: only then its little animations need to run. */
 export const playTabLive = () => {

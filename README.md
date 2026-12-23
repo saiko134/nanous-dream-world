@@ -158,7 +158,8 @@ npm run preview      # http://localhost:4173
 - De punten van al je rondes samen worden trofeeën: 60 punten is één trofee, tot hetzelfde maximum van 5.000 als de andere spellen.
 
 **Dream Wars**
-- Slepen is vliegen; schieten gaat vanzelf. Meteoren, kometen, bolletjes wol, ufo's en andere dromers hebben elk hun eigen gedrag, en na elke reeks golven komt een van de vier bazen, zoals de stofzuiger en de komkommer. Het wordt steeds drukker en sneller.
+- Slepen is vliegen; schieten gaat vanzelf. Meteoren, kometen, bolletjes wol, ufo's en andere dromers hebben elk hun eigen gedrag, en na elke drie golven komt een baas. Het wordt steeds drukker en sneller.
+- Er zijn zes bazen, elke vlucht in een andere volgorde: je ziet ze alle zes voordat er een terugkomt. Elke baas is opgebouwd uit losse, bewegende delen en heeft drie eigen aanvallen (met een waarschuwing vooraf), een eigen stem en een woedeaanval als het slecht met hem gaat. De plaatjes van de volgende baas worden opgehaald terwijl je nog vliegt.
 - Powerups veranderen het schot, geven een schild, een magneet of kleine helpers. Sterrenstof laadt de MEOW op: één grote schreeuw die het scherm schoonveegt.
 - Een reeks zonder geraakt te worden vermenigvuldigt de punten. De punten van alle vluchten samen worden trofeeën, tot hetzelfde maximum van 5.000.
 - Alles wat vliegt is vooraf getekend en gaat in één keer naar het scherm, zodat het ook vol en op tragere telefoons vloeiend blijft.
@@ -166,7 +167,7 @@ npm run preview      # http://localhost:4173
 **Color Sort**
 - 125 levels in vijf werelden, elk met eigen buizen en vulling. Tik op een buis en dan waar het heen moet, of sleep. Het bovenste stuk van één kleur giet in één keer over.
 - Onderweg komen er buizen bij met iets bijzonders, zoals lagen die pas zichtbaar worden als ze bovenop liggen en buizen voor één kleur.
-- Van elk level is vooraf bewezen dat het kan. Loopt het vast, dan zegt het spel dat; terugnemen kan altijd, en één keer per level mag er een lege buis bij.
+- Van elk level is vooraf bewezen dat het kan. Loopt het vast, dan zegt het spel dat; terugnemen kan altijd, en één keer per level mag er een lege buis bij. Omdat die buis een ster kost, vraagt het spel eerst of je het zeker weet.
 
 **Fridge Dreams**
 - 125 levels met 126 soorten zelfgemaakte 3D-boodschappen: pakken, flessen, potten, taarten, fruit en meer. Lange, platte, hoge en hoekige vormen. Er zijn acht soorten plekken om te vullen: koelkast, keukenkastje, marktkraam, bakkerij, ijskar, drankkoeler, picknickmand en broodtrommel.
@@ -192,6 +193,9 @@ npm run preview      # http://localhost:4173
 - Per level: 30 trophies voor afmaken, plus 5 per uitdaging. Dat is maximaal 40 per level en 5.000 per spel.
 - De uitdagingen zijn "geen missers" en "Dream streak" (Dream Rooms), "opslag nooit vol" en "binnen het aantal zetten" (Jewel Dreams), "zonder terugnemen of extra buis" en "binnen het aantal zetten" (Color Sort), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
 - Per level telt alleen je beste resultaat. In Dream Blocks en Dream Wars tellen alle punten mee, met hetzelfde maximum van 5.000.
+
+- Wat je in de pass verdient, ligt als cadeautje klaar op de voorpagina, in de Locker en na een level. Alles telt mee voor je verzameling: op tien momenten, van 3 tot alle 65 spullen, krijg je extra munten.
+- Wat er in de grote kisten van de Dream Road zit, blijft geheim tot je ze opent. Na drie tikken op een kist kun je de show overslaan.
 
 **Leaderboard**
 - Podium, een filter per spel en je eigen positie.

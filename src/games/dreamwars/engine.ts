@@ -8,8 +8,12 @@ import { Pace, power } from '../../core/power';
 import { audio } from '../../core/audio/engine';
 import type { MusicTheme } from '../../core/audio/engine';
 import { clamp } from '../../core/util';
-import { warsArt, type Art, type LightName } from './art';
+import { bossArt, warsArt, type Art, type BossArt, type LightName } from './art';
 import { Batch, type Ink, type Pic, type RGB } from './batch';
+import { drawMarks, drawThrown } from './bosses/attacks';
+import { paintBoss } from './bosses/portrait';
+import { calmPose } from './bosses/rigs';
+import { BossShow } from './bosses/show';
 import { SHEET, type SpriteName } from './sheet';
 import { BOSSES, BOSS_EVERY, BOSS_NAMES, CHAIN_STEP, LASTS, MAX_MULT, MAX_WEAPON, W, World, type BossKind, type DropKind, type Foe, type GameEvent, type ShotKind, type Timed } from './world';
 
@@ -32,9 +36,9 @@ export interface WarsSnapshot {
   zone: number;
   weapon: number;
   meter: number;
-  boss: { name: string; hp: number; id: number } | null;
+  boss: { name: string; hp: number; id: number; kind: BossKind; face: string; mad: boolean } | null;
   timers: { kind: Timed; left: number }[];
-  banner: { id: number; kind: 'wave' | 'boss' | 'down'; big: string; small: string } | null;
+  banner: { id: number; kind: 'wave' | 'boss' | 'down'; big: string; small: string; face?: string } | null;
   toast: { id: number; text: string } | null;
   /** back from a pause: everything waits for the finger */
   still: boolean;
@@ -74,7 +78,12 @@ const PINK = hex('#ff8fc4');
 const CYAN = hex('#8df0ff');
 const RAINBOW = ['#ff6f8f', '#ffa84a', '#ffe45c', '#7fe6a0', '#7fc4ff', '#c79bff'].map(hex);
 /** what the pieces of every rock look like */
-const ROCK_BITS: RGB[][] = [[hex('#b9a6e6'), hex('#7a66b4')], [hex('#ffa3c6'), hex('#e0598f')], [hex('#b8f4ff'), hex('#5fd0f2')], [hex('#eab56c'), hex('#8a4f24')]];
+const ROCK_BITS: RGB[][] = [
+  [hex('#b9a6e6'), hex('#7a66b4')],
+  [hex('#ffa3c6'), hex('#e0598f')],
+  [hex('#b8f4ff'), hex('#5fd0f2')],
+  [hex('#eab56c'), hex('#8a4f24')],
+];
 const FOE_BITS: Record<string, RGB[]> = {
   comet: [hex('#ffb04a'), hex('#ff6f5c')],
   bat: [hex('#a274e8'), hex('#6a3fae')],
@@ -87,12 +96,61 @@ const FOE_BITS: Record<string, RGB[]> = {
   gold: [hex('#fff28a'), hex('#ffa51c')],
   boss: [hex('#ffe08a'), hex('#ff8fc4')],
 };
-const SHOT_SPRITE: Record<ShotKind, SpriteName | null> = { bubble: null, zap: 'zap', slice: 'slice', bone: 'bone', bunny: 'bunny', shard: 'shard', ball: 'ball' };
-const SHOT_GLOW: Record<ShotKind, RGB> = { bubble: hex('#ff6fc4'), zap: hex('#ffe45c'), slice: hex('#9fe86a'), bone: hex('#ffffff'), bunny: hex('#c9b6ff'), shard: hex('#ffd45c'), ball: hex('#d8ff5c') };
-const DROP_SPRITE: Record<Exclude<DropKind, 'dust'>, SpriteName> = { power: 'dPower', laser: 'dLaser', fish: 'dFish', wing: 'dWing', shield: 'dShield', magnet: 'dMagnet', slow: 'dSlow', bomb: 'dBomb', heart: 'dHeart' };
-const DROP_GLOW: Record<DropKind, RGB> = { dust: PINK, power: hex('#ff9a3c'), laser: hex('#c79bff'), fish: hex('#ff8f6a'), wing: hex('#ffd45c'), shield: hex('#7fc4ff'), magnet: hex('#ff6f7f'), slow: hex('#8fd0ff'), bomb: hex('#a58aff'), heart: hex('#ff6f9c') };
-const DROP_WORD: Record<Exclude<DropKind, 'dust'>, string> = { power: 'Power up!', laser: 'Rainbow laser!', fish: 'Fish rockets!', wing: 'Chick patrol!', shield: 'Bubble shield!', magnet: 'Stardust magnet!', slow: 'Snail time!', bomb: 'Moon bomb!', heart: 'Extra heart!' };
-const BOSS_LINE: Record<BossKind, string> = { vacuum: 'It wants your fur', cucumber: 'It was behind you all along', moon: 'Somebody woke him up', woof: 'Best enemy of every cat' };
+/** the ones that are missing here have a drawing of their own (bosses/attacks.ts) */
+const SHOT_SPRITE: Partial<Record<ShotKind, SpriteName>> = { zap: 'zap', slice: 'slice', bone: 'bone', bunny: 'bunny', shard: 'shard', ball: 'ball' };
+const SHOT_GLOW: Partial<Record<ShotKind, RGB>> = {
+  bubble: hex('#ff6fc4'),
+  zap: hex('#ffe45c'),
+  slice: hex('#9fe86a'),
+  bone: hex('#ffffff'),
+  bunny: hex('#c9b6ff'),
+  shard: hex('#ffd45c'),
+  ball: hex('#d8ff5c'),
+};
+const DROP_SPRITE: Record<Exclude<DropKind, 'dust'>, SpriteName> = {
+  power: 'dPower',
+  laser: 'dLaser',
+  fish: 'dFish',
+  wing: 'dWing',
+  shield: 'dShield',
+  magnet: 'dMagnet',
+  slow: 'dSlow',
+  bomb: 'dBomb',
+  heart: 'dHeart',
+};
+const DROP_GLOW: Record<DropKind, RGB> = {
+  dust: PINK,
+  power: hex('#ff9a3c'),
+  laser: hex('#c79bff'),
+  fish: hex('#ff8f6a'),
+  wing: hex('#ffd45c'),
+  shield: hex('#7fc4ff'),
+  magnet: hex('#ff6f7f'),
+  slow: hex('#8fd0ff'),
+  bomb: hex('#a58aff'),
+  heart: hex('#ff6f9c'),
+};
+const DROP_WORD: Record<Exclude<DropKind, 'dust'>, string> = {
+  power: 'Power up!',
+  laser: 'Rainbow laser!',
+  fish: 'Fish rockets!',
+  wing: 'Chick patrol!',
+  shield: 'Bubble shield!',
+  magnet: 'Stardust magnet!',
+  slow: 'Snail time!',
+  bomb: 'Moon bomb!',
+  heart: 'Extra heart!',
+};
+const BOSS_LINE: Record<BossKind, string> = {
+  vacuum: 'It wants your fur',
+  cucumber: 'It was behind you all along',
+  moon: 'Somebody woke him up',
+  woof: 'Best enemy of every cat',
+  kraken: 'Eight arms and not one hug',
+  duck: 'All hands to the bathtub!',
+};
+/** what the screen says before the name */
+export const DANGER = 'Boss alert!';
 
 /** a spark, a chip, a puff, a ring … */
 interface Bit {
@@ -135,7 +193,25 @@ interface Star {
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(l: T[]) => l[Math.floor(Math.random() * l.length)];
 
-const EMPTY: WarsSnapshot = { ready: false, phase: 'wait', score: 0, hearts: 3, mult: 1, chain: 0, wave: 0, zone: 0, weapon: 1, meter: 0, boss: null, timers: [], banner: null, toast: null, still: false, hurt: 0, roar: 0 };
+const EMPTY: WarsSnapshot = {
+  ready: false,
+  phase: 'wait',
+  score: 0,
+  hearts: 3,
+  mult: 1,
+  chain: 0,
+  wave: 0,
+  zone: 0,
+  weapon: 1,
+  meter: 0,
+  boss: null,
+  timers: [],
+  banner: null,
+  toast: null,
+  still: false,
+  hurt: 0,
+  roar: 0,
+};
 
 export class WarsGame {
   world: World;
@@ -170,7 +246,7 @@ export class WarsGame {
   private time = 0;
   private trauma = 0;
   private slow = { left: 0, k: 1 };
-  private white = 0;
+  white = 0;
   private bank = 0;
   private zone = 0;
   private zoneT = 1;
@@ -192,6 +268,10 @@ export class WarsGame {
   private slowFrames = 0;
   private frames = 0;
   private laserOn = 0;
+  /** the boss on stage, and the pictures of the one that is next */
+  private show: BossShow | null = null;
+  private next: { kind: BossKind; art: BossArt | null; face: string } | null = null;
+  private face = '';
   private entrance = 0;
   private ro: ResizeObserver;
   private lost = false;
@@ -217,6 +297,7 @@ export class WarsGame {
         if (this.gone) return;
         this.art = art;
         this.batch.upload(art.canvas);
+        this.invite();
         this.emit({ ready: true });
         this.dirty = true;
       },
@@ -248,6 +329,7 @@ export class WarsGame {
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onBack);
     this.batch.dispose();
+    this.faces.forEach((url) => URL.revokeObjectURL(url));
     this.canvas.remove();
   }
 
@@ -259,8 +341,63 @@ export class WarsGame {
     this.lost = false;
     this.batch.setup();
     if (this.art) this.batch.upload(this.art.canvas);
+    if (this.shown) this.batch.upload(this.shown.image, 1);
     this.dirty = true;
   };
+  private shown: BossArt | null = null;
+  private invited = 0;
+
+  /** fetches the pictures of whoever comes next; he waits in the wings until they are there */
+  private invite() {
+    const kind = BOSSES[this.world.next];
+    const w = this.world;
+    const turn = ++this.invited;
+    this.next = null;
+    w.ready = false;
+    bossArt(kind)
+      .catch(() => null)
+      .then((art) => {
+        // somebody else was asked in the meantime
+        if (this.gone || turn !== this.invited) return;
+        if (art) {
+          this.batch.upload(art.image, 1);
+          this.shown = art;
+        }
+        const next = (this.next = { kind, art, face: '' });
+        const go = () => (w.ready ||= turn === this.invited);
+        // his portrait a little later (not two jobs in one frame), and he waits for it: it hangs beside his bar all fight long
+        if (art)
+          setTimeout(() => {
+            if (!this.gone)
+              this.portrait(art, (url) => {
+                next.face = url;
+                go();
+              });
+          }, 160);
+        setTimeout(go, art ? 2500 : 0);
+      });
+  }
+  /** his head for the alarm and for his bar */
+  private portrait({ kind, image }: BossArt, done: (url: string) => void) {
+    const had = this.faces.get(kind);
+    if (had) return done(had);
+    const cv = document.createElement('canvas');
+    cv.width = 340;
+    cv.height = 300;
+    const c = cv.getContext('2d')!;
+    paintBoss(c, kind, image, { ...calmPose(2.1), act: 'enter', rage: 0.8, lx: 0, ly: -0.5 }, 170, 162, 1.42);
+    cv.toBlob(
+      (blob) => {
+        if (!blob || this.gone) return;
+        const url = URL.createObjectURL(blob);
+        this.faces.set(kind, url);
+        done(url);
+      },
+      'image/webp',
+      0.86,
+    );
+  }
+  private faces = new Map<BossKind, string>();
 
   private resize() {
     const r = this.host.getBoundingClientRect();
@@ -382,7 +519,7 @@ export class WarsGame {
       zone: this.zone,
       weapon: w.pilot.weapon,
       meter: Math.round(w.meter * 50) / 50,
-      boss: b ? { name: BOSS_NAMES[BOSSES[b.skin]], hp: Math.max(0, b.hp / b.max), id: b.id } : null,
+      boss: b ? { name: BOSS_NAMES[BOSSES[b.skin]], hp: Math.max(0, b.hp / b.max), id: b.id, kind: BOSSES[b.skin], face: this.face, mad: b.size > 0 } : null,
       timers: (Object.keys(LASTS) as Timed[]).filter((k) => w.pilot.left[k] > 0).map((k) => ({ kind: k, left: Math.round((w.pilot.left[k] / LASTS[k]) * 40) / 40 })),
       banner: this.banner,
       toast: this.toast,
@@ -491,6 +628,14 @@ export class WarsGame {
     }
     const lean = clamp(w.pilot.vx / 330, -1, 1);
     this.bank += (lean - this.bank) * (1 - Math.exp(-real * 12));
+    if (this.show) {
+      this.show.update(dt);
+      if (this.show.done) {
+        this.show = null;
+        this.invite();
+        if (this.phase === 'play') this.enter(this.zone, this.world.wave);
+      }
+    }
     this.trails(dt);
     this.moveBits(dt);
     this.moveSky(dt);
@@ -542,7 +687,7 @@ export class WarsGame {
 
   /* ---------------- sparks ---------------- */
 
-  private bit(p: Pic, x: number, y: number, o: Partial<Bit>) {
+  bit(p: Pic, x: number, y: number, o: Partial<Bit>) {
     const max = power.eco ? 170 : 420;
     if (this.bits.length >= max) return;
     this.bits.push({ p, x, y, vx: 0, vy: 0, s0: 1, s1: 0, rot: 0, spin: 0, t: 0, dur: 0.5, a: 1, add: 0, tint: WHITE, drag: 1.5, fall: 0, long: 0, ...o });
@@ -569,16 +714,28 @@ export class WarsGame {
     }
     this.words.length = m;
   }
-  private burst(x: number, y: number, n: number, speed: number, tints: RGB[], { pics, ...o }: Partial<Bit> & { pics?: LightName[] } = {}) {
+  burst(x: number, y: number, n: number, speed: number, tints: RGB[], { pics, ...o }: Partial<Bit> & { pics?: LightName[] } = {}) {
     const l = this.art!.l;
     const count = power.eco ? Math.ceil(n * 0.5) : n;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = speed * rnd(0.35, 1.1);
-      this.bit(l[pick<LightName>(pics ?? ['chunk0', 'chunk1', 'chunk2'])], x, y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: rnd(0, 6), spin: rnd(-9, 9), dur: rnd(0.35, 0.75), s0: rnd(0.45, 0.95), s1: 0.1, tint: pick(tints), drag: 2.2, fall: 160, ...o });
+      this.bit(l[pick<LightName>(pics ?? ['chunk0', 'chunk1', 'chunk2'])], x, y, {
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        rot: rnd(0, 6),
+        spin: rnd(-9, 9),
+        dur: rnd(0.35, 0.75),
+        s0: rnd(0.45, 0.95),
+        s1: 0.1,
+        tint: pick(tints),
+        drag: 2.2,
+        fall: 160,
+        ...o,
+      });
     }
   }
-  private sparks(x: number, y: number, n: number, speed: number, tint: RGB, len = 1) {
+  sparks(x: number, y: number, n: number, speed: number, tint: RGB, len = 1) {
     const l = this.art!.l;
     const count = power.eco ? Math.ceil(n * 0.5) : n;
     for (let i = 0; i < count; i++) {
@@ -587,19 +744,19 @@ export class WarsGame {
       this.bit(l.streak, x, y, { vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: a + Math.PI / 2, dur: rnd(0.22, 0.45), s0: 0.62 * len, s1: 0.1, add: 1, tint, drag: 3, long: 1 });
     }
   }
-  private flash(x: number, y: number, size: number, tint: RGB, dur = 0.24, a = 0.9) {
+  flash(x: number, y: number, size: number, tint: RGB, dur = 0.24, a = 0.9) {
     this.bit(this.art!.l.glow, x, y, { s0: size, s1: size * 0.4, dur, add: 1, tint, a });
   }
-  private ring(x: number, y: number, from: number, to: number, tint: RGB, dur = 0.42, a = 0.9, kind: LightName = 'ring') {
+  ring(x: number, y: number, from: number, to: number, tint: RGB, dur = 0.42, a = 0.9, kind: LightName = 'ring') {
     this.bit(this.art!.l[kind], x, y, { s0: from, s1: to, dur, add: 1, tint, a });
   }
-  private say(text: string, x: number, y: number, size: number, tint: RGB) {
+  say(text: string, x: number, y: number, size: number, tint: RGB) {
     if (this.words.length < (power.eco ? 10 : 22)) this.words.push({ text, x: clamp(x, 26, W - 26), y, t: 0, size, tint });
   }
-  private shake(n: number) {
+  shake(n: number) {
     this.trauma = Math.min(1, this.trauma + n);
   }
-  private slowMo(seconds: number, k: number) {
+  slowMo(seconds: number, k: number) {
     this.slow = { left: seconds, k };
   }
 
@@ -612,14 +769,24 @@ export class WarsGame {
     this.popStep = Math.min(14, this.popStep + 1);
   }
 
-  private showBanner(kind: 'wave' | 'boss' | 'down', big: string, small: string, seconds: number) {
-    this.banner = { id: this.ids++, kind, big, small };
+  private showBanner(kind: 'wave' | 'boss' | 'down', big: string, small: string, seconds: number, face?: string) {
+    this.banner = { id: this.ids++, kind, big, small, face };
     this.bannerT = seconds;
+  }
+
+  /** the colours of the rainbow, one after the other */
+  rainbow = (i: number) => RAINBOW[i % RAINBOW.length];
+  /** he is beaten: the big words */
+  cheer(big: string, small: string) {
+    this.showBanner('down', big, small, 2.3);
+    audio.setTheme(`dw${this.zone}` as MusicTheme);
+    this.emit();
   }
 
   private on(e: GameEvent) {
     const l = this.art!.l;
     const w = this.world;
+    this.show?.on(e);
     switch (e.e) {
       case 'shoot':
         this.kick = 1;
@@ -642,9 +809,10 @@ export class WarsGame {
         this.popped(e.foe, e.points);
         break;
       case 'charge': {
-        const y = e.foe.y + (e.foe.kind === 'boss' ? 20 : 8);
-        this.ring(e.foe.x, y, e.foe.kind === 'boss' ? 2 : 0.9, 0.1, e.foe.kind === 'boss' ? hex('#ff6f8f') : GOLD, 0.55, 0.9, 'wave');
-        if (e.foe.kind === 'boss') sfx('warsCharge');
+        const boss = e.foe.kind === 'boss';
+        const at = (boss && this.show?.mouth) || { x: e.foe.x, y: e.foe.y + 8 };
+        this.ring(at.x, at.y, boss ? 2.6 : 0.9, 0.1, boss ? hex('#ff6f8f') : GOLD, 0.55, 0.9, 'wave');
+        if (boss) sfx('warsCharge', { pitch: e.act.endsWith('big') ? 1 : 1.4 });
         break;
       }
       case 'warn':
@@ -681,7 +849,8 @@ export class WarsGame {
         this.slowMo(1.1, 0.35);
         this.shake(1);
         this.boom(e.x, e.y, 2.2, [hex('#ff8fc4'), GOLD, WHITE]);
-        for (let i = 0; i < 12; i++) this.bit(l.star, e.x, e.y, { vx: rnd(-170, 170), vy: rnd(-260, -40), s0: rnd(0.4, 0.8), s1: 0.3, dur: rnd(1, 1.9), spin: rnd(-6, 6), tint: pick(RAINBOW), fall: 240, drag: 0.6 });
+        for (let i = 0; i < 12; i++)
+          this.bit(l.star, e.x, e.y, { vx: rnd(-170, 170), vy: rnd(-260, -40), s0: rnd(0.4, 0.8), s1: 0.3, dur: rnd(1, 1.9), spin: rnd(-6, 6), tint: pick(RAINBOW), fall: 240, drag: 0.6 });
         this.emit();
         break;
       case 'wave':
@@ -691,33 +860,18 @@ export class WarsGame {
       case 'boss': {
         sfx('warsBoss', { important: true });
         haptic('success');
-        this.showBanner('boss', BOSS_NAMES[e.kind], BOSS_LINE[e.kind], 2.8);
+        this.face = this.next?.face ?? '';
+        this.show = new BossShow(this, e.kind, w.boss!, this.next?.art ?? null, l);
+        this.showBanner('boss', BOSS_NAMES[e.kind], BOSS_LINE[e.kind], 3.1, this.face);
+        audio.setTheme('dwb');
         this.shake(0.45);
         this.emit();
         break;
       }
-      case 'bossDown': {
-        sfx('warsBossDown', { important: true });
-        haptic('success');
-        this.slowMo(1.3, 0.28);
-        this.white = 0.85;
-        this.shake(1);
-        this.boom(e.x, e.y, 3, [GOLD, PINK, CYAN]);
-        this.ring(e.x, e.y, 0.5, 7, WHITE, 0.9, 0.9, 'wave');
-        this.ring(e.x, e.y, 0.3, 4.6, GOLD, 0.7, 0.9);
-        for (let i = 0; i < 7; i++) {
-          const x = e.x + rnd(-60, 60);
-          const y = e.y + rnd(-50, 50);
-          this.flash(x, y, rnd(1.6, 3), pick(RAINBOW), rnd(0.3, 0.7));
-          this.burst(x, y, 6, 280, RAINBOW, { pics: ['star', 'chunk0', 'chunk1'] });
-        }
-        for (let i = 0; i < (power.eco ? 26 : 70); i++)
-          this.bit(l.confetti, e.x + rnd(-30, 30), e.y, { vx: rnd(-270, 270), vy: rnd(-380, 60), s0: rnd(0.7, 1.2), s1: 0.6, dur: rnd(1.4, 2.6), spin: rnd(-8, 8), rot: rnd(0, 6), tint: pick(RAINBOW), fall: 260, drag: 1.1 });
-        this.say(`+${e.points}`, e.x, e.y - 10, 1.9, GOLD);
-        this.showBanner('down', 'Boss defeated!', `+${e.points} points`, 2.3);
+      case 'bossDown':
+        this.show?.defeat(e.x, e.y, e.points);
         this.emit();
         break;
-      }
       case 'bang':
         sfx('warsBang', { minGap: 0.05 });
         this.shake(0.22);
@@ -750,20 +904,29 @@ export class WarsGame {
     }
   }
 
-  private say2(text: string) {
+  say2(text: string) {
     this.toast = { id: this.ids++, text };
     this.toastT = 1.5;
     this.emit();
   }
 
-  private boom(x: number, y: number, size: number, tints: RGB[]) {
+  boom(x: number, y: number, size: number, tints: RGB[]) {
     this.flash(x, y, 2.6 * size, tints[0], 0.34);
     this.flash(x, y, 1.3 * size, WHITE, 0.16);
     this.ring(x, y, 0.2 * size, 1.15 * size, tints[1] ?? WHITE, 0.4);
     this.sparks(x, y, Math.round(6 * size), 260 + size * 60, tints[0]);
     this.burst(x, y, Math.round(7 * size), 130 + size * 60, tints);
     const l = this.art!.l;
-    for (let i = 0; i < Math.round(2.5 * size); i++) this.bit(l.puff, x + rnd(-8, 8) * size, y + rnd(-8, 8) * size, { vx: rnd(-40, 40), vy: rnd(-40, 30), s0: 0.35 * size, s1: 0.9 * size, dur: rnd(0.35, 0.6), a: 0.42, tint: mix(tints[0], WHITE, 0.5) });
+    for (let i = 0; i < Math.round(2.5 * size); i++)
+      this.bit(l.puff, x + rnd(-8, 8) * size, y + rnd(-8, 8) * size, {
+        vx: rnd(-40, 40),
+        vy: rnd(-40, 30),
+        s0: 0.35 * size,
+        s1: 0.9 * size,
+        dur: rnd(0.35, 0.6),
+        a: 0.42,
+        tint: mix(tints[0], WHITE, 0.5),
+      });
   }
 
   private popped(f: Foe, points: number) {
@@ -814,8 +977,9 @@ export class WarsGame {
       this.zone = zone;
       this.zoneT = 0;
     }
+    if (this.show?.wrecked) return this.emit();
     audio.setTheme(`dw${zone}` as MusicTheme);
-    if (this.bannerT < 0.6 || this.banner?.kind !== 'down') this.showBanner('wave', `Wave ${wave}`, fresh ? ZONES[zone].name : wave % BOSS_EVERY === 0 ? 'Something big is coming…' : 'Faster!', 1.9);
+    this.showBanner('wave', `Wave ${wave}`, fresh ? ZONES[zone].name : wave % BOSS_EVERY === 0 ? 'Something big is coming…' : 'Faster!', 1.9);
     this.emit();
   }
 
@@ -830,13 +994,45 @@ export class WarsGame {
     const w = this.world;
     const p = w.pilot;
     const eco = power.eco;
-    if (this.phase !== 'over' && Math.random() < dt * (eco ? 16 : 34)) this.bit(l.puff, p.x + rnd(-3, 3), p.y + 38, { vx: rnd(-14, 14), vy: rnd(90, 150), s0: 0.22, s1: 0.5, dur: rnd(0.3, 0.5), a: 0.4, tint: mix(PINK, WHITE, 0.4), drag: 1 });
-    if (this.phase !== 'over' && Math.random() < dt * (eco ? 6 : 15)) this.bit(l.star, p.x + rnd(-7, 7), p.y + 36, { vx: rnd(-26, 26), vy: rnd(110, 190), s0: rnd(0.2, 0.4), s1: 0.05, dur: rnd(0.4, 0.8), spin: rnd(-6, 6), tint: pick(RAINBOW), add: 0.3, drag: 0.8 });
+    if (this.phase !== 'over' && Math.random() < dt * (eco ? 16 : 34))
+      this.bit(l.puff, p.x + rnd(-3, 3), p.y + 38, { vx: rnd(-14, 14), vy: rnd(90, 150), s0: 0.22, s1: 0.5, dur: rnd(0.3, 0.5), a: 0.4, tint: mix(PINK, WHITE, 0.4), drag: 1 });
+    if (this.phase !== 'over' && Math.random() < dt * (eco ? 6 : 15))
+      this.bit(l.star, p.x + rnd(-7, 7), p.y + 36, {
+        vx: rnd(-26, 26),
+        vy: rnd(110, 190),
+        s0: rnd(0.2, 0.4),
+        s1: 0.05,
+        dur: rnd(0.4, 0.8),
+        spin: rnd(-6, 6),
+        tint: pick(RAINBOW),
+        add: 0.3,
+        drag: 0.8,
+      });
     for (const f of w.foes) {
-      if (f.kind === 'comet' && Math.random() < dt * (eco ? 25 : 60)) this.bit(l.glow, f.x + rnd(-7, 7), f.y - 16, { vx: rnd(-20, 20), vy: rnd(60, 130), s0: rnd(0.4, 0.8), s1: 0.1, dur: rnd(0.3, 0.55), add: 1, tint: pick([hex('#ff9a3c'), hex('#ff5a7a'), GOLD]), a: 0.8 });
+      if (f.kind === 'comet' && Math.random() < dt * (eco ? 25 : 60))
+        this.bit(l.glow, f.x + rnd(-7, 7), f.y - 16, {
+          vx: rnd(-20, 20),
+          vy: rnd(60, 130),
+          s0: rnd(0.4, 0.8),
+          s1: 0.1,
+          dur: rnd(0.3, 0.55),
+          add: 1,
+          tint: pick([hex('#ff9a3c'), hex('#ff5a7a'), GOLD]),
+          a: 0.8,
+        });
       if (f.kind === 'gold' && Math.random() < dt * 14) this.bit(l.spark, f.x + rnd(-24, 24), f.y + rnd(-24, 24), { s0: 0.1, s1: 0.5, dur: 0.35, add: 1, tint: GOLD });
     }
-    for (const b of w.bullets) if (b.kind === 'fish' && Math.random() < dt * (eco ? 18 : 40)) this.bit(l.dot, b.x - b.vx * 0.02, b.y - b.vy * 0.02, { vx: rnd(-16, 16), vy: rnd(-10, 26), s0: rnd(0.3, 0.55), s1: 0.1, dur: rnd(0.25, 0.45), a: 0.65, tint: pick([hex('#bfeaff'), WHITE, hex('#ffb3a0')]) });
+    for (const b of w.bullets)
+      if (b.kind === 'fish' && Math.random() < dt * (eco ? 18 : 40))
+        this.bit(l.dot, b.x - b.vx * 0.02, b.y - b.vy * 0.02, {
+          vx: rnd(-16, 16),
+          vy: rnd(-10, 26),
+          s0: rnd(0.3, 0.55),
+          s1: 0.1,
+          dur: rnd(0.25, 0.45),
+          a: 0.65,
+          tint: pick([hex('#bfeaff'), WHITE, hex('#ffb3a0')]),
+        });
     if (w.pilot.left.laser > 0 && this.phase === 'play') {
       this.laserOn = Math.min(1, this.laserOn + dt * 9);
       if (Math.random() < dt * (eco ? 20 : 50)) this.bit(l.spark, p.x + rnd(-15, 15), rnd(0, p.y - 40), { vy: -260, s0: rnd(0.15, 0.4), s1: 0.05, dur: 0.35, add: 1, tint: pick(RAINBOW) });
@@ -844,7 +1040,8 @@ export class WarsGame {
     if (w.wind > 0.2 && Math.random() < dt * 40 && w.boss) {
       const x = rnd(0, W);
       const y = rnd(w.h * 0.45, w.h);
-      const a = Math.atan2(w.boss.y + 20 - y, w.boss.x - x);
+      const m = this.show?.mouth ?? w.boss;
+      const a = Math.atan2(m.y - y, m.x - x);
       this.bit(l.streak, x, y, { vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, rot: a + Math.PI / 2, s0: 0.5, s1: 0.8, dur: 0.6, a: 0.35, add: 1, long: 1, drag: 0 });
     }
   }
@@ -912,8 +1109,12 @@ export class WarsGame {
       b.put(l.bubble, d.x, d.y, beat * born, beat * born, ink({ a: 0.85, tint: mix(tint, WHITE, 0.55) }));
     }
 
-    /* the nightmares */
-    for (const f of w.foes) this.drawFoe(f, b, s, l, ink, t);
+    /* the nightmares; a boss stands behind his own rocks */
+    this.show?.drawBehind(b, ink, t);
+    this.show?.draw(b, ink, t);
+    for (const f of w.foes) if (f.kind !== 'boss') this.drawFoe(f, b, s, l, ink, t);
+    this.show?.drawRays(b, ink, t);
+    drawMarks(b, w.shots, l, ink, t);
 
     /* what Duddley shoots */
     const gun = this.gunTint();
@@ -937,7 +1138,8 @@ export class WarsGame {
 
     /* what the nightmares throw: always on top, or it would not be fair */
     for (const o of w.shots) {
-      const tint = SHOT_GLOW[o.kind];
+      if (drawThrown(o, b, s, l, ink, t)) continue;
+      const tint = SHOT_GLOW[o.kind] ?? PINK;
       const g = 1 + Math.sin(t * 14 + o.x) * 0.08;
       b.put(l.glow, o.x, o.y, (o.r / 13) * g, (o.r / 13) * g, ink({ a: 0.85, add: 0.75, tint }));
       const sp = SHOT_SPRITE[o.kind];
@@ -959,7 +1161,12 @@ export class WarsGame {
     const m = w.meow;
     if (m) {
       const a = clamp(1.25 - m.r / (w.h * 1.1), 0, 1) * 0.72;
-      for (const [d, tint] of [[1, PINK], [0.86, GOLD], [0.72, CYAN]] as const) b.put(l.wave, m.x, m.y, (m.r * 2 * d) / 96, (m.r * 2 * d) / 96, ink({ a, add: 1, tint }));
+      for (const [d, tint] of [
+        [1, PINK],
+        [0.86, GOLD],
+        [0.72, CYAN],
+      ] as const)
+        b.put(l.wave, m.x, m.y, (m.r * 2 * d) / 96, (m.r * 2 * d) / 96, ink({ a, add: 1, tint }));
     }
 
     /* points */
@@ -1034,20 +1241,9 @@ export class WarsGame {
         b.put(l.glow, f.x, f.y, 2.6, 2.6, ink({ a: 0.6 + 0.2 * Math.sin(t * 8), add: 1, tint: GOLD }));
         b.put(s.gold, f.x, f.y, sx, sy, ink({ rot: Math.sin(f.t * 2) * 0.3, flash }));
         break;
-      case 'boss': {
-        const kind = BOSSES[f.skin];
-        const angry = f.hp < f.max * 0.45;
-        const busy = f.act === 'one' || f.act === 'two';
-        const tint = angry ? hex('#ff4f6f') : hex('#ff9cd0');
-        const g = 1 + Math.sin(t * 2.4) * 0.018 + (busy ? 0.05 : 0);
-        b.put(l.glow, f.x, f.y, 5.4, 5.4, ink({ a: angry ? 0.5 + 0.22 * Math.sin(t * 9) : 0.34, add: 1, tint }));
-        const j = busy ? Math.sin(t * 55) * 1.3 : 0;
-        b.put(s[kind], f.x + j, f.y, g * (1 + hit * 0.02), g * (1 - hit * 0.02), ink({ rot: Math.cos(f.b * 0.9) * 0.07, flash: hit * 0.3, tint: angry ? [1, 0.86, 0.86] : WHITE }));
-        break;
-      }
     }
     // tough ones show how much is left
-    if (f.kind !== 'boss' && f.kind !== 'crate' && f.max > 7 && f.hp < f.max && f.hp > 0) {
+    if (f.kind !== 'crate' && f.max > 7 && f.hp < f.max && f.hp > 0) {
       const bw = f.r * 1.5;
       const y = f.y - f.r - 9;
       b.put(l.confetti, f.x, y, (bw + 4) / l.confetti.w, 7 / l.confetti.h, ink({ a: 0.55, tint: [0.14, 0.06, 0.3] }));
@@ -1109,6 +1305,6 @@ export class WarsGame {
 
   /* ---------------- for tests and photographs ---------------- */
   devInfo() {
-    return { count: this.batch.count, sharp: this.sharp, bits: this.bits.length, foes: this.world.foes.length };
+    return { count: this.batch.count, orders: this.batch.orders, sharp: this.sharp, bits: this.bits.length, foes: this.world.foes.length };
   }
 }

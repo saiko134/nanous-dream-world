@@ -15,6 +15,7 @@ import { GameLogo, MainLogo } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
 import { HEADLINERS, LAST_TIER, PASS, tierProgress, waitingTiers } from '../config/battlepass';
 import { DoomLogo, EnergyIcon, RewardArt } from '../ui/pass';
+import { CollectBar } from '../ui/collect';
 import { RoadBanner } from '../ui/road';
 import { sfx, haptic } from '../core/feedback';
 import { GamePreview } from './GamePreview';
@@ -70,6 +71,7 @@ export function PlayTab({ active }: { active: boolean }) {
         </div>
         <HomeThought />
       </div>
+      <CollectBar />
       <SeasonBanner />
       <RoadBanner />
       <div className="game-cards" ref={cards}>

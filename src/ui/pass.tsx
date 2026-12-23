@@ -1,7 +1,9 @@
 /** Artwork the pass uses in several places: its logo, sky, energy and reward pictures. */
 import { memo, useId, type CSSProperties } from 'react';
 import { TIERS, type PassReward } from '../config/battlepass';
-import { ACCESSORY_MAP, type SkinId } from '../config/cosmetics';
+import { ACCESSORY_MAP, SKIN_OCCUPIES, type AccessorySlot, type SkinId } from '../config/cosmetics';
+import { haptic, sfx } from '../core/feedback';
+import { useGame } from '../core/store';
 import type { CatLook } from '../cat/CatRig';
 import { catPortrait } from '../cat/portraits';
 import { addJob } from '../core/idle';
@@ -16,7 +18,10 @@ export function rewardTint(r: PassReward): string {
   if (r.kind === 'skin') return SKIN_TINT[r.id] ?? DOOM_TINT;
   if (r.kind === 'coins') return '#ffb52e';
   if (r.kind === 'accessory') return ({ hexHalo: '#ff2f55', moonclaw: '#8f5bff', starVisor: '#e04bff', stormHelm: '#4aa8ff' } as Partial<Record<string, string>>)[r.id] ?? DOOM_TINT;
-  return ({ kaboom: '#ff7a2a', hexHeart: '#ff2f55', thunder: '#4aa8ff', clawMarks: '#8f5bff', nightPaw: '#8f5bff', doomPlanet: '#ff7a2a', meow: '#a76bff' } as Partial<Record<string, string>>)[r.id] ?? DOOM_TINT;
+  return (
+    ({ kaboom: '#ff7a2a', hexHeart: '#ff2f55', thunder: '#4aa8ff', clawMarks: '#8f5bff', nightPaw: '#8f5bff', doomPlanet: '#ff7a2a', meow: '#a76bff' } as Partial<Record<string, string>>)[r.id] ??
+    DOOM_TINT
+  );
 }
 
 /** how the cat shows a reward: an outfit by itself, an accessory on what you wear */
@@ -25,6 +30,27 @@ export function rewardLook(r: PassReward, mine: CatLook, hides: (skin: string, s
   if (r.kind !== 'accessory') return mine;
   const slot = ACCESSORY_MAP[r.id].slot;
   return hides(mine.skin, slot) ? { skin: 'original', accessories: { [slot]: r.id } } : { skin: mine.skin, accessories: { ...mine.accessories, [slot]: r.id } };
+}
+
+const covered = (skin: string, slot: string) => !!SKIN_OCCUPIES[skin as SkinId]?.includes(slot as AccessorySlot);
+/** Puts a reward on right away; an outfit that covers its spot goes first, or nothing would show. */
+export function wearReward(r: PassReward) {
+  const s = useGame.getState();
+  if (r.kind === 'skin') s.equipSkin(r.id);
+  else if (r.kind === 'accessory') {
+    const { slot } = ACCESSORY_MAP[r.id];
+    if (covered(s.equippedSkin, slot)) s.equipSkin('original');
+    s.equipAccessory(slot, r.id);
+  }
+  if (r.kind !== 'coins') s.clearNew(r.id);
+  sfx('equip');
+  haptic('success');
+}
+export function isWorn(r: PassReward, s: { equippedSkin: SkinId; equipped: Partial<Record<AccessorySlot, string | null>> }): boolean {
+  if (r.kind === 'skin') return s.equippedSkin === r.id;
+  if (r.kind !== 'accessory') return false;
+  const { slot } = ACCESSORY_MAP[r.id];
+  return s.equipped[slot] === r.id && !covered(s.equippedSkin, slot);
 }
 
 /* ---------------- the wordmark ---------------- */
@@ -117,7 +143,14 @@ export function EnergyIcon({ size = 24, className }: { size?: number; className?
 export function CoinPile({ amount, size = 60 }: { amount: number; size?: number }) {
   // more coins, a higher pile
   const n = amount >= 400 ? 6 : amount >= 200 ? 4 : 3;
-  const spots = [[0.5, 0.66, 0.62], [0.27, 0.72, 0.5], [0.74, 0.72, 0.5], [0.42, 0.42, 0.5], [0.66, 0.44, 0.46], [0.53, 0.22, 0.42]];
+  const spots = [
+    [0.5, 0.66, 0.62],
+    [0.27, 0.72, 0.5],
+    [0.74, 0.72, 0.5],
+    [0.42, 0.42, 0.5],
+    [0.66, 0.44, 0.46],
+    [0.53, 0.22, 0.42],
+  ];
   return (
     <span className="coin-pile" style={{ width: size, height: size }}>
       {spots.slice(0, n).map(([x, y, s], i) => (
@@ -159,7 +192,13 @@ function paintSwirl(c: HTMLCanvasElement | null) {
   const g = c?.getContext('2d');
   if (!c || !g || !('createConicGradient' in g)) return;
   const k = g.createConicGradient(0, 128, 128);
-  const bands: [number, string][] = [[24, '150,170,255,.17'], [88, '115,250,167,.13'], [156, '170,130,255,.2'], [226, '150,170,255,.13'], [306, '115,250,167,.16']];
+  const bands: [number, string][] = [
+    [24, '150,170,255,.17'],
+    [88, '115,250,167,.13'],
+    [156, '170,130,255,.2'],
+    [226, '150,170,255,.13'],
+    [306, '115,250,167,.16'],
+  ];
   k.addColorStop(0, 'rgba(150,170,255,0)');
   for (const [deg, col] of bands) {
     k.addColorStop((deg - 22) / 360, `rgba(${col.replace(/,[^,]*$/, '')},0)`);
@@ -190,7 +229,11 @@ export function DoomSky({ tint = DOOM_TINT, rocks = true, embers = 12 }: { tint?
           </svg>
         ))}
       {Array.from({ length: embers }, (_, i) => (
-        <i key={i} className="ds-ember" style={{ left: `${(i * 37 + 9) % 97}%`, animationDelay: `-${(i * 1.37) % 7}s`, animationDuration: `${5.5 + (i % 4) * 1.1}s`, scale: `${0.6 + (i % 3) * 0.35}` }} />
+        <i
+          key={i}
+          className="ds-ember"
+          style={{ left: `${(i * 37 + 9) % 97}%`, animationDelay: `-${(i * 1.37) % 7}s`, animationDuration: `${5.5 + (i % 4) * 1.1}s`, scale: `${0.6 + (i % 3) * 0.35}` }}
+        />
       ))}
     </div>
   );

@@ -263,7 +263,11 @@ export class Rooms {
     const was = DECOR_MAP[this.placed[slot]];
     const tub = was?.tub ?? was?.bowls;
     g.removeFromParent();
-    g.traverse((o) => {
+    // first a list of everything, then tidy up: a wallpaper is three walls, and
+    // taking one out while walking through them loses the way
+    const all: THREE.Object3D[] = [];
+    g.traverse((o) => all.push(o));
+    all.forEach((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       if ((m.material as SoftMaterial).map && m.geometry.type === 'PlaneGeometry' && m.name !== 'contactShadow' && m.name !== 'art') drop(m);

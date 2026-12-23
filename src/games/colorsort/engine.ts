@@ -41,6 +41,8 @@ export interface SortHooks {
   onSave(s: SortSave): void;
   /** a tube is full (every colour counts once per try) */
   onTube(): void;
+  /** the place of the extra tube is tapped: it asks first */
+  onAskTube(): void;
   onComplete(r: SortResult): void;
   onCat(a: CatAction): void;
 }
@@ -73,6 +75,8 @@ export class SortGame {
   private teach: boolean;
   private seen = 0;
   private gone = false;
+  /** starting over: what was played no longer counts */
+  private forgotten = false;
   /** a bought hint: so many pours to go, and the way they follow */
   private help = 0;
   private way: [number, number][] = [];
@@ -111,6 +115,10 @@ export class SortGame {
     this.later();
   }
 
+  /** Starting over: from here on nothing of this try may be written down any more. */
+  forget() {
+    this.forgotten = true;
+  }
   dispose() {
     this.gone = true;
     cancelAnimationFrame(this.raf);
@@ -190,6 +198,7 @@ export class SortGame {
     if (!document.hidden) this.wake();
   };
   private save() {
+    if (this.forgotten) return;
     this.clock();
     this.hooks.onSave({ ...this.sort.save(Math.round(this.timeMs)), hints: this.hints, help: this.help });
   }
@@ -257,7 +266,12 @@ export class SortGame {
     audio.unlock?.();
     const { sort, view } = this;
     const from = view.sel;
-    if (i >= 0 && i === view.ghost) return this.addTube();
+    if (i >= 0 && i === view.ghost) {
+      view.sel = -1;
+      this.emit();
+      this.wake();
+      return this.hooks.onAskTube();
+    }
     if (from >= 0 && i >= 0 && i !== from && sort.fits(from, i)) return this.pour(from, i);
     if (i >= 0 && i !== from && sort.canTake(i) && !dragged) {
       view.sel = i;

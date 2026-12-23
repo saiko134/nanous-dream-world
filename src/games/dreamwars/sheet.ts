@@ -4,6 +4,9 @@
  * fills the sheet, the game cuts from it; both use this one list.
  */
 
+/** [units in the sky for one unit of the model, left, bottom, right, top] */
+export type Box = [unit: number, x0: number, y0: number, x1: number, y1: number];
+
 /** picture dots per unit of sky (the sky is 360 units wide) */
 export const DOTS = 2.3;
 export const SHEET_W = 1024;
@@ -14,10 +17,6 @@ const GAP = 4;
  * (the box around the model, in units of the model; 0,0 is what it turns around)
  */
 const LIST = {
-  vacuum: [62, -1.45, -1.25, 1.45, 1.5],
-  cucumber: [62, -1.35, -1.4, 1.35, 1.6],
-  moon: [62, -1.25, -1.2, 1.45, 1.6],
-  woof: [62, -1.55, -1.25, 1.55, 1.6],
   rock0: [35, -1.16, -1.16, 1.16, 1.16],
   rock1: [35, -1.16, -1.16, 1.16, 1.16],
   rock2: [35, -1.2, -1.2, 1.2, 1.2],
@@ -39,6 +38,9 @@ const LIST = {
   shard: [9, -1.2, -1.3, 1.2, 1.3],
   ball: [9, -1.15, -1.15, 1.15, 1.15],
   zap: [9, -1, -1.6, 1, 1.6],
+  pickle: [15, -0.95, -1.25, 0.95, 1.75],
+  duckling: [14, -1.2, -1.2, 1.2, 1.35],
+  wool: [11, -1.2, -1.2, 1.2, 1.2],
   salmon: [9, -1, -1.7, 1, 1.7],
   dust: [8, -1.2, -1.2, 1.2, 1.2],
   dPower: [13, -1.15, -1.15, 1.15, 1.15],
@@ -50,7 +52,7 @@ const LIST = {
   dSlow: [13, -1.15, -1.15, 1.15, 1.15],
   dBomb: [13, -1.15, -1.15, 1.15, 1.15],
   dHeart: [13, -1.15, -1.15, 1.15, 1.15],
-} satisfies Record<string, [number, number, number, number, number]>;
+} satisfies Record<string, Box>;
 
 export type SpriteName = keyof typeof LIST;
 export const SPRITE_NAMES = Object.keys(LIST) as SpriteName[];
@@ -75,18 +77,20 @@ export const boxOf = (n: SpriteName) => {
 };
 
 /** Lays rows of pictures next to each other, the tallest first. */
-function lay(): { cells: Record<SpriteName, Cell>; height: number } {
-  const all = SPRITE_NAMES.map((n) => {
-    const { unit, x0, y0, x1, y1 } = boxOf(n);
-    const uw = (x1 - x0) * unit;
-    const uh = (y1 - y0) * unit;
-    return { n, uw, uh, w: Math.round(uw * DOTS), h: Math.round(uh * DOTS), ax: -x0 / (x1 - x0), ay: y1 / (y1 - y0) };
-  }).sort((a, b) => b.h - a.h || b.w - a.w);
-  const cells = {} as Record<SpriteName, Cell>;
+export function lay<N extends string>(list: Record<N, Box>, dots: number, width: number): { cells: Record<N, Cell>; height: number } {
+  const all = (Object.keys(list) as N[])
+    .map((n) => {
+      const [unit, x0, y0, x1, y1] = list[n];
+      const uw = (x1 - x0) * unit;
+      const uh = (y1 - y0) * unit;
+      return { n, uw, uh, w: Math.round(uw * dots), h: Math.round(uh * dots), ax: -x0 / (x1 - x0), ay: y1 / (y1 - y0) };
+    })
+    .sort((a, b) => b.h - a.h || b.w - a.w);
+  const cells = {} as Record<N, Cell>;
   const rows: { y: number; h: number; x: number }[] = [];
   let bottom = GAP;
   for (const s of all) {
-    let row = rows.find((r) => r.x + s.w + GAP <= SHEET_W && s.h <= r.h);
+    let row = rows.find((r) => r.x + s.w + GAP <= width && s.h <= r.h);
     if (!row) {
       row = { y: bottom, h: s.h, x: GAP };
       rows.push(row);
@@ -97,7 +101,7 @@ function lay(): { cells: Record<SpriteName, Cell>; height: number } {
   }
   return { cells, height: bottom };
 }
-export const SHEET = lay();
+export const SHEET = lay<SpriteName>(LIST, DOTS, SHEET_W);
 
 /** Duddley in his plane: flying straight, leaning a little and leaning far (the other side is the mirror image). */
 export const PLANE = { frames: 3, unit: 26, x0: -1.75, y0: -1.75, x1: 1.75, y1: 1.75, dots: 200 };

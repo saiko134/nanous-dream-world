@@ -11,6 +11,7 @@ import { Onboarding } from './screens/Onboarding';
 import { Hub } from './screens/Hub';
 import { BattlePassScreen } from './screens/BattlePass';
 import { SeasonScreen } from './screens/Season';
+import { CollectScreen } from './ui/collect';
 import { PodiumEditor } from './screens/PodiumEditor';
 import { LeaderboardScreen } from './screens/Leaderboard';
 import { ProfileScreen } from './screens/Profile';
@@ -41,6 +42,8 @@ function OverlayView({ o }: { o: Overlay }) {
       return <BattlePassScreen tier={o.tier} />;
     case 'road':
       return <RoadScreen view={o.view} page={o.page} />;
+    case 'collect':
+      return <CollectScreen />;
     case 'season':
       return <SeasonScreen />;
     case 'podium':

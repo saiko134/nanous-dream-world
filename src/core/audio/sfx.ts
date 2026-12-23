@@ -83,7 +83,10 @@ function noise(a: AudioEngine, t: number, s: NoiseSpec) {
   g.gain.setValueAtTime(0.0001, t);
   g.gain.linearRampToValueAtTime(s.gain ?? 0.2, t + att);
   g.gain.exponentialRampToValueAtTime(0.0001, t + s.dur);
-  src.connect(f).connect(g).connect(a.out(s.pan ?? 0, s.wet ?? 0.6));
+  src
+    .connect(f)
+    .connect(g)
+    .connect(a.out(s.pan ?? 0, s.wet ?? 0.6));
   src.start(t, Math.random() * 1.5);
   src.stop(t + s.dur + 0.05);
 }
@@ -135,8 +138,7 @@ const mat = (pick: boolean) => ({
   }) as Recipe,
   paper: ((a, t, o) => {
     const g = (o.gain ?? 1) * (pick ? 0.6 : 1);
-    for (let i = 0; i < 4; i++)
-      noise(a, t + i * 0.022, { dur: 0.05, gain: 0.12 * g, type: 'highpass', freq: 2600 + i * 400, wet: 0.2 });
+    for (let i = 0; i < 4; i++) noise(a, t + i * 0.022, { dur: 0.05, gain: 0.12 * g, type: 'highpass', freq: 2600 + i * 400, wet: 0.2 });
     if (!pick) tone(a, t, { freq: 240, freqEnd: 140, dur: 0.06, gain: 0.12 * g, wet: 0.1 });
     return 0.2;
   }) as Recipe,
@@ -275,7 +277,12 @@ export const SFX = {
     const d = o.dur ?? 2.4;
     noise(a, t, { dur: d, gain: 0.14, type: 'bandpass', freq: 180, freqEnd: 6200, Q: 1.3, attack: d * 0.94, wet: 0.6 });
     tone(a, t, { freq: 48, freqEnd: 210, dur: d, gain: 0.24, attack: d * 0.9, wet: 0.2 });
-    for (const [f, det] of [[98, -7], [98, 8], [147, 0]]) tone(a, t, { freq: f, freqEnd: f * 6, dur: d, gain: 0.036, attack: d * 0.92, type: 'sawtooth', detune: det, wet: 0.6 });
+    for (const [f, det] of [
+      [98, -7],
+      [98, 8],
+      [147, 0],
+    ])
+      tone(a, t, { freq: f, freqEnd: f * 6, dur: d, gain: 0.036, attack: d * 0.92, type: 'sawtooth', detune: det, wet: 0.6 });
     // ticks that run into one another
     let at = 0;
     let gap = 0.24;
@@ -334,7 +341,13 @@ export const SFX = {
     tone(a, t, { freq: 150, freqEnd: 38, dur: 0.4 + n * 0.08, gain: 0.32 + n * 0.035, wet: 0.15 });
     noise(a, t, { dur: 0.12, gain: 0.2, type: 'bandpass', freq: 1500, Q: 0.7, wet: 0.3 });
     if (n >= 2) noise(a, t, { dur: 0.9 + n * 0.2, gain: 0.06 + n * 0.012, type: 'highpass', freq: 5600, wet: 1 });
-    const chords = [[523.25, 783.99], [440, 523.25, 659.25], [523.25, 659.25, 783.99, 1046.5], [587.33, 739.99, 880, 1174.7, 1480], [587.33, 739.99, 880, 1108.7, 1480, 1760]];
+    const chords = [
+      [523.25, 783.99],
+      [440, 523.25, 659.25],
+      [523.25, 659.25, 783.99, 1046.5],
+      [587.33, 739.99, 880, 1174.7, 1480],
+      [587.33, 739.99, 880, 1108.7, 1480, 1760],
+    ];
     const notes = chords[Math.max(0, Math.min(4, Math.round(n)))];
     notes.forEach((f, i) => {
       bell(a, t + 0.02 + i * 0.045, f, 1.1 + n * 0.15, 0.062, [1, 2, 3.01], ((i % 3) - 1) * 0.3, 1);
@@ -356,7 +369,10 @@ export const SFX = {
   },
   /** badum */
   heartbeat: (a, t) => {
-    for (const [d, g] of [[0, 0.5], [0.17, 0.38]]) {
+    for (const [d, g] of [
+      [0, 0.5],
+      [0.17, 0.38],
+    ]) {
       tone(a, t + d, { freq: 74, freqEnd: 38, dur: 0.26, gain: g, wet: 0.2 });
       tone(a, t + d, { freq: 130, freqEnd: 60, dur: 0.1, gain: g * 0.4, type: 'triangle', wet: 0.1 });
     }
@@ -382,7 +398,12 @@ export const SFX = {
     tone(a, t, { freq: 170, freqEnd: 30, dur: 1.3, gain: 0.42, glide: 0.7, wet: 0.2 });
     noise(a, t, { dur: 2 + n * 0.3, gain: 0.09, type: 'highpass', freq: 5000, wet: 1 });
     // ta-ta-ta-taaa
-    const line: [number, number, number][] = [[0, 392, 0.16], [0.14, 392, 0.16], [0.28, 523.25, 0.16], [0.42, 659.25, n > 1 ? 0.34 : 1.3]];
+    const line: [number, number, number][] = [
+      [0, 392, 0.16],
+      [0.14, 392, 0.16],
+      [0.28, 523.25, 0.16],
+      [0.42, 659.25, n > 1 ? 0.34 : 1.3],
+    ];
     if (n > 1) line.push([0.78, 587.33, 0.18], [0.94, 783.99, 1.5]);
     if (n > 2) line.push([1.26, 1046.5, 1.6]);
     line.forEach(([at, f, d]) => {
@@ -450,8 +471,7 @@ export const SFX = {
     noise(a, t, { dur: 0.09, gain: 0.24, type: 'bandpass', freq: 650, Q: 1.3, wet: 0.2 });
     noise(a, t + 0.08, { dur: 0.1, gain: 0.2, type: 'bandpass', freq: 820, Q: 1.3, wet: 0.2 });
     tone(a, t, { freq: 120, freqEnd: 70, dur: 0.16, gain: 0.24, wet: 0.05 });
-    for (let i = 0; i < 5; i++)
-      noise(a, t + 0.14 + i * 0.03, { dur: 0.04, gain: 0.05, type: 'highpass', freq: 3500 + i * 300, wet: 0.3 });
+    for (let i = 0; i < 5; i++) noise(a, t + 0.14 + i * 0.03, { dur: 0.04, gain: 0.05, type: 'highpass', freq: 3500 + i * 300, wet: 0.3 });
     return 0.35;
   },
   itemPop: (a, t) => {
@@ -830,8 +850,9 @@ export const SFX = {
     [0, 0.13].forEach((d) => tone(a, t + d, { freq: 880, freqEnd: 860, dur: 0.09, gain: 0.07, type: 'square', wet: 0.2 }));
     return 0.25;
   },
-  warsCharge: (a, t) => {
-    tone(a, t, { freq: 110, freqEnd: 330, dur: 0.55, gain: 0.1, glide: 0.5, type: 'sawtooth', attack: 0.15, wet: 0.3 });
+  warsCharge: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 110 * p, freqEnd: 330 * p, dur: 0.55, gain: 0.1, glide: 0.5, type: 'sawtooth', attack: 0.15, wet: 0.3 });
     return 0.55;
   },
   warsBoss: (a, t) => {
@@ -843,6 +864,142 @@ export const SFX = {
     tone(a, t + 1.2, { freq: 82, freqEnd: 41, dur: 1, gain: 0.34, wet: 0.4 });
     noise(a, t + 1.2, { dur: 0.8, gain: 0.14, type: 'lowpass', freq: 700, freqEnd: 90, wet: 0.5 });
     return 2.2;
+  },
+  /** he lands: the whole sky jumps */
+  warsSlam: (a, t) => {
+    a.duck(0.35, 0.9);
+    tone(a, t, { freq: 120, freqEnd: 28, dur: 0.9, gain: 0.5, glide: 0.35, wet: 0.3 });
+    noise(a, t, { dur: 0.6, gain: 0.34, type: 'lowpass', freq: 2600, freqEnd: 90, wet: 0.4 });
+    for (const [i, f] of [196, 277, 392].entries()) bell(a, t + 0.01, f, 0.9 - i * 0.2, 0.09, [1, 2.76, 5.4], 0, 0.9);
+    return 1;
+  },
+  warsRage: (a, t) => {
+    a.duck(0.35, 1.2);
+    tone(a, t, { freq: 70, freqEnd: 190, dur: 0.9, gain: 0.24, glide: 0.8, type: 'sawtooth', attack: 0.08, wet: 0.4 });
+    tone(a, t, { freq: 74, freqEnd: 201, dur: 0.9, gain: 0.18, glide: 0.8, type: 'square', attack: 0.08, wet: 0.4 });
+    // the kettle boils over
+    noise(a, t + 0.1, { dur: 1, gain: 0.12, type: 'bandpass', freq: 2600, freqEnd: 6200, Q: 3, attack: 0.3, wet: 0.6 });
+    tone(a, t + 0.2, { freq: 1500, freqEnd: 2500, dur: 0.8, gain: 0.05, attack: 0.25, wet: 0.7 });
+    return 1.2;
+  },
+  /** a turbine that starts up */
+  bossVacuum: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 90 * p, freqEnd: 640 * p, dur: 1, gain: 0.15, glide: 0.6, type: 'sawtooth', attack: 0.06, wet: 0.3 });
+    tone(a, t, { freq: 137 * p, freqEnd: 970 * p, dur: 1, gain: 0.07, glide: 0.6, type: 'triangle', attack: 0.06, wet: 0.4 });
+    noise(a, t, { dur: 1.1, gain: 0.2, type: 'bandpass', freq: 320 * p, freqEnd: 2600 * p, Q: 1.4, attack: 0.2, wet: 0.35 });
+    return 1.1;
+  },
+  /** a bugle with a cucumber in it */
+  bossCucumber: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    [392, 523.25, 659.25, 523.25, 783.99].forEach((f, i) => {
+      const d = [0, 0.13, 0.26, 0.39, 0.5][i];
+      const n = i === 4 ? 0.5 : 0.13;
+      tone(a, t + d, { freq: f * p, freqEnd: f * p * (i === 4 ? 0.94 : 1.01), dur: n, gain: 0.13, type: 'square', attack: 0.012, wet: 0.4 });
+      tone(a, t + d, { freq: f * p * 2.01, dur: n, gain: 0.04, type: 'sawtooth', attack: 0.012, wet: 0.4 });
+    });
+    return 1;
+  },
+  /** somebody very old and very heavy is woken up */
+  bossMoon: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 170 * p, freqEnd: 74 * p, dur: 1.1, gain: 0.26, glide: 0.9, type: 'sawtooth', attack: 0.12, wet: 0.5 });
+    tone(a, t, { freq: 86 * p, freqEnd: 38 * p, dur: 1.2, gain: 0.3, glide: 0.9, attack: 0.1, wet: 0.4 });
+    noise(a, t + 0.05, { dur: 0.9, gain: 0.12, type: 'bandpass', freq: 700 * p, freqEnd: 260, Q: 2.4, attack: 0.15, wet: 0.5 });
+    return 1.2;
+  },
+  /** WOOF. WOOF. */
+  bossWoof: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    for (const d of [0, 0.24]) {
+      tone(a, t + d, { freq: 330 * p, freqEnd: 105 * p, dur: 0.2, gain: 0.26, glide: 0.13, type: 'sawtooth', attack: 0.012, wet: 0.35 });
+      tone(a, t + d, { freq: 160 * p, freqEnd: 62 * p, dur: 0.22, gain: 0.3, glide: 0.14, type: 'square', attack: 0.01, wet: 0.3 });
+      noise(a, t + d, { dur: 0.13, gain: 0.22, type: 'bandpass', freq: 950 * p, freqEnd: 380, Q: 1.1, wet: 0.35 });
+    }
+    return 0.6;
+  },
+  /** bubbles from very deep down */
+  bossKraken: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 62 * p, freqEnd: 128 * p, dur: 1.1, gain: 0.26, glide: 0.6, type: 'sawtooth', attack: 0.1, wet: 0.5 });
+    for (let i = 0; i < 7; i++) tone(a, t + i * 0.13, { freq: (150 + (i % 3) * 60) * p, freqEnd: (320 + (i % 2) * 130) * p, dur: 0.14, gain: 0.15, glide: 0.1, wet: 0.6 });
+    noise(a, t, { dur: 0.9, gain: 0.1, type: 'lowpass', freq: 500, freqEnd: 180, attack: 0.1, wet: 0.5 });
+    return 1.1;
+  },
+  /** QUACK, through a megaphone */
+  bossDuck: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    for (const [d, n] of [
+      [0, 0.17],
+      [0.21, 0.34],
+    ] as const) {
+      tone(a, t + d, { freq: 470 * p, freqEnd: 300 * p, dur: n, gain: 0.17, glide: n, type: 'sawtooth', attack: 0.01, wet: 0.35 });
+      tone(a, t + d, { freq: 476 * p * 1.5, freqEnd: 460 * p, dur: n, gain: 0.1, glide: n, type: 'square', attack: 0.01, wet: 0.35 });
+      noise(a, t + d, { dur: n, gain: 0.16, type: 'bandpass', freq: 1500 * p, freqEnd: 1000 * p, Q: 4, wet: 0.3 });
+    }
+    return 0.6;
+  },
+  warsThrow: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 210 * p, freqEnd: 480 * p, dur: 0.13, gain: 0.1, glide: 0.09, type: 'triangle', wet: 0.25 });
+    noise(a, t, { dur: 0.12, gain: 0.07, type: 'bandpass', freq: 900 * p, freqEnd: 2100 * p, Q: 1.2, wet: 0.2 });
+    return 0.13;
+  },
+  warsBark: (a, t) => {
+    tone(a, t, { freq: 300, freqEnd: 92, dur: 0.24, gain: 0.27, glide: 0.15, type: 'sawtooth', attack: 0.01, wet: 0.45 });
+    tone(a, t, { freq: 96, freqEnd: 44, dur: 0.34, gain: 0.32, wet: 0.3 });
+    noise(a, t, { dur: 0.16, gain: 0.2, type: 'bandpass', freq: 880, freqEnd: 330, Q: 1.1, wet: 0.45 });
+    return 0.35;
+  },
+  warsTwist: (a, t) => {
+    noise(a, t, { dur: 0.85, gain: 0.17, type: 'bandpass', freq: 380, freqEnd: 1500, Q: 3.2, attack: 0.16, wet: 0.5 });
+    noise(a, t + 0.12, { dur: 0.7, gain: 0.1, type: 'bandpass', freq: 900, freqEnd: 420, Q: 5, attack: 0.12, wet: 0.5 });
+    return 0.9;
+  },
+  warsFuse: (a, t) => {
+    tone(a, t, { freq: 330, freqEnd: 920, dur: 0.24, gain: 0.1, glide: 0.18, type: 'triangle', wet: 0.3 });
+    noise(a, t + 0.04, { dur: 1.1, gain: 0.05, type: 'highpass', freq: 4200, attack: 0.05, wet: 0.2 });
+    return 1.1;
+  },
+  /** a road of moonlight */
+  warsRay: (a, t) => {
+    a.duck(0.5, 1.6);
+    for (const [f, g] of [
+      [110, 0.17],
+      [165, 0.11],
+      [220.8, 0.09],
+      [331, 0.05],
+    ] as const)
+      tone(a, t, { freq: f, freqEnd: f * 1.04, dur: 1.9, gain: g, type: 'sawtooth', attack: 0.03, wet: 0.5 });
+    noise(a, t, { dur: 1.8, gain: 0.1, type: 'bandpass', freq: 1900, freqEnd: 3400, Q: 1.2, wet: 0.6 });
+    [1046.5, 1568, 2093].forEach((f, i) => bell(a, t + i * 0.05, f, 1.2, 0.05, [1, 2, 3.01], 0, 1));
+    return 1.9;
+  },
+  /** whip and thud */
+  warsArm: (a, t) => {
+    noise(a, t, { dur: 0.1, gain: 0.16, type: 'bandpass', freq: 3200, freqEnd: 700, Q: 1.4, wet: 0.2 });
+    tone(a, t + 0.05, { freq: 140, freqEnd: 40, dur: 0.38, gain: 0.4, glide: 0.2, wet: 0.25 });
+    noise(a, t + 0.05, { dur: 0.22, gain: 0.2, type: 'lowpass', freq: 800, freqEnd: 140, wet: 0.25 });
+    return 0.4;
+  },
+  /** somebody turns a tap */
+  warsValve: (a, t) => {
+    [0, 0.11, 0.22].forEach((d, i) => tone(a, t + d, { freq: 1250 + i * 190, freqEnd: 1500 + i * 190, dur: 0.09, gain: 0.05, type: 'triangle', wet: 0.4 }));
+    noise(a, t + 0.3, { dur: 0.7, gain: 0.06, type: 'bandpass', freq: 500, freqEnd: 1300, Q: 2, attack: 0.3, wet: 0.3 });
+    return 1;
+  },
+  warsWater: (a, t) => {
+    noise(a, t, { dur: 0.95, gain: 0.26, type: 'lowpass', freq: 5200, freqEnd: 1100, attack: 0.02, wet: 0.35 });
+    noise(a, t, { dur: 0.8, gain: 0.12, type: 'bandpass', freq: 1700, freqEnd: 900, Q: 0.8, wet: 0.5 });
+    tone(a, t, { freq: 150, freqEnd: 60, dur: 0.3, gain: 0.2, wet: 0.2 });
+    return 0.95;
+  },
+  warsWreck: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    noise(a, t, { dur: 0.26, gain: 0.2, type: 'lowpass', freq: 2100 * p, freqEnd: 180, wet: 0.35 });
+    tone(a, t, { freq: 150 * p, freqEnd: 50, dur: 0.22, gain: 0.24, glide: 0.14, wet: 0.2 });
+    return 0.28;
   },
   warsBossDown: (a, t) => {
     a.duck(0.25, 2.4);

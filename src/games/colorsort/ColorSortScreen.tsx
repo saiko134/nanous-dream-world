@@ -9,10 +9,12 @@ import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type 
 import { audio, type MusicTheme } from '../../core/audio/engine';
 import { CatStage, type CatStageApi } from '../../cat/CatStage';
 import { GameTopBar, PauseMenu, ResultsPanel } from '../shared/GameUI';
+import { AskCard } from '../shared/AskCard';
 import { HintButton } from '../shared/Hint';
 import { Btn } from '../../ui/components';
-import { RestartIcon, UndoIcon } from '../../ui/icons';
-import { levelName, worldIndex } from '../../config/games';
+import { RestartIcon, TubeIcon, UndoIcon } from '../../ui/icons';
+import { levelId, levelName, worldIndex } from '../../config/games';
+import { CHALLENGES } from '../../config/rewards';
 
 const EMPTY: SortSnapshot = { phase: 'play', finished: 0, goal: 1, moves: 0, canUndo: false, extra: false, helped: false, selected: -1, stuck: '', help: 0, toast: null };
 const noSub = () => () => {};
@@ -35,6 +37,7 @@ export default function ColorSortScreen({ level }: { level: number }) {
   const [game, setGame] = useState<SortGame | null>(null);
   const [paused, setPaused] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [askTube, setAskTube] = useState(false);
   const [summary, setSummary] = useState<RewardSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const look = usePlayerLook();
@@ -45,6 +48,7 @@ export default function ColorSortScreen({ level }: { level: number }) {
   const flags = useGame((s) => s.flags);
   const setFlag = useGame((s) => s.setFlag);
   const symbols = useGame((s) => s.settings.symbols);
+  const pure = useGame((s) => !!s.records[levelId('colorsort', level)]?.challenges[0]);
 
   useEffect(() => {
     audio.setTheme(`cs${worldIndex(level)}` as MusicTheme);
@@ -52,6 +56,7 @@ export default function ColorSortScreen({ level }: { level: number }) {
     const g = new SortGame(hostRef.current!, def, worldIndex(level), loadResume('colorsort', level)?.data, st.settings.symbols, level === 0 && !st.flags['cs-pour'], {
       onSave: (s) => saveResume('colorsort', level, s),
       onTube: () => useGame.getState().addStats({ tubesSorted: 1 }),
+      onAskTube: () => setAskTube(true),
       onCat: (a) => cat.current?.play(a),
       onComplete: (r) => {
         const run: RunResult = { challenges: [!r.helped, r.moves <= def.par], timeMs: Math.round(r.timeMs), moves: r.moves, par: def.par, hintsUsed: r.hints };
@@ -107,8 +112,8 @@ export default function ColorSortScreen({ level }: { level: number }) {
   }, [relayout]);
 
   useEffect(() => {
-    game?.setPaused(paused || asking);
-  }, [game, paused, asking]);
+    game?.setPaused(paused || asking || askTube);
+  }, [game, paused, asking, askTube]);
   useEffect(() => {
     game?.setSigns(symbols);
   }, [game, symbols]);
@@ -129,6 +134,7 @@ export default function ColorSortScreen({ level }: { level: number }) {
   }, [lesson, snap.moves, from, setFlag]);
 
   const restart = () => {
+    game?.forget();
     clearResume('colorsort');
     startGame('colorsort', level);
   };
@@ -189,6 +195,44 @@ export default function ColorSortScreen({ level }: { level: number }) {
           />
         </div>
       </div>
+
+      {askTube && (
+        <AskCard
+          label="An extra tube"
+          badge={<TubeIcon />}
+          title="Take the extra tube?"
+          text={
+            pure ? (
+              'It gives you one more empty place, once in every level. You have the star for playing without it already, so it costs you nothing.'
+            ) : snap.helped ? (
+              'It gives you one more empty place, once in every level. You used Undo, so that star is gone for this try anyway.'
+            ) : (
+              <>
+                It gives you one more empty place, but then you <b>miss a star</b> in this try: “{CHALLENGES.colorsort[0].label}”.
+              </>
+            )
+          }
+          onClose={() => setAskTube(false)}
+        >
+          <Btn
+            variant="gold"
+            size="l"
+            block
+            shine
+            sound={null}
+            onClick={() => {
+              setAskTube(false);
+              game?.setPaused(false);
+              game?.addTube();
+            }}
+          >
+            TAKE THE TUBE
+          </Btn>
+          <Btn variant="cream" block sound="close" className="ask-no" onClick={() => setAskTube(false)}>
+            I can do it without
+          </Btn>
+        </AskCard>
+      )}
 
       {paused && (
         <PauseMenu

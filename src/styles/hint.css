@@ -188,6 +188,12 @@
   color: var(--ink-soft);
   text-wrap: balance;
 }
+.hint-card p b {
+  color: #c2356f;
+}
+.hint-card .ask-no {
+  margin-top: 9px;
+}
 .hint-card .hint-short {
   display: flex;
   align-items: center;

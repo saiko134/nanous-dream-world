@@ -17,6 +17,7 @@ import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type Ga
 import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, trophiesFor, warsCoins } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
+import { milestoneFlag, waitingMilestones } from '../config/collector';
 import { SEEN_FLAG } from '../config/updates';
 import {
   cleanPass,
@@ -230,6 +231,8 @@ interface Actions {
   clearNew(id?: string): void;
   /** collects the reward of one tier; null when there is nothing to collect */
   claimTier(tier: number): PassReward | null;
+  /** picks up a present for collecting; false when it is not there (any more) */
+  claimMilestone(at: number): boolean;
   setPodium(list: PlacedSticker[]): void;
   /** stars a game, or takes the star away again */
   toggleFav(game: GameId): void;
@@ -661,6 +664,14 @@ export const useGame = create<SaveState & Actions>()(
         else if (r.kind === 'accessory') set({ pass, ownedAccessories: add(s.ownedAccessories, r.id), newItems: add(s.newItems, r.id) });
         else set({ pass, ownedStickers: add(s.ownedStickers, r.id), newItems: add(s.newItems, r.id) });
         return r;
+      },
+
+      claimMilestone(at) {
+        const s = get();
+        const m = waitingMilestones(s).find((x) => x.at === at);
+        if (!m) return false;
+        set({ flags: { ...s.flags, [milestoneFlag(at)]: true }, coins: s.coins + m.coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + m.coins } });
+        return true;
       },
 
       setPodium(list) {

@@ -957,6 +957,7 @@ export class FridgeGame {
     this.emit();
   }
   private save() {
+    if (this.disposed) return;
     this.ev.onSave({ ...this.logic.save(), hints: this.hints, help: !!this.help });
   }
 

@@ -12,13 +12,13 @@ import { RARITIES } from '../config/cosmetics';
 import { BIG_EVERY, CHESTS, DOUBLE_COINS, GOLD_SWAP, ROAD, SWAP, WEEK_CHESTS, WEEK_GOALS, isBig, type ChestKind } from '../config/road';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { haptic, sfx } from '../core/feedback';
-import { bigItem, canSwap, chestAt, chestTotal, countIn, followed, isFull, roadProgress, swapCost, swaps, waitingChests, waitingPrizes, weekOf } from '../core/road';
+import { bigItem, canSwap, chestAt, chestTotal, countIn, followed, isFull, itemFor, roadProgress, swapCost, swaps, waitingChests, waitingPrizes, weekOf } from '../core/road';
 import { useGame } from '../core/store';
 import { Btn, CatAvatar, CoinPill, Modal, RarityChip, burstAt } from '../ui/components';
 import { confetti } from '../ui/confetti';
 import { BackIcon, CheckIcon, ClockIcon, HangerIcon, LockIcon, PlayIcon } from '../ui/icons';
 import { PageArt, PaintingArt, PieceArt } from '../ui/painting';
-import { AlbumPic, ChestPic, ItemArt, PawIcon, itemLine, itemName, itemRarity, ownsItem, setStyle, useWeekLeft, weekPart } from '../ui/road';
+import { AlbumPic, ChestPic, ItemArt, PawIcon, Secret, itemLine, itemName, itemRarity, setStyle, useWeekLeft, weekPart } from '../ui/road';
 import { Missions } from './BattlePass';
 import { ChestOpening } from './ChestOpening';
 
@@ -327,7 +327,8 @@ function RoadView({ onOpen }: { onOpen: (w: 'road' | 'week') => void }) {
       )}
       <div className="rd-panel">
         <button className="rd-prize" onClick={() => tap(nextBig <= p.at ? road.opened : nextBig)} aria-label={`Big chest ${nextBig}`}>
-          {item ? <ItemArt item={item} size={62} /> : <ChestPic kind="big" size={62} />}
+          <ChestPic kind="big" size={62} />
+          {item && <Secret size={31} />}
           <small>{nextBig <= p.at ? 'Waiting!' : `in ${nextBig - p.at} ${nextBig - p.at === 1 ? 'chest' : 'chests'}`}</small>
         </button>
         <div className="rd-next">
@@ -474,7 +475,7 @@ function Node({ n, x, bottom, state, onTap }: { n: number; x: number; bottom: nu
       {state === 'ready' && <span className="ps-ready rd-ready">OPEN</span>}
       {item && state !== 'open' && (
         <span className="rd-bubble">
-          <ItemArt item={item} size={52} />
+          <Secret size={50} />
         </span>
       )}
     </button>
@@ -485,16 +486,25 @@ function Node({ n, x, bottom, state, onTap }: { n: number; x: number; bottom: nu
 function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => void }) {
   const kind: ChestKind = isBig(n) ? 'big' : 'small';
   const fill = CHESTS[kind];
-  const item = isBig(n) ? bigItem(n) : null;
   const save = useGame();
-  const mine = item && ownsItem(save, item);
+  const opened = n <= save.road.opened;
+  // what a shut chest holds stays a secret, only that there is something
+  const item = opened && isBig(n) ? bigItem(n) : null;
+  const secret = !opened && isBig(n) && !!itemFor(n, { accessories: save.ownedAccessories, stickers: save.ownedStickers });
   const togo = chestTotal(n) - steps;
   return (
     <Modal title={`${kind === 'big' ? 'Big chest' : 'Chest'} ${n}`} onClose={onClose} className="rd-peek">
       <div className="pk-art">
         <i className="ps-halo" />
-        {item ? <ItemArt item={item} size={170} /> : <ChestPic kind={kind} open={n <= save.road.opened} size={170} />}
+        {item ? <ItemArt item={item} size={170} /> : <ChestPic kind={kind} open={opened} size={170} />}
+        {secret && <Secret size={66} className="pk-secret" />}
       </div>
+      {secret && (
+        <>
+          <h3>What could be in it?</h3>
+          <p>Something to wear, or a sticker for your podium. Only the chest knows!</p>
+        </>
+      )}
       {item && (
         <>
           <RarityChip rarity={itemRarity(item)} />
@@ -503,6 +513,11 @@ function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => 
         </>
       )}
       <ul className="pk-list">
+        {secret && (
+          <li className="is-gold">
+            <b>1</b> secret prize
+          </li>
+        )}
         <li>
           <b>{fill.pictures}</b> {fill.pictures > 1 ? 'pieces' : 'piece'} of the painting
         </li>
@@ -516,13 +531,9 @@ function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => 
         </li>
       </ul>
       <p className="pk-foot">
-        {n <= save.road.opened ? (
+        {opened ? (
           <>
             <CheckIcon size={20} /> Opened
-          </>
-        ) : mine ? (
-          <>
-            <CheckIcon size={20} /> Already yours
           </>
         ) : (
           <>

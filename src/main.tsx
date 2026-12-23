@@ -8,18 +8,24 @@ import './styles/base.css';
 import './styles/screens.css';
 import './styles/pass.css';
 import './styles/road.css';
+import './styles/collect.css';
 import './styles/chest.css';
 import './styles/hint.css';
 import './styles/update.css';
 import './styles/backup.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { SafetyNet } from './ui/SafetyNet';
 import { registerServiceWorker } from './pwa/register';
 import { watchForUpdates } from './pwa/update';
 import { TAB, useNav } from './app/nav';
 
 const root = createRoot(document.getElementById('root')!);
-root.render(<App />);
+root.render(
+  <SafetyNet>
+    <App />
+  </SafetyNet>,
+);
 
 const boot = document.getElementById('boot');
 const hideBoot = () => {

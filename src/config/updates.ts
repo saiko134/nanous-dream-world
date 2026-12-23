@@ -5,6 +5,7 @@
  */
 import type { Overlay } from '../app/nav';
 import type { SkinId } from './cosmetics';
+import type { GameId } from './games';
 
 export type UpdateTag = 'new' | 'better' | 'fixed';
 
@@ -12,12 +13,29 @@ export interface UpdateEntry {
   version: string;
   date: string;
   title: string;
-  /** big news: outfits in the window (none: Duddley with his dream code), and a button to the new place */
-  show?: { skins: SkinId[]; button: string; to: Overlay };
+  /** big news: outfits in the window (none: Duddley with his dream code), or the bosses, and a button to the new place */
+  show?: { skins: SkinId[]; bosses?: boolean; button: string; to: Overlay | GameId };
   items: { tag: UpdateTag; text: string }[];
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '1.9.0',
+    date: 'December 23, 2026',
+    title: 'Six mighty bosses',
+    show: { skins: [], bosses: true, button: 'Fight them!', to: 'dreamwars' },
+    items: [
+      { tag: 'new', text: 'The bosses of Dream Wars are completely new: bigger, meaner and moving from head to toe. Each has three attacks of his own, and loses his temper when it goes badly.' },
+      { tag: 'new', text: 'Two bosses nobody has ever seen. And you never know who comes next: every flight has its own order.' },
+      { tag: 'new', text: 'Presents! Everything you earned in the pass waits for you as a parcel. Open them one by one, or all at once.' },
+      { tag: 'new', text: 'Every outfit, accessory and sticker counts for your collection, and brings extra coins on the way to all 65.' },
+      { tag: 'better', text: 'What is in the big chests on the Dream Road stays a secret until you open them.' },
+      { tag: 'better', text: 'Seen a chest open often enough? After three taps you can skip the show.' },
+      { tag: 'better', text: 'Color Sort asks first before you take the extra tube, because it costs you a star.' },
+      { tag: 'fixed', text: 'The restart button really starts a level over again.' },
+      { tag: 'fixed', text: "Changing the wallpaper or the floor in Duddley's house no longer makes the room disappear." },
+    ],
+  },
   {
     version: '1.8.0',
     date: 'December 23, 2026',

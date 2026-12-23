@@ -5,9 +5,10 @@
  * and in the end it all lies on the table.
  *
  * What is in it goes into the save at the very first tap, so nothing gets lost
- * when somebody closes the game halfway. Once it has started it always plays
- * to the very end, on every phone: tapping only makes sparks. A device that
- * asks for less motion gets the same show with softer flashes and less shaking.
+ * when somebody closes the game halfway. The show plays to the very end by
+ * itself, on every phone; whoever has seen enough finds a SKIP button once the
+ * three taps are done, and goes straight to the table. A device that asks for
+ * less motion gets the same show with softer flashes and less shaking.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
@@ -36,6 +37,8 @@ import { DoublesIcon } from './Road';
 
 /** taps it takes */
 const HITS = 3;
+/** after the third tap: long enough that a fourth one does not skip by accident */
+const SKIP_AFTER = 900;
 /** how long it winds itself up */
 const CHARGE = 3100;
 /** the time between two things that land on the table */
@@ -85,6 +88,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
   const [now, setNow] = useState<{ i: number; step: Step } | null>(null);
   const [taken, setTaken] = useState(0);
   const [withCat, setWithCat] = useState(false);
+  const [canSkip, setCanSkip] = useState(false);
   /** how many of the things on the table have landed */
   const [landed, setLanded] = useState(0);
 
@@ -192,6 +196,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     if (n > 1) for (let i = 0; i < n; i++) fx.current.bolt(x, y, x + (Math.random() - 0.5) * 420, y - 120 - Math.random() * 260, tint.glow, 3 + n);
     if (n === HITS) {
       const o = play.current!;
+      later(SKIP_AFTER, () => setCanSkip(true));
       // whatever goes wrong on some phone: it ends with everything on the table
       script.current
         .play(() => perform(o))
@@ -547,7 +552,15 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     });
   };
 
-  /** during the show a finger makes sparks, and nothing else */
+  const skip = () => {
+    if (!play.current || state.current.done) return;
+    sfx('whoosh', { important: true });
+    haptic('medium');
+    light(0.75, 420, tint.glow);
+    finish(play.current);
+  };
+
+  /** during the show a finger makes sparks */
   const sparkle = (e: React.PointerEvent) => {
     if (act !== 'charge' && act !== 'open') return;
     const b = root.current!.getBoundingClientRect();
@@ -602,6 +615,12 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
             </span>
           ))}
         </div>
+      )}
+      {canSkip && act !== 'done' && (
+        <button className="co-skip" onClick={skip} onPointerDown={(e) => e.stopPropagation()}>
+          SKIP
+          <i />
+        </button>
       )}
       {act === 'done' && got && (
         <div className="co-table">

@@ -1201,7 +1201,8 @@
   border: 2px solid #7a5016;
   color: #5a3a08;
   font-style: normal;
-  font-size: 10px;
+  font-size: 12px;
+  white-space: nowrap;
   font-weight: 800;
 }
 

@@ -45,6 +45,15 @@ export function flight(seed: number, skill: PilotSkill, maxSeconds = 900, watch?
         for (const f of w.foes) if (f.kind !== 'crate') danger(f.x, f.y, f.vx, f.vy || 60, f.r);
         for (const q of w.shots) danger(q.x, q.y, q.vx, q.vy, q.r);
         for (const q of w.warns) danger(q.x, y, 0, 0, 16);
+        // a column that is lit up: out of there before it strikes
+        for (const q of w.beams) {
+          if (q.wait > skill.ahead + 0.5) continue;
+          for (const k of [time * 0.5, time, time + 0.3, time + 0.6]) {
+            const px = w.pilot.x + (x - w.pilot.x) * Math.min(1, k / Math.max(0.05, time));
+            const d = Math.abs(q.x + q.vx * Math.max(0, k - Math.max(0, q.wait)) - px) - q.w - 7;
+            if (d < 16) s -= (16 - d) * 4;
+          }
+        }
         for (const d of w.drops) if (d.kind !== 'dust') s += Math.max(0, 60 - Math.hypot(d.x - x, d.y + 60 * time - y)) * 0.5;
         let aim = 0;
         for (const f of w.foes) if (f.y > 0 && f.y < y - 40) aim = Math.max(aim, 26 - Math.abs(f.x - x) * 0.4);

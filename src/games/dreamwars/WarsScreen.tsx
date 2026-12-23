@@ -3,9 +3,9 @@ import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/games.css';
 import '../../styles/blocks.css';
 import '../../styles/wars.css';
-import { WarsGame, type WarsResult, type WarsSnapshot } from './engine';
+import { DANGER, WarsGame, type WarsResult, type WarsSnapshot } from './engine';
 import type { Timed } from './world';
-import { MAX_HEARTS, MAX_MULT } from './world';
+import { MAX_HEARTS, MAX_MULT, RAGE_AT } from './world';
 import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, type EndlessSummary } from '../../core/store';
 import { audio } from '../../core/audio/engine';
@@ -18,7 +18,25 @@ import { GameLogo } from '../../ui/Logo';
 import { PauseMenu } from '../shared/GameUI';
 import { EndlessResults, TrophyRing } from '../shared/Endless';
 
-const EMPTY: WarsSnapshot = { ready: false, phase: 'wait', score: 0, hearts: 3, mult: 1, chain: 0, wave: 0, zone: 0, weapon: 1, meter: 0, boss: null, timers: [], banner: null, toast: null, still: false, hurt: 0, roar: 0 };
+const EMPTY: WarsSnapshot = {
+  ready: false,
+  phase: 'wait',
+  score: 0,
+  hearts: 3,
+  mult: 1,
+  chain: 0,
+  wave: 0,
+  zone: 0,
+  weapon: 1,
+  meter: 0,
+  boss: null,
+  timers: [],
+  banner: null,
+  toast: null,
+  still: false,
+  hurt: 0,
+  roar: 0,
+};
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
 
@@ -111,10 +129,14 @@ export default function WarsScreen() {
       </div>
 
       {snap.boss && flying && (
-        <div className="dw-boss" key={`b${snap.boss.id}`} role="progressbar" aria-label={snap.boss.name} aria-valuenow={Math.round(snap.boss.hp * 100)}>
+        <div className={`dw-boss ${snap.boss.mad ? 'is-mad' : ''}`} key={`b${snap.boss.id}`} role="progressbar" aria-label={snap.boss.name} aria-valuenow={Math.round(snap.boss.hp * 100)}>
+          {snap.boss.face && <img src={snap.boss.face} alt="" draggable={false} />}
           <span>{snap.boss.name}</span>
           <div>
+            <u style={{ transform: `scaleX(${snap.boss.hp})` }} />
             <i style={{ transform: `scaleX(${snap.boss.hp})` }} />
+            {/* from here on he is angry */}
+            <s style={{ left: `${RAGE_AT * 100}%` }} />
           </div>
         </div>
       )}
@@ -127,10 +149,26 @@ export default function WarsScreen() {
         </div>
       )}
 
-      {snap.banner && flying && (
+      {snap.banner && flying && snap.banner.kind !== 'boss' && (
         <div className={`dw-banner is-${snap.banner.kind}`} key={`w${snap.banner.id}`}>
           <b>{snap.banner.big}</b>
           <span>{snap.banner.small}</span>
+        </div>
+      )}
+      {snap.banner?.kind === 'boss' && flying && (
+        <div className="dw-alarm" key={`w${snap.banner.id}`}>
+          <i className="dwa-siren" aria-hidden />
+          <div className="dwa-band">
+            <i className="dwa-tape" aria-hidden />
+            <i className="dwa-rays" aria-hidden />
+            {snap.banner.face && <img src={snap.banner.face} alt="" draggable={false} />}
+            <p>
+              <small>{DANGER}</small>
+              <b>{snap.banner.big}</b>
+              <span>{snap.banner.small}</span>
+            </p>
+            <i className="dwa-tape is-low" aria-hidden />
+          </div>
         </div>
       )}
       {snap.toast && flying && (

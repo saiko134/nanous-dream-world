@@ -4,7 +4,7 @@ import type { CatLook } from '../../cat/CatRig';
 import { usePlayerLook } from '../../app/nav';
 import { getImage } from '../../core/imageCache';
 import { usePreview, type PreviewDraw } from '../../ui/previewLoop';
-import { CARD_CELLS, CARD_SPRITES, cardStrip } from './card';
+import { CARD_CELLS } from './card';
 import { planeKey, planePicture } from './art';
 import { PLANE } from './sheet';
 
@@ -66,7 +66,10 @@ function scene(strip: CanvasImageSource | null, plane: CanvasImageSource | null)
     for (let i = 0; i < 4; i++) {
       const y = HOME - 0.22 - ((seconds * 1.9 + i * 0.17) % 0.68);
       if (y < roof) continue;
-      for (const [width, tint] of [[h * 0.05, 'rgba(255,143,196,.45)'], [h * 0.024, '#fff']] as const) {
+      for (const [width, tint] of [
+        [h * 0.05, 'rgba(255,143,196,.45)'],
+        [h * 0.024, '#fff'],
+      ] as const) {
         c.strokeStyle = tint;
         c.lineWidth = width;
         c.beginPath();
@@ -130,7 +133,7 @@ async function load(look: CatLook): Promise<PreviewDraw> {
   const mine: CatLook = getImage(planeKey(look)) ? look : { skin: look.skin };
   const url = getImage('wars|card');
   const strip = async () => {
-    if (!url) return cardStrip(await (await import('./studio')).drawSheet());
+    if (!url) return (await import('./cardStrip')).cardStrip();
     const im = new Image();
     im.src = url;
     await im.decode();
@@ -140,7 +143,6 @@ async function load(look: CatLook): Promise<PreviewDraw> {
   return scene(a, b);
 }
 const EMPTY = scene(null, null);
-if (import.meta.env.DEV && CARD_CELLS.length !== CARD_SPRITES.length) console.error('Dream Wars: card strip');
 
 export function WarsPreview() {
   const ref = useRef<HTMLCanvasElement>(null);

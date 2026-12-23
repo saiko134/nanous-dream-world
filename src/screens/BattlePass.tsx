@@ -23,14 +23,14 @@ import {
   type PassState,
   type PassTier,
 } from '../config/battlepass';
-import { ACCESSORY_MAP, RARITIES, SKIN_MAP, SKIN_OCCUPIES, type AccessorySlot, type SkinId } from '../config/cosmetics';
+import { RARITIES, SKIN_MAP, SKIN_OCCUPIES, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { GAMES, isLevelGame } from '../config/games';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { nextLevelIndex, useGame } from '../core/store';
 import { sfx, haptic } from '../core/feedback';
 import { Btn, CountUp, RarityChip, burstAt, coinShower } from '../ui/components';
 import { BackIcon, CheckIcon, ClockIcon, HangerIcon, LockIcon, PlayIcon, PodiumIcon } from '../ui/icons';
-import { CoinPile, DoomLogo, DoomSky, EnergyIcon, RewardArt, rewardLook, rewardTint } from '../ui/pass';
+import { CoinPile, DoomLogo, DoomSky, EnergyIcon, RewardArt, isWorn, rewardLook, rewardTint, wearReward } from '../ui/pass';
 import { Sticker } from '../ui/stickers';
 import { useCountdown } from '../ui/useCountdown';
 import { useSeason } from '../ui/useSeason';
@@ -168,7 +168,16 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
       </div>
 
       <div className="ps-action">
-        <TierAction t={t} over={over} waiting={waiting.length} energy={pass.energy} claimed={pass.claimed.includes(sel)} onClaim={claim} onClaimAll={claimAll} onWorn={() => api.current?.equipBurst()} />
+        <TierAction
+          t={t}
+          over={over}
+          waiting={waiting.length}
+          energy={pass.energy}
+          claimed={pass.claimed.includes(sel)}
+          onClaim={claim}
+          onClaimAll={claimAll}
+          onWorn={() => api.current?.equipBurst()}
+        />
       </div>
 
       <div className="ps-panel">
@@ -183,7 +192,11 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
             </button>
           )}
         </div>
-        {view === 'rewards' || over ? <Track energy={over ? 0 : pass.energy} claimed={pass.claimed} sel={sel} onSelect={select} /> : <Missions day={pass.day} unit={<EnergyIcon size={20} />} word="energy" />}
+        {view === 'rewards' || over ? (
+          <Track energy={over ? 0 : pass.energy} claimed={pass.claimed} sel={sel} onSelect={select} />
+        ) : (
+          <Missions day={pass.day} unit={<EnergyIcon size={20} />} word="energy" />
+        )}
       </div>
       {haul && <Haul list={haul} onClose={() => setHaul(null)} />}
     </div>
@@ -191,14 +204,28 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
 }
 
 /** What you can do with the chosen reward right now. */
-function TierAction({ t, over, waiting, energy, claimed, onClaim, onClaimAll, onWorn }: { t: PassTier; over: boolean; waiting: number; energy: number; claimed: boolean; onClaim: () => void; onClaimAll: () => void; onWorn: () => void }) {
+function TierAction({
+  t,
+  over,
+  waiting,
+  energy,
+  claimed,
+  onClaim,
+  onClaimAll,
+  onWorn,
+}: {
+  t: PassTier;
+  over: boolean;
+  waiting: number;
+  energy: number;
+  claimed: boolean;
+  onClaim: () => void;
+  onClaimAll: () => void;
+  onWorn: () => void;
+}) {
   const push = useNav((s) => s.push);
-  const skin = useGame((s) => s.equippedSkin);
-  const equipped = useGame((s) => s.equipped);
-  const equipSkin = useGame((s) => s.equipSkin);
-  const equipAccessory = useGame((s) => s.equipAccessory);
-  const clearNew = useGame((s) => s.clearNew);
   const r = t.reward;
+  const worn = useGame((s) => isWorn(r, s));
   const all =
     waiting > 1 ? (
       <Btn variant="cream" className="ps-all" sound={null} onClick={onClaimAll}>
@@ -237,19 +264,9 @@ function TierAction({ t, over, waiting, energy, claimed, onClaim, onClaimAll, on
     );
 
   const wear = () => {
-    if (r.kind === 'skin') equipSkin(r.id);
-    else if (r.kind === 'accessory') {
-      const slot = ACCESSORY_MAP[r.id].slot;
-      // an outfit that covers this spot has to go first, or nothing would show
-      if (hides(skin, slot)) equipSkin('original');
-      equipAccessory(slot, r.id);
-    }
-    if (r.kind !== 'coins') clearNew(r.id);
-    sfx('equip');
-    haptic('success');
+    wearReward(r);
     onWorn();
   };
-  const worn = r.kind === 'skin' ? skin === r.id : r.kind === 'accessory' ? equipped[ACCESSORY_MAP[r.id].slot] === r.id && !hides(skin, ACCESSORY_MAP[r.id].slot) : false;
   return (
     <>
       {r.kind === 'coins' ? (
@@ -334,7 +351,21 @@ function Track({ energy, claimed, sel, onSelect }: { energy: number; claimed: nu
   );
 }
 
-const TierCard = memo(function TierCard({ t, left, right, state, selected, onSelect }: { t: PassTier; left: number; right: number; state: 'got' | 'ready' | 'locked'; selected: boolean; onSelect: (n: number) => void }) {
+const TierCard = memo(function TierCard({
+  t,
+  left,
+  right,
+  state,
+  selected,
+  onSelect,
+}: {
+  t: PassTier;
+  left: number;
+  right: number;
+  state: 'got' | 'ready' | 'locked';
+  selected: boolean;
+  onSelect: (n: number) => void;
+}) {
   const rar = rewardRarity(t.reward);
   const big = t.reward.kind === 'skin';
   const c = RARITIES[rar];
@@ -450,7 +481,11 @@ function Haul({ list, onClose }: { list: PassTier[]; onClose: () => void }) {
         {list.map((t, i) => {
           const c = RARITIES[rewardRarity(t.reward)];
           return (
-            <span key={t.tier} className={`ps-got ${t.reward.kind === 'skin' ? 'is-big' : ''}`} style={{ ['--rc' as string]: c.color, ['--rd' as string]: c.deep, ['--rg' as string]: c.glow, animationDelay: `${120 + Math.min(i, 14) * 70}ms` }}>
+            <span
+              key={t.tier}
+              className={`ps-got ${t.reward.kind === 'skin' ? 'is-big' : ''}`}
+              style={{ ['--rc' as string]: c.color, ['--rd' as string]: c.deep, ['--rg' as string]: c.glow, animationDelay: `${120 + Math.min(i, 14) * 70}ms` }}
+            >
               <RewardArt reward={t.reward} size={t.reward.kind === 'skin' ? 104 : 74} />
               <small>{rewardName(t.reward)}</small>
             </span>

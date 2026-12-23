@@ -10,7 +10,10 @@ import { ModelBuilder, isShared } from '../../three/builder';
 import { useEnv } from '../../three/env';
 import { dreamyLights, snapshot } from '../../three/stage';
 import { MODELS, planeHull, type Paint } from './models';
+import { BOSS_MODELS } from './bosses/models';
+import { PARTS, bossSheet } from './bosses/parts';
 import { PLANE, SHEET, SHEET_W, SPRITE_NAMES, boxOf } from './sheet';
+import type { BossKind } from './world';
 
 const load = async (url: string) => {
   const im = new Image();
@@ -71,6 +74,34 @@ export async function drawSheet(): Promise<HTMLCanvasElement> {
     c.clip();
     c.shadowColor = 'rgba(34, 12, 84, 0.6)';
     c.shadowBlur = 7;
+    c.drawImage(im, cell.x, cell.y, cell.w, cell.h);
+    c.restore();
+  }
+  return cv;
+}
+
+/** the parts of one boss: bigger and sharper than the rest, and he never leaves the picture */
+export async function drawBoss(kind: BossKind): Promise<HTMLCanvasElement> {
+  const sheet = bossSheet(kind);
+  const [cv, c] = canvas(sheet.w, sheet.h);
+  const scene = set();
+  for (const [n, box] of Object.entries(PARTS[kind]) as [string, [number, number, number, number]][]) {
+    const cell = sheet.cells[n];
+    const b = new ModelBuilder();
+    BOSS_MODELS[kind][n](b);
+    const g = b.build(n);
+    g.rotation.x = 0.14;
+    scene.add(g);
+    const im = await load(snapshot(scene, lens(...box), cell.w * 2, cell.h * 2));
+    scene.remove(g);
+    empty(g);
+    c.save();
+    c.beginPath();
+    c.rect(cell.x, cell.y, cell.w, cell.h);
+    c.clip();
+    // the edge is a little darker than on the small ones: parts lie on top of each other
+    c.shadowColor = 'rgba(26, 8, 66, 0.72)';
+    c.shadowBlur = 8;
     c.drawImage(im, cell.x, cell.y, cell.w, cell.h);
     c.restore();
   }

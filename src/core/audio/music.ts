@@ -10,13 +10,39 @@ import { mulberry32 } from '../util';
 export type MusicTheme =
   | 'hub'
   /** Duddley's house, awake and asleep */
-  | 'home' | 'lullaby'
-  | 'dr0' | 'dr1' | 'dr2' | 'dr3' | 'dr4'
-  | 'jd0' | 'jd1' | 'jd2' | 'jd3' | 'jd4'
-  | 'db0' | 'db1' | 'db2' | 'db3' | 'db4'
-  | 'fd0' | 'fd1' | 'fd2' | 'fd3' | 'fd4'
-  | 'dw0' | 'dw1' | 'dw2' | 'dw3' | 'dw4'
-  | 'cs0' | 'cs1' | 'cs2' | 'cs3' | 'cs4';
+  | 'home'
+  | 'lullaby'
+  | 'dr0'
+  | 'dr1'
+  | 'dr2'
+  | 'dr3'
+  | 'dr4'
+  | 'jd0'
+  | 'jd1'
+  | 'jd2'
+  | 'jd3'
+  | 'jd4'
+  | 'db0'
+  | 'db1'
+  | 'db2'
+  | 'db3'
+  | 'db4'
+  | 'fd0'
+  | 'fd1'
+  | 'fd2'
+  | 'fd3'
+  | 'fd4'
+  | 'dw0'
+  | 'dw1'
+  | 'dw2'
+  | 'dw3'
+  | 'dw4'
+  | 'dwb'
+  | 'cs0'
+  | 'cs1'
+  | 'cs2'
+  | 'cs3'
+  | 'cs4';
 
 type Lead = 'musicbox' | 'celesta' | 'marimba' | 'flute' | 'harp' | 'glass';
 
@@ -116,9 +142,44 @@ const GAME_TUNES: Record<string, { leads: Lead[]; lead2: Lead; shift: number; se
   },
 };
 
+const MINOR = [0, 2, 3, 5, 7, 8, 10];
+
 function themeDef(t: MusicTheme): ThemeDef {
-  if (t === 'home') return { bpm: 88, root: 65, scale: MAJOR, progression: [0, 3, 1, 4, 0, 5, 3, 4], meter: 4, lead: 'marimba', lead2: 'celesta', arp: 'pluck', perc: 'shaker', swing: 0.14, density: 0.5, padCutoff: 1500, seed: 71 };
-  if (t === 'lullaby') return { bpm: 50, root: 60, scale: MAJOR, progression: [0, 3, 0, 4], meter: 3, lead: 'musicbox', lead2: 'glass', arp: 'none', perc: 'none', swing: 0, density: 0.34, padCutoff: 850, seed: 72 };
+  // a boss: low, fast and in a hurry
+  if (t === 'dwb')
+    return {
+      bpm: 152,
+      root: 50,
+      scale: MINOR,
+      progression: [0, 0, 5, 6, 0, 3, 5, 4],
+      meter: 4,
+      lead: 'marimba',
+      lead2: 'glass',
+      arp: 'pluck',
+      perc: 'shaker',
+      swing: 0,
+      density: 0.82,
+      padCutoff: 2000,
+      seed: 555,
+    };
+  if (t === 'home')
+    return {
+      bpm: 88,
+      root: 65,
+      scale: MAJOR,
+      progression: [0, 3, 1, 4, 0, 5, 3, 4],
+      meter: 4,
+      lead: 'marimba',
+      lead2: 'celesta',
+      arp: 'pluck',
+      perc: 'shaker',
+      swing: 0.14,
+      density: 0.5,
+      padCutoff: 1500,
+      seed: 71,
+    };
+  if (t === 'lullaby')
+    return { bpm: 50, root: 60, scale: MAJOR, progression: [0, 3, 0, 4], meter: 3, lead: 'musicbox', lead2: 'glass', arp: 'none', perc: 'none', swing: 0, density: 0.34, padCutoff: 850, seed: 72 };
   if (t === 'hub')
     return {
       bpm: 70,
@@ -228,8 +289,7 @@ export class MusicPlayer {
     if (d.meter === 4 && d.perc === 'shaker') this.bass(t + beat * 2, beat * 1.5, mtof(this.noteOfDegree(chordRoot + 4, -2)));
     if (d.meter === 3) {
       // waltz: soft chord stabs on beats 2 and 3
-      for (let b = 1; b < 3; b++)
-        chord.slice(1, 3).forEach((deg) => this.pluck(t + beat * b, 0.35, mtof(this.noteOfDegree(deg, 0)), 0.018));
+      for (let b = 1; b < 3; b++) chord.slice(1, 3).forEach((deg) => this.pluck(t + beat * b, 0.35, mtof(this.noteOfDegree(deg, 0)), 0.018));
     }
 
     // ---- arpeggio ----

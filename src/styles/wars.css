@@ -42,7 +42,9 @@
   justify-content: space-between;
   align-items: center;
   pointer-events: none;
-  transition: transform 420ms var(--ease-out), opacity 300ms;
+  transition:
+    transform 420ms var(--ease-out),
+    opacity 300ms;
 }
 .dw-hearts {
   display: flex;
@@ -62,8 +64,12 @@
   opacity: 0.6;
 }
 @keyframes dwHeartOff {
-  0% { transform: scale(1.7) rotate(-14deg); }
-  100% { transform: scale(0.78); }
+  0% {
+    transform: scale(1.7) rotate(-14deg);
+  }
+  100% {
+    transform: scale(0.78);
+  }
 }
 .dw-chain {
   --c1: #d9c8ff;
@@ -72,9 +78,18 @@
   align-items: center;
   gap: 6px;
 }
-.dw-chain.m2 { --c1: #bff6ff; --c2: #2fa8f0; }
-.dw-chain.m3 { --c1: #ffe9a0; --c2: #ff9a2e; }
-.dw-chain.m4 { --c1: #ffc3e2; --c2: #f0357f; }
+.dw-chain.m2 {
+  --c1: #bff6ff;
+  --c2: #2fa8f0;
+}
+.dw-chain.m3 {
+  --c1: #ffe9a0;
+  --c2: #ff9a2e;
+}
+.dw-chain.m4 {
+  --c1: #ffc3e2;
+  --c2: #f0357f;
+}
 .dw-chain-bar {
   position: relative;
   width: 64px;
@@ -161,7 +176,10 @@
   stroke: #ff6f8f;
 }
 @keyframes dwEnding {
-  to { opacity: 0.45; transform: scale(0.92); }
+  to {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
 }
 
 /* the boss */
@@ -176,7 +194,10 @@
   animation: slideDown 460ms var(--ease-spring);
 }
 @keyframes slideDown {
-  0% { transform: translateY(-40px) scale(0.8); opacity: 0; }
+  0% {
+    transform: translateY(-40px) scale(0.8);
+    opacity: 0;
+  }
 }
 .dw-boss span {
   position: absolute;
@@ -195,14 +216,57 @@
   border-radius: 15px;
   overflow: hidden;
   background: #3a0f34;
-  box-shadow: 0 0 0 2.5px #ffe08a, 0 0 0 5px #7a3a10, 0 5px 12px rgba(30, 6, 40, 0.5);
+  box-shadow:
+    0 0 0 2.5px #ffe08a,
+    0 0 0 5px #7a3a10,
+    0 5px 12px rgba(30, 6, 40, 0.5);
 }
-.dw-boss i {
+.dw-boss i,
+.dw-boss u {
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg, #ffb3c8 0 18%, #ff4f7f 45%, #c81f58);
   transform-origin: 0 50%;
   transition: transform 140ms linear;
+}
+/* what he just lost runs after it */
+.dw-boss u {
+  background: #fff3c0;
+  transition: transform 700ms 120ms var(--ease-out);
+}
+/* the mark where he loses his temper */
+.dw-boss s {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: rgba(255, 236, 170, 0.95);
+}
+.dw-boss img {
+  position: absolute;
+  z-index: 2;
+  left: -45px;
+  top: -14px;
+  width: 54px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 4px rgba(30, 6, 40, 0.55));
+}
+.dw-boss.is-mad i {
+  background: linear-gradient(180deg, #ffe08a 0 18%, #ff7a2c 45%, #d8141c);
+}
+.dw-boss.is-mad img {
+  animation: dwMad 260ms linear infinite;
+}
+@keyframes dwMad {
+  0%,
+  100% {
+    transform: rotate(-5deg) scale(1.08);
+  }
+  50% {
+    transform: rotate(5deg) scale(1.08);
+  }
 }
 
 /* big words in the sky */
@@ -237,35 +301,207 @@
   paint-order: stroke fill;
 }
 @keyframes dwBanner {
-  0% { transform: scale(0.3); opacity: 0; }
-  14% { transform: scale(1.12); opacity: 1; }
-  22% { transform: scale(1); }
-  82% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1.25); opacity: 0; }
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  14% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  22% {
+    transform: scale(1);
+  }
+  82% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
 }
-.dw-banner.is-boss {
-  animation-duration: 2800ms;
-  background: linear-gradient(90deg, transparent, rgba(120, 8, 56, 0.86) 18% 82%, transparent);
-}
-.dw-banner.is-boss::before,
-.dw-banner.is-boss::after {
-  content: '';
+/* somebody big is coming */
+.dw-alarm {
   position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+  animation: dwaOut 3100ms linear both;
+}
+@keyframes dwaOut {
+  0%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.dwa-siren {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 75% 62% at 50% 50%, transparent 55%, rgba(255, 24, 62, 0.72));
+  animation: dwaSiren 520ms ease-in-out infinite alternate;
+}
+@keyframes dwaSiren {
+  0% {
+    opacity: 0.12;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.dwa-band {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  top: 47%;
+  height: 142px;
+  overflow: hidden;
+  rotate: -4deg;
+  background: linear-gradient(100deg, #3a0630, #a80f45 42%, #e8313f 72%, #ff7a3c);
+  box-shadow:
+    0 0 0 4px #ffe08a,
+    0 0 0 8px #7a0f2c,
+    0 16px 34px rgba(30, 4, 40, 0.6);
+  animation: dwaBand 3100ms var(--ease-out) both;
+}
+@keyframes dwaBand {
+  0% {
+    transform: translateX(-104%) skewX(-24deg);
+  }
+  9% {
+    transform: translateX(3%) skewX(6deg);
+  }
+  13% {
+    transform: none;
+  }
+  84% {
+    transform: none;
+  }
+  100% {
+    transform: translateX(106%) skewX(-24deg);
+  }
+}
+.dwa-rays {
+  position: absolute;
+  left: -90px;
+  top: -140px;
+  width: 420px;
+  height: 420px;
+  background: repeating-conic-gradient(rgba(255, 224, 138, 0.34) 0 9deg, transparent 9deg 24deg);
+  border-radius: 50%;
+  mask: radial-gradient(#000 20%, transparent 68%);
+  animation: dwaSpin 9s linear infinite;
+}
+.dwa-tape {
+  position: absolute;
+  z-index: 2;
   left: 0;
-  right: 0;
-  height: 8px;
-  background: repeating-linear-gradient(120deg, #ffd45c 0 14px, #4a0a2c 14px 28px);
+  right: -44px;
+  top: 0;
+  height: 13px;
+  background: repeating-linear-gradient(120deg, #ffd45c 0 15px, #3a0626 15px 30px);
+  animation: dwaTape 700ms linear infinite;
 }
-.dw-banner.is-boss::before { top: -6px; }
-.dw-banner.is-boss::after { bottom: -6px; }
-.dw-banner.is-boss b {
-  font-size: min(38px, 9.4vw);
-  -webkit-text-stroke-color: #a01048;
-  text-shadow: 0 5px 0 #56062a;
+.dwa-tape.is-low {
+  top: auto;
+  bottom: 0;
+  animation-direction: reverse;
 }
-.dw-banner.is-boss span {
-  margin-top: 4px;
-  -webkit-text-stroke-color: #56062a;
+@keyframes dwaTape {
+  to {
+    transform: translateX(-34.64px);
+  }
+}
+.dwa-band img {
+  position: absolute;
+  left: -16px;
+  top: -4px;
+  height: 150px;
+  filter: drop-shadow(0 6px 8px rgba(30, 4, 40, 0.6));
+  animation: dwaFace 3100ms var(--ease-out) both;
+}
+@keyframes dwaFace {
+  0%,
+  8% {
+    transform: translateX(-190px) rotate(-18deg) scale(0.7);
+  }
+  17% {
+    transform: translateX(8px) rotate(5deg) scale(1.12);
+  }
+  22% {
+    transform: none;
+  }
+  60% {
+    transform: translateX(3px) rotate(-3deg) scale(1.03);
+  }
+  84% {
+    transform: none;
+  }
+}
+.dwa-band p {
+  position: absolute;
+  z-index: 1;
+  left: 156px;
+  right: 22px;
+  top: 0;
+  bottom: 2px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  margin: 0;
+}
+.dwa-band small {
+  padding: 1px 10px 2px;
+  border-radius: 999px;
+  background: #ffe08a;
+  color: #7a0f2c;
+  font-size: var(--fs-s);
+  font-weight: 800;
+  animation: dwaBlink 300ms ease-in-out infinite alternate;
+}
+.dwa-band b {
+  margin: 5px 0 3px;
+  font-size: min(29px, 7.4vw);
+  font-weight: 800;
+  line-height: 0.98;
+  color: #fff;
+  -webkit-text-stroke: 7px #56062a;
+  paint-order: stroke fill;
+  animation: dwaName 3100ms var(--ease-out) both;
+}
+@keyframes dwaBlink {
+  0% {
+    background: #fff6d8;
+    transform: scale(1);
+  }
+  100% {
+    background: #ffc53c;
+    transform: scale(1.07);
+  }
+}
+@keyframes dwaName {
+  0%,
+  12% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(0.94);
+    opacity: 1;
+  }
+  22% {
+    transform: none;
+  }
+}
+.dwa-band span {
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: #ffe9b8;
 }
 .dw-banner.is-down {
   animation-duration: 2300ms;
@@ -295,10 +531,23 @@
   animation: dwToast 1500ms var(--ease-out) both;
 }
 @keyframes dwToast {
-  0% { transform: translateY(24px) scale(0.6); opacity: 0; }
-  16% { transform: scale(1.06); opacity: 1; }
-  24%, 80% { transform: none; opacity: 1; }
-  100% { transform: translateY(-14px); opacity: 0; }
+  0% {
+    transform: translateY(24px) scale(0.6);
+    opacity: 0;
+  }
+  16% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  24%,
+  80% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
 }
 
 /* ouch */
@@ -314,15 +563,21 @@
   animation: dwHurt 700ms ease-out both;
 }
 @keyframes dwHurt {
-  0% { opacity: 1; }
-  100% { opacity: 0; }
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .dw-last {
   opacity: 0.32;
   animation: dwLast 900ms ease-in-out infinite alternate;
 }
 @keyframes dwLast {
-  to { opacity: 0.12; }
+  to {
+    opacity: 0.12;
+  }
 }
 .eco .dw-last {
   animation: none;
@@ -368,22 +623,53 @@
   animation: dwRoar 1000ms var(--ease-out) both;
 }
 @keyframes dwBand {
-  0% { transform: scaleY(0); }
-  12% { transform: scaleY(1.12); }
-  20%, 76% { transform: scaleY(1); }
-  100% { transform: scaleY(0); }
+  0% {
+    transform: scaleY(0);
+  }
+  12% {
+    transform: scaleY(1.12);
+  }
+  20%,
+  76% {
+    transform: scaleY(1);
+  }
+  100% {
+    transform: scaleY(0);
+  }
 }
 @keyframes dwFace {
-  0% { transform: translateX(-190px); }
-  22% { transform: translateX(10px); }
-  80% { transform: translateX(22px); }
-  100% { transform: translateX(220px); }
+  0% {
+    transform: translateX(-190px);
+  }
+  22% {
+    transform: translateX(10px);
+  }
+  80% {
+    transform: translateX(22px);
+  }
+  100% {
+    transform: translateX(220px);
+  }
 }
 @keyframes dwRoar {
-  0%, 10% { transform: translate(160px, -50%) scale(0.5); opacity: 0; }
-  28% { transform: translate(0, -50%) scale(1.2); opacity: 1; }
-  38%, 80% { transform: translate(-6px, -50%) scale(1); opacity: 1; }
-  100% { transform: translate(-150px, -50%) scale(0.8); opacity: 0; }
+  0%,
+  10% {
+    transform: translate(160px, -50%) scale(0.5);
+    opacity: 0;
+  }
+  28% {
+    transform: translate(0, -50%) scale(1.2);
+    opacity: 1;
+  }
+  38%,
+  80% {
+    transform: translate(-6px, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-150px, -50%) scale(0.8);
+    opacity: 0;
+  }
 }
 
 /* the button for it */
@@ -401,7 +687,9 @@
   opacity: 0.82;
   touch-action: none;
   transform: scale(0.84);
-  transition: transform 320ms var(--ease-spring), opacity 240ms;
+  transition:
+    transform 320ms var(--ease-spring),
+    opacity 240ms;
 }
 .dw-meow.is-away {
   transform: translateY(140px) scale(0.6);
@@ -458,8 +746,14 @@
   animation: dwReady 900ms ease-in-out infinite alternate;
 }
 @keyframes dwReady {
-  0% { transform: scale(0.92); opacity: 0.5; }
-  100% { transform: scale(1.12); opacity: 1; }
+  0% {
+    transform: scale(0.92);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
 }
 .dw-meow.ready circle.on {
   stroke: #ffe08a;
@@ -509,7 +803,10 @@
   height: auto;
 }
 @keyframes dwLogo {
-  0% { transform: translateY(-120px) scale(0.5); opacity: 0; }
+  0% {
+    transform: translateY(-120px) scale(0.5);
+    opacity: 0;
+  }
 }
 .dw-wait {
   position: absolute;
@@ -536,8 +833,13 @@
   animation: dwDrag 2.2s ease-in-out infinite;
 }
 @keyframes dwDrag {
-  0%, 100% { transform: translateX(-62px); }
-  50% { transform: translateX(62px); }
+  0%,
+  100% {
+    transform: translateX(-62px);
+  }
+  50% {
+    transform: translateX(62px);
+  }
 }
 .dw-hint-card {
   max-width: min(300px, calc(100% - 48px));
@@ -545,7 +847,10 @@
   border-radius: 18px;
   background: linear-gradient(180deg, #fffaf1, #fbeedb);
   border: 3px solid #fff;
-  box-shadow: 0 0 0 2.5px var(--gold-300), 0 5px 0 var(--gold-600), 0 12px 24px rgba(20, 10, 50, 0.35);
+  box-shadow:
+    0 0 0 2.5px var(--gold-300),
+    0 5px 0 var(--gold-600),
+    0 12px 24px rgba(20, 10, 50, 0.35);
   text-align: center;
 }
 .dw-hint-card b {
@@ -583,5 +888,10 @@
   }
   .dw-hint {
     gap: 34px;
+  }
+}
+@keyframes dwaSpin {
+  to {
+    transform: rotate(1turn);
   }
 }

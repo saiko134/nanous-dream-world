@@ -3,13 +3,11 @@
  * shoulder. A card asks first, so nobody ever pays by accident, and when there
  * is nothing to show it says why and costs nothing.
  */
-import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, useState } from 'react';
+import { AskCard } from './AskCard';
 import { Btn } from '../../ui/components';
 import { BulbIcon, CoinIcon } from '../../ui/icons';
 import { useGame } from '../../core/store';
-import { usePlayerLook } from '../../app/nav';
-import { usePortrait } from '../../cat/portraits';
 import { HINT_PRICE } from '../../config/rewards';
 import { haptic, sfx } from '../../core/feedback';
 
@@ -80,21 +78,9 @@ export function HintButton({ on, text, ask, hold, disabled, className = '', size
 function HintCard({ text, ask, onPaid, onClose }: { text: string; ask: () => string | null; onPaid: () => void; onClose: () => void }) {
   const coins = useGame((s) => s.coins);
   const buyHint = useGame((s) => s.buyHint);
-  const head = usePortrait(usePlayerLook(), 'head', 256);
   const [why, setWhy] = useState<string | null>(null);
   const done = useRef(false);
   const short = HINT_PRICE - coins;
-  useEffect(() => {
-    sfx('open');
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const close = () => {
-    sfx('close');
-    onClose();
-  };
   const buy = () => {
     if (done.current || short > 0) return;
     // first the hint, then the coins: nothing to show costs nothing
@@ -111,55 +97,50 @@ function HintCard({ text, ask, onPaid, onClose }: { text: string; ask: () => str
     onPaid();
     onClose();
   };
-  return createPortal(
-    <div className="scrim hint-scrim" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="hint-card" role="dialog" aria-modal="true" aria-label="Hint">
-        <div className="hint-head">
-          <i className="hint-rays" />
-          {head && <img src={head} alt="" draggable={false} />}
-          <span className="hint-bulb">
-            <BulbIcon lit />
-          </span>
-        </div>
-        <h3>{why ? 'Not just yet!' : short > 0 ? 'Almost enough coins' : 'Shall I show you?'}</h3>
-        <p>{why ?? text}</p>
-        {why ? (
-          <Btn variant="gold" block onClick={onClose} sound="close">
-            OK
+  return (
+    <AskCard label="Hint" badge={<BulbIcon lit />} title={why ? 'Not just yet!' : short > 0 ? 'Almost enough coins' : 'Shall I show you?'} text={why ?? text} onClose={onClose}>
+      {why ? (
+        <Btn variant="gold" block onClick={onClose} sound="close">
+          OK
+        </Btn>
+      ) : short > 0 ? (
+        <>
+          <p className="hint-short">
+            <CoinIcon size={18} />
+            <span>
+              You need <b>{short.toLocaleString('en-US')}</b> more. Every level you finish pays coins!
+            </span>
+          </p>
+          <Btn variant="cream" block onClick={onClose} sound="close">
+            I will find it myself
           </Btn>
-        ) : short > 0 ? (
-          <>
-            <p className="hint-short">
-              <CoinIcon size={18} />
-              <span>
-                You need <b>{short.toLocaleString('en-US')}</b> more. Every level you finish pays coins!
-              </span>
-            </p>
-            <Btn variant="cream" block onClick={onClose} sound="close">
-              I will find it myself
-            </Btn>
-          </>
-        ) : (
-          <>
-            <Btn variant="gold" size="l" block shine onClick={buy} sound={null}>
-              <span className="hint-price">
-                SHOW ME
-                <i>
-                  <CoinIcon size={22} />
-                  {HINT_PRICE}
-                </i>
-              </span>
-            </Btn>
-            <div className="hint-foot">
-              <span>
-                You have <CoinIcon size={14} /> <b>{coins.toLocaleString('en-US')}</b>
-              </span>
-              <button onClick={close}>No thanks</button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
+        </>
+      ) : (
+        <>
+          <Btn variant="gold" size="l" block shine onClick={buy} sound={null}>
+            <span className="hint-price">
+              SHOW ME
+              <i>
+                <CoinIcon size={22} />
+                {HINT_PRICE}
+              </i>
+            </span>
+          </Btn>
+          <div className="hint-foot">
+            <span>
+              You have <CoinIcon size={14} /> <b>{coins.toLocaleString('en-US')}</b>
+            </span>
+            <button
+              onClick={() => {
+                sfx('close');
+                onClose();
+              }}
+            >
+              No thanks
+            </button>
+          </div>
+        </>
+      )}
+    </AskCard>
   );
 }

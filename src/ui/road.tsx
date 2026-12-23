@@ -86,8 +86,16 @@ export const PieceCard = ({ p, tag }: { p: Picture; tag?: React.ReactNode }) => 
 export const itemName = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].name : STICKER_MAP[r.id].name);
 export const itemLine = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].tagline : STICKER_MAP[r.id].tagline);
 export const itemRarity = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].rarity : STICKER_MAP[r.id].rarity);
-export const ownsItem = (s: { ownedAccessories: readonly string[]; ownedStickers: readonly string[] }, r: RoadItem) =>
-  r.kind === 'accessory' ? s.ownedAccessories.includes(r.id) : s.ownedStickers.includes(r.id);
+/** What is in a big chest nobody tells: a night full of stars with a question mark. */
+export const Secret = ({ size, className = '' }: { size: number; className?: string }) => (
+  <span className={`secret ${className}`} style={{ width: size, height: size, fontSize: size }} aria-hidden>
+    <i className="sc-swirl" />
+    <b>?</b>
+    <i className="sc-star s1" />
+    <i className="sc-star s2" />
+    <i className="sc-star s3" />
+  </span>
+);
 export function ItemArt({ item, size }: { item: RoadItem; size: number }) {
   if (item.kind === 'sticker') return <Sticker id={item.id} size={size} />;
   return <CatAvatar look={{ skin: 'original', accessories: { [ACCESSORY_MAP[item.id].slot]: item.id } }} size={size} kind="bust" ring={false} />;
@@ -167,7 +175,7 @@ export function RoadBanner() {
       </span>
       {item && (
         <span className="rb-prize" aria-hidden>
-          <ItemArt item={item} size={58} />
+          <Secret size={50} />
           <small>{big === p.next ? 'next!' : `in ${big - chestAt(road.steps)}`}</small>
         </span>
       )}

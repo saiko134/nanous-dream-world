@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { ENDLESS_MAX_TROPHIES, endlessTrophies, warsCoins } from '../src/config/rewards';
 import { ENERGY, energyForWars } from '../src/config/battlepass';
-import { BOSSES, BOSS_EVERY, LASTS, MAX_HEARTS, MAX_MULT, MAX_WEAPON, W, World, type DropKind, type GameEvent } from '../src/games/dreamwars/world';
+import { bossSheet } from '../src/games/dreamwars/bosses/parts';
+import { MOUTH, RIGS, STAND, STEAM, calmPose, type Hang } from '../src/games/dreamwars/bosses/rigs';
+import { BOSSES, BOSS_EVERY, LASTS, MAX_HEARTS, MAX_MULT, MAX_WEAPON, RAGE_AT, W, World, type BossKind, type DropKind, type GameEvent } from '../src/games/dreamwars/world';
 import { SKILLS, flight } from './warsPilot';
 
 const middle = (l: number[]) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
@@ -36,7 +38,31 @@ describe('Dream Wars', () => {
     let lastHit = -9;
     for (let i = 0; i < 60 * 600 && !w.over; i++) {
       // a rock right on top of him, all the time
-      if (i % 10 === 0) w.foes.push({ ...w.foes[0], id: 1e6 + i, kind: 'yarn', skin: 0, size: 0, x: w.pilot.x, y: w.pilot.y, vx: 0, vy: 0, r: 30, hp: 1e9, max: 1e9, t: 0, rot: 0, spin: 0, hit: 0, a: 0, b: 0, act: '', actT: 0, shots: 0, dead: false });
+      if (i % 10 === 0)
+        w.foes.push({
+          ...w.foes[0],
+          id: 1e6 + i,
+          kind: 'yarn',
+          skin: 0,
+          size: 0,
+          x: w.pilot.x,
+          y: w.pilot.y,
+          vx: 0,
+          vy: 0,
+          r: 30,
+          hp: 1e9,
+          max: 1e9,
+          t: 0,
+          rot: 0,
+          spin: 0,
+          hit: 0,
+          a: 0,
+          b: 0,
+          act: '',
+          actT: 0,
+          shots: 0,
+          dead: false,
+        });
       w.step(1 / 60, { x: 180, y: 640 });
       for (const e of w.events)
         if (e.e === 'ouch') {
@@ -90,24 +116,159 @@ describe('Dream Wars', () => {
     expect(w.meter).toBeLessThan(0.7);
   });
 
-  test('a boss after every third wave, each time a different one', () => {
-    const w = new World(760, 21);
-    const seen: string[] = [];
+  /** the bosses of one flight, in the order they came, and in which wave */
+  const parade = (seed: number, many: number) => {
+    const w = new World(760, seed);
+    const seen: BossKind[] = [];
     const at: number[] = [];
-    w.pilot.weapon = MAX_WEAPON;
-    run(w, 640, () => {
+    for (let i = 0; i < 60 * 1600 && seen.length < many; i++) {
       w.pilot.safe = 9; // nothing can hurt him today
       w.pilot.weapon = MAX_WEAPON;
       for (const f of w.foes) if (f.kind !== 'boss' && f.y > 300) f.dead = true;
-      if (w.boss && w.boss.act !== 'enter') w.boss.hp -= 2;
+      if (w.boss && w.boss.act !== 'enter') w.boss.hp -= 4;
       if (w.boss && at.length === w.bosses) {
         seen.push(BOSSES[w.boss.skin]);
         at.push(w.wave);
       }
-    });
-    expect(seen.length).toBeGreaterThanOrEqual(5);
-    expect(seen.slice(0, 5)).toEqual([...BOSSES, BOSSES[0]]);
+      w.step(1 / 60, { x: 180, y: 640 }); // a steady finger: the Vacuumizer pulls
+      w.events.length = 0;
+    }
+    return { seen, at };
+  };
+  test('a boss after every third wave, all of them before anybody comes back, and never the same one twice', () => {
+    const { seen, at } = parade(21, 13);
     expect(at.slice(0, 4)).toEqual([1, 2, 3, 4].map((n) => n * BOSS_EVERY));
+    expect(new Set(seen.slice(0, 6)).size).toBe(6);
+    expect(new Set(seen.slice(6, 12)).size).toBe(6);
+    seen.forEach((k, i) => i && expect(k).not.toBe(seen[i - 1]));
+  });
+  test('nobody knows who comes first', () => {
+    const first = Array.from({ length: 120 }, (_, i) => BOSSES[new World(760, i * 31 + 1).next]);
+    for (const k of BOSSES) expect(first.filter((f) => f === k).length, k).toBeGreaterThan(7);
+  });
+  test('a boss waits in the wings until his pictures are there', () => {
+    const w = new World(760, 5);
+    w.wave = BOSS_EVERY;
+    w.ready = false;
+    run(w, 60, () => {
+      w.pilot.safe = 9;
+      expect(w.boss).toBeNull();
+    });
+    w.ready = true;
+    let came = false;
+    run(w, 10, () => {
+      w.pilot.safe = 9;
+      came ||= !!w.boss;
+    });
+    expect(came).toBe(true);
+  });
+
+  /** straight to a boss, who is there already */
+  const duel = (kind: BossKind, seed = 7) => {
+    const w = new World(760, seed);
+    w.wave = BOSS_EVERY;
+    w.next = BOSSES.indexOf(kind);
+    (w as unknown as { sendBoss(): void }).sendBoss();
+    const all = run(w, 2.7, () => {
+      w.pilot.safe = 9;
+      w.boss!.hp = w.boss!.max;
+    });
+    expect(BOSSES[w.boss!.skin]).toBe(kind);
+    return { w, all };
+  };
+  test.each(BOSSES)('%s: three tricks, each with a warning, and one big temper', (kind) => {
+    const { w } = duel(kind);
+    const all = run(w, 45, () => {
+      w.pilot.safe = 9;
+      if (w.boss) w.boss.hp = w.boss.max;
+    });
+    const acts = new Set(all.flatMap((e) => (e.e === 'charge' ? [e.act] : [])));
+    expect([...acts].sort()).toEqual([`${kind}-big`, `${kind}-one`, `${kind}-two`]);
+    expect(all.filter((e) => e.e === 'throw' || e.e === 'aimed').length).toBeGreaterThan(8);
+    expect(all.some((e) => e.e === 'rage')).toBe(false);
+    // from here on he is angry, once
+    const mad = run(w, 20, () => {
+      w.pilot.safe = 9;
+      if (w.boss) w.boss.hp = w.boss.max * (RAGE_AT - 0.05);
+    });
+    expect(mad.filter((e) => e.e === 'rage').length).toBe(1);
+    expect(w.boss!.size).toBe(1);
+    // and when he is gone, so is everything he threw
+    w.boss!.hp = 0.01;
+    w.bullets.push({ ...w.bullets[0], x: w.boss!.x, y: w.boss!.y });
+    const end = run(w, 3, () => (w.pilot.safe = 9));
+    expect(end.filter((e) => e.e === 'bossDown').length).toBe(1);
+    expect(w.beams.length).toBe(0);
+  });
+  test.each(['moon', 'kraken', 'duck'] as const)('%s: a beam hurts nobody before the warning is over', (kind) => {
+    const { w } = duel(kind);
+    let hit = 0;
+    let shone = 0;
+    for (let i = 0; i < 60 * 40; i++) {
+      w.shots.length = 0;
+      w.foes = w.foes.filter((f) => f.kind === 'boss');
+      w.pilot.safe = 0;
+      w.pilot.hearts = 3;
+      w.pilot.left.shield = 0;
+      w.boss!.hp = w.boss!.max;
+      const q = w.beams.find((b) => !b.dead);
+      const early = !!q && w.beams.every((b) => b.wait > 1 / 30);
+      const x = q ? q.x : 180;
+      w.step(1 / 60, { x, y: 640 });
+      if (w.beams.some((b) => b.wait <= 0 && !b.dead)) shone++;
+      if (w.events.some((e) => e.e === 'ouch')) {
+        expect(early).toBe(false);
+        hit++;
+      }
+      w.events.length = 0;
+    }
+    expect(shone).toBeGreaterThan(20);
+    expect(hit).toBeGreaterThan(0);
+  });
+  test('a gherkin lands where the mark was and falls into slices', () => {
+    const { w } = duel('cucumber');
+    let split = 0;
+    let marks: { x: number; y: number }[] = [];
+    for (let i = 0; i < 60 * 40; i++) {
+      w.pilot.safe = 9;
+      w.boss!.hp = w.boss!.max;
+      w.step(1 / 60, { x: 180, y: 640 });
+      for (const e of w.events)
+        if (e.e === 'split') {
+          split++;
+          expect(marks.some((m) => Math.hypot(m.x - e.x, m.y - e.y) < 14)).toBe(true);
+          expect(w.shots.filter((o) => o.kind === 'slice' && Math.hypot(o.x - e.x, o.y - e.y) < 20).length).toBeGreaterThanOrEqual(6);
+        }
+      w.events.length = 0;
+      marks = w.shots.filter((o) => o.kind === 'pickle').map((p) => ({ x: p.x + p.vx * (p.a - p.t), y: p.b }));
+    }
+    expect(split).toBeGreaterThan(3);
+  });
+  test.each(BOSSES)('%s is complete: every part that is hung up has a picture, in every mood', (kind) => {
+    const { cells, w, h } = bossSheet(kind);
+    expect(w).toBeLessThanOrEqual(1024);
+    expect(h).toBeLessThanOrEqual(1024);
+    const used = new Set<string>();
+    const hang = ((part: string, x: number, y: number, rot = 0, sx = 1, sy = 1) => {
+      used.add(part);
+      expect(cells, part).toHaveProperty(part);
+      for (const v of [x, y, rot, sx, sy]) expect(Number.isFinite(v), part).toBe(true);
+    }) as unknown as Hang;
+    hang.light = ((_: string, x: number, y: number, sx: number, sy: number) => {
+      for (const v of [x, y, sx, sy]) expect(Number.isFinite(v)).toBe(true);
+    }) as Hang['light'];
+    for (const act of ['enter', 'move', 'one', 'two', 'big', 'rage'] as const)
+      for (const [wind, go, rage, down] of [
+        [0, 0, 0, 0],
+        [1, 0, 0, 0],
+        [0, 1, 1, 0],
+        [0, 0, 1, 1],
+      ])
+        for (const t of [0, 0.7, 2.13]) RIGS[kind](hang, { ...calmPose(t), act, wind, go, kick: go, side: t > 1 ? 1 : -1, rage, down, hit: 0.5, lx: 0.4, ly: -0.8, vx: 0.6 });
+    expect(used.size).toBeGreaterThan(7);
+    expect(STAND[kind].s).toBeGreaterThan(0.5);
+    expect(MOUTH[kind].length).toBe(2);
+    expect(STEAM[kind].length).toBe(2);
   });
 
   test('whoever he leaves alone goes away again, so the boss always comes', () => {

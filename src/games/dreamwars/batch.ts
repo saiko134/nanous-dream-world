@@ -1,7 +1,7 @@
 /**
  * Draws hundreds of pictures in one go. Everything in Dream Wars lies on one
  * sheet, so a whole frame is a single order to the graphics chip, however much
- * is exploding at the same time.
+ * is exploding at the same time. Only a boss brings a sheet of his own.
  */
 const VERT = /* glsl */ `#version 300 es
 layout(location=0) in vec2 corner;
@@ -77,6 +77,8 @@ export interface Pic {
   h: number;
   ax: number;
   ay: number;
+  /** which sheet it lies on: 0 = the big one, 1 = the boss */
+  tex?: number;
 }
 
 const WHITE: RGB = [1, 1, 1];
@@ -88,7 +90,9 @@ export class Batch {
   private vao!: WebGLVertexArrayObject;
   private none!: WebGLVertexArrayObject;
   private buf!: WebGLBuffer;
-  private tex: WebGLTexture | null = null;
+  private tex: (WebGLTexture | null)[] = [null, null];
+  /** the sheet of the pictures that are waiting */
+  private on = 0;
   private data: Float32Array;
   private bytes: Uint8Array;
   private n = 0;
@@ -97,6 +101,8 @@ export class Batch {
   private view: [number, number, number, number] = [1, 1, 0, 0];
   /** how many pictures the last frame had */
   count = 0;
+  /** … and how many orders to the graphics chip that took */
+  orders = 0;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -113,7 +119,10 @@ export class Batch {
   private program(vs: string, fs: string) {
     const gl = this.gl;
     const p = gl.createProgram()!;
-    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+    for (const [type, src] of [
+      [gl.VERTEX_SHADER, vs],
+      [gl.FRAGMENT_SHADER, fs],
+    ] as const) {
       const s = gl.createShader(type)!;
       gl.shaderSource(s, src);
       gl.compileShader(s);
@@ -159,11 +168,11 @@ export class Batch {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  upload(sheet: HTMLCanvasElement) {
+  upload(sheet: TexImageSource, slot = 0) {
     const gl = this.gl;
-    if (this.tex) gl.deleteTexture(this.tex);
-    this.tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    if (this.tex[slot]) gl.deleteTexture(this.tex[slot]);
+    this.tex[slot] = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.tex[slot]);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -189,12 +198,18 @@ export class Batch {
     gl.enable(gl.BLEND);
     this.view = [(2 * scale) / width, (-2 * scale) / height, (2 * ox) / width - 1, 1 - (2 * oy) / height];
     this.n = 0;
+    this.on = 0;
     this.count = 0;
+    this.orders = 1;
   }
 
   /** `sx`, `sy`: how much bigger than its own size */
   put(p: Pic, x: number, y: number, sx: number, sy: number, k?: Ink) {
-    if (this.n >= this.max) this.flush();
+    const tex = p.tex ?? 0;
+    if (this.n >= this.max || tex !== this.on) {
+      this.flush();
+      this.on = tex;
+    }
     const o = this.n * FLOATS;
     const d = this.data;
     d[o] = x;
@@ -222,11 +237,12 @@ export class Batch {
   }
 
   flush() {
-    if (!this.n || !this.tex) return;
+    const tex = this.tex[this.on];
+    if (!this.n || !tex) return void (this.n = 0);
     const gl = this.gl;
     gl.useProgram(this.prog);
     gl.uniform4fv(this.uView, this.view);
-    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
     // a fresh piece of memory every time, so nobody has to wait for the previous picture
     gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
@@ -234,6 +250,7 @@ export class Batch {
     gl.bindVertexArray(this.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.n);
     this.count += this.n;
+    this.orders++;
     this.n = 0;
   }
 

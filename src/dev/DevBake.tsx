@@ -15,8 +15,9 @@ import { ROOM_COUNT } from '../games/dreamrooms/levels';
 import { fridgeThumb, goodThumb } from '../games/fridgedreams/thumbs';
 import { FRIDGE_COUNT, fridgeLevel } from '../games/fridgedreams/levels';
 import type { GoodId } from '../games/fridgedreams/goods';
-import { cardStrip } from '../games/dreamwars/card';
-import { drawPlane, drawSheet } from '../games/dreamwars/studio';
+import { cardStrip } from '../games/dreamwars/cardStrip';
+import { drawBoss, drawPlane, drawSheet } from '../games/dreamwars/studio';
+import { BOSSES, type BossKind } from '../games/dreamwars/world';
 
 type Group = 'cats' | 'rooms' | 'fridges' | 'wars' | 'home' | 'album' | 'art';
 
@@ -35,7 +36,7 @@ const list = (g: Group): string[] => {
   if (g === 'art') return ALBUM.map((s) => `art|${s.id}`);
   if (g === 'album') return [...PICTURES.map((p) => `album|${p.id}`), ...(Object.keys(CHESTS) as ChestKind[]).flatMap((c) => [`chest|${c}`, `chest|${c}-open`])];
   if (g === 'home') return [...FOODS.map((f) => `food|${f.id}`), ...DECOR.map((d) => `decor|${d.id}`)];
-  if (g === 'wars') return ['wars|sheet', 'wars|card', ...SKINS.map((s) => `wars|plane|${s.id}`)];
+  if (g === 'wars') return ['wars|sheet', 'wars|card', ...BOSSES.map((k) => `wars|boss|${k}`), ...SKINS.map((s) => `wars|plane|${s.id}`)];
   if (g === 'cats') return ['cat|original||||loaf', 'cat|original||||sleep', ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]), ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust'))];
   if (g === 'rooms')
     return [
@@ -66,7 +67,7 @@ async function shrink(url: string, w: number, h: number): Promise<string> {
 async function make(key: string): Promise<{ name: string; data: string }> {
   const [type, ...p] = key.split('|');
   if (type === 'wars') {
-    const cv = p[0] === 'sheet' ? await drawSheet() : p[0] === 'card' ? cardStrip(await drawSheet()) : await drawPlane({ skin: p[1] as SkinId });
+    const cv = p[0] === 'sheet' ? await drawSheet() : p[0] === 'card' ? await cardStrip() : p[0] === 'boss' ? await drawBoss(p[1] as BossKind) : await drawPlane({ skin: p[1] as SkinId });
     return { name: `wars-${p.join('-')}`, data: cv.toDataURL('image/webp', 0.86) };
   }
   if (type === 'art') return { name: `art-${p[0]}`, data: (await panel(SET_MAP[p[0]].at, ART_EDGE)).toDataURL('image/webp', 0.86) };

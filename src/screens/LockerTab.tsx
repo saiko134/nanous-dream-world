@@ -7,6 +7,7 @@ import { ACCESSORIES, ACCESSORY_MAP, RARITIES, SKINS, SKIN_MAP, SKIN_OCCUPIES, t
 import { Btn, CatAvatar, RarityChip } from '../ui/components';
 import { BrushIcon, CheckIcon, HangerIcon, LockIcon, TabShopIcon } from '../ui/icons';
 import { EnergyIcon } from '../ui/pass';
+import { CollectorCard } from '../ui/collect';
 import { ChestPic } from '../ui/road';
 import { PodiumBlock } from '../ui/PodiumBlock';
 import { Sticker } from '../ui/stickers';
@@ -118,6 +119,7 @@ export function LockerTab({ active }: { active: boolean }) {
           ))}
         </div>
         <div className="locker-scroll hidden-scroll">
+          {(view === 'skins' || view === 'acc') && <CollectorCard />}
           {view === 'skins' && (
             <>
               <div className="item-grid">

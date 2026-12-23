@@ -10,13 +10,16 @@ import { ModelBuilder } from '../../three/builder';
 import { mulberry32 } from '../../core/util';
 import type { SpriteName } from './sheet';
 
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-const PI = Math.PI;
+export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+export const PI = Math.PI;
 
 type Mood = 'angry' | 'grumpy' | 'happy' | 'scared' | 'sleepy' | 'evil';
 
 /** Two shiny eyes, brows, cheeks and a mouth. `z`: how far the face sticks out. */
-function face(b: ModelBuilder, o: { y?: number; x?: number; z: number; s?: number; gap?: number; mood: Mood; ink?: string; cheek?: string | null; brow?: string; white?: boolean; tilt?: number }) {
+export function face(
+  b: ModelBuilder,
+  o: { y?: number; x?: number; z: number; s?: number; gap?: number; mood: Mood; ink?: string; cheek?: string | null; brow?: string; white?: boolean; tilt?: number },
+) {
   const s = o.s ?? 1;
   const x0 = o.x ?? 0;
   const y = o.y ?? 0;
@@ -34,7 +37,14 @@ function face(b: ModelBuilder, o: { y?: number; x?: number; z: number; s?: numbe
       } else b.sphere(0.17 * s, { x, y, z: z + 0.02, sy: 1.15, sz: 0.45, color: ink, finish: 'gloss' });
       b.sphere(0.042 * s, { x: x - 0.045 * s, y: y + 0.06 * s, z: z + 0.135 * s, color: '#ffffff', finish: 'glow' });
       if (o.mood === 'angry' || o.mood === 'evil' || o.mood === 'grumpy')
-        b.capsule(0.05 * s, 0.26 * s, { x: x + k * 0.01, y: y + (o.mood === 'grumpy' ? 0.2 : 0.21) * s, z: z + 0.13 * s, rz: PI / 2 + k * (o.mood === 'grumpy' ? 0.24 : 0.52), color: o.brow ?? ink, finish: 'satin' });
+        b.capsule(0.05 * s, 0.26 * s, {
+          x: x + k * 0.01,
+          y: y + (o.mood === 'grumpy' ? 0.2 : 0.21) * s,
+          z: z + 0.13 * s,
+          rz: PI / 2 + k * (o.mood === 'grumpy' ? 0.24 : 0.52),
+          color: o.brow ?? ink,
+          finish: 'satin',
+        });
       else b.capsule(0.03 * s, 0.12 * s, { x: x + k * 0.03, y: y + 0.33 * s, z: z + 0.04, rz: PI / 2 - k * 0.4, color: o.brow ?? ink, finish: 'satin' });
     }
     if (o.cheek !== null) b.sphere(0.12 * s, { x: x0 + k * (gap + 0.17 * s), y: y - 0.24 * s, z: z - 0.03, sz: 0.3, sy: 0.7, color: o.cheek ?? '#ff8fb0' });
@@ -50,7 +60,7 @@ function face(b: ModelBuilder, o: { y?: number; x?: number; z: number; s?: numbe
 }
 
 /** a ball that is not quite round */
-function lump(seed: number, rough: number, detail = 5, flat = 1): THREE.BufferGeometry {
+export function lump(seed: number, rough: number, detail = 5, flat = 1): THREE.BufferGeometry {
   const r = mulberry32(seed);
   const waves = Array.from({ length: 9 }, () => ({ d: V(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), f: 2 + r() * 4, p: r() * 6 }));
   const g = new THREE.SphereGeometry(1, detail * 10, detail * 7);
@@ -68,7 +78,7 @@ function lump(seed: number, rough: number, detail = 5, flat = 1): THREE.BufferGe
 }
 
 /** dents: a dark floor with a soft rim */
-function craters(b: ModelBuilder, list: [x: number, y: number, size: number][], floor: string, rim: string) {
+export function craters(b: ModelBuilder, list: [x: number, y: number, size: number][], floor: string, rim: string) {
   for (const [x, y, s] of list) {
     const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
     const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(x, y, z));
@@ -78,11 +88,15 @@ function craters(b: ModelBuilder, list: [x: number, y: number, size: number][], 
   }
 }
 
-function wool(b: ModelBuilder, light: string, dark: string, tail = false) {
+export function wool(b: ModelBuilder, light: string, dark: string, tail = false) {
   b.sphere(0.93, { color: dark, top: light, finish: 'fabric', seg: 36 });
   const r = mulberry32(4);
   // strands wound in three directions
-  for (const [rx, ry, n] of [[0.5, 0.35, 7], [1.75, -0.5, 6], [0.9, 1.25, 6]] as const)
+  for (const [rx, ry, n] of [
+    [0.5, 0.35, 7],
+    [1.75, -0.5, 6],
+    [0.9, 1.25, 6],
+  ] as const)
     for (let i = 0; i < n; i++) {
       const o = ((i + 0.5) / n - 0.5) * 1.62;
       const R = Math.sqrt(Math.max(0.02, 0.945 * 0.945 - o * o));
@@ -92,7 +106,7 @@ function wool(b: ModelBuilder, light: string, dark: string, tail = false) {
   if (tail) b.tube([V(0.55, -0.7, 0.3), V(0.95, -0.98, 0.3), V(1.25, -0.75, 0.25), V(1.1, -0.45, 0.2), V(1.38, -0.3, 0.15)], 0.06, { color: light, finish: 'fabric', seg: 40 });
 }
 
-const starShape = (n: number, R: number, r: number) => {
+export const starShape = (n: number, R: number, r: number) => {
   const s = new THREE.Shape();
   for (let i = 0; i < n * 2; i++) {
     const a = PI / 2 + (i / (n * 2)) * PI * 2;
@@ -103,7 +117,7 @@ const starShape = (n: number, R: number, r: number) => {
   s.closePath();
   return s;
 };
-const heartShape = (s: number) => {
+export const heartShape = (s: number) => {
   const h = new THREE.Shape();
   h.moveTo(0, -0.85 * s);
   h.bezierCurveTo(-0.5 * s, -0.45 * s, -1.05 * s, -0.05 * s, -0.95 * s, 0.4 * s);
@@ -153,7 +167,20 @@ export interface Paint {
 export function planeHull(b: ModelBuilder, c: Paint, far = 1) {
   void far;
   // body: a chubby drop, nose up
-  b.lathe([[0.001, -1.38], [0.2, -1.32], [0.4, -1.02], [0.66, -0.42], [0.76, 0.1], [0.72, 0.62], [0.56, 1.0], [0.36, 1.2], [0.001, 1.24]], { sz: 0.8, color: c.main, top: c.light, finish: 'gloss', seg: 44 });
+  b.lathe(
+    [
+      [0.001, -1.38],
+      [0.2, -1.32],
+      [0.4, -1.02],
+      [0.66, -0.42],
+      [0.76, 0.1],
+      [0.72, 0.62],
+      [0.56, 1.0],
+      [0.36, 1.2],
+      [0.001, 1.24],
+    ],
+    { sz: 0.8, color: c.main, top: c.light, finish: 'gloss', seg: 44 },
+  );
   b.torus(0.635, 0.05, { y: 0.84, rx: PI / 2, sy: 0.8, color: c.trim, finish: 'gloss' });
   b.torus(0.47, 0.045, { y: -0.86, rx: PI / 2, sy: 0.8, color: c.trim, finish: 'gloss' });
   // nose and propeller
@@ -186,7 +213,21 @@ export const MODELS: Record<SpriteName, Make> = {
   /* ---------------- rocks ---------------- */
   rock0: (b) => {
     b.add(lump(3, 0.16), { color: '#5d4f8c', top: '#b9a6e6', finish: 'satin' });
-    craters(b, [[-0.5, 0.62, 0.17], [0.42, 0.72, 0.12], [0.02, 0.62, 0.09], [0.76, 0.42, 0.13], [-0.82, 0.1, 0.1], [-0.62, -0.52, 0.16], [0.66, -0.5, 0.18], [0.12, -0.8, 0.12]], '#44376f', '#bba9ea');
+    craters(
+      b,
+      [
+        [-0.5, 0.62, 0.17],
+        [0.42, 0.72, 0.12],
+        [0.02, 0.62, 0.09],
+        [0.76, 0.42, 0.13],
+        [-0.82, 0.1, 0.1],
+        [-0.62, -0.52, 0.16],
+        [0.66, -0.5, 0.18],
+        [0.12, -0.8, 0.12],
+      ],
+      '#44376f',
+      '#bba9ea',
+    );
     face(b, { y: 0.06, z: 1.0, s: 1.15, gap: 0.34, mood: 'grumpy', brow: '#3a2c66' });
   },
   rock1: (b) => {
@@ -207,7 +248,12 @@ export const MODELS: Record<SpriteName, Make> = {
     }
     g.computeVertexNormals();
     b.add(g, { color: '#2f9fd6', top: '#b8f4ff', finish: 'gloss' });
-    for (const [x, y, z, s, rz] of [[-0.72, 0.62, 0.2, 0.3, 0.7], [0.78, 0.5, 0.3, 0.26, -0.8], [0.66, -0.7, 0.3, 0.28, -2.4], [-0.75, -0.55, 0.35, 0.22, 2.3]] as const)
+    for (const [x, y, z, s, rz] of [
+      [-0.72, 0.62, 0.2, 0.3, 0.7],
+      [0.78, 0.5, 0.3, 0.26, -0.8],
+      [0.66, -0.7, 0.3, 0.28, -2.4],
+      [-0.75, -0.55, 0.35, 0.22, 2.3],
+    ] as const)
       b.add(new THREE.ConeGeometry(s, s * 2, 5), { x, y, z, rz, color: '#5fd0f2', top: '#e9fdff', finish: 'gloss' });
     face(b, { y: 0.04, z: 0.98, s: 1.15, gap: 0.34, mood: 'grumpy', ink: '#123a66', cheek: '#ff9cc4' });
   },
@@ -228,10 +274,32 @@ export const MODELS: Record<SpriteName, Make> = {
     face(b, { y: 0.06, z: 0.68, s: 1.15, gap: 0.34, mood: 'grumpy', ink: '#3a1a10', cheek: '#ff8a70' });
   },
   comet: (b) => {
-    const flame = (s: number, y: number, c1: string, c2: string, z: number) => b.lathe([[0.001, 1.55], [0.2, 1.1], [0.46, 0.7], [0.82, 0.25], [0.92, -0.2], [0.6, -0.75], [0.001, -0.95]], { sx: s, sy: s, sz: s * 0.7, y, z, color: c1, top: c2, finish: 'glow' });
+    const flame = (s: number, y: number, c1: string, c2: string, z: number) =>
+      b.lathe(
+        [
+          [0.001, 1.55],
+          [0.2, 1.1],
+          [0.46, 0.7],
+          [0.82, 0.25],
+          [0.92, -0.2],
+          [0.6, -0.75],
+          [0.001, -0.95],
+        ],
+        { sx: s, sy: s, sz: s * 0.7, y, z, color: c1, top: c2, finish: 'glow' },
+      );
     flame(1.16, 0.42, '#ff5a7a', '#ffc3dd', -0.5);
     flame(0.96, 0.25, '#ff9a3c', '#ffe58a', -0.1);
-    for (const k of [-1, 1]) b.lathe([[0.001, 1], [0.16, 0.6], [0.3, 0.2], [0.2, -0.1], [0.001, -0.2]], { x: k * 0.72, y: 0.55, z: -0.35, rz: -k * 0.3, sz: 0.6, color: '#ff7a5c', top: '#ffd0a8', finish: 'glow' });
+    for (const k of [-1, 1])
+      b.lathe(
+        [
+          [0.001, 1],
+          [0.16, 0.6],
+          [0.3, 0.2],
+          [0.2, -0.1],
+          [0.001, -0.2],
+        ],
+        { x: k * 0.72, y: 0.55, z: -0.35, rz: -k * 0.3, sz: 0.6, color: '#ff7a5c', top: '#ffd0a8', finish: 'glow' },
+      );
     b.sphere(0.8, { y: -0.18, color: '#ff8f2e', top: '#ffe27a', finish: 'satin', seg: 32 });
     face(b, { y: -0.12, z: 0.78, s: 1.05, gap: 0.3, mood: 'evil', brow: '#a02a14', cheek: '#ff5f5f' });
   },
@@ -268,14 +336,35 @@ export const MODELS: Record<SpriteName, Make> = {
     b.sphere(0.17, { x: 0.42, y: 1.56, color: '#ffe08a', finish: 'fabric' });
   },
   cloud: (b) => {
-    for (const [x, y, s, z] of [[-0.95, -0.12, 0.56, 0], [0.98, -0.1, 0.58, 0], [-0.45, 0.42, 0.62, -0.1], [0.38, 0.55, 0.7, -0.15], [0, -0.1, 0.86, 0.1], [-0.55, -0.36, 0.52, 0.12], [0.58, -0.36, 0.54, 0.12]] as const)
+    for (const [x, y, s, z] of [
+      [-0.95, -0.12, 0.56, 0],
+      [0.98, -0.1, 0.58, 0],
+      [-0.45, 0.42, 0.62, -0.1],
+      [0.38, 0.55, 0.7, -0.15],
+      [0, -0.1, 0.86, 0.1],
+      [-0.55, -0.36, 0.52, 0.12],
+      [0.58, -0.36, 0.54, 0.12],
+    ] as const)
       b.sphere(s, { x, y, z, color: '#4c5488', top: '#a5b0e6', finish: 'fabric', seg: 28 });
     b.shape(boltShape(), 0.14, { x: 0.72, y: -0.82, z: 0.2, sx: 0.42, sy: 0.42, rz: -0.12, color: '#ffc22e', top: '#fff3a0', finish: 'gloss' });
     b.shape(boltShape(), 0.14, { x: -0.68, y: -0.84, z: 0.2, sx: 0.36, sy: 0.36, rz: 0.12, color: '#ffc22e', top: '#fff3a0', finish: 'gloss' });
     face(b, { y: 0.04, z: 0.95, s: 1.25, gap: 0.36, mood: 'angry', brow: '#262a58', cheek: '#ff8fc0' });
   },
   ufo: (b) => {
-    b.lathe([[0.001, -0.62], [0.55, -0.55], [1.0, -0.34], [1.55, -0.08], [1.6, 0.02], [1.5, 0.12], [0.95, 0.3], [0.7, 0.34], [0.001, 0.34]], { color: '#d2568a', top: '#ffc3dd', finish: 'gloss', seg: 48 });
+    b.lathe(
+      [
+        [0.001, -0.62],
+        [0.55, -0.55],
+        [1.0, -0.34],
+        [1.55, -0.08],
+        [1.6, 0.02],
+        [1.5, 0.12],
+        [0.95, 0.3],
+        [0.7, 0.34],
+        [0.001, 0.34],
+      ],
+      { color: '#d2568a', top: '#ffc3dd', finish: 'gloss', seg: 48 },
+    );
     b.torus(1.56, 0.07, { rx: PI / 2, color: '#ffe08a', finish: 'gloss', seg: 48 });
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * PI * 2 + 0.3;
@@ -324,133 +413,6 @@ export const MODELS: Record<SpriteName, Make> = {
     for (const k of [-1, 1]) for (const j of [-1, 0, 1]) b.sphere(0.06, { x: k * 0.45 + j * 0.13, y: -0.3 - Math.abs(j) * 0.05, z: 0.6, sz: 0.4, color: '#fff6ea' });
   },
 
-  /* ---------------- bosses ---------------- */
-  vacuum: (b) => {
-    // a fat vacuum cleaner with far too many teeth
-    b.sphere(0.98, { sy: 0.92, y: 0.05, color: '#1f8f9c', top: '#8df0e6', finish: 'gloss', seg: 48 });
-    b.torus(0.97, 0.09, { y: 0.02, rx: PI / 2, color: '#ffe08a', finish: 'gloss', seg: 56 });
-    b.box(0.6, 0.2, 0.4, { y: 0.96, z: 0, r: 0.08, color: '#ff6f8f', finish: 'gloss' });
-    b.torus(0.34, 0.075, { y: 0.98, arc: PI, color: '#ff6f8f', finish: 'gloss' });
-    for (const k of [-1, 1]) {
-      // wheels
-      b.cyl(0.42, 0.42, 0.24, { x: k * 0.95, y: -0.56, z: 0.12, rz: PI / 2, ry: -k * 0.85, color: '#3a2c66', top: '#5a4a96', finish: 'satin', seg: 36 });
-      b.cyl(0.24, 0.24, 0.3, { x: k * 0.96, y: -0.56, z: 0.13, rz: PI / 2, ry: -k * 0.85, color: '#ffe08a', finish: 'gloss', seg: 28 });
-      b.cyl(0.1, 0.1, 0.36, { x: k * 0.96, y: -0.56, z: 0.14, rz: PI / 2, ry: -k * 0.85, color: '#ff6f8f', finish: 'gloss', seg: 20 });
-      // headlight eyes
-      b.cyl(0.33, 0.33, 0.16, { x: k * 0.4, y: 0.36, z: 0.8, rx: PI / 2, color: '#ffe08a', finish: 'gloss', seg: 30 });
-      b.sphere(0.29, { x: k * 0.4, y: 0.36, z: 0.85, sz: 0.42, color: '#fff7c8', finish: 'glow' });
-      b.sphere(0.13, { x: k * 0.35, y: 0.33, z: 0.97, sz: 0.4, color: '#6d0d24', finish: 'gloss' });
-      b.sphere(0.045, { x: k * 0.35 - 0.05, y: 0.4, z: 1.02, color: '#ffffff', finish: 'glow' });
-      b.box(0.62, 0.14, 0.16, { x: k * 0.4, y: 0.64, z: 0.9, rz: k * 0.38, r: 0.06, color: '#14535e', finish: 'gloss' });
-    }
-    // the mouth is the nozzle
-    b.box(1.3, 0.56, 0.5, { y: -0.36, z: 0.75, r: 0.2, seg: 4, color: '#ff6f8f', top: '#ffb3c6', finish: 'gloss' });
-    b.box(1.04, 0.32, 0.3, { y: -0.37, z: 0.9, r: 0.13, seg: 3, color: '#3a0a22' });
-    for (let i = 0; i < 6; i++) {
-      const x = (i - 2.5) * 0.165;
-      b.cone(0.075, 0.17, { x, y: -0.27, z: 1.06, rz: PI, color: '#fffaf0', finish: 'gloss' });
-      b.cone(0.075, 0.15, { x: x + 0.08 * (i < 5 ? 1 : -1), y: -0.47, z: 1.06, color: '#fffaf0', finish: 'gloss' });
-    }
-    // the hose and the plug
-    b.tube([V(-0.6, 0.8, -0.2), V(-1.0, 1.22, -0.2), V(-1.32, 0.9, -0.1), V(-1.22, 0.4, 0.05), V(-1.34, 0.02, 0.1)], 0.1, { color: '#5a4a96', finish: 'satin', seg: 50 });
-    b.tube([V(0.6, 0.8, -0.2), V(1.0, 1.2, -0.2), V(1.3, 0.85, -0.1), V(1.16, 0.38, 0)], 0.055, { color: '#3a2c66', finish: 'satin', seg: 40 });
-    b.box(0.22, 0.24, 0.18, { x: 1.16, y: 0.26, r: 0.05, color: '#ffe08a', finish: 'gloss' });
-    for (const k of [-1, 1]) b.capsule(0.025, 0.12, { x: 1.16 + k * 0.05, y: 0.08, color: '#d8dbe8', finish: 'metal' });
-  },
-  cucumber: (b) => {
-    // every cat's worst dream
-    b.capsule(0.72, 1.0, { color: '#2f8a3a', top: '#8fdc66', finish: 'gloss', y: -0.02 });
-    const r = mulberry32(7);
-    for (let i = 0; i < 46; i++) {
-      const a = r() * PI * 2;
-      const y = -1.0 + r() * 1.7;
-      const R = Math.abs(y) < 0.5 ? 0.72 : Math.sqrt(Math.max(0, 0.72 ** 2 - (Math.abs(y) - 0.5) ** 2));
-      if (Math.sin(a) > 0.55 && y > -0.62 && y < 0.55) continue;
-      b.sphere(0.05, { x: Math.cos(a) * R, y, z: Math.sin(a) * R, color: '#c9f59a', finish: 'gloss' });
-    }
-    // sash with medals
-    b.torus(0.76, 0.09, { y: -0.52, rx: PI / 2 - 0.28, ry: 0.25, color: '#e4435f', finish: 'fabric', seg: 48 });
-    for (const [x, y, c] of [[-0.3, -0.62, '#ffd45c'], [0.02, -0.7, '#9fdcff'], [0.33, -0.62, '#ffd45c']] as const) {
-      b.shape(starShape(5, 0.15, 0.08), 0.05, { x, y, z: 0.82, color: c, finish: 'metal' });
-    }
-    face(b, { y: 0.22, z: 0.72, s: 1.4, gap: 0.3, mood: 'angry', brow: '#174a1e', cheek: '#ffb05c' });
-    // moustache
-    for (const k of [-1, 1]) b.tube([V(0, -0.1, 0.82), V(k * 0.2, -0.05, 0.84), V(k * 0.42, -0.17, 0.74), V(k * 0.6, 0.0, 0.62)], 0.075, { color: '#174a1e', finish: 'satin' });
-    // commander's cap
-    b.cyl(0.86, 0.66, 0.3, { y: 0.98, z: 0, color: '#23366e', top: '#3f5cae', finish: 'fabric', seg: 40 });
-    b.cyl(0.9, 0.86, 0.1, { y: 1.17, color: '#3f5cae', finish: 'fabric', seg: 40 });
-    b.cyl(0.67, 0.67, 0.14, { y: 0.8, color: '#e4435f', finish: 'satin', seg: 40 });
-    b.sphere(0.7, { y: 0.74, z: 0.18, sy: 0.12, sz: 1.05, color: '#141c3c', finish: 'gloss' });
-    b.shape(starShape(5, 0.2, 0.1), 0.08, { y: 1.02, z: 0.8, color: '#ffd45c', finish: 'metal' });
-    // arms on the hips, epaulettes
-    for (const k of [-1, 1]) {
-      b.tube([V(k * 0.68, 0.02, 0.1), V(k * 1.12, -0.16, 0.18), V(k * 0.8, -0.52, 0.36)], 0.1, { color: '#4aa648', finish: 'gloss' });
-      b.sphere(0.16, { x: k * 0.8, y: -0.52, z: 0.38, color: '#fffaf0', finish: 'satin' });
-      b.sphere(0.24, { x: k * 0.7, y: 0.1, z: 0.1, sy: 0.5, color: '#ffd45c', finish: 'gloss' });
-      b.sphere(0.2, { x: k * 0.32, y: -1.16, z: 0.24, sz: 1.4, sy: 0.7, color: '#141c3c', finish: 'gloss' });
-    }
-  },
-  moon: (b) => {
-    b.add(lump(9, 0.05, 6), { color: '#f0982a', top: '#ffee86', finish: 'satin' });
-    craters(b, [[-0.86, 0.12, 0.12], [0.88, 0.02, 0.11], [-0.72, -0.5, 0.15], [0.74, -0.46, 0.13], [-0.36, -0.82, 0.12], [0.42, -0.78, 0.15], [0.05, -0.88, 0.08]], '#d07c22', '#ffe48a');
-    // heavy eyelids, a big nose and a sulky lip
-    for (const k of [-1, 1]) {
-      b.sphere(0.27, { x: k * 0.36, y: 0.12, z: 0.86, sz: 0.45, color: '#fffdf8', finish: 'gloss' });
-      b.sphere(0.145, { x: k * 0.31, y: 0.06, z: 0.98, sz: 0.4, color: '#3a1a5c', finish: 'gloss' });
-      b.sphere(0.05, { x: k * 0.31 - 0.05, y: 0.12, z: 1.05, color: '#ffffff', finish: 'glow' });
-      b.sphere(0.3, { x: k * 0.36, y: 0.15, z: 0.86, sz: 0.5, theta: [0, PI * 0.42], color: '#e8b04e', finish: 'satin', rx: 0.25, rz: k * 0.25 });
-      b.capsule(0.075, 0.42, { x: k * 0.38, y: 0.46, z: 0.9, rz: PI / 2 + k * 0.42, color: '#a5622a', finish: 'fabric' });
-      b.sphere(0.17, { x: k * 0.66, y: -0.24, z: 0.72, sz: 0.3, sy: 0.75, color: '#ff8f7a' });
-    }
-    b.sphere(0.2, { y: -0.12, z: 1.02, sx: 1.05, color: '#f2b04a', top: '#ffe59a', finish: 'satin' });
-    b.tube([V(-0.34, -0.56, 0.84), V(-0.14, -0.42, 0.95), V(0.14, -0.42, 0.95), V(0.34, -0.56, 0.84)], 0.06, { color: '#8a3a2a', finish: 'gloss' });
-    // night cap, slipping to one side
-    b.sphere(0.84, { y: 0.52, x: 0.05, sy: 0.72, theta: [0, PI / 2], rz: -0.18, color: '#4a3bb0', top: '#8a7af0', finish: 'fabric' });
-    b.tube([V(0.2, 1.05, 0), V(0.62, 1.32, 0.05), V(1.05, 1.18, 0.15), V(1.24, 0.78, 0.25)], 0.22, { color: '#5a49c8', finish: 'fabric', seg: 40 });
-    b.sphere(0.2, { x: 1.24, y: 0.62, z: 0.28, color: '#ffffff', finish: 'fabric' });
-    b.torus(0.83, 0.13, { y: 0.55, x: 0.05, rx: PI / 2, ry: 0.18, color: '#fff6ea', finish: 'fabric', seg: 48 });
-    for (const [x, y, z] of [[-0.3, 0.98, 0.5], [0.3, 0.92, 0.62], [0.02, 1.1, 0.25]] as const) b.shape(starShape(5, 0.12, 0.06), 0.03, { x, y, z, rx: -0.6, color: '#ffe08a', finish: 'glow' });
-  },
-  woof: (b) => {
-    // a grumpy bulldog in a flying barrel with two propellers
-    b.lathe([[0.001, -1.12], [0.5, -1.08], [0.86, -0.8], [1.0, -0.4], [0.96, -0.12], [0.9, -0.08], [0.001, -0.1]], { color: '#a8323f', top: '#ff7f86', finish: 'gloss', seg: 48 });
-    b.torus(0.97, 0.08, { y: -0.12, rx: PI / 2, color: '#ffe08a', finish: 'gloss', seg: 48 });
-    b.torus(0.88, 0.06, { y: -0.78, rx: PI / 2, color: '#ffe08a', finish: 'gloss', seg: 48 });
-    b.sphere(0.2, { y: -0.52, z: 0.94, sz: 0.3, color: '#fff6ea' });
-    for (const j of [-1.5, -0.5, 0.5, 1.5]) b.sphere(0.075, { x: j * 0.13, y: -0.24 - Math.abs(j) * 0.05, z: 0.97, sz: 0.3, color: '#fff6ea' });
-    for (const k of [-1, 1]) {
-      b.capsule(0.08, 0.5, { x: k * 1.08, y: -0.42, rz: PI / 2 - k * 0.3, color: '#5a4a96', finish: 'satin' });
-      b.sphere(0.13, { x: k * 1.32, y: -0.3, color: '#ffe08a', finish: 'gloss' });
-      b.sphere(0.32, { x: k * 1.32, y: -0.16, sy: 0.07, sx: 0.75, color: '#dfe8ff', finish: 'glass' });
-      b.capsule(0.03, 0.34, { x: k * 1.32, y: -0.17, rz: PI / 2, color: '#fff6ea', finish: 'gloss' });
-    }
-    // the head
-    b.sphere(0.76, { y: 0.4, sx: 1.08, sy: 0.96, color: '#b9793f', top: '#f0bd80', finish: 'fabric', seg: 40 });
-    for (const k of [-1, 1]) {
-      b.sphere(0.32, { x: k * 0.27, y: 0.1, z: 0.6, sy: 0.9, sz: 0.8, color: '#fff1dc', finish: 'fabric' });
-      b.lathe([[0.001, 0.42], [0.18, 0.3], [0.25, 0], [0.18, -0.32], [0.001, -0.44]], { x: k * 0.84, y: 0.52, z: 0.02, rz: k * 0.32, sz: 0.5, color: '#7a4a24', finish: 'fabric' });
-      b.sphere(0.22, { x: k * 0.31, y: 0.48, z: 0.62, sz: 0.45, color: '#fffdf8', finish: 'gloss' });
-      b.sphere(0.125, { x: k * 0.27, y: 0.45, z: 0.71, sz: 0.4, color: '#2a1a3c', finish: 'gloss' });
-      b.sphere(0.042, { x: k * 0.27 - 0.045, y: 0.5, z: 0.77, color: '#ffffff', finish: 'glow' });
-      b.capsule(0.06, 0.3, { x: k * 0.32, y: 0.7, z: 0.68, rz: PI / 2 + k * 0.42, color: '#5a3216', finish: 'fabric' });
-      b.cone(0.08, 0.2, { x: k * 0.3, y: 0.02, z: 0.84, color: '#ffffff', finish: 'gloss' });
-      // paws on the rim
-      b.sphere(0.2, { x: k * 0.56, y: -0.08, z: 0.76, sy: 0.75, color: '#f0bd80', finish: 'fabric' });
-    }
-    b.sphere(0.16, { y: 0.26, z: 0.86, sx: 1.25, sy: 0.85, color: '#33202e', finish: 'gloss' });
-    b.sphere(0.25, { y: -0.06, z: 0.62, sz: 0.7, sy: 0.55, color: '#8a2a3c' });
-    // the captain's hat
-    b.lathe([[0.001, 0.4], [0.34, 0.36], [0.5, 0.12], [0.54, -0.1], [0.001, -0.1]], { y: 1.06, color: '#2a3a86', top: '#5a78d8', finish: 'fabric' });
-    const brim = new THREE.Shape();
-    brim.moveTo(-0.92, -0.08);
-    brim.quadraticCurveTo(-0.5, 0.5, 0, 0.42);
-    brim.quadraticCurveTo(0.5, 0.5, 0.92, -0.08);
-    brim.quadraticCurveTo(0, 0.22, -0.92, -0.08);
-    b.shape(brim, 0.16, { y: 0.98, z: 0.42, rx: -0.12, color: '#2a3a86', top: '#5a78d8', finish: 'fabric', bevel: 0.06 });
-    b.capsule(0.12, 0.09, { y: 1.18, z: 0.62, rz: PI / 2, color: '#fff6ea', finish: 'gloss' });
-    for (const k of [-1, 1]) for (const j of [-1, 1]) b.sphere(0.075, { x: k * 0.17, y: 1.18 + j * 0.06, z: 0.64, color: '#fff6ea', finish: 'gloss' });
-  },
-
   /* ---------------- what they throw ---------------- */
   slice: (b) => {
     b.cyl(1, 1, 0.3, { rx: PI / 2, color: '#2f8a3a', finish: 'gloss', seg: 40 });
@@ -485,12 +447,53 @@ export const MODELS: Record<SpriteName, Make> = {
     b.sphere(1, { color: '#a8c21f', top: '#eaff6a', finish: 'fabric', seg: 36 });
     for (const k of [-1, 1]) b.torus(0.8, 0.065, { x: k * 0.5, z: 0.33, ry: k * 0.98, color: '#ffffff', finish: 'fabric', seg: 44 });
   },
+  pickle: (b) => {
+    // a gherkin with a fuse, and it knows what is coming
+    b.capsule(0.62, 0.8, { y: -0.12, color: '#1f7a34', top: '#a9ee74', finish: 'gloss' });
+    const r = mulberry32(6);
+    for (let i = 0; i < 16; i++) {
+      const a = r() * PI * 2;
+      const y = -0.8 + r() * 1.3;
+      if (Math.sin(a) > 0.3 && y > -0.35 && y < 0.4) continue;
+      b.sphere(0.065, { x: Math.cos(a) * 0.6, y, z: Math.abs(Math.sin(a)) * 0.6, color: '#d6ff9c', finish: 'gloss', seg: 12 });
+    }
+    b.cyl(0.24, 0.28, 0.2, { y: 0.9, color: '#c21f3c', top: '#ff6f7f', finish: 'gloss' });
+    b.tube([V(0, 0.95, 0), V(0.06, 1.2, 0), V(0.24, 1.32, 0)], 0.07, { color: '#fff1d8', finish: 'fabric', seg: 20 });
+    b.sphere(0.2, { x: 0.3, y: 1.4, color: '#ff8a1c', top: '#fff6a0', finish: 'glow' });
+    b.torus(0.63, 0.07, { y: -0.42, rx: PI / 2, color: '#ffc93c', finish: 'gloss', seg: 36 });
+    face(b, { y: 0.14, z: 0.6, s: 0.98, gap: 0.23, mood: 'angry', brow: '#0d3a1a', cheek: null });
+  },
+  duckling: (b) => {
+    // the smallest sailor of the fleet
+    b.sphere(0.78, { y: -0.46, sx: 1.18, sy: 0.68, color: '#f59a0c', top: '#ffdf3c', finish: 'gloss', seg: 36 });
+    b.sphere(0.66, { y: 0.3, color: '#f7a614', top: '#fff27a', finish: 'gloss', seg: 36 });
+    b.torus(0.86, 0.15, { y: -0.62, rx: PI / 2, color: '#ff4f6f', top: '#ffb0c0', finish: 'gloss', seg: 40 });
+    for (const i of [0, 1, 2, 3, 4])
+      b.box(0.2, 0.34, 0.34, { x: Math.cos((i / 4) * PI) * 0.86, y: -0.62, z: Math.sin((i / 4) * PI) * 0.86, ry: PI / 2 - (i / 4) * PI, r: 0.08, color: '#ffffff', finish: 'gloss' });
+    b.sphere(0.27, { y: 0.1, z: 0.6, sy: 0.5, color: '#f0560c', top: '#ff9a4c', finish: 'gloss' });
+    b.cyl(0.42, 0.36, 0.24, { y: 0.94, rz: -0.14, color: '#ffffff', top: '#ffffff', finish: 'fabric', seg: 30 });
+    b.torus(0.37, 0.07, { y: 0.84, rx: PI / 2, ry: 0.14, color: '#1c2f7c', finish: 'fabric', seg: 30 });
+    face(b, { y: 0.44, z: 0.6, s: 0.86, gap: 0.25, mood: 'angry', brow: '#8a4a08', cheek: '#ff7a4c' });
+    b.sphere(0.23, { y: 0.14, z: 0.68, sy: 0.42, color: '#ff7a2c', top: '#ffc08a', finish: 'gloss' });
+  },
+  wool: (b) => wool(b, '#ffb0c8', '#e0246e'),
   zap: (b) => b.shape(boltShape(), 0.3, { color: '#ffae1c', top: '#fffbc0', finish: 'gloss', bevel: 0.1 }),
 
   /* ---------------- Duddley's side ---------------- */
   salmon: (b) => {
     // a fish with a rocket in its tail
-    b.lathe([[0.001, 1.4], [0.34, 1.15], [0.58, 0.55], [0.56, -0.05], [0.3, -0.75], [0.12, -0.95], [0.001, -0.95]], { sz: 0.75, color: '#ff7f5c', top: '#ffd0b0', finish: 'gloss' });
+    b.lathe(
+      [
+        [0.001, 1.4],
+        [0.34, 1.15],
+        [0.58, 0.55],
+        [0.56, -0.05],
+        [0.3, -0.75],
+        [0.12, -0.95],
+        [0.001, -0.95],
+      ],
+      { sz: 0.75, color: '#ff7f5c', top: '#ffd0b0', finish: 'gloss' },
+    );
     const t = new THREE.Shape();
     t.moveTo(0, 0.2);
     t.quadraticCurveTo(0.7, -0.1, 0.75, -0.72);
@@ -535,7 +538,13 @@ export const MODELS: Record<SpriteName, Make> = {
   },
   dLaser: (b) => {
     ['#ff5f6d', '#ff9a3c', '#ffe04a', '#6fdc6a', '#5ab4ff', '#a97bff'].forEach((c, i) => b.torus(0.92 - i * 0.125, 0.068, { y: -0.36, arc: PI, color: c, finish: 'gloss', seg: 40 }));
-    for (const k of [-1, 1]) for (const [x, y, s] of [[0, 0, 0.26], [0.22, -0.05, 0.2], [-0.22, -0.05, 0.2]] as const) b.sphere(s, { x: k * 0.6 + x, y: -0.42 + y, z: 0.12, color: '#ffffff', finish: 'fabric' });
+    for (const k of [-1, 1])
+      for (const [x, y, s] of [
+        [0, 0, 0.26],
+        [0.22, -0.05, 0.2],
+        [-0.22, -0.05, 0.2],
+      ] as const)
+        b.sphere(s, { x: k * 0.6 + x, y: -0.42 + y, z: 0.12, color: '#ffffff', finish: 'fabric' });
   },
   dFish: (b) => b.within(0.7, [0, 0, 0], (q) => MODELS.salmon(q as ModelBuilder), 0),
   dWing: (b) => b.within(0.66, [0, -0.02, 0], (q) => MODELS.wingman(q as ModelBuilder), 0),

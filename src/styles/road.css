@@ -339,6 +339,63 @@
   box-shadow: 0 0 0 2px #d8417c, 0 5px 10px rgba(50, 20, 90, 0.35);
   animation: floatY 3.4s ease-in-out infinite;
 }
+/* the secret in a big chest */
+.secret {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #c3a5ff, #7443dc 44%, #35147e 82%);
+  box-shadow: inset 0 0 0 0.045em #ffe39a, inset 0 -0.1em 0.16em rgba(20, 4, 60, 0.55), 0 0.05em 0.12em rgba(40, 10, 80, 0.4);
+}
+.sc-swirl {
+  position: absolute;
+  inset: 0.08em;
+  border-radius: 50%;
+  background: conic-gradient(rgba(255, 158, 222, 0) 0 18%, rgba(255, 158, 222, 0.75) 32%, rgba(255, 158, 222, 0) 46% 62%, rgba(143, 216, 255, 0.7) 78%, rgba(143, 216, 255, 0) 92%);
+  -webkit-mask: radial-gradient(closest-side, transparent 40%, #000 74%, transparent);
+  mask: radial-gradient(closest-side, transparent 40%, #000 74%, transparent);
+  animation: hintTurn 9s linear infinite;
+}
+.secret b {
+  position: relative;
+  font: 800 0.64em/1 var(--font-ui);
+  color: #ffe48f;
+  text-shadow: 0 0.05em 0 #a3560c, 0 0 0.24em rgba(255, 214, 110, 0.85);
+  animation: secretNod 2.8s ease-in-out infinite;
+}
+@keyframes secretNod {
+  0%, 60%, 100% { transform: none; }
+  70% { transform: rotate(-13deg) scale(1.1); }
+  82% { transform: rotate(11deg) scale(1.1); }
+  92% { transform: rotate(-5deg); }
+}
+.sc-star {
+  position: absolute;
+  width: 0.24em;
+  height: 0.24em;
+  background: #fff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: secretWink 2.2s ease-in-out infinite;
+}
+.sc-star.s1 { left: 0.1em; top: 0.16em; }
+.sc-star.s2 { right: 0.04em; top: 0.3em; width: 0.18em; height: 0.18em; animation-delay: -0.8s; }
+.sc-star.s3 { left: 0.2em; bottom: 0.1em; width: 0.16em; height: 0.16em; animation-delay: -1.5s; }
+@keyframes secretWink {
+  0%, 100% { transform: scale(0.3); opacity: 0.2; }
+  45% { transform: scale(1.1) rotate(45deg); opacity: 1; }
+}
+.rd-prize .secret {
+  position: absolute;
+  right: 9px;
+  top: 5px;
+}
+.pk-art .pk-secret {
+  align-self: end;
+  justify-self: center;
+  margin: 0 0 6px 118px;
+}
 .rd-bubble::after {
   content: '';
   position: absolute;

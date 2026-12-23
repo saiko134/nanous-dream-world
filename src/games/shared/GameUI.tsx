@@ -5,6 +5,7 @@ import { CheckIcon, CoinIcon, CrownIcon, MapIcon, MusicIcon, PauseIcon, PlayIcon
 import { useGame, type PassGain, type RewardSummary } from '../../core/store';
 import { TAB, useNav } from '../../app/nav';
 import { ENERGY, TIERS, passOver, tierProgress } from '../../config/battlepass';
+import { CollectSheet, useParcels } from '../../ui/collect';
 import { EnergyIcon, RewardArt } from '../../ui/pass';
 import { CHALLENGES, TROPHIES_COMPLETE, TROPHIES_CHALLENGE } from '../../config/rewards';
 
@@ -155,11 +156,19 @@ export function EnergyGain({ gain, show, onOpen }: { gain: PassGain; show: boole
   const part = phase === 0 ? from.part : up > 0 && phase === 1 ? 1 : to.part;
   const shown = phase === 2 ? to : from;
   const reward = TIERS[Math.max(0, to.tier - 1)].reward;
+  // rewards from before count as well: they can be opened right here, without leaving the level
+  const parcels = useParcels();
+  const waiting = parcels.length;
+  const parcel = parcels[waiting - 1];
+  const [sheet, setSheet] = useState(false);
+  if (sheet) return <CollectSheet onClose={() => setSheet(false)} onLeave={onOpen} />;
+  const ready = waiting > 0 && (phase === 2 || (show && !up));
   if ((from.done && !news.length) || (passOver() && gain.after === gain.before)) return null;
   return (
     <button
       className={`rs-pass ${show ? 'show' : ''} ${phase === 2 ? 'is-up' : ''}`}
       onClick={() => {
+        if (ready) return setSheet(true);
         sfx('open');
         push({ kind: 'battlepass' });
         onOpen();
@@ -180,10 +189,10 @@ export function EnergyGain({ gain, show, onOpen }: { gain: PassGain; show: boole
           </span>
         ))}
       </span>
-      {phase === 2 && (
+      {ready && (
         <span className="rs-pprize">
-          <RewardArt reward={reward} size={46} />
-          <em>CLAIM</em>
+          <RewardArt reward={phase === 2 ? reward : parcel.reward} size={46} />
+          <em>{waiting > 1 ? `OPEN ${waiting}` : 'OPEN'}</em>
         </span>
       )}
     </button>

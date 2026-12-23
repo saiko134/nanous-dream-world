@@ -1,5 +1,7 @@
 /** The sheets of Duddley's house: today's list, friendship, presents, and decorating. */
 import { useEffect, useState } from 'react';
+import { setWith } from '../config/album';
+import { useNav } from '../app/nav';
 import { CARE_TASKS, DAY_GIFT, DECOR_MAP, FOOD_MAP, ROOMS, SLOTS, STAMPS, STAMP_COINS, STAMP_PRIZES, TOYS, craveGame, decorOf, friendReward, friendTitle, heartsFor, type FoodId, type FriendReward, type RoomId } from '../config/home';
 import { GAMES, type GameId } from '../config/games';
 import { friendship, openGift, openLevel, waitingLevel, type HomeState } from '../core/care';
@@ -359,6 +361,11 @@ export function Decorate({ house, home, room, onRoom, onClose }: { house: House;
             {d.price}
           </Btn>
         )}
+        {!mine && setWith(sel) && (
+          <Btn variant="gold" size="s" sound="open" onClick={() => useNav.getState().push({ kind: 'road', page: setWith(sel)!.id })}>
+            See page
+          </Btn>
+        )}
       </div>
     </div>
   );
@@ -366,6 +373,8 @@ export function Decorate({ house, home, room, onRoom, onClose }: { house: House;
 
 /** how to get something that is not for sale */
 function whereFrom(id: string) {
+  const page = setWith(id);
+  if (page) return `Fill the album page “${page.name}”`;
   if (STAMP_PRIZES.includes(id)) return 'On a full card of paw prints';
   for (let l = 2; l <= 30; l++) {
     const r = friendReward(l);

@@ -7,7 +7,7 @@ import { mulberry32 } from '../core/util';
 
 const cache = new Map<string, THREE.CanvasTexture>();
 
-function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat = 1) {
+export function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: number) => void, repeat = 1) {
   const hit = cache.get(key);
   if (hit) return hit;
   const c = document.createElement('canvas');
@@ -25,13 +25,19 @@ function make(key: string, size: number, draw: (g: CanvasRenderingContext2D, s: 
   return t;
 }
 
-export type Iris = 'amber' | 'celestial' | 'crimson' | 'violet' | 'emerald';
+export type Iris = 'amber' | 'celestial' | 'crimson' | 'violet' | 'emerald' | 'blossom' | 'frost' | 'nova' | 'lagoon' | 'berry' | 'sun';
 /** glowing eyes: dark centre, colour, bright ring, colour, dark edge */
 const GLOW_IRIS: Record<Exclude<Iris, 'amber'>, [string, string, string, string, string, string]> = {
   celestial: ['#120a2c', '#4a37a8', '#8f7cf2', '#e4c8ff', '#6f4bc4', '#1a0f3c'],
   crimson: ['#220106', '#6f0416', '#cf0f2a', '#ff7a45', '#a10a20', '#2b0208'],
   violet: ['#150a30', '#5a2fc0', '#a06bff', '#f0dcff', '#8a55ee', '#1d0f45'],
   emerald: ['#02160a', '#0b6a35', '#26cf66', '#d3ffc4', '#17a04c', '#032410'],
+  blossom: ['#2a0616', '#9c1f56', '#f2649b', '#ffe0ec', '#d8437f', '#3a0a20'],
+  frost: ['#04142c', '#1a5fae', '#55b9f5', '#eefcff', '#3a8edb', '#0a2144'],
+  nova: ['#1c0a02', '#a13c06', '#ff8a1e', '#ffe9b0', '#e8630d', '#2c1002'],
+  lagoon: ['#021a1e', '#04707a', '#17c9c0', '#dcfff2', '#0f94a6', '#04262e'],
+  berry: ['#260416', '#a81a5c', '#ff5f9f', '#fff0c9', '#e23a7f', '#36081f'],
+  sun: ['#1f0f02', '#94560a', '#f7b32b', '#fff6c8', '#d98a10', '#2d1803'],
 };
 
 /** Amber-gold iris with fine radial striations (pupil is drawn in the shader). */

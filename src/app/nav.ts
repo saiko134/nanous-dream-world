@@ -17,6 +17,8 @@ export const LAST_TAB = TAB.shop;
 export type Overlay =
   /** the pass, opened on one of its tiers (none: wherever you are) */
   | { kind: 'battlepass'; tier?: number }
+  /** the Dream Road, or straight to one page of its album */
+  | { kind: 'road'; view?: 'road' | 'album' | 'missions'; page?: string }
   /** the season's big announcement */
   | { kind: 'season' }
   /** decorate your own podium block */

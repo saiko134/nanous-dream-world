@@ -6,9 +6,11 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 const LIGHT = ['src/three/builder.ts', 'src/three/softMaterial.ts', 'src/three/env.ts'];
 const DR = 'src/games/dreamrooms';
 const FD = 'src/games/fridgedreams';
+const CLOTHES = [...['CatRig', 'skins', 'parts', 'doomsday', 'dress', 'textures'].map((f) => `src/cat/${f}.ts`), 'src/cat/outfits'];
 export const SOURCES = {
-  cats: [...LIGHT, 'src/cat/CatRig.ts', 'src/cat/skins.ts', 'src/cat/parts.ts', 'src/cat/doomsday.ts', 'src/cat/portraits.ts', 'src/config/cosmetics.ts'],
-  wars: [...LIGHT, 'src/cat/CatRig.ts', 'src/cat/skins.ts', 'src/cat/parts.ts', 'src/cat/doomsday.ts', ...['sheet', 'models', 'studio'].map((f) => `src/games/dreamwars/${f}.ts`)],
+  cats: [...LIGHT, ...CLOTHES, 'src/cat/portraits.ts', 'src/config/cosmetics.ts'],
+  album: [...LIGHT, 'src/config/album.ts', 'src/config/chestLook.ts', 'src/scenes/chest.ts', 'src/scenes/chestPics.ts', `${DR}/items`, `${DR}/textures.ts`, `${DR}/itemThumbs.ts`],
+  wars: [...LIGHT, ...CLOTHES, ...['sheet', 'models', 'studio'].map((f) => `src/games/dreamwars/${f}.ts`)],
   rooms: [...LIGHT, `${DR}/items`, `${DR}/levels`, `${DR}/places`, `${DR}/roomShell.ts`, `${DR}/roomScene.ts`, `${DR}/textures.ts`, `${DR}/thumbs.ts`, `${DR}/itemThumbs.ts`],
   home: [...LIGHT, 'src/config/home.ts', ...['food', 'props', 'rooms', 'pics'].map((f) => `src/home/${f}.ts`), `${DR}/items`, `${DR}/textures.ts`],
   fridges: [...LIGHT, ...['cabinets', 'fridgeScene', 'goods', 'models', 'moreModels', 'dryModels', 'parts', 'storages', 'levels', 'variants', 'thumbs'].map((f) => `${FD}/${f}.ts`)],

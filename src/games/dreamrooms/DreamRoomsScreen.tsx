@@ -11,6 +11,7 @@ import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
 import { audio, type MusicTheme } from '../../core/audio/engine';
 import { GameTopBar, PauseMenu, ResultsPanel } from '../shared/GameUI';
+import { HintButton } from '../shared/Hint';
 import { Btn, burstAt } from '../../ui/components';
 import { BackIcon, ZoomIcon, StarIcon } from '../../ui/icons';
 import { levelName, worldIndex } from '../../config/games';
@@ -33,6 +34,7 @@ const EMPTY: DRSnapshot = {
   float: null,
   streak: 0,
   streakDone: false,
+  help: false,
 };
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
@@ -74,7 +76,9 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
   const topRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLButtonElement>(null);
   const [game, setGame] = useState<DreamRoomGame | null>(null);
+  const hintRef = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [summary, setSummary] = useState<RewardSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -99,7 +103,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
       g = new DreamRoomGame(hostRef.current, room, look, defaultArt(tex), resume, {
         onSave: (r) => saveResume<DRResume>('dreamrooms', level, r),
         onComplete: (r) => {
-          const run: RunResult = { challenges: [r.misses === 0, r.streak], timeMs: Math.round(r.timeMs), misses: r.misses, hintsUsed: 0 };
+          const run: RunResult = { challenges: [r.misses === 0, r.streak], timeMs: Math.round(r.timeMs), misses: r.misses, hintsUsed: r.hints };
           const st = useGame.getState();
           const sum = st.completeLevel('dreamrooms', level, run);
           st.addStats({ playTimeMs: Math.round(r.timeMs) });
@@ -137,6 +141,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
         ? { top: top + 10, bottom: boxTop - 14, left: side, right: side }
         : { top: snap.phase === 'view' ? 30 : 20, bottom: snap.phase === 'view' ? 100 : Math.min(host.height * 0.62, cardH), left: 8, right: 8 },
       b ? { x: b.left - host.left, y: b.top - host.top, w: b.width, h: b.height } : null,
+      [hintRef.current].filter((e) => !!e).map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })),
     );
   }, [game, snap.phase, summary]);
   useLayoutEffect(() => {
@@ -165,8 +170,8 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
 
 
   useEffect(() => {
-    game?.setPaused(paused);
-  }, [game, paused]);
+    game?.setPaused(paused || asking);
+  }, [game, paused, asking]);
 
   useEffect(() => {
     if (snap.placed > 0 && !tutorialDone) setFlag('dr-air-tutorial');
@@ -251,6 +256,9 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
         )}
       </button>
       {playing && snap.boxState === 'none' && snap.air > 0 && <div className="dr-unpacked">All unpacked!</div>}
+      <div ref={hintRef} className={`dr-hint ${playing ? '' : 'g-hidden-down'}`}>
+        <HintButton on={snap.help} text="I make one thing shine in the place where it goes. You keep your stars!" ask={() => game?.hint() ?? null} hold={setAsking} disabled={!playing} />
+      </div>
 
       {tutorial === 'box' && (
         <div className="dr-tut dr-tut-box">

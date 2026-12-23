@@ -143,10 +143,15 @@ set search_path = ''
 as $$
 declare
   -- everything there is to wear and to stick (tests/server-facts checks these)
-  all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'crimsonHex', 'pantherPrincess', 'drDuddley'];
+  all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'crimsonHex', 'pantherPrincess', 'drDuddley',
+                                        'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh'];
   all_wear     constant text[] := array['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace',
-                                        'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles', 'stormHelm', 'moonclaw', 'starVisor', 'ironCrown'];
-  all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish', 'ironMask'];
+                                        'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles', 'stormHelm', 'moonclaw', 'starVisor', 'ironCrown',
+                                        'propellerCap', 'rubberDuck', 'butterflies', 'captainHat', 'toadstool', 'rainCloud', 'pixelShades', 'snorkel',
+                                        'roseForYou', 'rainbowScarf', 'goldenCatch', 'fairyLights'];
+  all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish', 'ironMask',
+                                        'blossom', 'bigWave', 'donut', 'rocketCat', 'snowGlobe', 'goldenAnkh', 'rainbow', 'sushiCat', 'ufo', 'treasure',
+                                        'ghostCat', 'zoomies'];
   all_stats    constant text[] := array['objects', 'jewels', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
                                         'meteors', 'bosses', 'wave', 'tubes'];
   card       jsonb;

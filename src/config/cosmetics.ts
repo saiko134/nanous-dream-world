@@ -20,9 +20,27 @@ export type UnlockRule =
   | { type: 'default' }
   | { type: 'shop'; price: number }
   /** a reward of the pass (which tier: src/config/battlepass.ts); never for sale */
-  | { type: 'pass' };
+  | { type: 'pass' }
+  /** the reward for a full set in the album (which set: src/config/album.ts); never for sale */
+  | { type: 'album' };
 
-export type SkinId = 'original' | 'cozy' | 'dreamer' | 'strawberry' | 'angel' | 'royal' | 'celestial' | 'crimsonHex' | 'pantherPrincess' | 'drDuddley';
+export type SkinId =
+  | 'original'
+  | 'cozy'
+  | 'dreamer'
+  | 'strawberry'
+  | 'angel'
+  | 'royal'
+  | 'celestial'
+  | 'crimsonHex'
+  | 'pantherPrincess'
+  | 'drDuddley'
+  | 'sundaeBest'
+  | 'tidalKing'
+  | 'frostPrince'
+  | 'captainCosmo'
+  | 'sakuraShogun'
+  | 'sunPharaoh';
 
 export interface SkinDef {
   id: SkinId;
@@ -115,6 +133,54 @@ export const SKINS: SkinDef[] = [
     unlock: { type: 'pass' },
     theme: ['#7fe3a0', '#0f3a25'],
   },
+  {
+    id: 'sundaeBest',
+    name: 'Sundae Best',
+    rarity: 'epic',
+    tagline: 'Dressed up, with a cherry on top.',
+    unlock: { type: 'album' },
+    theme: ['#ffb9d6', '#a63a6c'],
+  },
+  {
+    id: 'tidalKing',
+    name: 'Tidal King',
+    rarity: 'legendary',
+    tagline: 'Rules the seven seas. Still hates bath time.',
+    unlock: { type: 'album' },
+    theme: ['#6fe6dc', '#0b3f7a'],
+  },
+  {
+    id: 'frostPrince',
+    name: 'Frost Prince',
+    rarity: 'legendary',
+    tagline: 'Ice in his crown, warmth in his paws.',
+    unlock: { type: 'album' },
+    theme: ['#bfeaff', '#1c3f96'],
+  },
+  {
+    id: 'captainCosmo',
+    name: 'Captain Cosmo',
+    rarity: 'legendary',
+    tagline: 'One small step for a cat. One giant nap for catkind.',
+    unlock: { type: 'album' },
+    theme: ['#ffb067', '#1f2a5c'],
+  },
+  {
+    id: 'sakuraShogun',
+    name: 'Sakura Shogun',
+    rarity: 'mythic',
+    tagline: 'Two swords, a thousand blossoms, nine lives.',
+    unlock: { type: 'album' },
+    theme: ['#ff9fc2', '#7a0d24'],
+  },
+  {
+    id: 'sunPharaoh',
+    name: 'Sun Pharaoh',
+    rarity: 'mythic',
+    tagline: 'Worshipped for five thousand years. Rightly so.',
+    unlock: { type: 'album' },
+    theme: ['#ffd76a', '#16357f'],
+  },
 ];
 
 export const SKIN_MAP = Object.fromEntries(SKINS.map((s) => [s.id, s])) as Record<SkinId, SkinDef>;
@@ -134,15 +200,29 @@ export type AccessoryId =
   | 'stormHelm'
   | 'moonclaw'
   | 'starVisor'
-  | 'ironCrown';
+  | 'ironCrown'
+  | 'propellerCap'
+  | 'rubberDuck'
+  | 'butterflies'
+  | 'captainHat'
+  | 'toadstool'
+  | 'rainCloud'
+  | 'pixelShades'
+  | 'snorkel'
+  | 'roseForYou'
+  | 'rainbowScarf'
+  | 'goldenCatch'
+  | 'fairyLights';
 
 export interface AccessoryDef {
   id: AccessoryId;
   name: string;
   slot: AccessorySlot;
   rarity: Rarity;
-  /** null: a reward of the pass, never for sale */
+  /** null: a reward, never for sale */
   price: number | null;
+  /** where a reward comes from: the pass, or a big chest on the Dream Road */
+  from?: 'road';
   tagline: string;
 }
 
@@ -161,6 +241,18 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'moonclaw', name: 'Moonclaw', slot: 'neck', rarity: 'epic', price: null, tagline: 'Silver claws that glow at night.' },
   { id: 'starVisor', name: 'Star Visor', slot: 'face', rarity: 'epic', price: null, tagline: 'The future is bright. Wear this.' },
   { id: 'ironCrown', name: 'Iron Crown', slot: 'head', rarity: 'legendary', price: null, tagline: 'Heavy is the head. Worth it.' },
+  { id: 'propellerCap', name: 'Propeller Cap', slot: 'head', rarity: 'rare', price: null, from: 'road', tagline: 'Cleared for take-off. Any minute now.' },
+  { id: 'pixelShades', name: 'Pixel Shades', slot: 'face', rarity: 'rare', price: null, from: 'road', tagline: 'Deal with it.' },
+  { id: 'rainbowScarf', name: 'Rainbow Scarf', slot: 'neck', rarity: 'rare', price: null, from: 'road', tagline: 'Grandma knitted. And knitted. And knitted.' },
+  { id: 'toadstool', name: 'Toadstool Cap', slot: 'head', rarity: 'epic', price: null, from: 'road', tagline: 'Comes with its own ladybird.' },
+  { id: 'roseForYou', name: 'A Rose for You', slot: 'face', rarity: 'epic', price: null, from: 'road', tagline: 'Smooth. Very smooth.' },
+  { id: 'rubberDuck', name: 'Captain Quack', slot: 'head', rarity: 'epic', price: null, from: 'road', tagline: 'The only good thing about bath time.' },
+  { id: 'fairyLights', name: 'Fairy Lights', slot: 'neck', rarity: 'epic', price: null, from: 'road', tagline: 'Every evening is a party.' },
+  { id: 'snorkel', name: 'Deep Diver', slot: 'face', rarity: 'epic', price: null, from: 'road', tagline: 'Fish spotted. Repeat: fish spotted.' },
+  { id: 'butterflies', name: 'Butterfly Friends', slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'They like it best between his ears.' },
+  { id: 'rainCloud', name: 'Personal Weather', slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'Light showers, with a chance of naps.' },
+  { id: 'goldenCatch', name: 'The Golden Catch', slot: 'neck', rarity: 'legendary', price: null, from: 'road', tagline: 'Eighteen carats. Zero calories.' },
+  { id: 'captainHat', name: "Captain's Tricorn", slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'The terror of the seven sofas.' },
 ];
 
 export const ACCESSORY_MAP = Object.fromEntries(ACCESSORIES.map((a) => [a.id, a])) as Record<AccessoryId, AccessoryDef>;
@@ -179,6 +271,12 @@ export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   crimsonHex: ['head', 'neck'],
   pantherPrincess: ['head', 'face', 'neck'],
   drDuddley: ['head', 'face', 'neck'],
+  sundaeBest: ['head', 'neck'],
+  tidalKing: ['head', 'neck'],
+  frostPrince: ['head', 'neck'],
+  captainCosmo: ['head', 'face', 'neck'],
+  sakuraShogun: ['head', 'neck'],
+  sunPharaoh: ['head', 'face', 'neck'],
 };
 
 export interface CollectionDef {

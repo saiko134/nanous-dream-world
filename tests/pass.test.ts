@@ -25,8 +25,8 @@ describe('what is on the pass', () => {
 
   test('every reward that belongs to the pass is on it exactly once', () => {
     expect(ids('skin').sort()).toEqual(SKINS.filter((s) => s.unlock.type === 'pass').map((s) => s.id).sort());
-    expect(ids('accessory').sort()).toEqual(ACCESSORIES.filter((a) => a.price === null).map((a) => a.id).sort());
-    expect(ids('sticker').sort()).toEqual(STICKERS.map((s) => s.id).sort());
+    expect(ids('accessory').sort()).toEqual(ACCESSORIES.filter((a) => a.price === null && !a.from).map((a) => a.id).sort());
+    expect(ids('sticker').sort()).toEqual(STICKERS.filter((s) => !s.from).map((s) => s.id).sort());
   });
 
   test('nothing on the pass is for sale', () => {
@@ -85,7 +85,7 @@ describe('claiming', () => {
     useGame.setState({ pass: { ...freshPass(), energy: FULL_ENERGY + 500 } });
     for (const t of TIERS) expect(useGame.getState().claimTier(t.tier), `tier ${t.tier}`).not.toBeNull();
     const g = useGame.getState();
-    expect(g.ownedStickers.slice().sort()).toEqual(STICKERS.map((s) => s.id).sort());
+    expect(g.ownedStickers.slice().sort()).toEqual(STICKERS.filter((s) => !s.from).map((s) => s.id).sort());
     for (const id of ids('skin')) expect(g.ownedSkins).toContain(id);
     for (const id of ids('accessory')) expect(g.ownedAccessories).toContain(id);
     expect(g.coins).toBe(TIERS.reduce((n, t) => n + (t.reward.kind === 'coins' ? t.reward.amount : 0), 0));

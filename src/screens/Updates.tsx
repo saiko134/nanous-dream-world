@@ -3,13 +3,16 @@ import { useEffect } from 'react';
 import { useNav } from '../app/nav';
 import { useGame } from '../core/store';
 import { SEEN_FLAG, UPDATES, type UpdateTag } from '../config/updates';
-import { Btn, Modal } from '../ui/components';
+import { Btn, CatAvatar, Modal } from '../ui/components';
+import { ChestPic } from '../ui/road';
 
 const TAGS: Record<UpdateTag, string> = { new: 'NEW', better: 'BETTER', fixed: 'FIXED' };
 
 export function UpdatesScreen() {
   const pop = useNav((s) => s.pop);
+  const push = useNav((s) => s.push);
   const setFlag = useGame((s) => s.setFlag);
+  const { show } = UPDATES[0];
   useEffect(() => setFlag(SEEN_FLAG), [setFlag]);
 
   return (
@@ -18,9 +21,29 @@ export function UpdatesScreen() {
       onClose={pop}
       className="updates-modal"
       footer={
-        <Btn variant="gold" block shine sound="select" onClick={pop}>
-          Let&apos;s play!
-        </Btn>
+        show ? (
+          <>
+            <Btn variant="cream" sound="select" onClick={pop}>
+              Close
+            </Btn>
+            <Btn
+              variant="gold"
+              block
+              shine
+              sound="open"
+              onClick={() => {
+                pop();
+                push(show.to);
+              }}
+            >
+              {show.button}
+            </Btn>
+          </>
+        ) : (
+          <Btn variant="gold" block shine sound="select" onClick={pop}>
+            Let&apos;s play!
+          </Btn>
+        )
       }
     >
       {UPDATES.map((u, i) => (
@@ -32,6 +55,18 @@ export function UpdatesScreen() {
               <small>{u.date}</small>
             </span>
           </header>
+          {i === 0 && u.show && (
+            <div className="upd-show" aria-hidden>
+              <span className="upd-row">
+                {u.show.skins.map((id, n) => (
+                  <span key={id} style={{ ['--n' as string]: n }}>
+                    <CatAvatar look={{ skin: id }} kind="full" size={84} ring={false} />
+                  </span>
+                ))}
+              </span>
+              <ChestPic kind="big" open size={104} className="upd-chest" />
+            </div>
+          )}
           <ul>
             {u.items.map((it) => (
               <li key={it.text}>

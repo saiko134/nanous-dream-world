@@ -3,7 +3,7 @@
  * rules are in logic.ts, everything that moves is in view.ts.
  */
 import { Sort, type SortSave } from './logic';
-import { search, solve } from './solver';
+import { search, solve, wayOut } from './solver';
 import type { SortLevel } from './levels';
 import { COLORS } from './palette';
 import { SortView, type Area, type ViewEvent } from './view';
@@ -25,13 +25,18 @@ export interface SortSnapshot {
   selected: number;
   /** nothing more can be poured, or it can never work out any more */
   stuck: '' | 'none' | 'lost';
+  /** how many pours the paw still points out (a bought hint) */
+  help: number;
   toast: { id: number; text: string } | null;
 }
 export interface SortResult {
   timeMs: number;
   moves: number;
   helped: boolean;
+  hints: number;
 }
+/** so many pours are shown for one hint */
+export const HINT_POURS = 5;
 export interface SortHooks {
   onSave(s: SortSave): void;
   /** a tube is full (every colour counts once per try) */
@@ -68,6 +73,10 @@ export class SortGame {
   private teach: boolean;
   private seen = 0;
   private gone = false;
+  /** a bought hint: so many pours to go, and the way they follow */
+  private help = 0;
+  private way: [number, number][] = [];
+  private hints = 0;
 
   constructor(
     private host: HTMLElement,
@@ -82,6 +91,12 @@ export class SortGame {
     this.timeMs = this.sort.history.length ? ((saved as SortSave).timeMs ?? 0) : 0;
     this.view = new SortView(this.sort, level.material, { signs, eco: power.eco, ghost: true, on: this.on });
     this.teach = teach && !this.sort.history.length;
+    const before = saved as Partial<SortSave> | null;
+    if (before?.hints) {
+      this.hints = before.hints;
+      this.help = Math.min(HINT_POURS, before.help ?? 0);
+      if (this.help) this.findWay();
+    }
     this.sort.tubes.forEach((t, i) => this.view.corks && t.units.length === t.cap && t.whole && !this.sort.canTake(i) && this.counted.add(t.units[0]));
     this.back.className = 'cs-back';
     this.front.className = 'cs-front';
@@ -100,7 +115,7 @@ export class SortGame {
     this.gone = true;
     cancelAnimationFrame(this.raf);
     clearTimeout(this.check);
-    if (this.phase === 'play' && this.sort.history.length) this.save();
+    if (this.phase === 'play' && (this.sort.history.length || this.help)) this.save();
     this.host.removeEventListener('pointerdown', this.down);
     window.removeEventListener('pointermove', this.move);
     window.removeEventListener('pointerup', this.up);
@@ -119,7 +134,7 @@ export class SortGame {
   getSnapshot = () => this.snap;
   private look(): SortSnapshot {
     const s = this.sort;
-    return { phase: this.phase, finished: this.view.corks, goal: s.goal, moves: s.history.length, canUndo: this.phase === 'play' && s.history.length > 0, extra: s.extra, helped: s.helped, selected: this.view.sel, stuck: this.stuck, toast: this.toast };
+    return { phase: this.phase, finished: this.view.corks, goal: s.goal, moves: s.history.length, canUndo: this.phase === 'play' && s.history.length > 0, extra: s.extra, helped: s.helped, selected: this.view.sel, stuck: this.stuck, help: this.help, toast: this.toast };
   }
   private emit() {
     this.snap = this.look();
@@ -152,7 +167,7 @@ export class SortGame {
     if (this.paused === v) return;
     this.clock();
     this.paused = v;
-    if (v && this.phase === 'play' && this.sort.history.length) this.save();
+    if (v && this.phase === 'play' && (this.sort.history.length || this.help)) this.save();
     if (!v) this.wake();
   }
   setSigns(on: boolean) {
@@ -169,14 +184,14 @@ export class SortGame {
   private away = () => {
     if (document.hidden) {
       this.timeMs += this.paused || this.phase !== 'play' ? 0 : Math.min(5000, performance.now() - this.stamp);
-      if (this.phase === 'play' && this.sort.history.length) this.save();
+      if (this.phase === 'play' && (this.sort.history.length || this.help)) this.save();
     }
     this.stamp = performance.now();
     if (!document.hidden) this.wake();
   };
   private save() {
     this.clock();
-    this.hooks.onSave(this.sort.save(Math.round(this.timeMs)));
+    this.hooks.onSave({ ...this.sort.save(Math.round(this.timeMs)), hints: this.hints, help: this.help });
   }
 
   /* ---------------- frames ---------------- */
@@ -280,6 +295,7 @@ export class SortGame {
     if (!m) return;
     this.view.pour(from, to, m.n, m.color);
     haptic('soft');
+    this.follow(from, to);
     this.moved();
   }
   undo() {
@@ -289,6 +305,7 @@ export class SortGame {
     this.view.pour(m.to, m.from, m.n, m.color, true);
     sfx('csUndo');
     haptic('soft');
+    if (this.help) this.findWay();
     this.moved();
   }
   addTube() {
@@ -298,7 +315,50 @@ export class SortGame {
     sfx('csTube');
     haptic('medium');
     this.hooks.onCat('happy');
+    if (this.help) this.findWay();
     this.moved();
+  }
+
+  /** The paw points out the next pours. A text means: not now, because … */
+  hint(): string | null {
+    const { sort } = this;
+    if (this.phase !== 'play' || sort.solved) return 'Every colour is home already!';
+    if (this.help) return null;
+    if (!this.findWay()) {
+      // how far back does it work again?
+      const moves = sort.history.map((m) => [m.from, m.to] as const);
+      for (let n = 1; n <= moves.length; n++) {
+        const g = new Sort(this.level.tubes);
+        if (sort.extra) g.addTube();
+        for (const [a, b] of moves.slice(0, moves.length - n)) g.pour(a, b);
+        if (solve(g.tubes, 2500, 2).moves) return `This mix got stuck. ${n === 1 ? 'Undo one pour' : `Undo ${n} pours`} and it works again!`;
+      }
+      return sort.extra ? 'This mix got stuck. Start again and I will help you!' : 'This mix got stuck. Add a tube, then ask me again!';
+    }
+    this.help = Math.min(HINT_POURS, this.way.length);
+    this.hints++;
+    this.view.sel = -1;
+    sfx('hint');
+    haptic('success');
+    this.hooks.onCat('pawReach');
+    this.guide();
+    this.save();
+    this.emit();
+    this.wake();
+    return null;
+  }
+  private findWay() {
+    this.way = wayOut(this.sort.tubes).moves ?? [];
+    return this.way.length > 0;
+  }
+  /** a pour has been made: was it the one that was pointed out? */
+  private follow(from: number, to: number) {
+    if (!this.help) return;
+    const next = this.way[0];
+    if (next?.[0] === from && next[1] === to) {
+      this.way.shift();
+      this.help = Math.min(this.help - 1, this.way.length);
+    } else this.findWay();
   }
   private moved() {
     clearTimeout(this.check);
@@ -311,10 +371,18 @@ export class SortGame {
     this.wake();
   }
 
-  /** the very first level: a paw shows the first two pours */
+  /** a paw shows what to do: a bought hint, or the first two pours of the very first level */
   private guide() {
     const { sort, view } = this;
     view.point = -1;
+    view.arc = null;
+    if (this.help && !sort.solved) {
+      const next = this.way[0];
+      if (!next) return;
+      view.arc = next;
+      view.point = view.sel === next[0] ? next[1] : next[0];
+      return;
+    }
     if (!this.teach || sort.history.length >= 2 || sort.solved) return;
     const way = solve(sort.tubes, 3000, 1.2).moves?.[0];
     if (way) view.point = view.sel === way[0] ? way[1] : way[0];
@@ -402,7 +470,7 @@ export class SortGame {
       case 'done':
         this.phase = 'done';
         this.emit();
-        this.hooks.onComplete({ timeMs: this.timeMs, moves: this.sort.history.length, helped: this.sort.helped });
+        this.hooks.onComplete({ timeMs: this.timeMs, moves: this.sort.history.length, helped: this.sort.helped, hints: this.hints });
     }
   };
   private finish() {
@@ -410,6 +478,7 @@ export class SortGame {
     this.phase = 'party';
     clearTimeout(this.check);
     this.view.point = -1;
+    this.view.arc = null;
     this.view.finale();
     sfx('csDone');
     haptic('success');

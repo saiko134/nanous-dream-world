@@ -7,6 +7,7 @@ import { ACCESSORIES, ACCESSORY_MAP, RARITIES, SKINS, SKIN_MAP, SKIN_OCCUPIES, t
 import { Btn, CatAvatar, RarityChip } from '../ui/components';
 import { BrushIcon, CheckIcon, HangerIcon, LockIcon, TabShopIcon } from '../ui/icons';
 import { EnergyIcon } from '../ui/pass';
+import { ChestPic } from '../ui/road';
 import { PodiumBlock } from '../ui/PodiumBlock';
 import { Sticker } from '../ui/stickers';
 import { sfx, haptic } from '../core/feedback';
@@ -134,7 +135,7 @@ export function LockerTab({ active }: { active: boolean }) {
                   />
                 ))}
               </div>
-              <More>{skins.length < 2 ? 'Every outfit you collect gets a place in here.' : skins.length < SKINS.length ? 'Looking for more outfits?' : null}</More>
+              <More album>{skins.length < 2 ? 'Every outfit you collect gets a place in here.' : skins.length < SKINS.length ? 'Looking for more outfits?' : null}</More>
             </>
           )}
           {view === 'acc' && (
@@ -166,7 +167,7 @@ export function LockerTab({ active }: { active: boolean }) {
 }
 
 /** the way to things you do not have yet; the Locker itself only shows what is yours */
-function More({ children }: { children: ReactNode }) {
+function More({ children, album }: { children: ReactNode; album?: boolean }) {
   const setTab = useNav((n) => n.setTab);
   const push = useNav((n) => n.push);
   const { over } = useSeason();
@@ -178,9 +179,12 @@ function More({ children }: { children: ReactNode }) {
         <Btn variant="lav" size="s" icon={<TabShopIcon />} sound="tab" onClick={() => setTab(TAB.shop)}>
           Shop
         </Btn>
+        <Btn variant="gold" size="s" icon={<ChestPic kind={album ? 'big' : 'small'} size={28} />} sound="open" onClick={() => push({ kind: 'road', view: album ? 'album' : 'road' })}>
+          {album ? 'Album' : 'Dream Road'}
+        </Btn>
         {!over && (
           <Btn variant="mint" size="s" icon={<EnergyIcon size={24} />} sound="open" onClick={() => push({ kind: 'battlepass' })}>
-            Free pass
+            Pass
           </Btn>
         )}
       </span>
@@ -200,7 +204,7 @@ function MyPodium() {
         <PodiumBlock place={1} score={score} stickers={podium} />
       </button>
       <div className="lk-side">
-        <p>{owned.length ? 'Your place on the leaderboard, decorated by you.' : over ? 'Your place on the leaderboard. The stickers of this season are gone; new ones come with a next season.' : 'Win stickers in the free pass and decorate your place on the leaderboard.'}</p>
+        <p>{owned.length ? 'Your place on the leaderboard, decorated by you.' : `Win stickers in the big chests on the Dream Road${over ? '' : ' and in the free pass'}, and decorate your place on the leaderboard.`}</p>
         {owned.length > 0 && (
           <span className="lk-stickers">
             {owned.map((id) => (
@@ -208,11 +212,9 @@ function MyPodium() {
             ))}
           </span>
         )}
-        {(owned.length > 0 || !over) && (
-          <Btn variant="gold" size="s" shine icon={<BrushIcon />} sound="open" onClick={() => push({ kind: owned.length ? 'podium' : 'battlepass' })}>
-            {owned.length ? 'Decorate' : 'To the pass'}
-          </Btn>
-        )}
+        <Btn variant="gold" size="s" shine icon={owned.length ? <BrushIcon /> : over ? <ChestPic kind="big" size={28} /> : <EnergyIcon size={24} />} sound="open" onClick={() => push({ kind: owned.length ? 'podium' : over ? 'road' : 'battlepass' })}>
+          {owned.length ? 'Decorate' : over ? 'Dream Road' : 'To the pass'}
+        </Btn>
       </div>
     </div>
   );

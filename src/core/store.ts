@@ -35,6 +35,9 @@ import {
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
 import { DECOR_MAP, HAPPY_COINS, type FoodId } from '../config/home';
 import { afterGame, cleanHome, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
+import { SET_MAP, type AlbumSet } from '../config/album';
+import type { ChestKind } from '../config/road';
+import { cleanRoad, countOnRoad, feedRoad, freshRoad, lootCoins, openChest, startRoad, swapFor, takePrize, type Loot, type RoadGain, type RoadState } from './road';
 
 export interface LevelRecord {
   completed: boolean;
@@ -126,6 +129,7 @@ export interface HomeGain {
 
 export interface EndlessSummary<Run> {
   pass: PassGain;
+  road: RoadGain;
   home: HomeGain;
   run: Run;
   newBest: boolean;
@@ -162,6 +166,7 @@ export interface RewardSummary {
   newRecord: boolean;
   run: RunResult;
   pass: PassGain;
+  road: RoadGain;
   home: HomeGain;
 }
 
@@ -192,6 +197,16 @@ export interface SaveState {
   favs: GameId[];
   /** Duddley's own rooms and how he is doing */
   home: HomeState;
+  /** the Dream Road, its chests and the picture album */
+  road: RoadState;
+}
+
+/** what came out of a chest */
+export interface Opened {
+  chest: ChestKind;
+  /** the number of the chest on the road (0 = a chest of the week) */
+  number: number;
+  loot: Loot[];
 }
 
 interface Actions {
@@ -220,6 +235,16 @@ interface Actions {
   toggleFav(game: GameId): void;
   /** the finished missions have been shown */
   clearPassNews(): void;
+  /** opens the oldest chest that waits; null when there is none */
+  openChest(which: 'road' | 'week'): Opened | null;
+  /** hands in doubles for a missing picture */
+  swapPicture(id: string): boolean;
+  /** collects the outfit or the furniture of a full page */
+  claimPage(set: string): AlbumSet | null;
+  followPage(set: string | null): void;
+  clearRoadNews(): void;
+  /** pays for a hint; false when there are not enough coins */
+  buyHint(price: number): boolean;
   grantCoins(n: number): void;
   /** Looks after Duddley: time catches up first, then the change is made and its coins are paid. */
   tend<T extends { home: HomeState; coins?: number } | null>(change: (h: HomeState) => T): T;
@@ -334,6 +359,7 @@ const initialState = (): SaveState => ({
   podium: [],
   favs: [],
   home: freshHome(),
+  road: freshRoad(),
 });
 
 /* ---------------- selectors (pure) ---------------- */
@@ -494,9 +520,12 @@ export const useGame = create<SaveState & Actions>()(
             levelsCompleted: s.stats.levelsCompleted + (firstClear ? 1 : 0),
           },
         };
-        const fed = feedPass(s.pass, energyForLevel(firstClear, newChallenges), { levels: 1, [game]: 1, stars });
+        const energy = energyForLevel(firstClear, newChallenges);
+        const fed = feedPass(s.pass, energy, { levels: 1, [game]: 1, stars });
+        const walked = feedRoad(s.road, energy, { levels: 1, [game]: 1, stars });
         set({
           pass: fed.pass,
+          road: walked.road,
           home: brought.home,
           records,
           coins: next.coins,
@@ -514,6 +543,7 @@ export const useGame = create<SaveState & Actions>()(
           newRecord: runTrophies > before,
           run,
           pass: fed.gain,
+          road: walked.gain,
           home: brought.gain,
         };
       },
@@ -524,6 +554,7 @@ export const useGame = create<SaveState & Actions>()(
           blocks: { ...s.blocks, lifetime: s.blocks.lifetime + points, lines: s.blocks.lines + lines },
           stats: lines ? { ...s.stats, linesCleared: s.stats.linesCleared + lines } : s.stats,
           pass: countTowards(s.pass, lines ? { points, lines } : { points }),
+          road: countOnRoad(s.road, lines ? { points, lines } : { points }),
         });
       },
 
@@ -546,14 +577,16 @@ export const useGame = create<SaveState & Actions>()(
           stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
         };
         const fed = feedPass(s.pass, energyForBlocks(run.points), {});
+        const walked = feedRoad(s.road, energyForBlocks(run.points), {});
         set({
           pass: fed.pass,
+          road: walked.road,
           home: brought.home,
           coins: next.coins,
           blocks: next.blocks,
           stats: next.stats,
         });
-        return { run, newBest, best: next.blocks.best, previousBest, coins, pass: fed.gain, home: brought.gain };
+        return { run, newBest, best: next.blocks.best, previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
       },
 
       scoreWars(points, pops, bosses) {
@@ -561,6 +594,7 @@ export const useGame = create<SaveState & Actions>()(
         set({
           wars: { ...s.wars, lifetime: s.wars.lifetime + points, pops: s.wars.pops + pops, bosses: s.wars.bosses + bosses },
           pass: countTowards(s.pass, { warPoints: points, pops }),
+          road: countOnRoad(s.road, { warPoints: points, pops }),
         });
       },
 
@@ -572,14 +606,16 @@ export const useGame = create<SaveState & Actions>()(
         const brought = bringHome(s.home, base, goodies('dreamwars', { points: run.points, newBest }));
         const coins = base + brought.gain.bonus;
         const fed = feedPass(s.pass, energyForWars(run.points), {});
+        const walked = feedRoad(s.road, energyForWars(run.points), {});
         set({
           pass: fed.pass,
+          road: walked.road,
           home: brought.home,
           coins: s.coins + coins,
           wars: { ...s.wars, best: Math.max(previousBest, run.points), runs: s.wars.runs + 1, wave: Math.max(s.wars.wave, run.wave) },
           stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
         });
-        return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, home: brought.gain };
+        return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
       },
 
       addStats(delta) {
@@ -590,7 +626,7 @@ export const useGame = create<SaveState & Actions>()(
         if (delta.gemsPlaced) today.gems = delta.gemsPlaced;
         if (delta.groceriesPacked) today.groceries = delta.groceriesPacked;
         if (delta.tubesSorted) today.tubes = delta.tubesSorted;
-        set(Object.keys(today).length ? { stats: st, pass: countTowards(get().pass, today) } : { stats: st });
+        set(Object.keys(today).length ? { stats: st, pass: countTowards(get().pass, today), road: countOnRoad(get().road, today) } : { stats: st });
       },
 
       setSetting(key, value) {
@@ -640,6 +676,54 @@ export const useGame = create<SaveState & Actions>()(
         if (get().pass.news.length) set({ pass: { ...get().pass, news: [] } });
       },
 
+      openChest(which) {
+        const s = get();
+        const done = openChest(s.road, which, { accessories: s.ownedAccessories, stickers: s.ownedStickers }, Math.random);
+        if (!done) return null;
+        const { road, chest, number, loot } = done;
+        const coins = lootCoins(loot);
+        let { ownedAccessories, ownedStickers, newItems, home } = s;
+        for (const l of loot) {
+          if (l.kind === 'accessory') ownedAccessories = add(ownedAccessories, l.id);
+          if (l.kind === 'sticker') ownedStickers = add(ownedStickers, l.id);
+          if (l.kind === 'accessory' || l.kind === 'sticker') newItems = add(newItems, l.id);
+          if (l.kind === 'food') home = { ...home, pantry: { ...home.pantry, [l.id]: Math.min(99, (home.pantry[l.id] ?? 0) + 1) } };
+        }
+        set({ road, ownedAccessories, ownedStickers, newItems, home, coins: s.coins + coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins } });
+        return { chest, number, loot };
+      },
+
+      swapPicture(id) {
+        const road = swapFor(get().road, id);
+        if (road) set({ road });
+        return !!road;
+      },
+
+      claimPage(id) {
+        const s = get();
+        const done = takePrize(s.road, id);
+        if (!done) return null;
+        const { prize } = done.set;
+        if (prize.kind === 'skin') set({ road: done.road, ownedSkins: add(s.ownedSkins, prize.id), newItems: add(s.newItems, prize.id) });
+        else set({ road: done.road, home: { ...s.home, owned: Array.from(new Set([...s.home.owned, ...prize.ids])) } });
+        return done.set;
+      },
+
+      followPage(id) {
+        if (id === null || SET_MAP[id]) set({ road: { ...get().road, focus: id } });
+      },
+
+      clearRoadNews() {
+        if (get().road.news.length) set({ road: { ...get().road, news: [] } });
+      },
+
+      buyHint(price) {
+        const s = get();
+        if (!Number.isFinite(price) || price < 0 || s.coins < price) return false;
+        set({ coins: s.coins - price, stats: { ...s.stats, hintsUsed: s.stats.hintsUsed + 1 } });
+        return true;
+      },
+
       grantCoins(n) {
         set({ coins: get().coins + n });
       },
@@ -680,7 +764,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars } = s;
-        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs, home } = s;
+        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs, home, road } = s;
         return {
           saveVersion,
           profile,
@@ -703,6 +787,7 @@ export const useGame = create<SaveState & Actions>()(
           podium,
           favs,
           home,
+          road,
         };
       },
       migrate: (persisted, version) => {
@@ -727,6 +812,15 @@ export const useGame = create<SaveState & Actions>()(
         merged.podium = cleanPodium(p.podium, merged.ownedStickers);
         merged.favs = Array.from(new Set(Array.isArray(p.favs) ? p.favs : [])).filter((g) => GAME_IDS.includes(g));
         merged.home = cleanHome(p.home);
+        // a save from before the road starts with what was left over from the pass
+        const played = Object.keys(merged.records ?? {}).length > 0 || merged.blocks.runs > 0 || merged.wars.runs > 0;
+        merged.road = p.road ? cleanRoad(p.road) : startRoad(merged.pass, played);
+        // a prize that has been collected is never lost
+        for (const id of merged.road.prizes) {
+          const { prize } = SET_MAP[id];
+          if (prize.kind === 'skin') merged.ownedSkins = add(merged.ownedSkins, prize.id);
+          else merged.home = { ...merged.home, owned: Array.from(new Set([...merged.home.owned, ...prize.ids])) };
+        }
         return merged;
       },
     },

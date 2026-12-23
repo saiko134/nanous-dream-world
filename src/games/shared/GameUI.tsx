@@ -12,6 +12,7 @@ import { PER_WORLD, levelCount, levelName, worldOf, type LevelGameId } from '../
 import { formatTime } from '../../core/util';
 import { sfx, haptic } from '../../core/feedback';
 import { HomeGainRow } from '../../ui/home';
+import { RoadGainRow } from '../../ui/road';
 import { usePortrait } from '../../cat/portraits';
 
 /** Little house glyph in the same outlined style as the icon set. */
@@ -288,6 +289,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
         </div>
         <HomeGainRow gain={summary.home} show={step >= 4} onOpen={onHome} />
         <EnergyGain gain={summary.pass} show={step >= 4} onOpen={onHome} />
+        <RoadGainRow gain={summary.road} show={step >= 4} onOpen={onHome} />
         <div className="rs-facts">
           <span>
             <CheckIcon /> {time}
@@ -308,7 +310,10 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
                 : `${summary.run.hintsUsed} hints`}
           </span>
         </div>
-        {summary.newRecord && step >= 4 && <div className="rs-record">New best!</div>}
+        <div className="rs-tags">
+          {summary.newRecord && step >= 4 && <div className="rs-record">New best!</div>}
+          {extra}
+        </div>
         {newWorld && step >= 4 && (
           <div className="rs-world" style={{ ['--w1' as string]: newWorld.colors[0], ['--w2' as string]: newWorld.colors[1] }}>
             <small>New world unlocked</small>
@@ -317,7 +322,6 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
             </b>
           </div>
         )}
-        {extra}
         <div className="rs-actions">
           {!last && (
             <Btn variant="gold" size="l" block shine onClick={onNext} sound="open">

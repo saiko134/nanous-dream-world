@@ -29,6 +29,8 @@ export interface StageOptions {
   calm?: boolean;
   /** a little extra next to a game: on a phone that cannot keep up it moves at half speed, so the game itself stays smooth */
   aside?: boolean;
+  /** a short show with a lot of light: when a phone cannot keep up only this gets softer, and nothing is remembered about the phone */
+  heavy?: boolean;
   /** prepare the shaders in the background instead of freezing the first frame */
   warmUp?: boolean;
   /** other scenes drawn on top of this one, to prepare as well */
@@ -69,6 +71,9 @@ class StageRenderer {
   private sum = 0;
   private late = 0;
   private halved = false;
+  /** sharpness of the heavy shows, on top of what the phone can handle */
+  private lean = 1;
+  private leanDone = false;
   private trial: { scale: number; avg: number } | null = null;
   /** fewer dots did not help */
   private sharp = false;
@@ -168,6 +173,7 @@ class StageRenderer {
     this.count = this.sum = this.late = 0;
     this.trial = null;
     this.halved = false;
+    this.leanDone = false;
     r.setClearColor(0x000000, 0);
     r.clear(); // never show the previous scene in the new place
     top.container.appendChild(r.domElement);
@@ -189,7 +195,7 @@ class StageRenderer {
     h.size = { w, h: hh };
     h.dirty = true;
     const pr = Math.min(window.devicePixelRatio || 1, h.opts.maxPixelRatio ?? 2);
-    this.renderer.setPixelRatio(Math.max(Math.min(pr, 1), pr * power.scale));
+    this.renderer.setPixelRatio(Math.max(Math.min(pr, 1), pr * power.scale * (h.opts.heavy ? this.lean : 1)));
     this.renderer.setSize(w, hh, false);
     const cam = h.opts.camera as THREE.PerspectiveCamera | THREE.OrthographicCamera;
     if ((cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
@@ -220,6 +226,22 @@ class StageRenderer {
     this.count = this.sum = this.late = 0;
     if (this.current?.opts.aside && avg > SLOW_MS) {
       this.halved = true;
+      return;
+    }
+    if (this.current?.opts.heavy) {
+      // only this show gets softer; the games keep the sharpness they can handle
+      const t = this.trial;
+      this.trial = null;
+      if (t && avg > t.avg * 0.9) {
+        this.lean = t.scale;
+        this.leanDone = true;
+        this.resize();
+      } else if (avg > SLOW_MS && !this.leanDone && this.renderer!.getPixelRatio() > 1) {
+        this.trial = { scale: this.lean, avg };
+        this.lean *= 0.8;
+        this.settle = 8;
+        this.resize();
+      }
       return;
     }
     if (this.trial) {

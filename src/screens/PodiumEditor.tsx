@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
 import { totalTrophies, useGame } from '../core/store';
-import { MAX_PLACED, STICKER_MAP, STICKER_SHARE, STICKER_SIZE, type PlacedSticker, type StickerId } from '../config/stickers';
+import { MAX_PLACED, STICKERS, STICKER_MAP, STICKER_SHARE, STICKER_SIZE, type PlacedSticker, type StickerId } from '../config/stickers';
 import { RARITIES } from '../config/cosmetics';
 import { sfx, haptic } from '../core/feedback';
 import { Btn, CatAvatar } from '../ui/components';
@@ -14,10 +14,12 @@ import { BackIcon, CloseIcon, RestartIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
 import { PodiumBlock } from '../ui/PodiumBlock';
 import { EnergyIcon } from '../ui/pass';
+import { ChestPic } from '../ui/road';
 import { Sticker } from '../ui/stickers';
 import { useSeason } from '../ui/useSeason';
 
-const STICKER_COUNT = Object.keys(STICKER_MAP).length;
+/** how many are still to be won, in the pass and on the road */
+const missing = (owned: readonly string[], road: boolean) => STICKERS.filter((x) => (x.from === 'road') === road && !owned.includes(x.id)).length;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** straight and quarter turns pull a little, so level is easy to hit */
 const snap = (deg: number) => {
@@ -172,6 +174,10 @@ export function PodiumEditor() {
     if (overlays[overlays.length - 2]?.kind === 'battlepass') pop();
     else push({ kind: 'battlepass' });
   };
+  const toRoad = () => {
+    if (overlays[overlays.length - 2]?.kind === 'road') pop();
+    else push({ kind: 'road' });
+  };
 
   return (
     <div className="full-screen pe-screen">
@@ -245,13 +251,23 @@ export function PodiumEditor() {
                 </button>
               );
             })}
-            {owned.length < STICKER_COUNT && !over && (
+            {missing(owned, false) > 0 && !over && (
               <button className="pe-more" onClick={() => (sfx('open'), toPass())}>
                 <EnergyIcon size={30} />
                 <span>
-                  {STICKER_COUNT - owned.length} more
+                  {missing(owned, false)} more
                   <br />
                   in the pass
+                </span>
+              </button>
+            )}
+            {missing(owned, true) > 0 && (
+              <button className="pe-more is-road" onClick={() => (sfx('open'), toRoad())}>
+                <ChestPic kind="big" size={36} />
+                <span>
+                  {missing(owned, true)} more
+                  <br />
+                  on the road
                 </span>
               </button>
             )}
@@ -263,12 +279,10 @@ export function PodiumEditor() {
                 <Sticker key={id} id={id} size={58} />
               ))}
             </span>
-            <p>{over ? 'This season is over. New stickers come with a next season.' : 'Your first sticker is waiting on tier 1 of the free pass.'}</p>
-            {!over && (
-              <Btn variant="mint" size="s" icon={<EnergyIcon size={22} />} sound="open" onClick={toPass}>
-                Open the pass
-              </Btn>
-            )}
+            <p>{over ? 'Stickers come out of the big chests on the Dream Road.' : 'Your first sticker is waiting on tier 1 of the free pass.'}</p>
+            <Btn variant={over ? 'gold' : 'mint'} size="s" icon={over ? <ChestPic kind="big" size={26} /> : <EnergyIcon size={22} />} sound="open" onClick={over ? toRoad : toPass}>
+              {over ? 'To the Dream Road' : 'Open the pass'}
+            </Btn>
           </div>
         )}
         <p className="pe-tip">{chosen ? 'Drag to move. Pull the round handle to turn and size it.' : list.length ? 'Tap a sticker on the block to change it. Everybody on the leaderboard sees your podium.' : owned.length ? 'Tap a sticker to put it on your block. Everybody on the leaderboard sees your podium.' : ''}</p>

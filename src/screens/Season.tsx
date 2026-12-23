@@ -19,8 +19,8 @@ import { DoomLogo, DoomSky, RewardArt, rewardTint } from '../ui/pass';
 const SHOW = [...HEADLINERS].reverse();
 const FACTS: { reward: PassReward; big: string; small: string }[] = [
   { reward: { kind: 'skin', id: 'crimsonHex' }, big: String(HEADLINERS.length), small: 'outfits' },
-  { reward: { kind: 'accessory', id: 'portalGoggles' }, big: String(ACCESSORIES.filter((a) => a.price === null).length), small: 'accessories' },
-  { reward: { kind: 'sticker', id: 'portal' }, big: String(STICKERS.length), small: 'podium stickers' },
+  { reward: { kind: 'accessory', id: 'portalGoggles' }, big: String(ACCESSORIES.filter((a) => a.price === null && !a.from).length), small: 'accessories' },
+  { reward: { kind: 'sticker', id: 'portal' }, big: String(STICKERS.filter((s) => !s.from).length), small: 'podium stickers' },
 ];
 
 export function SeasonScreen() {

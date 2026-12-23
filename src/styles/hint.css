@@ -1,0 +1,274 @@
+/* The hint button in the puzzle games, and the card that asks first. */
+.hint-btn {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 54px;
+}
+.hint-btn .btn-icon {
+  width: 31px;
+  height: 31px;
+}
+.hint-btn .btn-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.hint-tag {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: -5px;
+  padding: 1px 7px 2px 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #5b2147, #3c1233);
+  border: 1.5px solid #ffe2a0;
+  box-shadow: 0 2px 5px rgba(40, 10, 40, 0.35);
+  color: #ffeec2;
+  font: 800 11px/1.25 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hint-tag.poor {
+  background: linear-gradient(180deg, #6f6484, #544a69);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.78);
+}
+.hint-btn.on .hint-tag {
+  padding: 1px 8px 2px;
+  background: linear-gradient(180deg, #ffc94a, #f29a1a);
+  border-color: #fff;
+  color: #5a2408;
+}
+.hint-btn.on .hint-tag b {
+  animation: popIn 320ms var(--ease-spring);
+}
+/* while it shows, the button breathes light */
+.hint-btn::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 23px;
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 220, 110, 0.95), rgba(255, 190, 60, 0.42) 52%, rgba(255, 190, 60, 0));
+  opacity: 0;
+  transition: opacity 300ms;
+  pointer-events: none;
+}
+.hint-btn.on::before {
+  opacity: 1;
+  animation: hintBreath 1500ms ease-in-out infinite;
+}
+@keyframes hintBreath {
+  50% {
+    transform: scale(1.16);
+    opacity: 0.72;
+  }
+}
+.hint-paid {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  z-index: 2;
+  color: #ffe9a8;
+  font: 800 20px/1 var(--font-ui);
+  text-shadow: 0 2px 0 #5a1230, 0 0 8px rgba(60, 10, 40, 0.8);
+  pointer-events: none;
+  animation: hintPaid 1100ms var(--ease-out) forwards;
+}
+@keyframes hintPaid {
+  0% {
+    transform: translate(-50%, 0) scale(0.6);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, -14px) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -48px) scale(1);
+    opacity: 0;
+  }
+}
+
+/* the card */
+.hint-scrim {
+  align-items: flex-end;
+}
+.hint-card {
+  position: relative;
+  width: min(330px, 100%);
+  margin: 0 auto calc(var(--safe-bottom) + 22px);
+  padding: 74px 20px 16px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #fffaf1, #fdebd7);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2.5px var(--gold-300), 0 6px 0 var(--gold-600), 0 20px 44px rgba(34, 12, 60, 0.45);
+  text-align: center;
+  color: var(--ink);
+  animation: hintUp 380ms var(--ease-spring);
+}
+@keyframes hintUp {
+  from {
+    transform: translateY(46px) scale(0.92);
+    opacity: 0;
+  }
+}
+.hint-head {
+  position: absolute;
+  left: 50%;
+  top: -52px;
+  width: 124px;
+  height: 124px;
+  margin-left: -62px;
+}
+.hint-head img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 6px rgba(50, 15, 60, 0.35));
+  animation: hintNod 2600ms ease-in-out infinite;
+  transform-origin: 50% 90%;
+}
+@keyframes hintNod {
+  50% {
+    transform: rotate(-4deg) translateY(-3px);
+  }
+}
+.hint-rays {
+  position: absolute;
+  inset: -26px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 214, 110, 0.62) 0 12deg, rgba(255, 214, 110, 0) 12deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 48%, transparent);
+  mask: radial-gradient(closest-side, #000 48%, transparent);
+  animation: hintTurn 22s linear infinite;
+}
+@keyframes hintTurn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.hint-bulb {
+  position: absolute;
+  right: -18px;
+  top: -10px;
+  width: 50px;
+  height: 50px;
+  filter: drop-shadow(0 0 10px rgba(255, 214, 90, 0.95));
+  animation: hintBulb 1700ms ease-in-out infinite;
+}
+.hint-bulb svg {
+  width: 100%;
+  height: 100%;
+}
+@keyframes hintBulb {
+  50% {
+    transform: translateY(-5px) rotate(7deg) scale(1.06);
+  }
+}
+.hint-card h3 {
+  margin: 0 0 4px;
+  color: var(--bord-500);
+  font-size: var(--fs-xl);
+  line-height: 1.15;
+}
+.hint-card p {
+  margin: 0 0 14px;
+  font-size: var(--fs-m);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  text-wrap: balance;
+}
+.hint-card .hint-short {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: rgba(255, 206, 96, 0.28);
+  text-align: left;
+  font-size: var(--fs-s);
+  color: var(--ink);
+}
+.hint-short svg {
+  flex-shrink: 0;
+}
+.hint-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.hint-price i {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 11px 2px 6px;
+  border-radius: 999px;
+  background: rgba(90, 24, 40, 0.16);
+  font-style: normal;
+}
+.hint-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 11px;
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.hint-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.hint-foot b {
+  color: var(--ink);
+}
+.hint-foot button {
+  padding: 7px 10px;
+  margin: -4px -6px -4px 0;
+  border: 0;
+  background: none;
+  color: var(--bord-500);
+  font: 800 var(--fs-s) var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* --- where it sits in each game --------------------------------------- */
+.dr-hint {
+  position: absolute;
+  right: 14px;
+  bottom: calc(var(--safe-bottom) + 16px);
+  z-index: 4;
+  transition: transform 420ms var(--ease-out), opacity 300ms;
+}
+.jd-hint {
+  flex: 0 0 auto;
+  margin: 0 -4px 0 -2px;
+}
+.fd-hint {
+  margin-right: 4px;
+}
+.fd-side {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+.cs-hint {
+  width: 60px;
+  padding-bottom: 3px;
+}
+.cs-hint .hint-tag {
+  margin-top: -3px;
+}

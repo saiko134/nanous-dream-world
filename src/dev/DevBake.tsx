@@ -1,6 +1,9 @@
 /** Dev page behind scripts/bake-pics.mjs: draws the ready-made pictures one by one. */
 import { useEffect } from 'react';
 import { ACCESSORIES, SKINS, type AccessoryId, type SkinId } from '../config/cosmetics';
+import { PICTURES, PICTURE_MAP } from '../config/album';
+import { CHESTS, type ChestKind } from '../config/road';
+import { chestPic } from '../scenes/chestPics';
 import { DECOR, FOODS } from '../config/home';
 import { homePic } from '../home/pics';
 import { catPortrait, type PortraitKind } from '../cat/portraits';
@@ -14,7 +17,7 @@ import type { GoodId } from '../games/fridgedreams/goods';
 import { cardStrip } from '../games/dreamwars/card';
 import { drawPlane, drawSheet } from '../games/dreamwars/studio';
 
-type Group = 'cats' | 'rooms' | 'fridges' | 'wars' | 'home';
+type Group = 'cats' | 'rooms' | 'fridges' | 'wars' | 'home' | 'album';
 
 const CAT = (skin: string, acc: string, slot: string, kind: PortraitKind) => `cat|${skin}|${slot === 'head' ? acc : ''}|${slot === 'face' ? acc : ''}|${slot === 'neck' ? acc : ''}|${kind}`;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -25,6 +28,7 @@ const goodsOf = (i: number) => {
 };
 
 const list = (g: Group): string[] => {
+  if (g === 'album') return [...PICTURES.map((p) => `album|${p.id}`), ...(Object.keys(CHESTS) as ChestKind[]).flatMap((c) => [`chest|${c}`, `chest|${c}-open`])];
   if (g === 'home') return [...FOODS.map((f) => `food|${f.id}`), ...DECOR.map((d) => `decor|${d.id}`)];
   if (g === 'wars') return ['wars|sheet', 'wars|card', ...SKINS.map((s) => `wars|plane|${s.id}`)];
   if (g === 'cats')
@@ -56,6 +60,11 @@ async function make(key: string): Promise<{ name: string; data: string }> {
   if (type === 'wars') {
     const cv = p[0] === 'sheet' ? await drawSheet() : p[0] === 'card' ? cardStrip(await drawSheet()) : await drawPlane({ skin: p[1] as SkinId });
     return { name: `wars-${p.join('-')}`, data: cv.toDataURL('image/webp', 0.86) };
+  }
+  if (type === 'chest') return { name: `chest-${p[0]}`, data: await shrink(chestPic(p[0]), 240, 240) };
+  if (type === 'album') {
+    const q = PICTURE_MAP[p[0]];
+    return { name: `album-${q.id}`, data: await shrink(itemThumb(q.kind, q.v, 480), 176, 176) };
   }
   if (type === 'food' || type === 'decor') return { name: `${type}-${p[0].toLowerCase()}`, data: await shrink(homePic(key, 320), 144, 144) };
   if (type === 'cat') {

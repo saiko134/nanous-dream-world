@@ -89,6 +89,12 @@ const PAINT: Record<SkinId, Paint> = {
   crimsonHex: { main: '#a81830', light: '#ff6f7f', trim: '#3a0a16', nose: '#ff3f5f' },
   pantherPrincess: { main: '#2c2358', light: '#8f7ae0', trim: '#dfe4ff', nose: '#b79bff' },
   drDuddley: { main: '#2f7d4c', light: '#8fe0a8', trim: '#dfe4ea', nose: '#ffd45c' },
+  sundaeBest: { main: '#ff8fbd', light: '#ffe0ec', trim: '#fff6ea', nose: '#e0304f' },
+  tidalKing: { main: '#1590a8', light: '#7ff0e0', trim: '#f4c867', nose: '#ff9fd6' },
+  frostPrince: { main: '#2b57c0', light: '#c2ecff', trim: '#ffffff', nose: '#8fdcff' },
+  captainCosmo: { main: '#eef0f8', light: '#ffb067', trim: '#ff7a1c', nose: '#2f6bff' },
+  sakuraShogun: { main: '#9c0a1c', light: '#ffb3cd', trim: '#f4c867', nose: '#ff7fae' },
+  sunPharaoh: { main: '#1c43b0', light: '#ffe28a', trim: '#f5bd3c', nose: '#16a59a' },
 };
 
 /** Three pictures next to each other: Duddley flying straight, leaning, leaning far. */

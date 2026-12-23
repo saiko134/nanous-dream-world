@@ -3,16 +3,38 @@
  * Every published version gets an entry here; the version number also decides
  * when stored pictures are made again, so raise it with every release.
  */
+import type { Overlay } from '../app/nav';
+import type { SkinId } from './cosmetics';
+
 export type UpdateTag = 'new' | 'better' | 'fixed';
 
 export interface UpdateEntry {
   version: string;
   date: string;
   title: string;
+  /** big news: outfits in the window, and a button to the new place */
+  show?: { skins: SkinId[]; button: string; to: Overlay };
   items: { tag: UpdateTag; text: string }[];
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '1.7.0',
+    date: 'December 23, 2026',
+    title: 'The Dream Road',
+    show: { skins: ['sakuraShogun', 'captainCosmo', 'frostPrince', 'tidalKing', 'sundaeBest', 'sunPharaoh'], button: 'To the Dream Road', to: { kind: 'road' } },
+    items: [
+      { tag: 'new', text: 'The Dream Road never ends! Every game takes you a few steps further, and there is a chest every few levels.' },
+      { tag: 'new', text: 'Every fifth chest is a big one, with an accessory or a podium sticker you did not have yet: 24 in all.' },
+      { tag: 'new', text: 'Opening one is a show: break the chains, hold your breath, and see what bursts out. Duddley comes to try on what he gets. In a hurry? Tap or skip.' },
+      { tag: 'new', text: 'A picture album with eight pages. Fill a page and you win something nobody can buy.' },
+      { tag: 'new', text: 'Six new outfits in the album, from the Sakura Shogun to the Tidal King. And two rooms full of furniture for Duddley.' },
+      { tag: 'new', text: 'Got a picture twice? Trade two doubles for any picture you like.' },
+      { tag: 'new', text: 'Chests of the week: a new goal every Monday, with three chests to win.' },
+      { tag: 'new', text: 'Stuck? Buy a hint for 250 coins in Dream Rooms, Jewel Dreams, Fridge Dreams and Color Sort. You keep your stars.' },
+      { tag: 'better', text: 'Your first chest is already waiting. And if you had finished the pass: all energy you earned after that counts as well!' },
+    ],
+  },
   {
     version: '1.6.0',
     date: 'December 23, 2026',

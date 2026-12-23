@@ -3,7 +3,7 @@
  * clothing that follows its body, and plates that follow the shape of its head.
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
 import type { Cat } from './CatRig';
 
 /* ---------------- shared materials ---------------- */
@@ -94,6 +94,23 @@ export function once(key: string, build: () => THREE.BufferGeometry): THREE.Buff
   if (!g) made.set(key, (g = build()));
   return g;
 }
+
+/** A round bead, one unit in radius. Pack it and it gets as many corners as its size needs. */
+export const beadGeo = () =>
+  once('dot', () => {
+    const g = new THREE.SphereGeometry(1, 18, 13);
+    g.userData.bead = true;
+    return g;
+  });
+const BEADS = [
+  [0.024, 8, 6],
+  [0.046, 10, 7],
+  [0.09, 14, 9],
+] as const;
+const beadFor = (r: number) => {
+  const l = BEADS.find(([max]) => r < max);
+  return l ? once(`dot${l[1]}`, () => new THREE.SphereGeometry(1, l[1], l[2])) : beadGeo();
+};
 
 /** a group in the head's own space (the head-top anchor sits 0.97 above it) */
 export function onHead(cat: Cat, parts: THREE.Object3D[]): THREE.Group {
@@ -348,7 +365,79 @@ export function drape(o: { arc: number; path: [number, number][]; folds: number;
   geo.computeVertexNormals();
   const hem = Array.from({ length: nu + 1 }, (_, i) => at(i / nu, nv));
   const edge = (u: number) => Array.from({ length: nv + 1 }, (_, j) => at(u, j));
-  return { geo, hem, left: edge(0), right: edge(1) };
+  return { geo, hem, left: edge(0), right: edge(1), line: edge };
+}
+
+/** One shape out of many, each where its own mesh stands. Written in one go: an outfit has hundreds of pieces. */
+function weld(list: THREE.Mesh[], geos: THREE.BufferGeometry[], colors: boolean) {
+  let nv = 0;
+  let ni = 0;
+  for (const g of geos) {
+    nv += g.attributes.position.count;
+    ni += g.index ? g.index.count : g.attributes.position.count;
+  }
+  const pos = new Float32Array(nv * 3);
+  const nor = new Float32Array(nv * 3);
+  const uv = new Float32Array(nv * 2);
+  const col = colors ? new Float32Array(nv * 3).fill(1) : null;
+  const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const normal = new THREE.Matrix3();
+  let v = 0;
+  let k = 0;
+  geos.forEach((g, n) => {
+    const m = list[n];
+    m.updateMatrix();
+    const e = m.matrix.elements;
+    const q = normal.getNormalMatrix(m.matrix).elements;
+    const P = g.attributes.position;
+    const N = g.attributes.normal;
+    const U = g.attributes.uv;
+    const C = g.attributes.color;
+    for (let i = 0, o = v * 3; i < P.count; i++, o += 3) {
+      const x = P.getX(i);
+      const y = P.getY(i);
+      const z = P.getZ(i);
+      pos[o] = e[0] * x + e[4] * y + e[8] * z + e[12];
+      pos[o + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+      pos[o + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const a = N.getX(i);
+      const b = N.getY(i);
+      const c = N.getZ(i);
+      const nx = q[0] * a + q[3] * b + q[6] * c;
+      const ny = q[1] * a + q[4] * b + q[7] * c;
+      const nz = q[2] * a + q[5] * b + q[8] * c;
+      const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      nor[o] = nx / l;
+      nor[o + 1] = ny / l;
+      nor[o + 2] = nz / l;
+      if (U) {
+        uv[(v + i) * 2] = U.getX(i);
+        uv[(v + i) * 2 + 1] = U.getY(i);
+      }
+      if (col && C) {
+        col[o] = C.getX(i);
+        col[o + 1] = C.getY(i);
+        col[o + 2] = C.getZ(i);
+      }
+    }
+    const count = g.index ? g.index.count : P.count;
+    // mirrored parts would turn inside out
+    const flip = m.matrix.determinant() < 0 ? 1 : 0;
+    for (let i = 0; i < count; i += 3) {
+      const at = (j: number) => v + (g.index ? g.index.getX(i + j) : i + j);
+      idx[k++] = at(flip);
+      idx[k++] = at(1 - flip);
+      idx[k++] = at(2);
+    }
+    v += P.count;
+  });
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  return out;
 }
 
 /** Everything in a group that shares a material becomes one mesh: far less work to draw. */
@@ -363,24 +452,8 @@ export function pack(group: THREE.Object3D) {
   }
   for (const [mat, list] of by) {
     if (list.length < 2) continue;
-    const geos = list.map((m) => {
-      m.updateMatrix();
-      const g = m.geometry.clone().applyMatrix4(m.matrix);
-      const keep = ['position', 'normal', 'uv', ...((mat as THREE.MeshStandardMaterial).vertexColors ? ['color'] : [])];
-      for (const k of Object.keys(g.attributes)) if (!keep.includes(k)) g.deleteAttribute(k);
-      if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
-      // mirrored parts would turn inside out
-      if (m.matrix.determinant() < 0) {
-        const ix = g.index!.array as Uint16Array | Uint32Array;
-        for (let i = 0; i < ix.length; i += 3) [ix[i], ix[i + 1]] = [ix[i + 1], ix[i]];
-      }
-      g.clearGroups();
-      return g;
-    });
-    const all = mergeGeometries(geos, false);
-    geos.forEach((g) => g.dispose());
-    if (!all) continue;
-    const one = new THREE.Mesh(all, mat);
+    const geos = list.map((m) => (m.geometry.userData.bead ? beadFor(Math.max(m.scale.x, m.scale.y) * group.scale.y) : m.geometry));
+    const one = new THREE.Mesh(weld(list, geos, !!(mat as THREE.MeshStandardMaterial).vertexColors), mat);
     one.castShadow = list[0].castShadow;
     one.receiveShadow = true;
     group.remove(...list);

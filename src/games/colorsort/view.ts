@@ -152,6 +152,8 @@ export class SortView {
   sel = -1;
   /** the paw points here */
   point = -1;
+  /** a bought hint: pour from the first into the second */
+  arc: [number, number] | null = null;
   /** nothing works any more: the free place for a tube beckons */
   beckon = false;
   private vis: Vis[] = [];
@@ -304,7 +306,7 @@ export class SortView {
       this.tidy();
       this.tell({ e: 'settled' });
     }
-    let moving = !!this.pours.length || this.point >= 0 || this.beckon;
+    let moving = !!this.pours.length || this.point >= 0 || !!this.arc || this.beckon;
     const from = this.sel;
     this.vis.forEach((v, i) => {
       // up when it is chosen
@@ -908,6 +910,7 @@ export class SortView {
         c.drawImage(pic.img, o.y0 + pic.x, o.y + pic.y, pic.w, pic.h);
       }
     this.glitter(c);
+    if (this.arc) this.showArc(c, this.arc);
     if (this.point >= 0 && this.where.spots[this.point]) {
       const s = this.where.spots[this.point];
       const tap = Math.max(0, Math.sin(this.time * 5.2));
@@ -918,6 +921,56 @@ export class SortView {
       c.scale(k, k);
       art.stamp(c, art.paw());
       c.restore();
+    }
+  }
+
+  /** a golden glow around both tubes and a hopping row of stars from one to the other */
+  private showArc(c: CanvasRenderingContext2D, [from, to]: [number, number]) {
+    const { art } = this;
+    const w = art.w;
+    const a = this.where.spots[from];
+    const b = this.where.spots[to];
+    if (!a || !b) return;
+    const beat = 0.5 + 0.5 * Math.sin(this.time * 5.2);
+    const high = (i: number) => art.height(this.vis[i]?.cap ?? 4);
+    const lift = (i: number) => (this.vis[i]?.lift ?? 0) * w * 0.36;
+    const ring = (s: { x: number; y: number }, i: number, k: number) => {
+      const h = high(i);
+      c.beginPath();
+      c.roundRect(s.x - w * 0.6, s.y - h - w * 0.14 - lift(i), w * 1.2, h + w * 0.24, [w * 0.24, w * 0.24, w * 0.62, w * 0.62]);
+      c.strokeStyle = `rgba(255,186,36,${0.25 + 0.3 * k})`;
+      c.lineWidth = w * 0.17;
+      c.stroke();
+      c.strokeStyle = '#ffd75e';
+      c.lineWidth = Math.max(2, w * 0.06);
+      c.stroke();
+    };
+    ring(a, from, beat);
+    ring(b, to, 1 - beat);
+    const x0 = a.x;
+    const y0 = a.y - high(from) - lift(from);
+    const x1 = b.x;
+    const y1 = b.y - high(to);
+    const up = Math.min(y0, y1) - w * (0.5 + Math.min(0.7, Math.abs(x1 - x0) / (w * 9)));
+    const n = Math.max(4, Math.min(9, Math.round(Math.hypot(x1 - x0, y1 - y0) / (w * 0.6)) + 2));
+    for (let i = 0; i < n; i++) {
+      const u = (i + ((this.time * 0.9) % 1)) / n;
+      const x = x0 + (x1 - x0) * u;
+      const y = (1 - u) ** 2 * y0 + 2 * u * (1 - u) * (up * 2 - (y0 + y1) / 2) + u * u * y1;
+      const r = w * 0.15 * Math.min(1, 6 * u * (1 - u) + 0.3);
+      c.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const q = k % 2 ? r * 0.5 : r;
+        const t = -Math.PI / 2 + (k * Math.PI) / 5;
+        c.lineTo(x + Math.cos(t) * q, y + Math.sin(t) * q);
+      }
+      c.closePath();
+      c.lineJoin = 'round';
+      c.strokeStyle = '#c96a12';
+      c.lineWidth = Math.max(2, w * 0.05);
+      c.stroke();
+      c.fillStyle = '#ffe07a';
+      c.fill();
     }
   }
 

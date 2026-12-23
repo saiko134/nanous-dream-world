@@ -3,7 +3,7 @@
 Een gezellige, magische mobiele gamehub als PWA, met de zwarte kat Duddley als
 mascotte en zes volledige spellen:
 
-- **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-plekken in, verdeeld over 5 werelden van 25: kamers, maar ook een vliegend eiland, een valentijnstuin, winkels en een strand. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder hints en zonder tijdslimiet, waar alles hoort.
+- **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-plekken in, verdeeld over 5 werelden van 25: kamers, maar ook een vliegend eiland, een valentijnstuin, winkels en een strand. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder tijdslimiet, waar alles hoort.
 - **Jewel Dreams**: 125 juwelenplaatjes die al helemaal gevuld zijn, maar waarvan de juwelen in groepjes op de verkeerde plek liggen. Pak een groepje op, leg het waar jij wilt en gebruik de opslagbalk als tijdelijke plek. Het spel eindigt met vijf reusachtige meesterwerken.
 - **Dream Wars**: Duddley is de piloot van een vliegtuigje dat vanzelf schiet. Ruim chagrijnige meteoren op, vang powerups, versla de bazen en kijk hoe ver je komt. Eindeloos, en steeds moeilijker.
 - **Color Sort**: giet gekleurd glitterzand van buis naar buis tot elke buis één kleur heeft. 125 levels.
@@ -89,6 +89,19 @@ npm run preview      # http://localhost:4173
 - Alle spellen geven energie, en elke dag zijn er drie missies. Er is niets te koop. Alles staat in `src/config/battlepass.ts`.
 - Met de stickers versier je je eigen podiumblok op het leaderboard: slepen, draaien en groter of kleiner maken. Iedereen ziet het resultaat.
 
+**Dream Road (eindeloos)**
+- Elke energie die je verdient is ook een stap op de weg, ook als de pass vol of voorbij is. Om de paar levels staat er een kist (na het begin elke 300 stappen), en elke vijfde kist is een grote. De weg houdt nooit op en heeft geen klok.
+- Een grote kist heeft altijd een accessoire of podiumsticker die je nog niet had: 24 in totaal. Daarna zit er een joker en extra munten in.
+- **Album**: 8 pagina's met elk 8 plaatjes. Een volle pagina geeft iets dat nergens te koop is: zes outfits en twee sets meubels voor het huis. Kies welke pagina je volgt, dan komen er vaker plaatjes van die pagina uit de kisten. Twee dubbele ruil je voor een plaatje naar keuze.
+- **Weekkisten**: elke maandag een nieuw doel, met kisten op 600, 1.500 en 3.000 stappen.
+- Een kist openen is een show in bedrijven: `src/screens/ChestOpening.tsx` heeft de regie, `src/scenes/chestShow.ts` doet het 3D-werk, `src/ui/fxLayer.ts` de vonken en `src/ui/LootReveal.tsx` de onthulling per prijs. De inhoud staat al na de eerste tik in de save.
+- Alles staat in `src/config/road.ts` en `src/config/album.ts`; de regels staan in `src/core/road.ts`. Een nieuwe pagina is een extra blok in `album.ts`.
+
+**Hints**
+- In Dream Rooms, Jewel Dreams, Fridge Dreams en Color Sort koop je voor 250 munten een hint (`HINT_PRICE` in `src/config/rewards.ts`). Je betaalt pas als er echt iets te wijzen valt, en je houdt je sterren.
+- Dream Rooms laat de plek van één ding zien, Fridge Dreams ook (en wat er in de weg staat). Jewel Dreams wijst drie zetten aan en Color Sort vijf keer schenken.
+- De eindeloze spellen hebben geen hints: daar valt niets op te lossen.
+
 **Duddley, de kat**
 - Een 3D-model op basis van de foto's: zwarte vacht, grote ronde ogen met amberkleurige iris, roze binnenoren, witte snorharen en een gladde, zwiepende staart.
 - Veel animaties: knipperen, gapen, spinnen, miauwen, strekken, reacties op tikken en overwinningsdansjes.
@@ -114,7 +127,7 @@ npm run preview      # http://localhost:4173
 
 - Er zijn ruim 300 soorten spullen. In één kamer kom je bijna alles maar één keer tegen (hooguit drie keer hetzelfde, zoals stoelen aan een tafel).
 
-- Tik op de doos: de spullen vliegen eruit en zweven in bellen rond de kamer. Sleep elk ding naar de plek waar het hoort. Er zijn **geen hints**: uitzoeken waar alles hoort is de puzzel, en een drop op de verkeerde plek telt als misser.
+- Tik op de doos: de spullen vliegen eruit en zweven in bellen rond de kamer. Sleep elk ding naar de plek waar het hoort. Uitzoeken waar alles hoort is de puzzel, en een drop op de verkeerde plek telt als misser. Er wordt niets voorgezegd, tenzij je een hint koopt.
 - Neerzetten voelt goed: een ring loopt over de vloer en het ding licht kort op. Elk geplaatst ding speelt de volgende noot van een melodie. Snelle reeksen geven combowoorden en een tweede stem. Is een groep af, bijvoorbeeld een boekenkast met alles erop, dan springt die groep op ("Bookcase styled!"). Halverwege en vlak voor het einde volgt een mijlpaal, de kamer wordt warmer verlicht naarmate hij voller raakt, en aan het eind valt er confetti.
 - Tijdens het slepen slingert het ding mee met je vinger en laat het een spoortje glitters achter. Op de juiste plek klikt het vast met een tikje.
 - De 25 oorspronkelijke kamers zijn met de hand ingedeeld. De 100 nieuwe komen uit een kamergenerator die met logische meubelgroepen werkt: een bed met nachtkastjes, een keukenblok, een eettafel met stoelen, een bank tegenover de tv. De generator houdt deuren, ramen en looproutes vrij. Daarna vult een tweede stap elke kamer aan met spullen die bij het thema passen: planken, kleedjes, wanddecoratie en van alles op kasten en tafels. Voor elke soort plek staat vast welke spullen er wel en niet horen: geen appelton in een woonkamer. Alle 125 levels halen de validator.

@@ -11,6 +11,7 @@ import { Cat, type CatAction, type CatLook } from '../../cat/CatRig';
 import { DEPTH, GoodsFactory } from './models';
 import { FridgeScene, FridgeView, WALL, makeThing, setSliding, spotCenter, type ThingModel } from './fridgeScene';
 import { Fridge, type FridgeLevel, type FridgeSave } from './logic';
+import { Helper, type Help } from './help';
 import { STORAGES } from './storages';
 import { GOODS, cellsOf } from './goods';
 import { clamp, easeInOutCubic, easeOutBack, easeOutCubic } from '../../core/util';
@@ -33,6 +34,8 @@ export interface FridgeSnapshot {
   /** something is being held */
   holding: boolean;
   toast: { id: number; text: string } | null;
+  /** a bought hint is showing */
+  help: boolean;
   /** a compliment near the last thing that was put away */
   word: { id: number; text: string; x: number; y: number; big: boolean } | null;
 }
@@ -40,7 +43,7 @@ export interface FridgeSnapshot {
 export interface FridgeEvents {
   onSave(s: FridgeSave): void;
   onPacked(): void;
-  onComplete(r: { timeMs: number; repacks: number }): void;
+  onComplete(r: { timeMs: number; repacks: number; hints: number }): void;
 }
 
 export interface FridgeLayout {
@@ -75,6 +78,36 @@ interface Vis {
 }
 
 
+const GOLD_FX = ['#ffe9a8', '#ffcf5c', '#fffaf0', '#ffb84d'];
+let auraTex: THREE.Texture | null = null;
+function auraTexture() {
+  if (auraTex) return auraTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,246,196,1)');
+  grd.addColorStop(0.45, 'rgba(255,214,92,0.95)');
+  grd.addColorStop(0.72, 'rgba(255,176,40,0.5)');
+  grd.addColorStop(1, 'rgba(255,170,30,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  // a few soft rays
+  g.globalCompositeOperation = 'destination-out';
+  g.translate(64, 64);
+  for (let i = 0; i < 12; i++) {
+    g.rotate(Math.PI / 6);
+    g.beginPath();
+    g.moveTo(5, 34);
+    g.lineTo(15, 66);
+    g.lineTo(3, 66);
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    g.fill();
+  }
+  auraTex = new THREE.CanvasTexture(c);
+  auraTex.colorSpace = THREE.SRGBColorSpace;
+  return auraTex;
+}
 const LIFT = 1.55;
 const SLIDE = 0.2;
 
@@ -105,6 +138,17 @@ export class FridgeGame {
   private ghosts: THREE.Mesh[] = [];
   private ghostMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false });
   private ghostEdge = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95, depthWrite: false, depthTest: false });
+  /** a bought hint: which thing, where to, and the golden cells that show it */
+  private help: Help | null = null;
+  private helper: Helper;
+  private hints = 0;
+  private helpSaved = false;
+  private helpT = 0;
+  private gold: THREE.Mesh[] = [];
+  private goldMat = new THREE.MeshBasicMaterial({ color: '#ffc933', transparent: true, opacity: 0.5, depthWrite: false });
+  private goldEdge = new THREE.MeshBasicMaterial({ color: '#ffa51f', transparent: true, opacity: 1, depthWrite: false, depthTest: false });
+  /** a warm light behind the thing itself */
+  private aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: auraTexture(), transparent: true, depthWrite: false, opacity: 0 }));
   private drag: {
     i: number;
     id: number;
@@ -149,6 +193,9 @@ export class FridgeGame {
     private ev: FridgeEvents,
   ) {
     this.logic = new Fridge(level, save);
+    this.helper = new Helper(this.logic);
+    this.hints = save?.hints ?? 0;
+    this.helpSaved = !!save?.help;
     this.f = new FridgeScene(level);
     this.f.scene.add(this.batch.group);
     this.glow = level.bays.map(() => 0);
@@ -193,6 +240,9 @@ export class FridgeGame {
     this.f.scene.add(this.basketMesh);
     this.buildBadges();
     this.fx = new Sparkles(this.f.scene);
+    this.aura.visible = false;
+    this.aura.renderOrder = -1;
+    this.f.scene.add(this.aura);
     const shape = roundRectShape(0.94, 0.94, 0.17);
     const geo = new THREE.ShapeGeometry(shape, 6);
     const ringShape = roundRectShape(0.96, 0.96, 0.18);
@@ -208,6 +258,15 @@ export class FridgeGame {
       g.visible = false;
       this.f.scene.add(g);
       this.ghosts.push(g);
+      const h = new THREE.Mesh(geo, this.goldMat);
+      h.renderOrder = 12;
+      const he = new THREE.Mesh(ring, this.goldEdge);
+      he.renderOrder = 13;
+      he.position.z = 0.01;
+      h.add(he);
+      h.visible = false;
+      this.f.scene.add(h);
+      this.gold.push(h);
     }
 
     this.emit();
@@ -244,6 +303,9 @@ export class FridgeGame {
     (this.ghosts[0].children[0] as THREE.Mesh).geometry.dispose();
     this.ghostMat.dispose();
     this.ghostEdge.dispose();
+    this.goldMat.dispose();
+    this.goldEdge.dispose();
+    this.aura.material.dispose();
   }
 
   /* ---------------- store ---------------- */
@@ -266,6 +328,7 @@ export class FridgeGame {
       repacks: g.repacks,
       canUndo: g.canUndo && this.phase === 'play',
       holding: !!this.drag?.moved,
+      help: !!this.help,
       toast: this.toastSnap,
       word: this.wordSnap,
     };
@@ -697,6 +760,101 @@ export class FridgeGame {
     this.emit();
   }
 
+  /* ---------------- a hint ---------------- */
+
+  /** Shows a good place for one thing. A text means: not now, because … */
+  hint(): string | null {
+    if (this.phase !== 'play') return this.phase === 'intro' ? 'One moment, the door is still closed!' : 'It is packed already!';
+    if (this.help) {
+      this.helpT = 9;
+      return null;
+    }
+    if (!this.logic.waiting.length || this.basketX > 1) return 'The next basket is on its way!';
+    if (!this.showHelp()) return 'You are doing just fine!';
+    this.hints++;
+    sfx('hint');
+    haptic('success');
+    this.play('pawReach');
+    this.save();
+    this.emit();
+    return null;
+  }
+
+  /** (again) the best thing to do now */
+  private showHelp(): boolean {
+    this.help = this.helper.next();
+    this.helpT = 9;
+    const h = this.help;
+    this.gold.forEach((m) => (m.visible = false));
+    if (!h) return false;
+    const at = h.spot ?? this.logic.spots[h.i]!;
+    // it arrives the right way round
+    if (h.spot && !this.logic.spots[h.i] && this.logic.turned[h.i] !== h.spot.turned && this.drag?.i !== h.i && this.logic.turn(h.i)) {
+      this.vis[h.i].turnTo = h.spot.turned ? Math.PI / 2 : 0;
+      this.layTray(true);
+    }
+    const b = this.level.bays[at.bay];
+    cellsOf(this.level.things[h.i].good, at.turned).cells.forEach(([cx, cy], k) => {
+      const m = this.gold[k];
+      m.visible = true;
+      m.position.set(b.x + at.x + cx + 0.5, b.y + at.y + cy + 0.5, h.spot ? 0.12 : 0.55);
+    });
+    if (!h.spot) this.say('This one is in the way. Back into the basket!');
+    return true;
+  }
+  private endHelp() {
+    this.help = null;
+    this.gold.forEach((m) => (m.visible = false));
+  }
+  /** something was moved: is the hint followed, or is there another good step now? */
+  private checkHelp() {
+    const h = this.help;
+    if (!h) return;
+    const { spots } = this.logic;
+    const s = h.spot;
+    const good = this.level.things[h.i].good;
+    const done = s && spots.some((q, i) => q && this.level.things[i].good === good && q.bay === s.bay && q.x === s.x && q.y === s.y && q.turned === s.turned);
+    if (done || this.logic.done) {
+      if (s) this.fx.burst('star', spotCenter(this.level, h.i, s).setZ(0.6), { n: 14, size: 0.42, speed: 1.8, up: 1.8, spread: 1, colors: GOLD_FX });
+      this.endHelp();
+    } else if (!this.showHelp()) this.endHelp();
+  }
+
+  private updateHelp(dt: number) {
+    const h = this.help;
+    this.aura.visible = !!h && this.phase === 'play' && this.vis[h.i].m.group.visible;
+    if (!h || this.phase !== 'play') return;
+    const g = this.vis[h.i].m.group;
+    const c = cellsOf(this.level.things[h.i].good, this.logic.turned[h.i]);
+    this.aura.position.set(g.position.x, g.position.y, g.position.z - 0.95);
+    this.aura.scale.setScalar(Math.hypot(c.w, c.h) * g.scale.z * (1.62 + 0.1 * Math.sin(this.t * 4.6)));
+    this.aura.material.rotation = this.t * 0.35;
+    this.aura.material.opacity = 0.95;
+    this.helpT += dt;
+    const beat = 0.5 + 0.5 * Math.sin(this.t * 4.6);
+    this.goldMat.opacity = 0.3 + 0.34 * beat;
+    this.goldEdge.opacity = 0.7 + 0.3 * beat;
+    const s = 0.96 + 0.05 * beat;
+    for (const m of this.gold) if (m.visible) m.scale.set(s, s, 1);
+    if (this.helpT < 1.7 || this.drag?.i === h.i) return;
+    this.helpT = 0;
+    // it hops, and a little star flies to where it goes
+    const v = this.vis[h.i];
+    if (v.born < 1) return;
+    v.vs += 4.2;
+    const from = v.m.group.position.clone().setZ(1.6);
+    const to = h.spot ? spotCenter(this.level, h.i, h.spot).setZ(1) : new THREE.Vector3((this.tray.x0 + this.tray.x1) / 2, this.tray.y1 - 0.6, 1.6);
+    const n = 13;
+    for (let k = 0; k <= n; k++)
+      setTimeout(() => {
+        if (this.disposed || this.help !== h) return;
+        const u = easeInOutCubic(k / n);
+        const p = from.clone().lerp(to, u);
+        p.x += Math.sin(u * Math.PI) * 0.9 * (to.x > from.x ? 1 : -1);
+        this.fx.burst('star', p, { n: k === n ? 9 : 2, size: k === n ? 0.44 : 0.4, speed: k === n ? 1.3 : 0.2, up: 0.1, spread: k === n ? 0.6 : 0.16, gravity: 0.2, life: 0.6, colors: GOLD_FX, onTop: true });
+      }, k * 48);
+  }
+
   /* ---------------- putting away ---------------- */
 
   /** slides the packages in one behind the other: tk … tk … tk */
@@ -771,6 +929,7 @@ export class FridgeGame {
 
   /** after every change: next basket, finished, save */
   private after() {
+    this.checkHelp();
     if (this.logic.done) {
       this.phase = 'finale';
       this.phaseT = 0;
@@ -798,7 +957,7 @@ export class FridgeGame {
     this.emit();
   }
   private save() {
-    this.ev.onSave(this.logic.save());
+    this.ev.onSave({ ...this.logic.save(), hints: this.hints, help: !!this.help });
   }
 
   undo() {
@@ -819,6 +978,7 @@ export class FridgeGame {
     });
     this.full = this.level.bays.map((_, i) => this.logic.bayFull(i));
     this.layTray(true);
+    this.checkHelp();
     this.save();
     this.emit();
   }
@@ -894,7 +1054,7 @@ export class FridgeGame {
     });
     step(5, waveEnd + 1.75, () => {
       this.phase = 'done';
-      this.ev.onComplete({ timeMs: this.logic.timeMs, repacks: this.logic.repacks });
+      this.ev.onComplete({ timeMs: this.logic.timeMs, repacks: this.logic.repacks, hints: this.hints });
       this.emit();
     });
     void dt;
@@ -928,6 +1088,9 @@ export class FridgeGame {
           const s = this.slots.get(i)!;
           this.vis[i].m.group.position.set(s.x + 9, s.y, 0);
         });
+        // a hint that has been paid for is still there
+        if (this.helpSaved && this.showHelp()) this.helpT = 0.6;
+        this.helpSaved = false;
         this.emit();
       }
     } else if (this.phase === 'play') this.logic.timeMs += dt * 1000;
@@ -967,6 +1130,7 @@ export class FridgeGame {
     const pulse = 0.5 + Math.sin(this.t * 7) * 0.12;
     this.ghostMat.opacity = pulse * 0.8;
     this.ghostMat.color.set('#c9ffe6');
+    this.updateHelp(dt);
     this.fx.update(dt);
 
     // where the cat looks

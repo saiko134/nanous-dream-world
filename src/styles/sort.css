@@ -89,7 +89,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: clamp(8px, 7vw, 46px);
+  gap: clamp(0px, 1.4vw, 20px);
   height: var(--cs-foot, 120px);
   padding-bottom: var(--cs-safe);
   pointer-events: none;
@@ -112,8 +112,17 @@
   flex-direction: column;
   align-items: center;
   gap: 7px;
-  width: 70px;
+  width: 62px;
   padding-bottom: 6px;
+}
+/* what is left of the cat and what is right of it: as wide, so the cat sits in the middle */
+.cs-side {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(0px, 1.6vw, 12px);
+  max-width: 168px;
 }
 .cs-tool > span {
   color: #fff;

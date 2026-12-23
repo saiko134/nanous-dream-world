@@ -1,8 +1,9 @@
 /**
  * Dream Rooms game engine. Tap the box and the things inside fly out and
  * float in bubbles around the room; drag each one to where it belongs.
- * There are no hints: working out where everything goes is the puzzle, and
- * a drop in the wrong place counts as a miss. Smart snapping, juicy landings,
+ * Working out where everything goes is the puzzle, and a drop in the wrong
+ * place counts as a miss. Nothing gives the answer away, unless you buy a hint:
+ * then one thing shines in its place. Smart snapping, juicy landings,
  * autosave, the cat companion and the completion sequence live here; React
  * only renders the HUD around it.
  */
@@ -55,6 +56,8 @@ export interface DRSnapshot {
   streak: number;
   /** the streak challenge has been earned */
   streakDone: boolean;
+  /** a bought hint is showing */
+  help: boolean;
 }
 
 export interface DRResume {
@@ -67,6 +70,9 @@ export interface DRResume {
   misses: number;
   streak?: number;
   streakDone?: boolean;
+  /** hints bought so far, and the thing the last one is still about */
+  hints?: number;
+  help?: string;
 }
 
 /** short fingerprint of a room: what is in it and in which order it is unpacked */
@@ -74,7 +80,7 @@ export const roomStamp = (room: ResolvedRoom) => `${room.slots.length}-${hashStr
 
 export interface DREvents {
   onSave(r: DRResume): void;
-  onComplete(r: { timeMs: number; misses: number; streak: boolean }): void;
+  onComplete(r: { timeMs: number; misses: number; streak: boolean; hints: number }): void;
   onStat?(k: 'objectsPlaced' | 'boxesOpened'): void;
 }
 
@@ -222,6 +228,43 @@ function glowTexture() {
   glowTex.colorSpace = THREE.SRGBColorSpace;
   return glowTex;
 }
+/** What a hint shows: the thing itself as a little golden statue, also through whatever stands in front. */
+function glowGlass(behind: boolean) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: !behind,
+    depthFunc: behind ? THREE.GreaterDepth : THREE.LessEqualDepth,
+    uniforms: { uBeat: { value: 0 }, uShow: { value: 0 } },
+    vertexShader: `
+      varying vec3 vN;
+      varying float vY;
+      void main() {
+        vN = normalize(normalMatrix * normal);
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vY = w.y;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      uniform float uBeat;
+      uniform float uShow;
+      varying vec3 vN;
+      varying float vY;
+      void main() {
+        vec3 n = normalize(vN);
+        float rim = pow(1.0 - abs(n.z), 2.2);
+        float light = clamp(0.5 + 0.42 * n.y + 0.3 * n.x, 0.0, 1.0);
+        // a gleam runs up along it
+        float band = smoothstep(0.86, 1.0, sin(vY * 3.2 - uBeat * 3.4));
+        vec3 col = mix(vec3(0.6, 0.2, 0.008), vec3(1.0, 0.66, 0.1), light);
+        col = mix(col, vec3(1.0, 0.9, 0.5), max(rim * 0.75, band * 0.85));
+        float a = (0.74 + 0.12 * sin(uBeat * 4.0)) * uShow;
+        gl_FragColor = vec4(col, a * ${behind ? '0.4' : '1.0'});
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+const GOLD_FX = ['#ffe9a8', '#ffcf5c', '#fffaf0', '#ffb84d'];
+
 const FX_PLANE = new THREE.PlaneGeometry(1, 1);
 const UP = new THREE.Vector3(0, 1, 0);
 const qA = new THREE.Quaternion();
@@ -246,6 +289,7 @@ export class DreamRoomGame {
   private boxCam = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
   private box: BoxModel;
   private boxRect: Rect | null = null;
+  private keep: Rect[] = [];
   private insets: Insets = { top: 90, bottom: 170, left: 12, right: 12 };
   private fxWorld: Sparkles;
   private fxTop: Sparkles;
@@ -281,6 +325,13 @@ export class DreamRoomGame {
   /** right placements in a row, and whether the room's streak goal was reached */
   private streak = 0;
   private streakDone = false;
+  /** the thing a hint is about, and its shining shape in the room */
+  private help: { uid: string; slot: Slot; ghost: THREE.Group; t: number; ring: number; star: number } | null = null;
+  private glass: THREE.ShaderMaterial[] = [];
+  /** hints bought in this room */
+  private hints = 0;
+  /** the thing the player tried or tapped last: that is what a hint should be about */
+  private asked = '';
   private listeners = new Set<() => void>();
   private snap: DRSnapshot;
   private pointers = new Map<number, { x: number; y: number; sx: number; sy: number; t: number }>();
@@ -436,6 +487,7 @@ export class DreamRoomGame {
     this.misses = resume.misses ?? 0;
     this.streak = resume.streak ?? (this.misses ? 0 : this.placed.size);
     this.streakDone = !!resume.streakDone || this.streak >= room.streak;
+    this.hints = resume.hints ?? 0;
     // sanity: every unplaced slot must be either floating or still packed
     const need = room.slots.filter((s) => !this.placed.has(s.id)).length;
     if (need !== entries.length + (room.order.length - this.unpacked)) {
@@ -457,6 +509,9 @@ export class DreamRoomGame {
       }
     }
     for (const e of entries) this.addFloater(e, 'air');
+    // a hint that has been paid for is still there
+    const f = resume.help ? this.floaters.find((x) => x.e.uid === resume.help) : null;
+    if (f && this.candidates(f.e.key).length) this.showHelp(f);
   }
 
   /* ------------------------------------------------------------ */
@@ -488,6 +543,7 @@ export class DreamRoomGame {
       float: this.floatSnap,
       streak: this.streak,
       streakDone: this.streakDone,
+      help: !!this.help,
     };
   }
 
@@ -506,6 +562,8 @@ export class DreamRoomGame {
       misses: this.misses,
       streak: this.streak,
       streakDone: this.streakDone,
+      hints: this.hints,
+      help: this.help?.uid,
     });
   }
 
@@ -518,9 +576,11 @@ export class DreamRoomGame {
     this.emit();
   }
 
-  setLayout(insets: Insets, boxRect: Rect | null) {
+  /** `keep`: places on the screen where nothing should float (the hint button) */
+  setLayout(insets: Insets, boxRect: Rect | null, keep: Rect[] = []) {
     this.insets = insets;
     this.boxRect = boxRect;
+    this.keep = keep;
     this.view.fit(this.handle.size.w, this.handle.size.h, insets);
     this.layoutAir();
   }
@@ -565,7 +625,7 @@ export class DreamRoomGame {
     if (w < 60 || h < 60) return;
     this.floatPx = clamp(Math.min(w, h) * 0.18, 58, 96);
     const br = this.boxRect;
-    const avoid: Rect[] = br ? [br] : [];
+    const avoid: Rect[] = br ? [br, ...this.keep] : [...this.keep];
     const bottom = br ? br.y + br.h : h - 12;
     this.spots = airSpots({ w, h, top: this.insets.top - 4, bottom, R: this.floatPx / 2, hull: this.hull(false), avoid, max: MAX_AIR });
     // keep each floater in its spot where possible
@@ -896,8 +956,119 @@ export class DreamRoomGame {
     return this.room.slots.filter((s) => s.key === key && !this.placed.has(s.id) && this.parentReady(s));
   }
 
+  /* ------------------------------------------------------------ */
+  /* A hint: one thing shines in its place                          */
+  /* ------------------------------------------------------------ */
+
+  /** Shows where one of the floating things goes. A text means: not now, because … */
+  hint(): string | null {
+    if (this.phase !== 'play') return 'It is perfect the way it is!';
+    if (this.help) {
+      this.help.ring = this.help.star = 9;
+      return null;
+    }
+    const air = this.floaters.filter((f) => f.mode !== 'drag');
+    if (!air.length) return this.boxState === 'none' ? 'Everything is in its place!' : 'Open the box first, then ask me again.';
+    const can = air.filter((f) => this.candidates(f.e.key).length);
+    if (!can.length) {
+      const s = this.room.slots.find((x) => x.key === air[0].e.key && !this.placed.has(x.id));
+      const p = s?.parent && this.slotById.get(s.parent);
+      return p ? `The ${itemDef(air[0].e.kind).name.toLowerCase()} goes on the ${itemDef(p.kind).name.toLowerCase()}. Unpack that one first!` : 'Unpack a bit more first.';
+    }
+    this.hints++;
+    const f = can.find((x) => x.e.uid === this.asked) ?? can[0];
+    this.showHelp(f);
+    f.squash = 1;
+    f.spinV = 9;
+    sfx('hint');
+    haptic('success');
+    const s = this.help!.slot;
+    this.cat.lookAtPoint(new THREE.Vector3(...s.pos).setY(s.pos[1] + s.height * 0.5), 3);
+    this.cat.cat.play('happy');
+    this.save();
+    this.emit();
+    return null;
+  }
+
+  private showHelp(f: Floater) {
+    const slot = this.candidates(f.e.key)[0];
+    if (!slot) return;
+    if (!this.glass.length) {
+      this.glass = [glowGlass(true), glowGlass(false)];
+      this.fxMats.push(...this.glass);
+    }
+    const ghost = new THREE.Group();
+    for (const mat of this.glass) {
+      const g = this.rs.factory.make(slot.kind, slot.variant);
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (o.name === 'contactShadow') o.visible = false;
+        if (!m.isMesh) return;
+        // its own copy of a special material is not needed for a shape of light
+        if (m.userData.tag || m.name === 'art') (m.material as THREE.Material).dispose();
+        m.material = mat;
+        m.castShadow = m.receiveShadow = false;
+        m.renderOrder = 20;
+      });
+      ghost.add(g);
+    }
+    applySlot(ghost, slot);
+    this.rs.scene.add(ghost);
+    (f.bubble.material as THREE.SpriteMaterial).color.set('#ffd257');
+    this.help = { uid: f.e.uid, slot, ghost, t: 0, ring: 9, star: 0.7 };
+  }
+  private hideHelp() {
+    const h = this.help;
+    if (!h) return;
+    h.ghost.removeFromParent();
+    const f = this.floaters.find((x) => x.e.uid === h.uid);
+    if (f) (f.bubble.material as THREE.SpriteMaterial).color.set('#ffffff');
+    this.help = null;
+  }
+
+  private updateHelp(dt: number) {
+    const h = this.help;
+    if (!h) return;
+    h.t += dt;
+    h.ring += dt;
+    h.star += dt;
+    const show = easeOutCubic(Math.min(1, h.t / 0.45));
+    for (const m of this.glass) {
+      m.uniforms.uBeat.value = h.t;
+      m.uniforms.uShow.value = show;
+    }
+    const s = h.slot;
+    h.ghost.scale.setScalar(s.scale * (0.86 + 0.14 * easeOutBack(Math.min(1, h.t / 0.5), 2) + Math.sin(h.t * 4) * 0.008));
+    const span = Math.max(s.foot[0], s.foot[1], 0.4);
+    if (h.ring > 1.25) {
+      h.ring = 0;
+      if (s.mount === 'wall') this.shockwave(s.wall === 'L' ? new THREE.Vector3(0.035, s.pos[1] + s.height * 0.5, s.pos[2]) : new THREE.Vector3(s.pos[0], s.pos[1] + s.height * 0.5, 0.035), Math.max(span, s.height) * 0.95, { wall: s.wall ?? 'R', color: '#ffc33d', dur: 1.1, opacity: 0.9 });
+      else this.shockwave(new THREE.Vector3(s.pos[0], s.pos[1] + 0.03, s.pos[2]), span + 0.35, { color: '#ffc33d', dur: 1.1, opacity: 0.9 });
+      this.fxWorld.burst('star', new THREE.Vector3(s.pos[0], s.pos[1] + s.height * 0.5, s.pos[2]), { n: 4, spread: span * 0.9, size: 0.2, up: 0.8, speed: 0.4, gravity: 0.1, life: 1, colors: GOLD_FX });
+    }
+    // a little star flies from the bubble to the place, again and again
+    const f = this.floaters.find((x) => x.e.uid === h.uid);
+    if (h.star > 1.9 && f?.mode === 'air') {
+      h.star = 0;
+      const to = this.view.toScreen(new THREE.Vector3(s.pos[0], s.pos[1] + s.height * 0.5, s.pos[2]));
+      const x0 = f.x;
+      const y0 = f.y;
+      const x1 = to.x;
+      const y1 = to.y;
+      const bend = (x1 > x0 ? 1 : -1) * Math.min(70, Math.hypot(x1 - x0, y1 - y0) * 0.22);
+      this.tween(0.85, (u) => {
+        if (this.help !== h) return;
+        const e = easeInOutCubic(u);
+        const arc = Math.sin(e * Math.PI);
+        const at = this.screenToAir(x0 + (x1 - x0) * e + bend * arc, y0 + (y1 - y0) * e - 26 * arc, new THREE.Vector3());
+        this.fxTop.burst('star', at, { n: 2, spread: 0.1, size: 0.3, up: 0.05, speed: 0.12, gravity: 0.12, life: 0.55, colors: GOLD_FX });
+      });
+    }
+  }
+
   private beginDrag(f: Floater, e: PointerEvent) {
     if (!this.busyPlaying || this.drag) return;
+    this.asked = f.e.uid;
     this.drag = {
       f,
       pointerId: e.pointerId,
@@ -991,7 +1162,7 @@ export class DreamRoomGame {
         best = s;
       }
     }
-    // without hints the snap is a little tighter: you have to mean it
+    // the snap is a little tight: you have to mean it
     const size = Math.max(def.size[0], def.size[1], def.size[2]);
     const radius = clamp(size * 0.5 * ppu * 0.95, 34, 110);
     const prevSnap = d.snapped;
@@ -1157,6 +1328,16 @@ export class DreamRoomGame {
     );
     if (combo >= 3 && COMBO_WORDS[Math.min(combo, COMBO_WORDS.length - 1)]) this.comboSnap = { id: (this.comboSnap?.id ?? 0) + 1, n: combo };
     this.placed.add(slot.id);
+    if (this.help) {
+      const h = this.help;
+      if (h.uid === f.e.uid) this.hideHelp();
+      else if (h.slot.id === slot.id) {
+        // its twin took this place: the hint moves on to the next one
+        this.hideHelp();
+        const other = this.floaters.find((x) => x.e.uid === h.uid);
+        if (other) this.showHelp(other);
+      }
+    }
     // right again: the streak grows, and once it is long enough the star is won for good
     this.streak++;
     if (!this.streakDone && this.streak >= this.room.streak) {
@@ -1454,10 +1635,11 @@ export class DreamRoomGame {
   private startCelebrate(instant: boolean) {
     if (this.phase !== 'play') return;
     this.phase = 'celebrate';
+    this.hideHelp();
     this.view.minZoom = 0.85;
     if (instant) {
       this.rs.setLit(1);
-      this.events.onComplete({ timeMs: this.elapsedMs, misses: this.misses, streak: this.streakDone });
+      this.events.onComplete({ timeMs: this.elapsedMs, misses: this.misses, streak: this.streakDone, hints: this.hints });
       this.emit();
       return;
     }
@@ -1524,7 +1706,7 @@ export class DreamRoomGame {
     this.cat.celebrate();
     setTimeout(() => {
       if (this.disposed) return;
-      this.events.onComplete({ timeMs: this.elapsedMs, misses: this.misses, streak: this.streakDone });
+      this.events.onComplete({ timeMs: this.elapsedMs, misses: this.misses, streak: this.streakDone, hints: this.hints });
     }, 3300);
     this.emit();
   }
@@ -1714,6 +1896,7 @@ export class DreamRoomGame {
       this.rest = 0;
     }
 
+    this.updateHelp(dt);
     this.view.step(dt);
     this.rs.update(dt, t);
     // while only the cat walks and the plants sway, the shadows can take it easy

@@ -8,32 +8,8 @@
  */
 import { memo, useId, type CSSProperties, type ReactNode } from 'react';
 import { MAX_PLACED, STICKER_SHARE, type PlacedSticker, type StickerId } from '../config/stickers';
-
-/** g(name) = a gradient id that belongs to this one sticker on the page */
-type Art = (g: (n: string) => string) => { defs?: ReactNode; edge: ReactNode; art: ReactNode };
-
-const lin = (id: string, stops: [number, string][], x2 = 0, y2 = 1) => (
-  <linearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}>
-    {stops.map(([o, c]) => (
-      <stop key={o} offset={o} stopColor={c} />
-    ))}
-  </linearGradient>
-);
-const rad = (id: string, stops: [number, string][], cx = 0.4, cy = 0.35, r = 0.7) => (
-  <radialGradient id={id} cx={cx} cy={cy} r={r}>
-    {stops.map(([o, c]) => (
-      <stop key={o} offset={o} stopColor={c} />
-    ))}
-  </radialGradient>
-);
-const url = (id: string) => `url(#${id})`;
-
-/** comic lettering that needs no font: heavy strokes in the game's own typeface */
-const word = (t: string, x: number, y: number, size: number, fill: string, line: string, rot = 0, extra?: object) => (
-  <text x={x} y={y} fontSize={size} fontWeight={800} fontFamily="'Baloo 2', sans-serif" textAnchor="middle" fill={fill} stroke={line} strokeWidth={size * 0.17} strokeLinejoin="round" paintOrder="stroke" transform={`rotate(${rot} ${x} ${y})`} {...extra}>
-    {t}
-  </text>
-);
+import { lin, rad, url, word, type Art } from './stickerKit';
+import { ROAD_ART } from './stickersRoad';
 
 const BOOM = 'M60 5 L69 24 L88 11 L87 32 L112 28 L98 46 L117 58 L97 67 L109 87 L86 85 L84 108 L66 93 L54 115 L46 94 L25 106 L28 84 L5 86 L20 68 L3 54 L24 47 L11 27 L34 31 L34 10 L50 23 Z';
 const HEART = 'M60 106 C46 95 10 74 10 43 C10 22 26 12 40 12 C50 12 57 18 60 26 C63 18 70 12 80 12 C94 12 110 22 110 43 C110 74 74 95 60 106 Z';
@@ -42,7 +18,7 @@ const PAW_TOES: [number, number, number, number, number][] = [[24, 52, 12, 16, -
 const PAW_PAD = 'M60 54 C76 54 95 76 95 91 C95 104 84 109 74 105 C66 102 54 102 46 105 C36 109 25 104 25 91 C25 76 44 54 60 54 Z';
 const MASK = 'M60 6 C88 6 106 24 106 52 C106 72 100 86 92 98 C85 109 74 115 60 115 C46 115 35 109 28 98 C20 86 14 72 14 52 C14 24 32 6 60 6 Z';
 
-const ART: Record<StickerId, Art> = {
+const PASS_ART: Partial<Record<StickerId, Art>> = {
   kaboom: (g) => ({
     defs: (
       <>
@@ -328,6 +304,8 @@ function CLAW(i: number) {
   const y1 = i % 3 === 0 ? 100 : 113;
   return `M${x + 3} ${y0} C${x + 10} ${y0 + 30} ${x + 5} ${y1 - 34} ${x - 14} ${y1} C${x - 10} ${y1 - 36} ${x - 8} ${y0 + 34} ${x + 3} ${y0} Z`;
 }
+
+const ART = { ...PASS_ART, ...ROAD_ART } as Record<StickerId, Art>;
 
 /** One sticker, `size` pixels wide (or 100 % of its box without a size). */
 export const Sticker = memo(function Sticker({ id, size, className, style }: { id: StickerId; size?: number; className?: string; style?: CSSProperties }) {

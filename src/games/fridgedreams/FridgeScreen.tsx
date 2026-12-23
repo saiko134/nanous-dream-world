@@ -11,12 +11,13 @@ import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
 import { audio, type MusicTheme } from '../../core/audio/engine';
 import { PauseMenu, ResultsPanel } from '../shared/GameUI';
+import { HintButton } from '../shared/Hint';
 import { Btn } from '../../ui/components';
 import { PauseIcon, UndoIcon } from '../../ui/icons';
 import { formatTime } from '../../core/util';
 import { levelName, worldIndex } from '../../config/games';
 
-const EMPTY: FridgeSnapshot = { phase: 'intro', placed: 0, total: 1, fill: 0, basket: 0, baskets: 1, waiting: 0, repacks: 0, canUndo: false, holding: false, toast: null, word: null };
+const EMPTY: FridgeSnapshot = { phase: 'intro', placed: 0, total: 1, fill: 0, basket: 0, baskets: 1, waiting: 0, repacks: 0, canUndo: false, holding: false, help: false, toast: null, word: null };
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
 
@@ -25,6 +26,7 @@ export default function FridgeScreen({ level }: { level: number }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<FridgeGame | null>(null);
   const [paused, setPaused] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [summary, setSummary] = useState<RewardSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const look = usePlayerLook();
@@ -43,7 +45,7 @@ export default function FridgeScreen({ level }: { level: number }) {
       onSave: (s) => saveResume('fridgedreams', level, s),
       onPacked: () => useGame.getState().addStats({ groceriesPacked: 1 }),
       onComplete: (r) => {
-        const run: RunResult = { challenges: [r.repacks <= def.parRepacks, r.timeMs <= def.parMs], timeMs: Math.round(r.timeMs), misses: r.repacks, hintsUsed: 0 };
+        const run: RunResult = { challenges: [r.repacks <= def.parRepacks, r.timeMs <= def.parMs], timeMs: Math.round(r.timeMs), misses: r.repacks, hintsUsed: r.hints };
         const st = useGame.getState();
         const sum = st.completeLevel('fridgedreams', level, run);
         st.addStats({ playTimeMs: Math.round(r.timeMs) });
@@ -90,8 +92,8 @@ export default function FridgeScreen({ level }: { level: number }) {
   }, [relayout]);
 
   useEffect(() => {
-    game?.setPaused(paused);
-  }, [game, paused]);
+    game?.setPaused(paused || asking);
+  }, [game, paused, asking]);
   useEffect(() => {
     if (!snap.toast) return setToast(null);
     setToast(snap.toast.text);
@@ -143,21 +145,32 @@ export default function FridgeScreen({ level }: { level: number }) {
           <Btn variant="cream" round size="s" icon={<PauseIcon />} onClick={() => setPaused(true)} ariaLabel="Pause" sound="open" />
           <Btn variant="lav" round size="s" icon={<UndoIcon />} disabled={!snap.canUndo} onClick={() => game?.undo()} ariaLabel="Undo" sound={null} />
         </div>
-        <div className="fd-right">
-          <div className={`fd-gauge ${pct === 100 ? 'full' : ''}`} role="progressbar" aria-valuenow={pct} aria-label={`How full the ${place.name} is`}>
-            <svg viewBox="0 0 64 64" aria-hidden>
-              <circle cx="32" cy="32" r="26" />
-              <circle className="on" cx="32" cy="32" r="26" pathLength={100} strokeDasharray={`${pct} 100`} />
-            </svg>
-            <b key={pct}>
-              {pct}
-              <small>%</small>
-            </b>
-          </div>
-          <div className="fd-baskets" aria-label={`Basket ${snap.basket + 1} of ${snap.baskets}`}>
-            {Array.from({ length: snap.baskets }, (_, i) => (
-              <i key={i} className={i < snap.basket ? 'done' : i === snap.basket ? 'now' : ''} />
-            ))}
+        <div className="fd-side">
+          <HintButton
+            className="fd-hint"
+            size="s"
+            on={snap.help}
+            text={`I show you a good place for one thing in this ${place.name}. You keep your stars!`}
+            ask={() => game?.hint() ?? null}
+            hold={setAsking}
+            disabled={!playing}
+          />
+          <div className="fd-right">
+            <div className={`fd-gauge ${pct === 100 ? 'full' : ''}`} role="progressbar" aria-valuenow={pct} aria-label={`How full the ${place.name} is`}>
+              <svg viewBox="0 0 64 64" aria-hidden>
+                <circle cx="32" cy="32" r="26" />
+                <circle className="on" cx="32" cy="32" r="26" pathLength={100} strokeDasharray={`${pct} 100`} />
+              </svg>
+              <b key={pct}>
+                {pct}
+                <small>%</small>
+              </b>
+            </div>
+            <div className="fd-baskets" aria-label={`Basket ${snap.basket + 1} of ${snap.baskets}`}>
+              {Array.from({ length: snap.baskets }, (_, i) => (
+                <i key={i} className={i < snap.basket ? 'done' : i === snap.basket ? 'now' : ''} />
+              ))}
+            </div>
           </div>
         </div>
       </header>

@@ -432,7 +432,6 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin: 8px auto 4px;
   padding: 7px 14px;
   border-radius: 999px;
   border: 2px solid var(--rose-300);

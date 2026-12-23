@@ -220,6 +220,214 @@ export const SFX = {
     [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(a, t + 0.3 + i * 0.06, f, 0.6, 0.05, [1, 2], 0, 1));
     return 1.0;
   },
+  /* ---- the Dream Road: chests and picture cards ---- */
+  chestRattle: (a, t) => {
+    // something inside wants out: wood and coins, faster and faster
+    [0, 0.13, 0.24, 0.33, 0.41, 0.48, 0.54].forEach((d, i) => {
+      noise(a, t + d, { dur: 0.05, gain: 0.13, type: 'bandpass', freq: 420 + i * 60, Q: 2, wet: 0.1 });
+      tone(a, t + d, { freq: 150 + i * 14, freqEnd: 90, dur: 0.06, gain: 0.13, wet: 0 });
+      bell(a, t + d + 0.012, 2600 + (i % 3) * 420, 0.12, 0.022 + i * 0.004, [1, 2.7], 0, 0.6);
+    });
+    noise(a, t, { dur: 0.62, gain: 0.05, type: 'bandpass', freq: 500, freqEnd: 4200, Q: 1.2, attack: 0.5, wet: 0.5 });
+    return 0.66;
+  },
+  chestOpen: (a, t, o) => {
+    const rich = (o.pitch ?? 1) > 1;
+    // latch, hinge, and then the light
+    noise(a, t, { dur: 0.06, gain: 0.2, type: 'bandpass', freq: 1700, Q: 1.6, wet: 0.1 });
+    tone(a, t, { freq: 190, freqEnd: 62, dur: 0.22, gain: 0.3, wet: 0.1 });
+    tone(a, t + 0.02, { freq: 340, freqEnd: 760, dur: 0.2, gain: 0.035, type: 'triangle', wet: 0.4 });
+    noise(a, t + 0.03, { dur: 1.2, gain: 0.07, type: 'highpass', freq: 5200, attack: 0.12, wet: 1 });
+    const notes = rich ? [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093] : [523.25, 659.25, 783.99, 1046.5, 1318.5];
+    notes.forEach((f, i) => bell(a, t + 0.06 + i * 0.05, f, 1.1, 0.085, [1, 2, 3.01], 0, 1));
+    // coins raining down
+    for (let i = 0; i < (rich ? 16 : 10); i++) bell(a, t + 0.35 + i * 0.07 + (i % 3) * 0.02, 2100 + ((i * 613) % 1500), 0.2, 0.026, [1, 2.6, 4.1], 0, 0.9);
+    return 1.7;
+  },
+  /** a card turns over; `pitch` counts them */
+  /** out of the sky: a whistle that comes closer */
+  chestFall: (a, t) => {
+    tone(a, t, { freq: 1500, freqEnd: 190, dur: 0.62, gain: 0.09, attack: 0.1, type: 'triangle', wet: 0.7 });
+    noise(a, t, { dur: 0.64, gain: 0.12, type: 'bandpass', freq: 3200, freqEnd: 420, Q: 1.1, attack: 0.5, wet: 0.5 });
+    return 0.66;
+  },
+  /** half a ton of gold on the floor */
+  chestLand: (a, t) => {
+    tone(a, t, { freq: 120, freqEnd: 30, dur: 0.6, gain: 0.46, wet: 0.15 });
+    noise(a, t, { dur: 0.42, gain: 0.24, type: 'lowpass', freq: 1100, freqEnd: 110, wet: 0.4 });
+    bell(a, t + 0.01, 190, 0.35, 0.14, [1, 2.3, 4.1, 6.2], 0, 0.4);
+    for (let i = 0; i < 9; i++) bell(a, t + 0.05 + i * 0.045 + Math.random() * 0.02, 2100 + Math.random() * 1900, 0.18, 0.028, [1, 2.7], Math.random() - 0.5, 0.7);
+    return 0.8;
+  },
+  /** a blow that breaks a chain; pitch 0, 1, 2 = harder every time */
+  chestHit: (a, t, o) => {
+    const n = o.pitch ?? 0;
+    tone(a, t, { freq: 170 + n * 22, freqEnd: 40, dur: 0.34, gain: 0.38, wet: 0.15 });
+    noise(a, t, { dur: 0.09, gain: 0.24, type: 'bandpass', freq: 1900 + n * 500, Q: 0.8, wet: 0.4 });
+    noise(a, t, { dur: 0.3, gain: 0.12, type: 'highpass', freq: 4200, wet: 0.7 });
+    bell(a, t, 620 + n * 90, 0.8, 0.09, [1, 1.47, 2.09, 2.56, 3.9], 0, 0.8);
+    for (let i = 0; i < 12; i++) bell(a, t + 0.05 + i * 0.05 + Math.random() * 0.04, 1500 + Math.random() * 2600, 0.13, 0.03, [1, 2.32], (Math.random() - 0.5) * 1.4, 0.6);
+    [392, 493.88, 587.33].forEach((f) => tone(a, t + 0.02, { freq: f * Math.pow(2, (n * 2) / 12), dur: 0.55, gain: 0.032, type: 'sawtooth', attack: 0.01, wet: 0.8 }));
+    return 0.9;
+  },
+  /** everything winds up, faster and faster, and then nothing: `dur` seconds */
+  chestCharge: (a, t, o) => {
+    const d = o.dur ?? 2.4;
+    noise(a, t, { dur: d, gain: 0.14, type: 'bandpass', freq: 180, freqEnd: 6200, Q: 1.3, attack: d * 0.94, wet: 0.6 });
+    tone(a, t, { freq: 48, freqEnd: 210, dur: d, gain: 0.24, attack: d * 0.9, wet: 0.2 });
+    for (const [f, det] of [[98, -7], [98, 8], [147, 0]]) tone(a, t, { freq: f, freqEnd: f * 6, dur: d, gain: 0.036, attack: d * 0.92, type: 'sawtooth', detune: det, wet: 0.6 });
+    // ticks that run into one another
+    let at = 0;
+    let gap = 0.24;
+    for (let i = 0; at < d - 0.05 && i < 46; i++) {
+      const u = at / d;
+      tone(a, t + at, { freq: 330 * Math.pow(2, u * 2.4), dur: 0.09, gain: 0.036 + u * 0.06, type: 'square', wet: 0.5, pan: i % 2 ? 0.35 : -0.35 });
+      tone(a, t + at, { freq: 90 + u * 70, freqEnd: 50, dur: 0.09, gain: 0.09 + u * 0.13, wet: 0.05 });
+      at += gap;
+      gap = Math.max(0.045, gap * 0.9);
+    }
+    return d;
+  },
+  /** the bang itself; pitch 2 = something special is in it */
+  chestBoom: (a, t, o) => {
+    const rich = (o.pitch ?? 1) > 1;
+    tone(a, t, { freq: 190, freqEnd: 26, dur: 1.5, gain: 0.5, glide: 0.8, wet: 0.2 });
+    tone(a, t, { freq: 95, freqEnd: 34, dur: 0.9, gain: 0.2, type: 'triangle', wet: 0.1 });
+    noise(a, t, { dur: 1.1, gain: 0.29, type: 'lowpass', freq: 5200, freqEnd: 160, wet: 0.7 });
+    noise(a, t, { dur: 2.4, gain: 0.1, type: 'highpass', freq: 5400, attack: 0.01, wet: 1 });
+    // a great open chord, and bells that run up it
+    const root = rich ? 293.66 : 261.63;
+    [0.5, 1, 1.25, 1.5, 2, 2.25, 3].forEach((k, i) => {
+      tone(a, t + 0.03, { freq: root * k, dur: 2.7, gain: 0.034, type: 'sawtooth', attack: 0.03, detune: i % 2 ? 6 : -6, wet: 1, pan: ((i % 3) - 1) * 0.4 });
+      tone(a, t + 0.03, { freq: root * k, dur: 2.9, gain: 0.04, type: 'triangle', attack: 0.05, wet: 1 });
+    });
+    for (let i = 0; i < (rich ? 14 : 10); i++) bell(a, t + 0.12 + i * 0.055, root * 2 * pentaRatio(i), 1, 0.045, [1, 2, 3.01], ((i % 5) - 2) * 0.25, 1);
+    for (let i = 0; i < 22; i++) bell(a, t + 0.35 + Math.random() * 1.5, 1900 + Math.random() * 2600, 0.16, 0.022, [1, 2.7], Math.random() * 1.6 - 0.8, 0.8);
+    return 3;
+  },
+  /** a comet spirals up; pitch = which one */
+  orbRise: (a, t, o) => {
+    const d = o.dur ?? 0.8;
+    const f = 330 * pentaRatio(o.pitch ?? 0);
+    tone(a, t, { freq: f, freqEnd: f * 3, dur: d, gain: 0.1, attack: d * 0.6, type: 'triangle', wet: 1 });
+    noise(a, t, { dur: d, gain: 0.08, type: 'bandpass', freq: 900, freqEnd: 5200, Q: 1.6, attack: d * 0.7, wet: 0.8 });
+    const n = Math.round(d / 0.075);
+    for (let i = 0; i < n; i++) bell(a, t + i * 0.075, f * 2 * pentaRatio(i), 0.35, 0.035, [1, 2.01], i % 2 ? 0.5 : -0.5, 1);
+    return d + 0.2;
+  },
+  /** a card that spins itself dizzy and then stops */
+  cardSpin: (a, t, o) => {
+    const d = o.dur ?? 1;
+    let at = 0;
+    let gap = 0.055;
+    for (let i = 0; at < d && i < 22; i++) {
+      noise(a, t + at, { dur: 0.07, gain: 0.13, type: 'bandpass', freq: 2600 - (at / d) * 1300, Q: 1.2, wet: 0.35, pan: i % 2 ? 0.4 : -0.4 });
+      at += gap;
+      gap *= 1.13;
+    }
+    tone(a, t + d * 0.55, { freq: 220, freqEnd: 660, dur: d * 0.5, gain: 0.07, attack: d * 0.4, type: 'triangle', wet: 0.8 });
+    return d;
+  },
+  /** it turns over with a bang; pitch 0–4 = how good it is */
+  cardSlam: (a, t, o) => {
+    const n = o.pitch ?? 1;
+    tone(a, t, { freq: 150, freqEnd: 38, dur: 0.4 + n * 0.08, gain: 0.32 + n * 0.035, wet: 0.15 });
+    noise(a, t, { dur: 0.12, gain: 0.2, type: 'bandpass', freq: 1500, Q: 0.7, wet: 0.3 });
+    if (n >= 2) noise(a, t, { dur: 0.9 + n * 0.2, gain: 0.06 + n * 0.012, type: 'highpass', freq: 5600, wet: 1 });
+    const chords = [[523.25, 783.99], [440, 523.25, 659.25], [523.25, 659.25, 783.99, 1046.5], [587.33, 739.99, 880, 1174.7, 1480], [587.33, 739.99, 880, 1108.7, 1480, 1760]];
+    const notes = chords[Math.max(0, Math.min(4, Math.round(n)))];
+    notes.forEach((f, i) => {
+      bell(a, t + 0.02 + i * 0.045, f, 1.1 + n * 0.15, 0.062, [1, 2, 3.01], ((i % 3) - 1) * 0.3, 1);
+      if (n >= 2) tone(a, t + 0.01, { freq: f / 2, dur: 1 + n * 0.25, gain: 0.024, type: 'sawtooth', attack: 0.015, detune: i % 2 ? 7 : -7, wet: 0.9 });
+    });
+    return 1.3;
+  },
+  /** NEW! */
+  stamp: (a, t) => {
+    tone(a, t, { freq: 210, freqEnd: 70, dur: 0.16, gain: 0.4, wet: 0.1 });
+    noise(a, t, { dur: 0.05, gain: 0.26, type: 'bandpass', freq: 1200, Q: 0.9, wet: 0.2 });
+    [1318.5, 1760].forEach((f, i) => bell(a, t + 0.03 + i * 0.06, f, 0.5, 0.06, [1, 2], 0, 1));
+    return 0.5;
+  },
+  /** one coin on the counter; pitch climbs along */
+  coinTick: (a, t, o) => {
+    bell(a, t, 1318.5 * Math.pow(2, (o.pitch ?? 0) / 12), 0.2, 0.06, [1, 2.7], 0, 0.6);
+    return 0.12;
+  },
+  /** badum */
+  heartbeat: (a, t) => {
+    for (const [d, g] of [[0, 0.5], [0.17, 0.38]]) {
+      tone(a, t + d, { freq: 74, freqEnd: 38, dur: 0.26, gain: g, wet: 0.2 });
+      tone(a, t + d, { freq: 130, freqEnd: 60, dur: 0.1, gain: g * 0.4, type: 'triangle', wet: 0.1 });
+    }
+    return 0.5;
+  },
+  drumRoll: (a, t, o) => {
+    const d = o.dur ?? 1.6;
+    for (let x = 0, i = 0; x < d; x += 0.042, i++) {
+      const u = x / d;
+      noise(a, t + x, { dur: 0.055, gain: 0.05 + 0.15 * u * u, type: 'bandpass', freq: 1700 + u * 900, Q: 0.6, wet: 0.35, pan: i % 2 ? 0.2 : -0.2 });
+      if (i % 2 === 0) tone(a, t + x, { freq: 165, freqEnd: 110, dur: 0.05, gain: 0.05 + 0.1 * u, wet: 0.1 });
+    }
+    noise(a, t, { dur: d, gain: 0.07, type: 'highpass', freq: 6400, attack: d * 0.9, wet: 1 });
+    return d;
+  },
+  /** trumpets for something special; pitch = rarity 0–4, higher is longer and grander */
+  fanfare: (a, t, o) => {
+    const n = Math.max(0, Math.min(4, Math.round(o.pitch ?? 0)));
+    const brass = (at: number, f: number, dur: number, g = 0.04) => {
+      for (const det of [-8, 0, 9]) tone(a, t + at, { freq: f, dur, gain: g * 0.55, type: 'sawtooth', attack: 0.018, detune: det, wet: 0.9 });
+      tone(a, t + at, { freq: f / 2, dur, gain: g, type: 'triangle', attack: 0.02, wet: 0.5 });
+    };
+    tone(a, t, { freq: 170, freqEnd: 30, dur: 1.3, gain: 0.42, glide: 0.7, wet: 0.2 });
+    noise(a, t, { dur: 2 + n * 0.3, gain: 0.09, type: 'highpass', freq: 5000, wet: 1 });
+    // ta-ta-ta-taaa
+    const line: [number, number, number][] = [[0, 392, 0.16], [0.14, 392, 0.16], [0.28, 523.25, 0.16], [0.42, 659.25, n > 1 ? 0.34 : 1.3]];
+    if (n > 1) line.push([0.78, 587.33, 0.18], [0.94, 783.99, 1.5]);
+    if (n > 2) line.push([1.26, 1046.5, 1.6]);
+    line.forEach(([at, f, d]) => {
+      brass(at, f, d);
+      if (d > 0.3) [1.25, 1.5].forEach((k) => brass(at, f * k, d, 0.019));
+    });
+    const end = line[line.length - 1][0];
+    [130.81, 196, 261.63, 329.63, 392].forEach((f) => tone(a, t + end, { freq: f, dur: 2.2, gain: 0.036, type: 'triangle', attack: 0.04, wet: 1 }));
+    for (let i = 0; i < 9 + n * 3; i++) bell(a, t + 0.4 + i * 0.075, 1046.5 * pentaRatio(i % 10), 0.8, 0.04, [1, 2, 3.01], ((i % 5) - 2) * 0.3, 1);
+    return 3;
+  },
+  /** a paw that is quicker than you */
+  pawGrab: (a, t) => {
+    noise(a, t, { dur: 0.2, gain: 0.18, type: 'bandpass', freq: 700, freqEnd: 2600, Q: 1, attack: 0.12, wet: 0.2 });
+    tone(a, t + 0.2, { freq: 260, freqEnd: 120, dur: 0.1, gain: 0.24, wet: 0.05 });
+    noise(a, t + 0.42, { dur: 0.26, gain: 0.16, type: 'bandpass', freq: 2400, freqEnd: 600, Q: 1, attack: 0.05, wet: 0.2 });
+    return 0.7;
+  },
+  cardFlip: (a, t, o) => {
+    noise(a, t, { dur: 0.09, gain: 0.13, type: 'bandpass', freq: 1500, freqEnd: 3600, Q: 1.1, wet: 0.2 });
+    noise(a, t + 0.1, { dur: 0.03, gain: 0.12, type: 'highpass', freq: 2600, wet: 0.1 });
+    bell(a, t + 0.11, 784 * pentaRatio(o.pitch ?? 0), 0.4, 0.06, [1, 2.01], 0, 1);
+    return 0.5;
+  },
+  /** one that is new for the album */
+  cardNew: (a, t, o) => {
+    const f = 1046.5 * pentaRatio(o.pitch ?? 0);
+    [1, 1.25, 1.5].forEach((k, i) => bell(a, t + i * 0.05, f * k, 0.6, 0.06, [1, 2, 3.01], 0, 1));
+    noise(a, t, { dur: 0.35, gain: 0.03, type: 'highpass', freq: 7000, attack: 0.08, wet: 1 });
+    return 0.7;
+  },
+  /** a chest lands on the results */
+  chestHop: (a, t) => {
+    tone(a, t, { freq: 240, freqEnd: 620, dur: 0.12, gain: 0.16, wet: 0.2 });
+    tone(a, t + 0.16, { freq: 170, freqEnd: 80, dur: 0.14, gain: 0.26, wet: 0.05 });
+    noise(a, t + 0.16, { dur: 0.05, gain: 0.15, type: 'bandpass', freq: 700, Q: 1.4, wet: 0.1 });
+    [1046.5, 1318.5, 1568].forEach((f, i) => bell(a, t + 0.2 + i * 0.055, f, 0.6, 0.07, [1, 2, 3], 0, 1));
+    return 0.95;
+  },
+  /** paws on the road */
+  roadStep: (a, t, o) => {
+    tone(a, t, { freq: 300 * (o.pitch ?? 1), freqEnd: 170, dur: 0.055, gain: 0.1, wet: 0.15 });
+    bell(a, t, 1568 * (o.pitch ?? 1), 0.16, 0.018, [1, 2], 0, 1);
+    return 0.12;
+  },
   error: (a, t) => {
     tone(a, t, { freq: 392, freqEnd: 330, dur: 0.13, gain: 0.14, type: 'triangle', wet: 0.2 });
     tone(a, t + 0.12, { freq: 311, freqEnd: 262, dur: 0.18, gain: 0.12, type: 'triangle', wet: 0.2 });

@@ -7,13 +7,16 @@
  */
 import type { Rarity } from './cosmetics';
 
-export type StickerId = 'kaboom' | 'portal' | 'hexHeart' | 'meow' | 'thunder' | 'clawMarks' | 'nightPaw' | 'doomPlanet' | 'badFish' | 'ironMask';
+export type StickerId = 'kaboom' | 'portal' | 'hexHeart' | 'meow' | 'thunder' | 'clawMarks' | 'nightPaw' | 'doomPlanet' | 'badFish' | 'ironMask'
+  | 'blossom' | 'bigWave' | 'donut' | 'rocketCat' | 'snowGlobe' | 'goldenAnkh' | 'rainbow' | 'sushiCat' | 'ufo' | 'treasure' | 'ghostCat' | 'zoomies';
 
 export interface StickerDef {
   id: StickerId;
   name: string;
   rarity: Rarity;
   tagline: string;
+  /** where it comes from: the pass, or a big chest on the Dream Road */
+  from?: 'road';
 }
 
 export const STICKERS: StickerDef[] = [
@@ -27,6 +30,18 @@ export const STICKERS: StickerDef[] = [
   { id: 'doomPlanet', name: 'Doomed Planet', rarity: 'epic', tagline: 'It had it coming.' },
   { id: 'badFish', name: 'Bad Fish', rarity: 'legendary', tagline: 'Do not eat after midnight.' },
   { id: 'ironMask', name: 'The Iron Mask', rarity: 'mythic', tagline: 'Only for those who went all the way.' },
+  { id: 'donut', name: 'Purrfect Donut', rarity: 'common', from: 'road', tagline: 'Has been licked. Sorry.' },
+  { id: 'rainbow', name: 'Two Happy Clouds', rarity: 'common', from: 'road', tagline: 'One of them is asleep.' },
+  { id: 'blossom', name: 'Cherry Blossom', rarity: 'rare', from: 'road', tagline: 'Spring, but forever.' },
+  { id: 'ghostCat', name: 'Boo!', rarity: 'rare', from: 'road', tagline: 'Life number eight.' },
+  { id: 'zoomies', name: 'Zoomies', rarity: 'rare', from: 'road', tagline: 'Three in the morning. Every morning.' },
+  { id: 'bigWave', name: 'The Big Wave', rarity: 'rare', from: 'road', tagline: 'He watched it from a safe distance.' },
+  { id: 'sushiCat', name: 'Sushi Nap', rarity: 'epic', from: 'road', tagline: 'Best blanket in the house.' },
+  { id: 'snowGlobe', name: 'Snow Globe', rarity: 'epic', from: 'road', tagline: 'Please do not shake the cat.' },
+  { id: 'rocketCat', name: 'Lift-Off', rarity: 'epic', from: 'road', tagline: 'Next stop: the moon. Then dinner.' },
+  { id: 'ufo', name: 'Fish Abduction', rarity: 'epic', from: 'road', tagline: 'They come in peace. For the fish.' },
+  { id: 'goldenAnkh', name: 'The Golden Ankh', rarity: 'legendary', from: 'road', tagline: 'Nine lives, guaranteed.' },
+  { id: 'treasure', name: 'Mine. All Mine.', rarity: 'legendary', from: 'road', tagline: 'If I fits, I sits.' },
 ];
 
 export const STICKER_MAP = Object.fromEntries(STICKERS.map((s) => [s.id, s])) as Record<StickerId, StickerDef>;

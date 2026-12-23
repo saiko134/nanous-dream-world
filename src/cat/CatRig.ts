@@ -47,6 +47,12 @@ const EYES: Partial<Record<CatLook['skin'], [Iris, number]>> = {
   crimsonHex: ['crimson', 0.75],
   pantherPrincess: ['violet', 0.7],
   drDuddley: ['emerald', 0.95],
+  sundaeBest: ['berry', 0.55],
+  tidalKing: ['lagoon', 0.7],
+  frostPrince: ['frost', 0.75],
+  captainCosmo: ['nova', 0.55],
+  sakuraShogun: ['blossom', 0.6],
+  sunPharaoh: ['sun', 0.75],
 };
 
 type V3 = [number, number, number];

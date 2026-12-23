@@ -46,6 +46,9 @@ export interface SortSave {
   helped: boolean;
   undos: number;
   timeMs: number;
+  /** hints bought so far, and how many pours the last one still shows */
+  hints?: number;
+  help?: number;
 }
 
 /** how much one colour comes to: as much as the tubes hold that are full at the start */

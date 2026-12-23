@@ -2,18 +2,19 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/games.css';
 import '../../styles/sort.css';
-import { SortGame, type SortSnapshot } from './engine';
+import { HINT_POURS, SortGame, type SortSnapshot } from './engine';
 import { sortLevel } from './levels';
 import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
 import { audio, type MusicTheme } from '../../core/audio/engine';
 import { CatStage, type CatStageApi } from '../../cat/CatStage';
 import { GameTopBar, PauseMenu, ResultsPanel } from '../shared/GameUI';
+import { HintButton } from '../shared/Hint';
 import { Btn } from '../../ui/components';
 import { RestartIcon, UndoIcon } from '../../ui/icons';
 import { levelName, worldIndex } from '../../config/games';
 
-const EMPTY: SortSnapshot = { phase: 'play', finished: 0, goal: 1, moves: 0, canUndo: false, extra: false, helped: false, selected: -1, stuck: '', toast: null };
+const EMPTY: SortSnapshot = { phase: 'play', finished: 0, goal: 1, moves: 0, canUndo: false, extra: false, helped: false, selected: -1, stuck: '', help: 0, toast: null };
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
 
@@ -33,6 +34,7 @@ export default function ColorSortScreen({ level }: { level: number }) {
   const cat = useRef<CatStageApi | null>(null);
   const [game, setGame] = useState<SortGame | null>(null);
   const [paused, setPaused] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [summary, setSummary] = useState<RewardSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const look = usePlayerLook();
@@ -52,7 +54,7 @@ export default function ColorSortScreen({ level }: { level: number }) {
       onTube: () => useGame.getState().addStats({ tubesSorted: 1 }),
       onCat: (a) => cat.current?.play(a),
       onComplete: (r) => {
-        const run: RunResult = { challenges: [!r.helped, r.moves <= def.par], timeMs: Math.round(r.timeMs), moves: r.moves, par: def.par, hintsUsed: 0 };
+        const run: RunResult = { challenges: [!r.helped, r.moves <= def.par], timeMs: Math.round(r.timeMs), moves: r.moves, par: def.par, hintsUsed: r.hints };
         const s = useGame.getState();
         const sum = s.completeLevel('colorsort', level, run);
         s.addStats({ playTimeMs: Math.round(r.timeMs) });
@@ -105,8 +107,8 @@ export default function ColorSortScreen({ level }: { level: number }) {
   }, [relayout]);
 
   useEffect(() => {
-    game?.setPaused(paused);
-  }, [game, paused]);
+    game?.setPaused(paused || asking);
+  }, [game, paused, asking]);
   useEffect(() => {
     game?.setSigns(symbols);
   }, [game, symbols]);
@@ -163,16 +165,28 @@ export default function ColorSortScreen({ level }: { level: number }) {
       )}
 
       <div className={`cs-foot ${snap.phase === 'done' ? 'g-hidden-down' : ''}`}>
-        <div className={`cs-tool ${snap.stuck ? 'calls' : ''}`}>
-          <Btn variant="lav" round icon={<UndoIcon />} disabled={!snap.canUndo} onClick={() => game?.undo()} ariaLabel="Undo" sound={null} />
-          <span>Undo</span>
+        <div className="cs-side">
+          <div className={`cs-tool ${snap.stuck ? 'calls' : ''}`}>
+            <Btn variant="lav" round icon={<UndoIcon />} disabled={!snap.canUndo} onClick={() => game?.undo()} ariaLabel="Undo" sound={null} />
+            <span>Undo</span>
+          </div>
+          <div className="cs-tool">
+            <Btn variant="cream" round icon={<RestartIcon />} disabled={!playing || (!snap.moves && !snap.extra)} onClick={restart} ariaLabel="Start again" sound="tap" />
+            <span>Restart</span>
+          </div>
         </div>
         <div className="cs-cat">
           <CatStage aside env="perch" look={look} pose="sit" active={!paused && !summary} onReady={(a) => (cat.current = a)} />
         </div>
-        <div className="cs-tool">
-          <Btn variant="cream" round icon={<RestartIcon />} disabled={!playing || (!snap.moves && !snap.extra)} onClick={restart} ariaLabel="Start again" sound="tap" />
-          <span>Restart</span>
+        <div className="cs-side">
+          <HintButton
+            className="cs-hint"
+            on={snap.help}
+            text={`My paw shows you the next ${HINT_POURS} pours. You keep your stars!`}
+            ask={() => game?.hint() ?? null}
+            hold={setAsking}
+            disabled={!playing}
+          />
         </div>
       </div>
 

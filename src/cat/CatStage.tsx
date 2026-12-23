@@ -65,6 +65,8 @@ interface Props {
   className?: string;
   style?: CSSProperties;
   onReady?: (api: CatStageApi) => void;
+  /** the first picture of the cat is on the screen */
+  onShown?: () => void;
   onTapObject?: (name: string) => void;
   /** react to taps with a random cat reaction */
   tapToReact?: boolean;
@@ -77,7 +79,7 @@ interface Props {
   tint?: string;
 }
 
-export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onTapObject, tapToReact = true, zoom = 1, fade = 0, aside, tint }: Props) {
+export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onShown, onTapObject, tapToReact = true, zoom = 1, fade = 0, aside, tint }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const catRef = useRef<Cat | null>(null);
   const handleRef = useRef<StageHandle | null>(null);
@@ -127,6 +129,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     const ring = e.group.getObjectByName('equipRing') as THREE.Mesh | undefined;
     const melt = fade ? bottomFade(fade) : null;
 
+    let shown = false;
     const handle = stage.attach(container, {
       scene,
       camera: e.camera,
@@ -138,6 +141,10 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
       afterRender: melt ? (r) => melt.draw(r) : undefined,
       resize: fitView,
       update: (dt, t) => {
+        if (!shown) {
+          shown = true;
+          onShown?.();
+        }
         e.update(dt, t);
         const s = spin.current;
         if (turntable) {

@@ -11,6 +11,7 @@ import { Btn, CountUp, burstAt, coinShower } from '../../ui/components';
 import { CheckIcon, CoinIcon, CrownIcon, RestartIcon, TabPlayIcon, TrophyIcon } from '../../ui/icons';
 import { EnergyGain, toMenu } from './GameUI';
 import { HomeGainRow } from '../../ui/home';
+import { RoadGainRow } from '../../ui/road';
 
 /** Trophies are made of every point you ever score: the ring shows the way to the next one. */
 export function TrophyRing({ game, points }: { game: EndlessGameId; points?: number }) {
@@ -113,6 +114,7 @@ export function EndlessResults({ game, summary, ribbon, line, facts, onAgain, on
         </div>
         <HomeGainRow gain={summary.home} show={step >= 3} onOpen={onHome} />
         <EnergyGain gain={summary.pass} show={step >= 3} onOpen={onHome} />
+        <RoadGainRow gain={summary.road} show={step >= 3} onOpen={onHome} />
         <div className="rs-facts">
           {facts.map((f, i) => (
             <span key={i}>

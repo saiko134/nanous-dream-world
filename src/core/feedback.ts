@@ -27,7 +27,7 @@ function iosTick() {
   iosSwitch.click();
 }
 
-export type HapticKind = 'light' | 'medium' | 'success' | 'soft';
+export type HapticKind = 'light' | 'medium' | 'success' | 'soft' | 'slam' | 'rumble';
 
 export function haptic(kind: HapticKind = 'light') {
   if (!useGame.getState().settings.haptics) return;
@@ -38,6 +38,9 @@ export function haptic(kind: HapticKind = 'light') {
         light: 10,
         medium: 18,
         success: [12, 40, 18],
+        slam: [34, 24, 14],
+        // a chest that winds itself up: closer and closer together
+        rumble: [8, 190, 9, 160, 10, 130, 12, 105, 13, 85, 15, 66, 17, 50, 19, 38, 22, 28, 25, 20, 30, 14, 40, 10, 60],
       };
       navigator.vibrate(p[kind]);
     } else {

@@ -1282,8 +1282,13 @@
 }
 .lk-more > span {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
+}
+@media (max-width: 400px) {
+  .lk-more > span { gap: 5px; }
+  .lk-more .btn { padding-inline: 11px; }
 }
 .lk-podium {
   display: flex;
@@ -1603,6 +1608,10 @@
   line-height: 1.1;
   text-align: center;
 }
+.pe-more.is-road {
+  border-color: #ffd46b;
+  background: rgba(120, 66, 20, 0.42);
+}
 .pe-empty {
   display: flex;
   flex-direction: column;
@@ -1619,6 +1628,11 @@
   margin: 0;
   font-weight: 700;
   text-align: center;
+}
+.pe-tip:empty { display: none; }
+@media (max-height: 740px) {
+  .pe-empty { gap: 5px; padding-block: 0 2px; }
+  .pe-ghosts .sticker { zoom: 0.76; }
 }
 .pe-tip {
   min-height: 2.5em;

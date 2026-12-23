@@ -19,6 +19,7 @@ import { SettingsScreen } from './screens/Settings';
 import { LevelMapScreen } from './screens/LevelMap';
 import { UpdatesScreen } from './screens/Updates';
 import { SkyBackdrop, MainLogo } from './ui/Logo';
+import { RoadScreen } from './screens/Road';
 
 const DreamRoomsScreen = lazy(() => import('./games/dreamrooms/DreamRoomsScreen'));
 const JewelScreen = lazy(() => import('./games/jeweldreams/JewelScreen'));
@@ -34,6 +35,8 @@ function OverlayView({ o }: { o: Overlay }) {
   switch (o.kind) {
     case 'battlepass':
       return <BattlePassScreen tier={o.tier} />;
+    case 'road':
+      return <RoadScreen view={o.view} page={o.page} />;
     case 'season':
       return <SeasonScreen />;
     case 'podium':

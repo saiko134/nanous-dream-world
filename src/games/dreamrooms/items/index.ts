@@ -15,12 +15,13 @@ import { CITY, FAIR, PARIS, PARTY, SHOPS, TRAIN } from './town';
 import { BEACH, DESERT, ORIENT, SAFARI, SNOW } from './coast';
 import { CATLAND, CLOUDS, DINO, FAIRY, LOVE, PIRATE, REEF, SPACE, SPOOKY, SWEETS } from './wonder';
 import { GROCERIES } from './groceries';
+import { KEEPSAKES } from './keepsakes';
 
 /** everything that lives indoors */
 export const INDOOR: Record<string, ItemDef> = { ...FURNITURE, ...DECOR, ...SMALL, ...THINGS, ...WALL_DECOR, ...FLOOR_EXTRAS, ...RUG_EXTRAS };
 /** the second half: gardens, streets, beaches and dream worlds */
 export const OUTDOOR: Record<string, ItemDef> = { ...NATURE, ...ANIMALS, ...CAMP, ...CITY, ...SHOPS, ...TRAIN, ...FAIR, ...PARTY, ...PARIS, ...BEACH, ...SNOW, ...SAFARI, ...ORIENT, ...DESERT, ...LOVE, ...SWEETS, ...PIRATE, ...SPACE, ...REEF, ...FAIRY, ...SPOOKY, ...DINO, ...CLOUDS, ...CATLAND, ...GROCERIES };
-export const ITEMS: Record<string, ItemDef> = { ...INDOOR, ...OUTDOOR };
+export const ITEMS: Record<string, ItemDef> = { ...INDOOR, ...OUTDOOR, ...KEEPSAKES };
 
 export function itemDef(kind: string): ItemDef {
   const d = ITEMS[kind];

@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/games.css';
 import '../../styles/jewels.css';
-import { JewelGame, trayGrid, type JDResume, type JDSnapshot, type CatCue } from './engine';
+import { HINT_MOVES, JewelGame, trayGrid, type JDResume, type JDSnapshot, type CatCue } from './engine';
 import { jewelLevel } from './levels';
 import { maxCap } from './sort';
 import { artThumb } from './thumbs';
@@ -10,6 +10,7 @@ import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
 import { audio, type MusicTheme } from '../../core/audio/engine';
 import { GameTopBar, PauseMenu, ResultsPanel } from '../shared/GameUI';
+import { HintButton } from '../shared/Hint';
 import { Btn } from '../../ui/components';
 import { UndoIcon, BackIcon, CheckIcon, HeartIcon, ZoomIcon } from '../../ui/icons';
 import { levelId, levelName, worldIndex } from '../../config/games';
@@ -30,6 +31,7 @@ const EMPTY: JDSnapshot = {
   combo: null,
   toast: null,
   tut: null,
+  help: 0,
 };
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
@@ -54,6 +56,7 @@ export default function JewelScreen({ level }: { level: number }) {
   const catApi = useRef<CatStageApi | null>(null);
   const [game, setGame] = useState<JewelGame | null>(null);
   const [paused, setPaused] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [viewing, setViewing] = useState(false);
   const [peek, setPeek] = useState(false);
   const [summary, setSummary] = useState<RewardSummary | null>(null);
@@ -89,7 +92,7 @@ export default function JewelScreen({ level }: { level: number }) {
             timeMs: Math.round(r.timeMs),
             moves: r.moves,
             par: lvl.par,
-            hintsUsed: 0,
+            hintsUsed: r.hints,
           };
           const st = useGame.getState();
           const sum = st.completeLevel('jeweldreams', level, run);
@@ -112,8 +115,8 @@ export default function JewelScreen({ level }: { level: number }) {
   const snap = useSyncExternalStore(game?.subscribe ?? noSub, game?.getSnapshot ?? noSnap);
 
   useEffect(() => {
-    game?.setPaused(paused || viewing);
-  }, [game, paused, viewing]);
+    game?.setPaused(paused || viewing || asking);
+  }, [game, paused, viewing, asking]);
   useEffect(() => {
     game?.setPeek(peek);
   }, [game, peek]);
@@ -259,6 +262,7 @@ export default function JewelScreen({ level }: { level: number }) {
             {snap.wasFull ? 'Storage got full' : 'Tidy storage'}
           </div>
         </div>
+        <HintButton className="jd-hint" on={snap.help} text={`My paw shows you the next ${HINT_MOVES} moves. You keep your stars!`} ask={() => game?.hint() ?? null} hold={setAsking} disabled={!playing} />
       </div>
 
       {tutOn && (

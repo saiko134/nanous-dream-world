@@ -9,7 +9,7 @@
  * storage bar to lay it down for later. Dragging does both in one go. The
  * player always decides; nothing moves by itself. Rules live in sort.ts.
  */
-import { capOf, cloneSort, homeCount, isLoose, isSolved, maxCap, nextMove, openFor, patchAt, place, store, trayCount, type Hand, type Hop, type SortBoard, type SortState } from './sort';
+import { capOf, cloneSort, homeCount, isLoose, isSolved, maxCap, nextMove, openFor, patchAt, place, store, trayCount, type BotMove, type Hand, type Hop, type SortBoard, type SortState } from './sort';
 import type { JDLevel } from './levels';
 import { gemSprite, plateColour, spriteMargin, wellSprite } from './gemArt';
 import { sfx, haptic } from '../../core/feedback';
@@ -41,7 +41,12 @@ export interface JDSnapshot {
   combo: JDCombo | null;
   toast: { id: number; text: string } | null;
   tut: TutStep | null;
+  /** how many moves the paw still points out (a bought hint) */
+  help: number;
 }
+
+/** so many moves are shown for one hint */
+export const HINT_MOVES = 3;
 
 export interface JDResume {
   v: 3;
@@ -51,11 +56,14 @@ export interface JDResume {
   moves: number;
   wasFull: boolean;
   elapsedMs: number;
+  /** hints bought so far, and how many moves the last one still shows */
+  hints?: number;
+  help?: number;
 }
 
 export interface JDEvents {
   onSave(r: JDResume): void;
-  onComplete(r: { timeMs: number; moves: number; wasFull: boolean }): void;
+  onComplete(r: { timeMs: number; moves: number; wasFull: boolean; hints: number }): void;
   onCat?(a: CatCue): void;
   onGems?(n: number): void;
 }
@@ -198,6 +206,10 @@ export class JewelGame {
   private tutorial = false;
   private tutStep: TutStep | null = null;
   private tutAt: { cell: number } | { tray: number } | null = null;
+  /** a bought hint: so many moves to go, and the one to make now */
+  private help = 0;
+  private helpMove: BotMove | null = null;
+  private hints = 0;
   private finaleT0 = 0;
   private finaleAt = 0;
   private solvedPending = false;
@@ -232,6 +244,8 @@ export class JewelGame {
     if (resume && this.validResume(resume)) {
       this.state = { at: Int16Array.from(resume.at), tray: resume.tray.slice(), unlocked: resume.unlocked, moves: resume.moves, wasFull: resume.wasFull };
       this.elapsed = resume.elapsedMs;
+      this.hints = resume.hints ?? 0;
+      this.help = Math.min(HINT_MOVES, resume.help ?? 0);
     }
     this.vis = this.state.at.slice();
     this.lockT = new Float64Array(n).fill(-1e9);
@@ -269,7 +283,7 @@ export class JewelGame {
       this.completed = true;
       setTimeout(() => this.startFinale(), 300);
     } else if (this.fit < 13) {
-      const t = setTimeout(() => this.hint('pinch', 'Big one! Pinch to zoom'), 1600);
+      const t = setTimeout(() => this.tip('pinch', 'Big one! Pinch to zoom'), 1600);
       this.cleanup.push(() => clearTimeout(t));
     }
   }
@@ -355,6 +369,25 @@ export class JewelGame {
     });
     this.pourStreak = 0;
     this.afterMove();
+  }
+
+  /** The paw points out the next moves. A text means: not now, because … */
+  hint(): string | null {
+    if (this.phase !== 'play' || this.solvedPending) return 'Every jewel is home already!';
+    if (this.help) return null;
+    if (!nextMove(this.b, this.level.storage, this.state)) return 'Take a step back first, then ask me again.';
+    this.help = HINT_MOVES;
+    this.hints++;
+    if (this.hand) this.drop();
+    this.updateTutorial();
+    sfx('hint');
+    haptic('success');
+    this.events.onCat?.('pawReach');
+    if (this.zoom > 1.02) this.resetView();
+    this.dirty = true;
+    this.save();
+    this.emit({});
+    return null;
   }
 
   /** dev helper: let the thoughtful bot play the rest quickly */
@@ -464,6 +497,7 @@ export class JewelGame {
     const before = this.state;
     const r = place(this.b, this.level.storage, before, hand, spot);
     if (!r) return;
+    this.followed('place', hand);
     const now = performance.now();
     this.history.push({ before, hops: r.hops });
     if (this.history.length > 60) this.history.shift();
@@ -524,6 +558,7 @@ export class JewelGame {
       this.toast('No room! Place something first — an open spot is waiting');
       return;
     }
+    this.followed('store', hand);
     const now = performance.now();
     this.history.push({ before, hops: r.hops });
     if (this.history.length > 60) this.history.shift();
@@ -577,7 +612,7 @@ export class JewelGame {
     this.emit({ toast: { id: ++this.ids, text } });
   }
 
-  private hint(key: string, text: string) {
+  private tip(key: string, text: string) {
     if (this.toastsShown.has(key)) return;
     this.toastsShown.add(key);
     this.toast(text);
@@ -587,6 +622,8 @@ export class JewelGame {
   private updateTutorial() {
     this.tutStep = null;
     this.tutAt = null;
+    this.helpMove = null;
+    if (this.help && this.phase === 'play') return this.pointHelp();
     if (!this.tutorial || this.phase !== 'play' || this.state.moves >= 4) return;
     if (this.hand) {
       const open = openFor(this.b, this.state, this.hand.c);
@@ -603,6 +640,31 @@ export class JewelGame {
     if (!m) return;
     this.tutStep = m.kind === 'place' ? 'placeable' : 'pick';
     this.tutAt = m.hand.from === 'board' ? { cell: m.hand.cells[Math.floor(m.hand.cells.length / 2)] } : { tray: m.hand.c };
+  }
+
+  /** the paw of a bought hint: first at the patch, then at where it goes */
+  private pointHelp() {
+    const m = isSolved(this.b, this.state) ? null : nextMove(this.b, this.level.storage, this.state);
+    this.helpMove = m;
+    if (!m) return;
+    const { hand } = this;
+    const mine = hand && hand.c === m.hand.c && hand.from === m.hand.from && (m.hand.from === 'tray' || (hand.from === 'board' && hand.cells.includes(m.hand.cells[0])));
+    if (mine) this.tutAt = m.kind === 'place' ? { cell: m.spot } : { tray: -1 };
+    else if (m.hand.from === 'tray') this.tutAt = { tray: m.hand.c };
+    else {
+      // a cell somewhere in the middle of the patch
+      const { cells } = m.hand;
+      const W = this.b.w;
+      const cx = cells.reduce((n, p) => n + (p % W), 0) / cells.length;
+      const cy = cells.reduce((n, p) => n + Math.floor(p / W), 0) / cells.length;
+      const far = (p: number) => Math.hypot((p % W) - cx, Math.floor(p / W) - cy);
+      this.tutAt = { cell: cells.reduce((a, p) => (far(p) < far(a) ? p : a)) };
+    }
+  }
+  /** a move that was pointed out has been made */
+  private followed(kind: BotMove['kind'], hand: Hand) {
+    const m = this.helpMove;
+    if (this.help && m && m.kind === kind && m.hand.c === hand.c) this.help--;
   }
 
   /* ---------------- storage bar ---------------- */
@@ -772,6 +834,7 @@ export class JewelGame {
       combo: this.snap?.combo ?? null,
       toast: this.snap?.toast ?? null,
       tut: this.tutStep,
+      help: this.help,
       ...extra,
     };
   }
@@ -785,7 +848,7 @@ export class JewelGame {
     clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => {
       const s = this.state;
-      if (!this.completed) this.events.onSave({ v: 3, at: Array.from(s.at), tray: s.tray.slice(), unlocked: s.unlocked, moves: s.moves, wasFull: s.wasFull, elapsedMs: Math.round(this.elapsed) });
+      if (!this.completed) this.events.onSave({ v: 3, at: Array.from(s.at), tray: s.tray.slice(), unlocked: s.unlocked, moves: s.moves, wasFull: s.wasFull, elapsedMs: Math.round(this.elapsed), hints: this.hints, help: this.help });
     }, 250);
   }
 
@@ -963,7 +1026,7 @@ export class JewelGame {
       if (this.hand) {
         sfx('wrong');
         haptic('soft');
-        this.hint('wrong', 'That spot wants another colour');
+        this.tip('wrong', 'That spot wants another colour');
       } else {
         // which jewels belong here? They all give a wink
         this.ask = { c: this.b.want[p], t0: performance.now() };
@@ -992,7 +1055,7 @@ export class JewelGame {
     if (this.hand?.c === c) return this.putDown();
     this.drop();
     this.pick({ from: 'tray', c });
-    if (!openFor(this.b, this.state, c).length) this.hint('nospot', 'No open spot for this colour yet');
+    if (!openFor(this.b, this.state, c).length) this.tip('nospot', 'No open spot for this colour yet');
   }
 
   private startDrag(x: number, y: number) {
@@ -1286,7 +1349,7 @@ export class JewelGame {
     }
     if (this.phase === 'celebrate' && this.finaleAt && now > this.finaleAt) {
       this.finaleAt = 0;
-      this.events.onComplete({ timeMs: this.elapsed, moves: this.state.moves, wasFull: this.state.wasFull });
+      this.events.onComplete({ timeMs: this.elapsed, moves: this.state.moves, wasFull: this.state.wasFull, hints: this.hints });
     }
     const animating =
       busy || this.flights.length > 0 || this.parts.length > 0 || this.rings.length > 0 || this.live.size > 0 || !!this.drag || !!this.hand || !!this.tutAt || this.phase === 'celebrate' || !!this.panAnim || now - this.trayShake < 600 || now - this.ask.t0 < 1500 || this.trayJewels.some((t) => now - t.bump < 300) || this.slotT.some((t) => now - t < 700 && t > 0);
@@ -1595,6 +1658,7 @@ export class JewelGame {
 
     this.drawRings(ctx, now, T);
     this.drawFinaleShine(ctx, now);
+    if (this.helpMove && !this.drag) this.drawHelp(ctx, now);
     if (this.tutAt && !this.drag) this.drawPointer(ctx, now);
     this.drawParticles(ctx, dt);
   }
@@ -1748,6 +1812,78 @@ export class JewelGame {
     }
     ctx.globalAlpha = 1;
     this.parts = keep.length > 500 ? keep.slice(-500) : keep;
+  }
+
+  /** a golden line around what the hint is about, and a trail of stars to where it goes */
+  private drawHelp(ctx: CanvasRenderingContext2D, now: number) {
+    const m = this.helpMove!;
+    const T = this.cs;
+    const W = this.b.w;
+    const beat = 0.5 + 0.5 * Math.sin(now / 190);
+    const from = m.hand.from === 'board' ? this.middle(m.hand.cells) : this.tutAt && 'tray' in this.tutAt ? this.trayJewels.find((t) => t.c === m.hand.c) : null;
+    if (m.hand.from === 'board') {
+      const set = new Set(m.hand.cells);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const p of set) {
+        const { x, y } = this.cellXY(p);
+        const h = T / 2;
+        const col = p % W;
+        if (!set.has(p - W)) (ctx.moveTo(x - h, y - h), ctx.lineTo(x + h, y - h));
+        if (!set.has(p + W)) (ctx.moveTo(x - h, y + h), ctx.lineTo(x + h, y + h));
+        if (col === 0 || !set.has(p - 1)) (ctx.moveTo(x - h, y - h), ctx.lineTo(x - h, y + h));
+        if (col === W - 1 || !set.has(p + 1)) (ctx.moveTo(x + h, y - h), ctx.lineTo(x + h, y + h));
+      }
+      ctx.strokeStyle = `rgba(255,190,40,${0.28 + 0.3 * beat})`;
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffd75e';
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+    }
+    const to = m.kind === 'place' ? this.cellXY(m.spot) : { x: this.well.x + this.well.w * 0.62, y: this.well.y + this.well.h * 0.5 };
+    if (m.kind === 'place') {
+      ctx.beginPath();
+      ctx.arc(to.x, to.y, T * (0.62 + 0.14 * beat), 0, 7);
+      ctx.strokeStyle = '#ffd75e';
+      ctx.lineWidth = 3.4;
+      ctx.stroke();
+    }
+    if (!from) return;
+    // little stars on their way
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const d = Math.hypot(dx, dy);
+    if (d < T * 1.5) return;
+    const n = Math.max(3, Math.min(9, Math.round(d / 34)));
+    for (let i = 0; i < n; i++) {
+      const u = (i + (now % 900) / 900) / n;
+      const arc = Math.sin(u * Math.PI) * Math.min(38, d * 0.16);
+      const x = from.x + dx * u - (dy / d) * arc;
+      const y = from.y + dy * u + (dx / d) * arc;
+      const r = 5.5 * Math.min(1, 6 * u * (1 - u) + 0.25);
+      ctx.fillStyle = '#fff4c4';
+      ctx.strokeStyle = '#e08a12';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r * 1.5);
+      ctx.quadraticCurveTo(x, y, x + r * 1.5, y);
+      ctx.quadraticCurveTo(x, y, x, y + r * 1.5);
+      ctx.quadraticCurveTo(x, y, x - r * 1.5, y);
+      ctx.quadraticCurveTo(x, y, x, y - r * 1.5);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  private middle(cells: number[]) {
+    let x = 0;
+    let y = 0;
+    for (const p of cells) {
+      const c = this.cellXY(p);
+      x += c.x;
+      y += c.y;
+    }
+    return { x: x / cells.length, y: y / cells.length };
   }
 
   /** a small cartoon hand taps what the tutorial talks about */

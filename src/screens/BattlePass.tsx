@@ -3,7 +3,7 @@
  * and accessories on Duddley himself, stickers on a podium block), below it the
  * energy bar, the track with all tiers and today's missions.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
 import {
   ENERGY,
@@ -18,7 +18,9 @@ import {
   rewardTagline,
   tierProgress,
   waitingTiers,
+  type Metric,
   type PassReward,
+  type PassState,
   type PassTier,
 } from '../config/battlepass';
 import { ACCESSORY_MAP, RARITIES, SKIN_MAP, SKIN_OCCUPIES, type AccessorySlot, type SkinId } from '../config/cosmetics';
@@ -181,7 +183,7 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
             </button>
           )}
         </div>
-        {view === 'rewards' || over ? <Track energy={over ? 0 : pass.energy} claimed={pass.claimed} sel={sel} onSelect={select} /> : <Missions />}
+        {view === 'rewards' || over ? <Track energy={over ? 0 : pass.energy} claimed={pass.claimed} sel={sel} onSelect={select} /> : <Missions day={pass.day} unit={<EnergyIcon size={20} />} word="energy" />}
       </div>
       {haul && <Haul list={haul} onClose={() => setHaul(null)} />}
     </div>
@@ -370,13 +372,13 @@ const TierCard = memo(function TierCard({ t, left, right, state, selected, onSel
 
 /* ---------------- missions ---------------- */
 
-function Missions() {
-  const pass = useGame((s) => s.pass);
+/** Today's three missions. They count for the pass and for the Dream Road at the same time. */
+export function Missions({ day: kept, unit, word }: { day: PassState['day']; unit: ReactNode; word: string }) {
   const closeAll = useNav((s) => s.closeAll);
   const startGame = useNav((s) => s.startGame);
   const today = dayKey();
   const left = useCountdown();
-  const day = pass.day.date === today ? pass.day : { counts: {} as Record<string, number>, done: [] as string[] };
+  const day = kept.date === today ? kept : { counts: {} as Partial<Record<Metric, number>>, done: [] as string[] };
   return (
     <div className="ps-missions hidden-scroll">
       {missionsFor(today).map((m) => {
@@ -394,7 +396,7 @@ function Missions() {
             </span>
             <span className="ps-mpay">
               +{ENERGY.mission}
-              <EnergyIcon size={20} />
+              {unit}
             </span>
             {done ? (
               <CheckIcon className="ps-mcheck" />
@@ -417,7 +419,7 @@ function Missions() {
         );
       })}
       <p className="ps-rules">
-        New missions in {left}. Every game gives energy too:
+        New missions in {left}. Every game gives {word} too:
         <span>
           <i>
             New level <b>+{ENERGY.firstClear}</b>

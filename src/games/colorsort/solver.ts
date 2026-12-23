@@ -125,3 +125,13 @@ export function* search(start: Tube[], limit = 60_000, greedy = 1): Generator<vo
     }
   }
 }
+
+/** For the hint: a short way when that is quickly found, otherwise any way. */
+export function wayOut(start: Tube[]): Found {
+  let r: Found = { moves: null, hopeless: false, seen: 0 };
+  for (const [limit, greedy] of [[2500, 1.1], [5000, 1.5], [22_000, 2.2]] as const) {
+    r = solve(start, limit, greedy);
+    if (r.moves || r.hopeless) break;
+  }
+  return r;
+}

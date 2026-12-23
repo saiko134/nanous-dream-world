@@ -5,7 +5,6 @@
  */
 import * as THREE from 'three';
 import type { AccessoryId, SkinId } from '../config/cosmetics';
-import type { Cat } from './CatRig';
 import {
   HEAD_MID,
   bodyShell,
@@ -29,153 +28,20 @@ import {
   slab,
   tube,
 } from './parts';
+import { H, V, chain, chainAlong, clasp, clawGeo, centred, cuff, darkSteel, floorLight, frontLegs, hindParts, inEye, leather, mat, oldGold, rollGeo, silver, soot, steel, type AccessoryBuilder, type SkinBuilder } from './dress';
 import { addRim } from '../three/builder';
 import { hexLeatherTexture, pantherGlowTexture, pantherSuitTexture, runeTexture, steelTexture, visorTexture, weaveTexture } from './textures';
 
-type Update = ((t: number, dt: number) => void) | undefined;
-type SkinBuilder = (cat: Cat, parts: THREE.Object3D[]) => Update;
-type AccessoryBuilder = (cat: Cat, parts: THREE.Object3D[]) => Update;
-
-const H = Math.PI / 2;
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
-
 /* ---------------- materials ---------------- */
 
-const mats = new Map<string, THREE.Material>();
-/** made once: outfits are put on and taken off all the time */
-function mat<T extends THREE.Material>(key: string, build: () => T): T {
-  let m = mats.get(key) as T | undefined;
-  if (!m) mats.set(key, (m = build()));
-  return m;
-}
-const steel = () => mat('steel', () => new THREE.MeshStandardMaterial({ map: steelTexture(), color: '#c2ccd5', metalness: 0.74, roughness: 0.4, envMapIntensity: 1.5 }));
-const darkSteel = () => mat('darkSteel', () => new THREE.MeshStandardMaterial({ map: steelTexture(), color: '#77828f', metalness: 0.7, roughness: 0.42, envMapIntensity: 1.2 }));
-const soot = () => mat('soot', () => new THREE.MeshStandardMaterial({ color: '#0c0f12', roughness: 0.9 }));
-const silver = () => mat('silver', () => new THREE.MeshStandardMaterial({ color: '#eef0fb', metalness: 0.75, roughness: 0.22, envMapIntensity: 1.6 }));
-const oldGold = () => mat('oldGold', () => new THREE.MeshStandardMaterial({ color: '#a8741f', metalness: 0.85, roughness: 0.4 }));
 const greenWeave = () => weaveTexture('#187a41', '#3fae69', '#0a4a26');
 /** the two greens; the folded one takes its shadows from the shape (see `shade`) */
 const green = () => mat('green', () => new THREE.MeshStandardMaterial({ map: greenWeave(), roughness: 0.86, side: THREE.DoubleSide }));
 const greenFold = () => mat('greenFold', () => new THREE.MeshStandardMaterial({ map: greenWeave(), roughness: 0.86, side: THREE.DoubleSide, vertexColors: true }));
 const deepGreen = () => mat('deepGreen', () => new THREE.MeshStandardMaterial({ map: weaveTexture('#0f4a28', '#23774a', '#062b15'), roughness: 0.92, side: THREE.DoubleSide }));
-const leather = () => mat('leather', () => new THREE.MeshStandardMaterial({ map: weaveTexture('#5b3a22', '#80563a', '#36200f'), roughness: 0.6 }));
-
-const centred = (key: string, tex: () => THREE.Texture) => {
-  // a lathe starts at the front: shift the drawing so that its middle lands there
-  const t = tex().clone();
-  t.wrapS = THREE.RepeatWrapping;
-  t.offset.x = 0.5;
-  t.needsUpdate = true;
-  t.name = key;
-  return t;
-};
-
-/* ---------------- clothes shared by the three ---------------- */
-
-/** covers for the thighs and hind paws, so an outfit does not stop halfway */
-function hindParts(cat: Cat, parts: THREE.Object3D[], thigh: THREE.Material | null, paw: THREE.Material | null) {
-  const ball = once('hind', () => new THREE.SphereGeometry(1, 26, 18));
-  if (thigh) for (const h of [cat.haunchL, cat.haunchR]) parts.push(mesh(ball, thigh, h, [0, 0.02, 0], [0, 0, 0], [1.085, 1.07, 1.05]));
-  if (paw) for (const p of [cat.pawBL, cat.pawBR]) parts.push(mesh(ball, paw, p, [0, 0.06, 0.02], [0, 0, 0], [1.13, 1.08, 1.08]));
-}
-
-/** both front legs: `dress` fills a group in the space of one leg (y down to the paw) */
-function frontLegs(cat: Cat, parts: THREE.Object3D[], dress: (g: THREE.Group, side: 1 | -1) => void) {
-  for (const [a, side] of [[cat.anchors.legFL, 1], [cat.anchors.legFR, -1]] as const) {
-    const g = new THREE.Group();
-    dress(g, side);
-    pack(g);
-    a.add(g);
-    parts.push(g);
-  }
-}
-
-/** a cuff around a front leg: radii and heights from top to bottom */
-const cuff = (key: string, prof: [number, number][], seg = 22) => once(key, () => new THREE.LatheGeometry([...prof].reverse().map(([r, y]) => new THREE.Vector2(r, y)), seg));
-
-/** loose cloth around the neck, lying in soft rolls */
-const rollGeo = (R: number, r: number) =>
-  once(`roll${R}-${r}`, () => {
-    const g = new THREE.TorusGeometry(R, r, 16, 96);
-    const p = g.getAttribute('position');
-    const light: number[] = [];
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i);
-      const y = p.getY(i);
-      const z = p.getZ(i);
-      const a = Math.atan2(y, x);
-      const d = Math.hypot(x, y) - R;
-      const b = Math.atan2(z, d);
-      const w = Math.sin(a * 5 + b * 2);
-      const k = 1 + 0.2 * w + 0.08 * Math.sin(a * 9 - b * 2 + 1);
-      const rr = R + d * k;
-      p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, z * k * 0.86);
-      light.push(0.76 + 0.3 * w);
-    }
-    g.computeVertexNormals();
-    return shade(g, (_p, i) => light[i]);
-  });
-
-/** a round golden clasp with a paw on it, facing +z */
-function clasp(parent: THREE.Object3D, p: [number, number, number], r: [number, number, number], size = 0.12) {
-  const g = new THREE.Group();
-  g.position.set(...p);
-  g.rotation.set(...r);
-  g.scale.setScalar(size);
-  const disc = once('clasp', () => {
-    const l = new THREE.LatheGeometry([[0.001, 0.16], [0.7, 0.16], [0.76, 0.24], [0.92, 0.24], [1, 0.12], [1, -0.1], [0.001, -0.1]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 36);
-    return l.rotateX(H);
-  });
-  mesh(disc, gold(), g);
-  const crest = new THREE.Group();
-  pawCrest(crest, oldGold(), 0.95, 0.18);
-  g.add(pack(crest));
-  parent.add(g);
-  return g;
-}
-
-/** a hanging chain of real links */
-function chain(parent: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, sag: number, n: number, r = 0.026) {
-  chainAlong(parent, new THREE.QuadraticBezierCurve3(a, a.clone().add(b).multiplyScalar(0.5).add(V(0, -sag * 2, 0.02)), b), n, r);
-}
-function chainAlong(parent: THREE.Object3D, c: THREE.Curve<THREE.Vector3>, n: number, r: number) {
-  const link = once('link' + r, () => new THREE.TorusGeometry(r, r * 0.3, 6, 12).scale(1.35, 1, 1));
-  for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) / n;
-    const p = c.getPoint(u);
-    const d = c.getTangent(u);
-    // the links follow the line; every other one is turned a quarter
-    const m = mesh(link, gold(), parent, [p.x, p.y, p.z]);
-    m.quaternion.setFromUnitVectors(V(1, 0, 0), d).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), i % 2 ? H * 0.8 : 0.2));
-  }
-}
-
-/** a drawing of light on the floor below the cat */
-function floorLight(cat: Cat, parts: THREE.Object3D[], tex: THREE.Texture, color: string, size: number) {
-  const m = new THREE.MeshBasicMaterial({ map: tex, color, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const p = new THREE.Mesh(new THREE.PlaneGeometry(size, size), m);
-  p.rotation.x = -H;
-  p.position.y = 0.022;
-  p.renderOrder = 2;
-  cat.root.add(p);
-  parts.push(p);
-  return p;
-}
-
 /* ================================================================== */
 /* Dr. Duddley                                                          */
 /* ================================================================== */
-
-/** is this spot of the face covered by an eye? */
-function inEye(yaw: number, pitch: number, off: number, r: number) {
-  const p = headYP(yaw, pitch, off);
-  const s = p.x >= 0 ? 1 : -1;
-  const x = p.x - 0.255 * s;
-  const z = p.z - 0.455;
-  const c = Math.cos(0.2 * s);
-  const n = Math.sin(0.2 * s);
-  return Math.hypot(x * c - z * n, p.y - 0.465) < r;
-}
 
 /** the opening of the hood: how far from straight ahead it starts, all around the face */
 const hoodEdge = (a: number) => {
@@ -563,21 +429,6 @@ const rimArc = (from: number, to: number, s: number, r = 0.206) =>
 const eyelinerTop = (s: 1 | -1) => once('linerT' + s, () => quill(rimArc(196, 22, s), 0.019, (u) => Math.sin(Math.PI * Math.min(1, u * 0.94 + 0.03)) ** 0.55, 54, 9));
 const eyelinerWing = (s: 1 | -1) =>
   once('linerW' + s, () => quill([...rimArc(276, 344, s), V(0.244 * s, 0.02, 0.106), V(0.283 * s, 0.1, 0.066), V(0.322 * s, 0.176, 0.02)], 0.0175, (u) => (u < 0.6 ? 0.9 * (u / 0.6) ** 1.1 + 0.03 : 0.93 - 0.92 * ((u - 0.6) / 0.4) ** 1.3), 60, 9));
-
-/** one curved claw, root at the origin, pointing down */
-const clawGeo = () =>
-  once('claw', () => {
-    const g = new THREE.ConeGeometry(0.2, 1, 12, 8);
-    g.rotateX(Math.PI);
-    g.translate(0, -0.5, 0);
-    const p = g.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      const y = -p.getY(i);
-      p.setZ(i, p.getZ(i) * 0.8 + 0.34 * y * y);
-    }
-    g.computeVertexNormals();
-    return g;
-  });
 
 /** silver claws and glowing beads on a cord around the neck */
 function clawString(g: THREE.Group, o: { r: number; n: number; size: number; lean?: number; bead: THREE.Material; cord: THREE.Material }) {

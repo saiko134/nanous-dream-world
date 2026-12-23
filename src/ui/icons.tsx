@@ -215,6 +215,21 @@ export const WandIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** a light bulb with cat ears: Duddley has an idea */
+export const BulbIcon = ({ lit, ...p }: IconProps & { lit?: boolean }) => (
+  <Svg {...p}>
+    {lit && <path d="M24 0.8v3.4M5.4 8.4l2.6 2.2M42.6 8.4L40 10.6M1.6 24.6H5M43 24.6h3.4" stroke="#ff9d1c" strokeWidth="2.8" strokeLinecap="round" />}
+    <path d="M12.6 15.6L11.4 5.8c-.1-1.2 1.1-1.9 2-1.2l7.4 5.2h6.4l7.4-5.2c.9-.7 2.1 0 2 1.2l-1.2 9.8" fill={lit ? '#ffd44f' : '#fff3c9'} stroke={OUT} strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="M24 9.4c-8 0-13.6 5.7-13.6 13 0 4.8 2.4 8 5 10.6 1.5 1.5 2.2 2.9 2.2 4.600h12.800c0-1.7.7-3.1 2.2-4.6 2.6-2.6 5-5.8 5-10.6 0-7.3-5.6-13-13.6-13z" fill={lit ? '#ffe371' : '#fffbe9'} stroke={OUT} strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="M15.2 20c.6-3 2.7-5.2 5.5-6" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+    <circle cx="19.2" cy="23.6" r="1.9" fill={OUT} />
+    <circle cx="28.8" cy="23.6" r="1.9" fill={OUT} />
+    <path d="M21.4 27.600c.9 1.1 1.9 1.1 2.6 0 .7 1.1 1.7 1.1 2.6 0" stroke={OUT} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M17.8 37.600h12.400v4.200c0 2.6-2.2 4.6-4.8 4.600h-2.800c-2.6 0-4.8-2-4.8-4.600z" fill="#b9a7d6" stroke={OUT} strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="M18 41.600h12" stroke={OUT} strokeWidth="1.8" />
+  </Svg>
+);
+
 export const PauseIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="12" y="10" width="9" height="28" rx="3.5" fill="url(#g-cream)" stroke={OUT} strokeWidth="2.2" />

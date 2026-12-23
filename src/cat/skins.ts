@@ -11,6 +11,8 @@ import { ermineTexture, galaxyTexture, knitTexture, pyjamaTexture, strawberryTex
 import { heartShape, starShape } from '../three/builder';
 import { bodyShell, cape, cloth, gem, glowGold, gold, mesh, plain, satin, sleeves } from './parts';
 import { DOOMSDAY_ACCESSORIES, DOOMSDAY_SKINS } from './doomsday';
+import { ALBUM_SKINS } from './outfits';
+import { ROAD_ACCESSORIES } from './outfits/trinkets';
 
 export interface LookBuild {
   update?: (t: number, dt: number) => void;
@@ -446,13 +448,13 @@ export function buildLook(cat: Cat, look: CatLook): LookBuild {
       update = celestial(cat, parts);
       break;
     default:
-      update = DOOMSDAY_SKINS[look.skin]?.(cat, parts);
+      update = (DOOMSDAY_SKINS[look.skin] ?? ALBUM_SKINS[look.skin])?.(cat, parts);
   }
   const occupied = SKIN_OCCUPIES[look.skin] ?? [];
   const updates = update ? [update] : [];
   for (const [slot, id] of Object.entries(look.accessories ?? {}) as [AccessorySlot, AccessoryId][]) {
     if (!id || occupied.includes(slot)) continue;
-    const seasonal = DOOMSDAY_ACCESSORIES[id];
+    const seasonal = DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id];
     if (!seasonal) accessory(cat, id, parts);
     else {
       const u = seasonal(cat, parts);

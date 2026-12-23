@@ -68,6 +68,9 @@ export interface FridgeSave {
   basket: number;
   repacks: number;
   timeMs: number;
+  /** hints bought so far; `help`: the last one is still showing */
+  hints?: number;
+  help?: boolean;
 }
 
 export const EMPTY = -1;

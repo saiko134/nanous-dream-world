@@ -10,6 +10,9 @@
  */
 import { PER_WORLD, type EndlessGameId, type LevelGameId } from './games';
 
+/** what a hint costs in the puzzle games */
+export const HINT_PRICE = 250;
+
 export const TROPHIES_COMPLETE = 30;
 export const TROPHIES_CHALLENGE = 5;
 export const TROPHIES_MAX_PER_LEVEL = TROPHIES_COMPLETE + 2 * TROPHIES_CHALLENGE;

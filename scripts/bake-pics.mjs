@@ -4,7 +4,9 @@
 // themselves after each update. Needs the dev server (npm run dev) and a
 // Chromium-based browser. Run it after changing outfits, rooms or fridges:
 //
-//   node scripts/bake-pics.mjs [all|cats|rooms|fridges|wars|home] [http://localhost:5173]
+//   node scripts/bake-pics.mjs [all|cats|rooms|fridges|wars|home|album] [http://localhost:5173]
+//
+// (several groups at once: cats,wars)
 //
 // Output: public/pics/*.webp and src/core/pics.ts (both belong in the repository).
 import { chromium } from 'playwright-core';
@@ -31,7 +33,7 @@ const LIST = 'src/core/pics.ts';
 mkdirSync(OUT, { recursive: true });
 const old = existsSync(LIST) ? JSON.parse(/= (\{[\s\S]*\}) as const/.exec(readFileSync(LIST, 'utf8'))[1]) : { stamps: {}, pics: {}, cards: { dreamrooms: [], fridgedreams: [] } };
 
-const groups = ['cats', 'rooms', 'fridges', 'wars', 'home'].filter((g) => what === 'all' || what === g);
+const groups = ['cats', 'rooms', 'fridges', 'wars', 'home', 'album'].filter((g) => what === 'all' || what.split(',').includes(g));
 const browser = await chromium.launch({ executablePath, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
 const made = {};
 const cards = { ...old.cards };
@@ -64,7 +66,7 @@ try {
 const pics = {};
 const stamps = { ...old.stamps };
 for (const g of groups) stamps[g] = stamp(g);
-const groupOf = (key) => (/^(food|decor)\|/.test(key) ? 'home' : key.startsWith('wars|') ? 'wars' : key.startsWith('cat|') ? 'cats' : key.includes('fridge') || key.startsWith('good|') ? 'fridges' : 'rooms');
+const groupOf = (key) => (/^(album|chest)\|/.test(key) ? 'album' : /^(food|decor)\|/.test(key) ? 'home' : key.startsWith('wars|') ? 'wars' : key.startsWith('cat|') ? 'cats' : key.includes('fridge') || key.startsWith('good|') ? 'fridges' : 'rooms');
 for (const [k, f] of Object.entries(old.pics)) if (!groups.includes(groupOf(k))) pics[k] = f;
 for (const [k, m] of Object.entries(made)) {
   pics[k] = m.file;

@@ -4,6 +4,8 @@
  */
 import { ITEMS } from './items';
 import { resolveRoom, type RoomDef, type Slot } from './roomDef';
+import { groundOf } from './places';
+import { PLACE_RANGES } from './places/compose';
 
 export interface Issue {
   level: string;
@@ -19,6 +21,9 @@ export const WORLD_RANGES: [number, number][] = [
   [90, 134],
   [122, 184],
 ];
+
+/** how many things a level of this world may have; a place outdoors has bigger things, so fewer */
+export const rangeFor = (def: RoomDef, world: number): [number, number] => (def.site ? PLACE_RANGES : WORLD_RANGES)[world] ?? [1, 999];
 
 interface Rect {
   x0: number;
@@ -50,7 +55,7 @@ export function validateRoom(def: RoomDef, worldIndex: number, range?: [number, 
   const { W, D, H } = room;
   const all = [...room.fixed, ...room.slots];
   const n = room.slots.length;
-  const [lo, hi] = range ?? WORLD_RANGES[worldIndex] ?? [1, 999];
+  const [lo, hi] = range ?? rangeFor(def, worldIndex);
   if (n < lo || n > hi) err(`${n} objects, expected ${lo}–${hi}`);
 
   // floor objects: inside the room and not overlapping
@@ -145,8 +150,30 @@ export function validateRoom(def: RoomDef, worldIndex: number, range?: [number, 
   if (!def.cat.length) warn('no cat spots');
   for (const c of def.cat) if (c.on && !all.find((s) => s.id === c.on)) err(`cat spot on unknown ${c.on}`);
 
-  logicChecks(all, W, D, err);
+  // out in the open there are no walls to stand against, but there is an edge, and water
+  if (def.site) placeChecks(def.site, all, err);
+  else logicChecks(all, W, D, err);
   return out;
+}
+
+/** things that belong on the water */
+export const FLOATS = new Set(['duckling', 'swan', 'poolFloat', 'swimRing', 'rowBoat', 'sailBoat', 'buoy', 'gondola', 'seaTurtle', 'canoe']);
+
+function placeChecks(site: string, all: Slot[], err: (m: string) => void) {
+  const g = groundOf(site);
+  for (const s of all) {
+    if (s.depth > 0) continue;
+    if (s.wall) err(`${s.id} hangs on a wall that is not there`);
+    const r = rectOf(s, 0.02);
+    if (s.pos[1] < 0) {
+      if (!FLOATS.has(s.kind)) err(`${s.id} does not float`);
+      if (!g.afloat(r)) err(`${s.id} is not on the water`);
+    } else {
+      if (!g.holds(r)) err(`${s.id} hangs over the edge`);
+      if (!g.dry(r)) err(`${s.id} stands in the water`);
+      if (g.blocked(r)) err(`${s.id} stands inside the landscape`);
+    }
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -156,7 +183,7 @@ export function validateRoom(def: RoomDef, worldIndex: number, range?: [number, 
 /** Furniture that belongs with its back against a wall. */
 export const WALL_BACKED = new Set(['bed', 'bigBed', 'shellBed', 'wardrobe', 'bookcase', 'desk', 'vanity', 'counter', 'sinkCounter', 'stove', 'fridge', 'fireplace', 'piano', 'washbasin', 'toilet', 'bathtub', 'displayCase', 'iceCreamFreezer', 'nightstand', 'dresser']);
 /** Furniture you have to reach from the front (doors, drawers, a hearth). */
-export const NEEDS_FRONT = new Set(['wardrobe', 'bookcase', 'dresser', 'fridge', 'stove', 'sinkCounter', 'counter', 'washbasin', 'toilet', 'fireplace', 'displayCase', 'iceCreamFreezer', 'shopCounter', 'vanity', 'desk', 'piano', 'nightstand']);
+export const NEEDS_FRONT = new Set(['wardrobe', 'bookcase', 'shopShelf', 'dresser', 'fridge', 'stove', 'sinkCounter', 'counter', 'washbasin', 'toilet', 'fireplace', 'displayCase', 'iceCreamFreezer', 'shopCounter', 'vanity', 'desk', 'piano', 'nightstand']);
 /** ...where a seat in front is exactly right. */
 const SEAT_AT = new Set(['desk', 'vanity', 'piano', 'counter', 'shopCounter']);
 const SEATS = new Set(['chair', 'stool', 'pouf', 'armchair', 'zabuton']);

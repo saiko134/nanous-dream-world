@@ -377,7 +377,9 @@ export class Cat {
     });
     addRim(this.fur, 0.28, new THREE.Color('#d8c6ff'));
     const furDeep = this.fur;
-    const seg = lowSeg ? 18 : 30;
+    const seg = lowSeg ? 20 : 30;
+    // on a cat of a few centimetres nobody can count the corners of an eye
+    const fine = (n: number) => (lowSeg ? Math.round(n * 0.55) : n);
 
     const mk = (geo: THREE.BufferGeometry, mat: THREE.Material = furDeep) => {
       const m = new THREE.Mesh(geo, mat);
@@ -435,7 +437,8 @@ export class Cat {
       const pad = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), padMat);
       pad.scale.set(1, 0.3, 1.1);
       pad.position.set(0, -0.795, 0.06);
-      g.add(leg, paw, pad);
+      g.add(leg, paw);
+      if (!lowSeg) g.add(pad);
       if (k === 'FL') g.add(this.anchors.legFL);
       if (k === 'FR') g.add(this.anchors.legFR);
     }
@@ -491,11 +494,11 @@ export class Cat {
       socket.scale.setScalar(1.12);
       const look = new THREE.Group();
       socket.add(look);
-      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 18), new THREE.MeshStandardMaterial({ color: '#07060a', roughness: 0.2 }));
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.2, fine(24), fine(18)), new THREE.MeshStandardMaterial({ color: '#07060a', roughness: 0.2 }));
       look.add(ball);
       // iris cap facing +z with planar UVs
       const capTheta = 1.08;
-      const capGeo = new THREE.SphereGeometry(0.2015, 40, 16, 0, Math.PI * 2, 0, capTheta);
+      const capGeo = new THREE.SphereGeometry(0.2015, fine(40), fine(16), 0, Math.PI * 2, 0, capTheta);
       capGeo.rotateX(H);
       const capR = 0.2015 * Math.sin(capTheta);
       const pos = capGeo.getAttribute('position');
@@ -534,22 +537,22 @@ export class Cat {
         corneaGeo,
         new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, roughness: 0.04, clearcoat: 1, depthWrite: false }),
       );
-      socket.add(cornea);
+      if (!lowSeg) socket.add(cornea);
       // catch-lights (stay fixed so they read as reflections)
       const hlMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
-      const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), hlMat);
+      const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.05, fine(14), fine(10)), hlMat);
       h1.scale.set(1, 1, 0.3);
       h1.position.set(-0.065 * s * -1, 0.078, 0.185);
       h1.position.x = -0.07;
-      const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 8), hlMat);
+      const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.024, fine(12), fine(8)), hlMat);
       h2.scale.set(1, 1, 0.3);
       h2.position.set(0.075, -0.06, 0.19);
       socket.add(h1, h2);
       // lids
-      const lidGeoU = new THREE.SphereGeometry(0.222, 28, 12, 0, Math.PI * 2, 0, H);
+      const lidGeoU = new THREE.SphereGeometry(0.222, fine(28), fine(12), 0, Math.PI * 2, 0, H);
       const lidU = mk(lidGeoU);
       lidU.castShadow = false;
-      const lidGeoL = new THREE.SphereGeometry(0.22, 28, 12, 0, Math.PI * 2, H, H);
+      const lidGeoL = new THREE.SphereGeometry(0.22, fine(28), fine(12), 0, Math.PI * 2, H, H);
       const lidL = mk(lidGeoL);
       lidL.castShadow = false;
       socket.add(lidU, lidL);
@@ -575,7 +578,7 @@ export class Cat {
       const pivot = new THREE.Group();
       pivot.position.set(0.355 * s, 0.86, -0.02);
       pivot.rotation.set(-0.08, 0.12 * s, -0.3 * s);
-      const outer = mk(new THREE.ConeGeometry(0.23, 0.46, 24, 1));
+      const outer = mk(new THREE.ConeGeometry(0.23, 0.46, fine(24), 1));
       outer.scale.set(1, 1, 0.5);
       outer.position.y = 0.17;
       const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.165, 0.34, 20, 1), innerEarMat);
@@ -586,7 +589,7 @@ export class Cat {
         const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.19, 6), tuftMat);
         tuft.position.set(i * 0.05, 0.04, 0.085);
         tuft.rotation.set(0.25, 0, -i * 0.35);
-        pivot.add(tuft);
+        if (!lowSeg) pivot.add(tuft);
       }
       pivot.add(s > 0 ? this.anchors.earL : this.anchors.earR);
       this.headInner.add(pivot);
@@ -600,14 +603,14 @@ export class Cat {
         const a = new THREE.Vector3(0.15 * s, 0.25 + k * 0.035, 0.58);
         const b = new THREE.Vector3(0.48 * s, 0.25 + k * 0.03 - 0.01, 0.62 - k * 0.03);
         const c = new THREE.Vector3(0.82 * s, 0.18 + k * 0.07 - 0.07, 0.5 - k * 0.07);
-        const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, b, c]), 14, 0.0065, 5), whiskerMat);
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, b, c]), fine(14), 0.0065, fine(5)), whiskerMat);
         this.headInner.add(tube);
       }
       for (let k = 0; k < 2; k++) {
         const a = new THREE.Vector3(0.22 * s + k * 0.06 * s, 0.7, 0.52);
         const b = new THREE.Vector3(0.36 * s + k * 0.08 * s, 0.86, 0.5);
         const c = new THREE.Vector3(0.48 * s + k * 0.1 * s, 0.96, 0.42);
-        this.headInner.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, b, c]), 10, 0.005, 5), whiskerMat));
+        this.headInner.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, b, c]), fine(10), 0.005, fine(5)), whiskerMat));
       }
     }
 

@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ModelBuilder, heartShape, roundRectShape, starShape } from '../../three/builder';
 import { GOODS, type BaseGoodId, type GoodId } from './goods';
 import { MORE_COLORS, MORE_MODELS } from './moreModels';
+import { DRY_COLORS, DRY_MODELS } from './dryModels';
 import { BROWN, CREAM, GOLD, LEAF, LEAF_D, PINK, RED, W, cap, clear, disc, fishShape, icon, leafShape, pawIcon, snow, strawberry, v3, type B } from './parts';
 import { tint } from '../dreamrooms/items/kit';
 
@@ -698,8 +699,8 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
   },
 };
 
-const COLORS: Record<GoodId, string[]> = { ...BASE_COLORS, ...MORE_COLORS };
-const MODELS: Record<GoodId, (b: B, c: string, d: number, v: number) => void> = { ...BASE_MODELS, ...MORE_MODELS };
+export const COLORS: Record<GoodId, string[]> = { ...BASE_COLORS, ...MORE_COLORS, ...DRY_COLORS };
+export const MODELS: Record<GoodId, (b: B, c: string, d: number, v: number) => void> = { ...BASE_MODELS, ...MORE_MODELS, ...DRY_MODELS };
 
 /** The cat's own tin: it stays where it is. */
 function catTin(b: B) {
@@ -726,7 +727,7 @@ export class GoodsFactory {
   private proto(key: string, make: (b: B) => void) {
     let g = this.protos.get(key);
     if (!g) {
-      const b = new ModelBuilder();
+      const b = new ModelBuilder(true);
       make(b);
       this.protos.set(key, (g = b.build(key)));
     }

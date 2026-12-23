@@ -69,6 +69,12 @@ export function formatTime(ms: number): string {
   return `${m}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** A long time in words: "43 min", "12 h 05". */
+export function formatLongTime(ms: number): string {
+  const m = Math.max(0, Math.floor(ms / 60000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
+}
+
 type Listener<T> = (payload: T) => void;
 /** Minimal typed event emitter. */
 export class Emitter<Events extends Record<string, unknown>> {

@@ -1,12 +1,14 @@
 # Nanou's Dream world
 
 Een gezellige, magische mobiele gamehub als PWA, met de zwarte kat Duddley als
-mascotte en vier volledige spellen:
+mascotte en zes volledige spellen:
 
-- **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-kamers in, verdeeld over 5 werelden van 25. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder hints en zonder tijdslimiet, waar alles hoort.
+- **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-plekken in, verdeeld over 5 werelden van 25: kamers, maar ook een vliegend eiland, een valentijnstuin, winkels en een strand. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder hints en zonder tijdslimiet, waar alles hoort.
 - **Jewel Dreams**: 125 juwelenplaatjes die al helemaal gevuld zijn, maar waarvan de juwelen in groepjes op de verkeerde plek liggen. Pak een groepje op, leg het waar jij wilt en gebruik de opslagbalk als tijdelijke plek. Het spel eindigt met vijf reusachtige meesterwerken.
+- **Dream Wars**: Duddley is de piloot van een vliegtuigje dat vanzelf schiet. Ruim chagrijnige meteoren op, vang powerups, versla de bazen en kijk hoe ver je komt. Eindeloos, en steeds moeilijker.
+- **Color Sort**: giet gekleurd glitterzand van buis naar buis tot elke buis één kleur heeft. 125 levels.
 - **Dream Blocks**: een eindeloos blokkenspel op een zachte quilt. Vul rijen en kolommen, bouw reeksen op en laat Duddley met één pootzwaai ruimte maken. Punten worden trofeeën.
-- **Fridge Dreams**: pak de boodschappenmand uit en zet alles passend in de koelkast, in 125 verschillende koelkasten die vanaf het begin een echte puzzel zijn.
+- **Fridge Dreams**: pak de boodschappenmand uit en zet alles passend weg: in koelkasten, maar ook in keukenkastjes, marktkramen, bakkerijen, broodtrommels en ijskarren. 125 levels.
 
 Alle tekst in het spel is Engels. Alle beelden, 3D-modellen, plaatjes en
 geluiden zijn origineel en worden in code gemaakt. Er zijn geen
@@ -40,10 +42,12 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (183): levelvalidatie Dream Rooms, regels en levels van Jewel Dreams, Dream Blocks en Fridge Dreams, save-omzetting, geluid, ranglijstserver |
+| `npm test` | Alle tests (249): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
+| `node scripts/bake-pics.mjs all` | Maakt de kant-en-klare plaatjes in `public/pics` opnieuw (dev-server moet draaien). Ook los: `cats`, `rooms`, `fridges`, `wars`. `npm test` meldt het als een plaatje verouderd is. |
+| `npx vitest run --config tests/tune/vitest.config.ts <naam>` | Afstelhulp: laat automatische spelers levels spelen en schrijft een verslag naar het bestand in `OUT` (`rooms`, `places`, `sizes`, `fridge`, `wars`, `sort`) |
 
 ### Ontwikkelhulpmiddelen (alleen in dev)
 
@@ -52,6 +56,7 @@ npm run preview      # http://localhost:4173
 | `#/dev/rooms` | De kamers afgemaakt gerenderd, met aantallen, dozen, reeksdoel en validatiemeldingen. `?w=1` t/m `?w=5` toont één wereld, `?from=10&to=20` een reeks, `big` grotere plaatjes. |
 | `#/dev/jewels` | De juwelenplaatjes af, met formaat, kleuren en losse juwelen. `?w=1` t/m `?w=5` per wereld, `big` groter. |
 | `#/dev/fridge` | Alle boodschappen op een rij. `?from=0&to=8` toont opgeloste koelkasten met hun aantallen. |
+| `#/dev/bake` | Bron van de kant-en-klare plaatjes (gebruikt door `bake-pics.mjs`) |
 | `#/dev/icon` | De app-icooncompositie (`?size=512&mask=1`) |
 | `#/dev/cat` | Animatietest van de kat |
 | `?sandbox` | Speelt met een tijdelijke save in sessionStorage. Je echte voortgang blijft onaangeroerd. |
@@ -62,22 +67,23 @@ npm run preview      # http://localhost:4173
 
 **Hub**
 - Bovenbalk met profiel, trophies, munten, leaderboard en instellingen.
-- Een geanimeerd zwevend eiland met de kat, met twee vlinders die eromheen fladderen. Op het eiland staat voor elk spel iets om aan te tikken: twee poorten, een stapel quiltblokjes en een mini-koelkast.
-- De banner van de gratis **Doomsday-pass**: de drie outfits, je tier en hoeveel beloningen er klaarliggen.
-- Vier spelkaarten met een geanimeerd voorbeeld, het huidige level (of je beste score), voortgang, een speelknop en een levelkaart.
+- Een geanimeerd zwevend eiland met de kat, met twee vlinders die eromheen fladderen. Op het eiland staat voor elk spel iets om aan te tikken: twee poorten, een rek met buisjes, een stapel quiltblokjes en een mini-koelkast. Het vliegtuigje van Duddley vliegt er rondjes omheen.
+- De banner van de gratis **Doomsday-pass**: de drie outfits, je tier, hoeveel beloningen er klaarliggen en hoe lang hij nog open is.
+- Zes spelkaarten met een geanimeerd voorbeeld, het huidige level (of je beste score), voortgang, een speelknop en een levelkaart. Met de ster op een kaart maak je een spel favoriet; favorieten staan bovenaan.
 - Onderbalk met precies drie tabs: **PLAY**, **LOCKER** en **SHOP**.
 - Een updatelog voor spelers ("What's new"). Hij opent één keer na een update en staat ook in de instellingen. Nieuwe versies komen bovenaan in `src/config/updates.ts`.
 - Voor telefoons die het niet bijhouden wordt het 3D-beeld vanzelf iets minder scherp in plaats van schokkerig. Wat achter een venster of op een andere tab staat, staat stil.
 
 **Doomsday-pass (gratis)**
 - 30 tiers met drie outfits (Crimson Hex op 10, Panther Princess op 20, Dr. Duddley op 30), acht accessoires, tien podiumstickers en munten.
-- Alle vier de spellen geven energie, en elke dag zijn er drie missies. Er is niets te koop. Alles staat in `src/config/battlepass.ts`.
+- De pass is twee weken open (`PASS.starts` en `PASS.weeks`). Een klokje telt af op de banner en in de pass. Daarna is hij dicht: geen energie, geen missies, en wat niet is opgehaald, is weg.
+- Alle spellen geven energie, en elke dag zijn er drie missies. Er is niets te koop. Alles staat in `src/config/battlepass.ts`.
 - Met de stickers versier je je eigen podiumblok op het leaderboard: slepen, draaien en groter of kleiner maken. Iedereen ziet het resultaat.
 
 **Duddley, de kat**
 - Een 3D-model op basis van de foto's: zwarte vacht, grote ronde ogen met amberkleurige iris, roze binnenoren, witte snorharen en een gladde, zwiepende staart.
 - Veel animaties: knipperen, gapen, spinnen, miauwen, strekken, reacties op tikken en overwinningsdansjes.
-- In Dream Rooms wandelt, springt en slaapt de kat in de kamer, zonder de speler in de weg te zitten. In Jewel Dreams zit hij op een kussentje naast het bord. In Dream Blocks laadt hij op en veegt hij met zijn poot twee rijen weg. In Fridge Dreams zit hij boven op de koelkast en vult hij aan het eind de laatste gaatjes met visjes. Je gekozen skin is in elk spel te zien.
+- In Dream Rooms wandelt, springt en slaapt de kat in de kamer, zonder de speler in de weg te zitten. In Jewel Dreams zit hij op een kussentje naast het bord. In Dream Blocks laadt hij op en veegt hij met zijn poot twee rijen weg. In Fridge Dreams zit hij boven op de koelkast en vult hij aan het eind de laatste gaatjes met visjes. In Dream Wars vliegt hij, in Color Sort zit hij onder het rek toe te kijken. Je gekozen skin is in elk spel te zien.
 
 **Locker en Shop**
 - 7 skins (Common tot en met Mythic) en 6 accessoires, onder meer een bloemenkrans die om de kop van de kat ligt, een fluwelen strik en engelenvleugels die naast het lijf uitsteken.
@@ -89,18 +95,20 @@ npm run preview      # http://localhost:4173
 
   | Wereld | Objecten |
   | --- | --- |
-  | 1 | 31–37 |
-  | 2 | 46–60 |
-  | 3 | 62–84 |
-  | 4 | 96–128 |
-  | 5 | 130–166 |
+  | 1 | 26–37 |
+  | 2 | 38–56 |
+  | 3 | 44–86 |
+  | 4 | 52–116 |
+  | 5 | 71–145 |
+
+- 44 van de 125 levels zijn geen kamer maar een plek buiten of een winkel (`src/games/dreamrooms/places`), met hun eigen vorm, water, paden en decor.
 
 - Er zijn ruim 300 soorten spullen. In één kamer kom je bijna alles maar één keer tegen (hooguit drie keer hetzelfde, zoals stoelen aan een tafel).
 
 - Tik op de doos: de spullen vliegen eruit en zweven in bellen rond de kamer. Sleep elk ding naar de plek waar het hoort. Er zijn **geen hints**: uitzoeken waar alles hoort is de puzzel, en een drop op de verkeerde plek telt als misser.
 - Neerzetten voelt goed: een ring loopt over de vloer en het ding licht kort op. Elk geplaatst ding speelt de volgende noot van een melodie. Snelle reeksen geven combowoorden en een tweede stem. Is een groep af, bijvoorbeeld een boekenkast met alles erop, dan springt die groep op ("Bookcase styled!"). Halverwege en vlak voor het einde volgt een mijlpaal, de kamer wordt warmer verlicht naarmate hij voller raakt, en aan het eind valt er confetti.
 - Tijdens het slepen slingert het ding mee met je vinger en laat het een spoortje glitters achter. Op de juiste plek klikt het vast met een tikje.
-- De 25 oorspronkelijke kamers zijn met de hand ingedeeld. De 100 nieuwe komen uit een kamergenerator die met logische meubelgroepen werkt: een bed met nachtkastjes, een keukenblok, een eettafel met stoelen, een bank tegenover de tv. De generator houdt deuren, ramen en looproutes vrij. Daarna vult een tweede stap elke kamer aan met spullen die bij het thema passen: planken, kleedjes, wanddecoratie en van alles op kasten en tafels. Alle 125 kamers halen de validator.
+- De 25 oorspronkelijke kamers zijn met de hand ingedeeld. De 100 nieuwe komen uit een kamergenerator die met logische meubelgroepen werkt: een bed met nachtkastjes, een keukenblok, een eettafel met stoelen, een bank tegenover de tv. De generator houdt deuren, ramen en looproutes vrij. Daarna vult een tweede stap elke kamer aan met spullen die bij het thema passen: planken, kleedjes, wanddecoratie en van alles op kasten en tafels. Voor elke soort plek staat vast welke spullen er wel en niet horen: geen appelton in een woonkamer. Alle 125 levels halen de validator.
 - **Dream streak**: er is geen klok. Een balkje bovenin telt hoeveel dingen je achter elkaar goed neerzet. Haal je het doel van de kamer, dan heb je de tweede uitdaging binnen, ook als je daarna nog een misser maakt.
 - Verder: pinch-zoom, pauze en automatisch opslaan. Na afloop volgt een afrondingsmoment en kun je de kamer rustig bekijken.
 
@@ -122,10 +130,22 @@ npm run preview      # http://localhost:4173
 - Bij elke mijlpaal verandert de lucht: van schemering, via sterren, noorderlicht en maanlicht, naar zonsopgang.
 - De punten van al je rondes samen worden trofeeën: 60 punten is één trofee, tot hetzelfde maximum van 5.000 als de andere spellen.
 
+**Dream Wars**
+- Slepen is vliegen; schieten gaat vanzelf. Meteoren, kometen, bolletjes wol, ufo's en andere dromers hebben elk hun eigen gedrag, en na elke reeks golven komt een van de vier bazen, zoals de stofzuiger en de komkommer. Het wordt steeds drukker en sneller.
+- Powerups veranderen het schot, geven een schild, een magneet of kleine helpers. Sterrenstof laadt de MEOW op: één grote schreeuw die het scherm schoonveegt.
+- Een reeks zonder geraakt te worden vermenigvuldigt de punten. De punten van alle vluchten samen worden trofeeën, tot hetzelfde maximum van 5.000.
+- Alles wat vliegt is vooraf getekend en gaat in één keer naar het scherm, zodat het ook vol en op tragere telefoons vloeiend blijft.
+
+**Color Sort**
+- 125 levels in vijf werelden, elk met eigen buizen en vulling. Tik op een buis en dan waar het heen moet, of sleep. Het bovenste stuk van één kleur giet in één keer over.
+- Onderweg komen er buizen bij met iets bijzonders, zoals lagen die pas zichtbaar worden als ze bovenop liggen en buizen voor één kleur.
+- Van elk level is vooraf bewezen dat het kan. Loopt het vast, dan zegt het spel dat; terugnemen kan altijd, en één keer per level mag er een lege buis bij.
+
 **Fridge Dreams**
-- 125 verschillende koelkasten met 100 soorten zelfgemaakte 3D-boodschappen: pakken, flessen, potten, taarten, fruit en meer. Lange, platte, hoge en hoekige vormen. Elke koelkast heeft een eigen mix; level 1 heeft al 12 verschillende dingen.
+- 125 levels met 126 soorten zelfgemaakte 3D-boodschappen: pakken, flessen, potten, taarten, fruit en meer. Lange, platte, hoge en hoekige vormen. Er zijn acht soorten plekken om te vullen: koelkast, keukenkastje, marktkraam, bakkerij, ijskar, drankkoeler, picknickmand en broodtrommel.
+- De eerste levels beginnen rustig met 7 tot 10 boodschappen en het loopt op tot 32.
 - Sleep de boodschappen uit de mand naar een plank. Er moet iets onder staan en je mag stapelen. Dozen en pakken met een draaisymbool zet je met een tik rechtop of plat.
-- Het vriesvak (alleen diepvries), de groentela (alleen groente en fruit), deurvakken en tussenschotten doen vanaf de eerste levels mee. Alles past bijna of helemaal tot op het laatste vakje, dus zomaar stapelen lukt bijna nooit. Een automatische speler controleert dat.
+- Het vriesvak (alleen diepvries), de groentela (alleen groente en fruit), deurvakken en tussenschotten komen er stap voor stap bij. Een automatische speler bewaakt hoe moeilijk het is: in de eerste wereld lukt slordig stapelen vaak nog, in de laatste bijna nooit.
 - Alles klikt vast: pakken schuiven één voor één naar achteren, volle planken lichten op, en aan het eind vult de kat de laatste gaatjes met visjes en vallen de deuren dicht.
 - Er is geen tijdslimiet. Terugpakken, verplaatsen en ongedaan maken kan altijd, dus vastlopen kan niet.
 
@@ -143,11 +163,12 @@ npm run preview      # http://localhost:4173
 
 **Beloningen**
 - Per level: 30 trophies voor afmaken, plus 5 per uitdaging. Dat is maximaal 40 per level en 5.000 per spel.
-- De uitdagingen zijn "geen missers" en "Dream streak" (Dream Rooms), "opslag nooit vol" en "binnen het aantal zetten" (Jewel Dreams), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
-- Per level telt alleen je beste resultaat. In Dream Blocks tellen alle punten mee, met hetzelfde maximum van 5.000.
+- De uitdagingen zijn "geen missers" en "Dream streak" (Dream Rooms), "opslag nooit vol" en "binnen het aantal zetten" (Jewel Dreams), "zonder terugnemen of extra buis" en "binnen het aantal zetten" (Color Sort), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
+- Per level telt alleen je beste resultaat. In Dream Blocks en Dream Wars tellen alle punten mee, met hetzelfde maximum van 5.000.
 
 **Leaderboard**
-- Podium, filters (All, Rooms, Jewels, Blocks, Fridge) en je eigen positie.
+- Podium, een filter per spel en je eigen positie.
+- Tik op een speler voor het hele profiel: Duddley in hun outfit, trofeeën per spel, verzameling en statistieken.
 - Geen verzonnen spelers. Je ziet iedereen die in het spel een naam heeft gekozen. In een versie zonder online ranglijst (zoals `npm run dev` zonder `.env.local`) zie je alleen jezelf.
 
 **Audio**
@@ -166,17 +187,19 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 183 geslaagd.
+- **Unit- en leveltests**: 249 geslaagd.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.
   - Jewel Dreams (10): de regels, het kleurverschil binnen elk plaatje, en alle 125 levels uitgespeeld door een automatische speler binnen de opslag.
   - Dream Blocks (9): de regels, een automatische speler die laat zien hoe punten en trofeeën zich verhouden, en opslaan en hervatten.
-  - Fridge Dreams: de regels, alle 125 levels met een bewezen oplossing die stap voor stap is nagespeeld, een andere inhoud in elk level, en twee automatische spelers: slordig stapelen mislukt bijna altijd, volhouden lukt.
+  - Fridge Dreams: de regels, alle 125 levels met een bewezen oplossing die stap voor stap is nagespeeld, een andere inhoud in elk level, en twee automatische spelers die de moeilijkheid bewaken.
+  - Dream Wars: de regels, en een automatische piloot die laat zien hoe ver je komt en hoe punten en trofeeën zich verhouden.
+  - Color Sort (18): de regels, en alle 125 levels uitgespeeld door de oplosser.
   - Save-omzetting (4) en het starten van het geluid (1).
-  - De (niet actieve) ranglijstserver (9): het databasescript draait in een lokale Postgres en houdt onmogelijke scores, foute namen en directe schrijfacties tegen.
+  - De ranglijstserver: het databasescript draait in een lokale Postgres en houdt onmogelijke scores, foute namen en directe schrijfacties tegen.
 - **Productie-QA** (`scripts/screenshots.mjs`):
   - Serveert `dist/` onder `/nanous-dream-world/`, zoals GitHub Pages dat doet.
-  - Doorloopt per formaat de onboarding, hub, Locker, Shop, leaderboard, levelkaarten en alle vier de spellen.
+  - Doorloopt per formaat de onboarding, hub, Locker, Shop, leaderboard, levelkaarten en alle zes de spellen.
   - Getest op **375×667, 390×844, 393×852 en 430×932**.
   - Verzamelt console-fouten en controleert of de app offline opnieuw opent.
   - Screenshots staan in `screenshots/`, het verslag in `screenshots/report.json`.
@@ -188,8 +211,8 @@ npm run preview      # http://localhost:4173
 1. **Alleen in Chromium getest.** Tests en screenshots draaiden in Edge (headless) en in de ingebouwde browser op een pc. Ze zijn nog niet gedaan op een echte iPhone of Android-telefoon, en niet in Safari/WebKit.
 2. **Trillen werkt niet op iOS.** iOS Safari ondersteunt de Vibration API niet. Daar valt trillen stil weg, op Android werkt het wel. Op een echt toestel is dit niet getest.
 3. **Een speler hoort bij één browser.** Er is geen e-mail of wachtwoord. Wie zijn browsergegevens wist of van telefoon wisselt, begint opnieuw op de ranglijst.
-4. **De pass heeft geen einddatum.** Er is één gratis seizoen met 30 tiers. Een volgend seizoen is nog niet gemaakt.
-5. **Begonnen levels van vóór 1.2.0 starten opnieuw.** De kamers en koelkasten zijn veranderd, dus een half afgemaakt level begint opnieuw. Wat al af was, blijft af.
+4. **Er is één seizoen.** De Doomsday-pass sluit na twee weken. Een volgend seizoen is nog niet gemaakt.
+5. **Begonnen levels van vóór 1.5.0 starten opnieuw** als de kamer of koelkast is veranderd. De inhoud is anders, dus een half afgemaakt level begint opnieuw. Wat al af was, blijft af.
 6. **Opslag per apparaat.** Voortgang staat in de browser (localStorage). Wis je de browserdata, dan ben je de voortgang kwijt, en er is geen synchronisatie tussen apparaten.
 7. **Scorecontrole heeft grenzen.** De online variant weigert onmogelijke scores, maar een vastberaden speler kan nog steeds aannemelijke resultaten vervalsen. Dat geldt voor elk spel dat in de browser draait.
 8. **Lettertypen bevatten alleen Latijnse tekens.** Namen in andere schriften vallen terug op het systeemlettertype.

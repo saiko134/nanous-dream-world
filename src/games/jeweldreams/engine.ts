@@ -13,6 +13,7 @@ import { capOf, cloneSort, homeCount, isLoose, isSolved, maxCap, nextMove, openF
 import type { JDLevel } from './levels';
 import { gemSprite, plateColour, spriteMargin, wellSprite } from './gemArt';
 import { sfx, haptic } from '../../core/feedback';
+import { Pace, power } from '../../core/power';
 
 export type CatCue = 'happy' | 'surprised' | 'victory' | 'nod' | 'purr' | 'pawReach';
 
@@ -205,6 +206,7 @@ export class JewelGame {
   private subs = new Set<() => void>();
   private ids = 0;
   private raf = 0;
+  private pace = new Pace();
   private last = 0;
   private dirty = true;
   private saveTimer = 0;
@@ -431,6 +433,19 @@ export class JewelGame {
     this.dirty = true;
   }
 
+  /** Jewels that hang under the finger and have no new place fly back to where they lay. */
+  private layBack(now: number) {
+    if (!this.drag || this.hand?.from !== 'board') return;
+    const c = this.hand.c;
+    const left = this.drag.jewels.filter((j) => this.inHand.has(j.p));
+    left.forEach((j, i) => {
+      this.vis[j.p] = -1;
+      this.lift[j.p] = 0;
+      this.dirtyCells.add(j.p);
+      this.fly({ c, from: { x: j.x, y: j.y }, fromCell: -1, to: j.p, t0: now + Math.min(90, i * 4), dur: 210, arc: 0.08, home: false, k: i, n: left.length });
+    });
+  }
+
   private putDown() {
     this.drop();
     sfx('tap', { pitch: 0.75, gain: 0.5 });
@@ -475,13 +490,9 @@ export class JewelGame {
     this.pourStreak++;
     sfx('whoosh', { pitch: 1.25, gain: 0.35 });
     haptic('light');
-    // what is left stays in the hand
-    if (hand.from === 'board') {
-      const rest = hand.cells.filter((p) => r.state.at[p] === hand.c && this.b.want[p] !== hand.c);
-      if (rest.length) this.pick({ from: 'board', c: hand.c, cells: rest }, true);
-      else this.drop();
-    } else if (trayCount(r.state, hand.c)) this.pick(hand, true);
-    else this.drop();
+    // one move, one hand: whatever did not fit lies down again, nothing stays picked up
+    this.layBack(now);
+    this.drop();
 
     const word = POUR_WORDS.find(([k]) => n >= k);
     if (word) {
@@ -533,9 +544,8 @@ export class JewelGame {
     sfx('whoosh', { pitch: 0.9, gain: 0.35 });
     haptic('light');
     this.pourStreak = 0;
-    const rest = hand.cells.filter((p) => r.state.at[p] === hand.c && this.b.want[p] !== hand.c);
-    if (rest.length) this.pick({ from: 'board', c: hand.c, cells: rest }, true);
-    else this.drop();
+    this.layBack(now);
+    this.drop();
     const cap = capOf(this.level.storage, this.state);
     if (this.state.tray.length >= cap) {
       setTimeout(
@@ -783,7 +793,7 @@ export class JewelGame {
 
   private resize() {
     const r = this.host.getBoundingClientRect();
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(power.eco ? 1.5 : 2, window.devicePixelRatio || 1);
     this.sw = Math.max(1, r.width);
     this.sh = Math.max(1, r.height);
     this.canvas.width = Math.round(this.sw * this.dpr);
@@ -1101,8 +1111,9 @@ export class JewelGame {
           if (d.spot >= 0) this.pour(d.spot);
           else if (d.tray) this.putAway();
           else {
-            // back to where it lay; the patch stays picked up
-            sfx('tap', { pitch: 0.8, gain: 0.4 });
+            // let go over nothing: back to where it lay
+            this.layBack(performance.now());
+            this.putDown();
           }
         }
         this.drag = null;
@@ -1140,6 +1151,7 @@ export class JewelGame {
 
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
+    if (!this.pace.due(now)) return;
     const dt = Math.max(0, Math.min(0.05, (now - (this.last || now)) / 1000));
     this.last = now;
     if (!this.paused && this.phase === 'play' && !document.hidden) this.elapsed += dt * 1000;
@@ -1172,6 +1184,8 @@ export class JewelGame {
     if (landed.length) {
       this.flights = this.flights.filter((f) => !landed.includes(f));
       for (const f of landed) {
+        // picked up again before it had landed: nothing to show here any more
+        if (!f.home && this.state.at[f.to] !== f.c) continue;
         this.vis[f.to] = f.c;
         this.dirtyCells.add(f.to);
         if (f.home) this.landHome(f, now);

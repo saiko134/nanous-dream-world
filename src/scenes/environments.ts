@@ -176,7 +176,7 @@ function island(): EnvBuild {
   };
   tree(-2.35, -0.6, 1.0, '#f39dbf', '#ffd3e4');
   tree(2.4, -0.4, 0.85, '#c7b0f5', '#ebe0ff');
-  tree(-1.7, 1.6, 0.6, '#ffc2a8', '#ffe4d4');
+  tree(-2.45, 1.62, 0.55, '#ffc2a8', '#ffe4d4');
   // bushes & flowers
   for (let i = 0; i < 26; i++) {
     const a = rnd() * Math.PI * 2;
@@ -276,6 +276,38 @@ function island(): EnvBuild {
   quilt.position.set(1.78, 0.05, 1.62);
   quilt.rotation.y = -0.3;
   group.add(fridge, quilt);
+  // a rack of colourful tubes with a cat for a stopper
+  const tb = new ModelBuilder();
+  tb.box(1.02, 0.1, 0.34, { y: 0.07, color: '#f7a9c6', top: '#ffe1ec', r: 0.04, finish: 'satin' });
+  tb.box(1.02, 0.07, 0.3, { y: 0.52, color: '#f7a9c6', top: '#ffe1ec', r: 0.03, finish: 'satin' });
+  for (const s of [-1, 1]) tb.box(0.08, 0.56, 0.24, { x: s * 0.49, y: 0.32, color: '#e8709e', top: '#ff9fc2', r: 0.03, finish: 'satin' });
+  const layers = [['#4bb0ff', '#4bb0ff', '#ffd92e'], ['#fb4163', '#fb4163', '#fb4163'], ['#93dc34', '#ff8b22', '#ff8b22']];
+  layers.forEach((cols, i) => {
+    const x = (i - 1) * 0.3;
+    cols.forEach((color, k) => tb.cyl(0.092, 0.092, 0.17, { x, y: 0.2 + k * 0.17, color, seg: 14, finish: 'gloss' }));
+    tb.cyl(0.115, 0.115, 0.68, { x, y: 0.46, color: '#ffffff', seg: 16, finish: 'glass' });
+    tb.torus(0.115, 0.022, { x, y: 0.8, rx: Math.PI / 2, color: '#ffffff', seg: 18, finish: 'gloss' });
+  });
+  tb.sphere(0.135, { y: 0.89, sy: 0.8, color: '#2f2740', seg: 14, finish: 'satin' });
+  for (const s of [-1, 1]) tb.cone(0.055, 0.12, { x: s * 0.075, y: 1.01, color: '#2f2740', seg: 8, finish: 'satin' });
+  const rack = tb.build('rack');
+  rack.position.set(-1.62, 0.05, 1.72);
+  rack.rotation.y = 0.32;
+  // Duddley's little plane does its rounds
+  const pb = new ModelBuilder();
+  pb.capsule(0.15, 0.42, { rx: Math.PI / 2, color: '#ff8fbd', finish: 'gloss' });
+  pb.box(0.98, 0.045, 0.24, { y: 0.02, z: 0.05, color: '#ffd45c', top: '#fff0b0', r: 0.02, finish: 'gloss' });
+  pb.box(0.42, 0.035, 0.13, { y: 0.05, z: -0.36, color: '#ffd45c', top: '#fff0b0', r: 0.015, finish: 'gloss' });
+  pb.box(0.035, 0.2, 0.14, { y: 0.15, z: -0.36, color: '#ff6f9f', r: 0.015, finish: 'gloss' });
+  pb.sphere(0.115, { y: 0.19, z: 0.02, color: '#2f2740', seg: 14, finish: 'satin' });
+  for (const s of [-1, 1]) pb.cone(0.045, 0.1, { x: s * 0.06, y: 0.3, z: 0.02, color: '#2f2740', seg: 8, finish: 'satin' });
+  pb.sphere(0.055, { z: 0.38, color: '#ffffff', seg: 10, finish: 'gloss' });
+  const plane = pb.build('plane');
+  const prop = new THREE.Mesh(new THREE.CircleGeometry(0.2, 18), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }));
+  prop.position.z = 0.4;
+  plane.add(prop);
+  plane.scale.setScalar(1.15);
+  group.add(rack, plane);
   // roomy invisible targets for fingers
   const target = (name: string, at: THREE.Group, w: number, h: number) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false }));
@@ -287,6 +319,8 @@ function island(): EnvBuild {
   };
   const tapFridge = target('portal-fridgedreams', fridge, 0.8, 1.15);
   const tapBlocks = target('portal-dreamblocks', quilt, 0.85, 0.85);
+  const tapSort = target('portal-colorsort', rack, 1.05, 1.15);
+  const tapWars = target('portal-dreamwars', plane, 1.15, 1);
   // floating gems by the right portal
   const gems: THREE.Mesh[] = [];
   const gemCols = ['#ff7eb0', '#8fc3ff', '#b79bff', '#ffd36b', '#7fe0c3'];
@@ -376,7 +410,7 @@ function island(): EnvBuild {
     catPos: new THREE.Vector3(0, 0.2, 0.75),
     catScale: 1,
     catRotY: 0,
-    tappables: [pL.mesh, pR.mesh, tapFridge, tapBlocks],
+    tappables: [pL.mesh, pR.mesh, tapFridge, tapBlocks, tapSort, tapWars],
     update(dt, t) {
       group.position.y = Math.sin(t * 0.6) * 0.08;
       cloudGroup.position.x = Math.sin(t * 0.12) * 0.3;
@@ -395,6 +429,13 @@ function island(): EnvBuild {
       const hop = Math.max(0, Math.sin(t * 1.1) - 0.93) * 9;
       quilt.position.y = 0.05 + hop * 0.09;
       quilt.scale.set(1 - hop * 0.05, 1 + hop * 0.09, 1 - hop * 0.05);
+      const clink = Math.max(0, Math.sin(t * 0.8 + 4) - 0.95) * 16;
+      rack.rotation.z = Math.sin(t * 22) * 0.03 * clink;
+      // round the island, leaning into the turn
+      const lap = t * 0.42 + 0.6;
+      plane.position.set(Math.cos(lap) * 2.75, 2.55 + Math.sin(t * 0.9) * 0.22, -0.2 + Math.sin(lap) * 1.5);
+      plane.rotation.set(-0.08 * Math.cos(t * 0.9), Math.atan2(-Math.sin(lap) * 2.75, Math.cos(lap) * 1.5), 0.32, 'YXZ');
+      tapWars.position.copy(plane.position);
       const wob = Math.max(0, Math.sin(t * 0.9 + 2) - 0.94) * 14;
       fridge.rotation.z = Math.sin(t * 26) * 0.035 * wob;
       flyers.forEach((f, i) => {

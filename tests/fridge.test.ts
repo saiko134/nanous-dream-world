@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { GOODS, GOOD_IDS, areaOf, cellsOf } from '../src/games/fridgedreams/goods';
 import { Fridge } from '../src/games/fridgedreams/logic';
-import { FRIDGE_COUNT, fridgeLevel, fridgeTheme } from '../src/games/fridgedreams/levels';
+import { FRIDGE_COUNT, fridgeLevel, fridgeTheme, storageOf } from '../src/games/fridgedreams/levels';
+import { STORAGES, STORAGE_IDS } from '../src/games/fridgedreams/storages';
 import { levelCount } from '../src/config/games';
 import { mulberry32 } from '../src/core/util';
 import { neat, stubborn } from './fridgePlayer';
@@ -72,6 +73,26 @@ describe('levels', () => {
     expect(hit / n).toBeGreaterThan(0.85);
   });
 
+  it('only asks for what belongs in that kind of place', () => {
+    for (const l of all) {
+      const ok = new Set<string>(STORAGES[l.storage].goods);
+      expect(l.storage).toBe(storageOf(l.index));
+      for (const g of fridgeTheme(l.index)) expect(ok.has(g), `level ${l.index + 1} is about ${g}, not for a ${STORAGES[l.storage].name}`).toBe(true);
+      for (const t of l.things) expect(ok.has(t.good), `level ${l.index + 1}: ${t.good} in a ${STORAGES[l.storage].name}`).toBe(true);
+      if (l.bays.some((b) => b.kind === 'drawer')) expect(STORAGES[l.storage].fresh, `level ${l.index + 1}`).not.toBe('');
+    }
+    for (const id of STORAGE_IDS) for (const g of STORAGES[id].goods) expect(GOODS[g], `${id}: ${g}`).toBeTruthy();
+    // frozen food never goes where nothing can be frozen
+    for (const id of ['pantry', 'market', 'bakery', 'lunch'] as const) for (const g of STORAGES[id].goods) expect(GOODS[g].cold, `${id}: ${g}`).toBeFalsy();
+  });
+
+  it('takes you to many kinds of places, right from the start', () => {
+    const kinds = (a: number, b: number) => new Set(all.slice(a, b).map((l) => l.storage)).size;
+    expect(kinds(0, 6)).toBe(6);
+    expect(kinds(0, 15)).toBe(STORAGE_IDS.length);
+    for (let i = 2; i < all.length; i++) expect(all[i].storage === all[i - 1].storage && all[i].storage === all[i - 2].storage, `level ${i + 1} is the third ${all[i].storage} in a row`).toBe(false);
+  });
+
   it('grows step by step', () => {
     const avg = (w: number, f: (l: (typeof all)[number]) => number) => all.filter((l) => l.world === w).reduce((s, l) => s + f(l), 0) / 25;
     const rows = [0, 1, 2, 3, 4].map((w) => ({
@@ -91,8 +112,8 @@ describe('levels', () => {
       expect(rows[w].cells).toBeGreaterThan(rows[w - 1].cells);
       expect(rows[w].spare).toBeLessThan(rows[w - 1].spare + 0.005);
     }
-    expect(all[0].things.length).toBeGreaterThanOrEqual(12);
-    expect(all[0].baskets).toBe(2);
+    expect(all[0].things.length).toBeGreaterThanOrEqual(8);
+    expect(all[0].baskets).toBeLessThanOrEqual(2);
     expect(all[124].things.length).toBeGreaterThanOrEqual(24);
     // always readable on a small phone
     for (const l of all) {
@@ -111,11 +132,12 @@ describe('the shopping', () => {
       for (const t of l.things) n.set(t.good, (n.get(t.good) ?? 0) + 1);
       // hardly anything comes twice
       expect(Math.max(...n.values()), `level ${l.index + 1}`).toBeLessThanOrEqual(3);
-      expect(n.size / l.things.length, `level ${l.index + 1}`).toBeGreaterThan(0.8);
+      expect(n.size / l.things.length, `level ${l.index + 1}`).toBeGreaterThan(0.7);
     }
     const kinds = (a: number, b: number) => new Set(all.slice(a, b).flatMap((l) => l.things.map((t) => t.good))).size;
-    expect(kinds(0, 5)).toBeGreaterThan(38);
-    expect(kinds(0, 25)).toBeGreaterThan(80);
+    expect(kinds(0, 5)).toBeGreaterThan(30);
+    expect(kinds(0, 10)).toBeGreaterThan(50);
+    expect(kinds(0, 25)).toBeGreaterThan(95);
     expect(kinds(0, 125)).toBe(GOOD_IDS.length);
   });
 
@@ -127,7 +149,7 @@ describe('the shopping', () => {
 });
 
 describe('how hard it is', () => {
-  it('careless stacking hardly ever works, not even in the first world', () => {
+  it('starts friendly and slowly asks for a real plan', () => {
     const tries = 12;
     const share = [0, 1, 2, 3, 4].map((w) => {
       let ok = 0;
@@ -137,8 +159,12 @@ describe('how hard it is', () => {
       }
       return ok / (25 * tries);
     });
-    expect(share[0]).toBeLessThan(0.2);
-    for (const s of share.slice(1)) expect(s).toBeLessThan(0.03);
+    if (process.env.SHOW) console.log(share);
+    // how often tidy stacking without a plan works at the first try
+    expect(share[0]).toBeGreaterThan(0.55);
+    expect(share[0]).toBeLessThan(0.85);
+    for (let w = 1; w < 5; w++) expect(share[w]).toBeLessThan(share[w - 1]);
+    expect(share[4]).toBeLessThan(0.12);
   });
 
   it('but someone who keeps trying gets there', () => {

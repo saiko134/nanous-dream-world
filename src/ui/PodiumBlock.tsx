@@ -11,6 +11,7 @@ import { StickerLayer } from './stickers';
 
 export function PodiumBlock({
   place,
+  num = place,
   score,
   sub,
   stickers,
@@ -18,7 +19,10 @@ export function PodiumBlock({
   children,
   className,
 }: {
-  place: 1 | 2 | 3;
+  /** gold, silver, bronze, or the lilac block of everybody else */
+  place: 1 | 2 | 3 | 4;
+  /** the number on it (0: no place yet) */
+  num?: number;
   score: number;
   sub?: ReactNode;
   stickers: readonly PlacedSticker[];
@@ -31,7 +35,7 @@ export function PodiumBlock({
   return (
     <div className={`podium-block pb${place} ${className ?? ''}`}>
       <div className="podium-top">
-        <span className="podium-num">{place}</span>
+        <span className="podium-num">{num || '–'}</span>
         <span className="podium-score">
           <TrophyIcon /> {formatNumber(score)}
           {sub && <small>{sub}</small>}

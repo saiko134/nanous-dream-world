@@ -11,7 +11,8 @@ import { useGame } from '../core/store';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { sfx, haptic } from '../core/feedback';
 import { Btn, RarityChip } from '../ui/components';
-import { CloseIcon } from '../ui/icons';
+import { ClockIcon, CloseIcon } from '../ui/icons';
+import { useSeason } from '../ui/useSeason';
 import { DoomLogo, DoomSky, RewardArt, rewardTint } from '../ui/pass';
 
 /** the big prize opens and closes the show */
@@ -27,6 +28,7 @@ export function SeasonScreen() {
   const push = useNav((s) => s.push);
   const top = useNav((s) => s.overlays[s.overlays.length - 1]?.kind === 'season');
   const setFlag = useGame((s) => s.setFlag);
+  const clock = useSeason();
   const [i, setI] = useState(0);
   const [touched, setTouched] = useState(false);
   const api = useRef<CatStageApi | null>(null);
@@ -120,7 +122,12 @@ export function SeasonScreen() {
         >
           SEE ALL {LAST_TIER} REWARDS
         </Btn>
-        <small>Completely free. Every game you play fills the pass.</small>
+        <small>
+          Completely free. Every game you play fills the pass.
+          <b className="ss-ends">
+            <ClockIcon /> Only {PASS.weeks} weeks: {clock.left} left
+          </b>
+        </small>
       </div>
     </div>
   );

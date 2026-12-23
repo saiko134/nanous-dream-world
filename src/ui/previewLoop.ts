@@ -21,6 +21,10 @@ export function usePreview(ref: RefObject<HTMLCanvasElement | null>, draw: Previ
     let seconds = 0;
     let last = 0;
     let fresh = true;
+    // further down the page, out of sight: no reason to move
+    let inView = true;
+    const io = new IntersectionObserver((e) => (inView = e[e.length - 1].isIntersecting));
+    io.observe(cv);
     const ro = new ResizeObserver(() => {
       const nw = cv.clientWidth;
       const nh = cv.clientHeight;
@@ -38,7 +42,7 @@ export function usePreview(ref: RefObject<HTMLCanvasElement | null>, draw: Previ
       const gap = now - last;
       if (gap < STEP - 4 || !w || document.hidden) return;
       last = now;
-      if (!fresh && (!playTabLive() || jobsHeld())) return;
+      if (!fresh && (!inView || !playTabLive() || jobsHeld())) return;
       fresh = false;
       seconds += Math.max(0, Math.min(0.1, gap / 1000)); // time stands still while nobody looks
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -49,6 +53,7 @@ export function usePreview(ref: RefObject<HTMLCanvasElement | null>, draw: Previ
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      io.disconnect();
     };
   }, [ref, draw]);
 }

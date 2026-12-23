@@ -1,0 +1,38 @@
+/** The ready-made pictures (scripts/bake-pics.mjs) must be complete and belong to the present rooms, fridges and outfits. */
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { PICS } from '../src/core/pics';
+import { ACCESSORIES, SKINS } from '../src/config/cosmetics';
+import { levelCount } from '../src/config/games';
+// @ts-expect-error plain script without types
+import { SOURCES, stamp } from '../scripts/pic-stamp.mjs';
+
+const pics = PICS.pics as Record<string, string>;
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+describe('ready-made pictures', () => {
+  test.each(Object.keys(SOURCES))('the %s look like they do in the game (otherwise run: node scripts/bake-pics.mjs)', (group) => {
+    expect((PICS.stamps as Record<string, string>)[group]).toBe(stamp(group));
+  });
+
+  test('one for every outfit, accessory, room and fridge', () => {
+    for (const s of SKINS) for (const kind of ['full', 'head']) expect(pics[`cat|${s.id}||||${kind}`], s.id).toBeTruthy();
+    for (const a of ACCESSORIES) expect(pics[`cat|original|${a.slot === 'head' ? a.id : ''}|${a.slot === 'face' ? a.id : ''}|${a.slot === 'neck' ? a.id : ''}|bust`], a.id).toBeTruthy();
+    for (const k of ['sheet', 'card', ...SKINS.map((s) => `plane|${s.id}`)]) expect(pics[`wars|${k}`], k).toBeTruthy();
+    for (const g of ['dreamrooms', 'fridgedreams'] as const) {
+      for (const i of range(levelCount(g))) {
+        expect(pics[`level|${g}:${i}`], `${g} ${i + 1}`).toBeTruthy();
+        const card = PICS.cards[g][i] as readonly string[];
+        expect(card.length, `card ${g} ${i + 1}`).toBe(3);
+        for (const k of card) expect(pics[`${g === 'dreamrooms' ? 'item' : 'good'}|${k}`], k).toBeTruthy();
+      }
+    }
+  });
+
+  test('all files are there, none is left over, and together they stay small', () => {
+    for (const f of Object.values(pics)) expect(existsSync(`public/pics/${f}.webp`), f).toBe(true);
+    const files = readdirSync('public/pics');
+    expect(new Set(files)).toEqual(new Set(Object.values(pics).map((f) => `${f}.webp`)));
+    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(5.5);
+  });
+});

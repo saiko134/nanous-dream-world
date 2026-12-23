@@ -189,6 +189,21 @@ export const StarIcon = (p: IconProps & { empty?: boolean }) => (
   </Svg>
 );
 
+/** the star of a favourite game (empty: not one yet) */
+export const FavIcon = ({ on, size = 24 }: { on: boolean; size?: number }) => (
+  <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden>
+    <path
+      d="M24 9l4.6 9.6 10.6 1.4-7.700 7.300 1.900 10.500L24 32.700l-9.400 5.100 1.900-10.500-7.700-7.300 10.600-1.400z"
+      fill={on ? '#ffd84d' : 'rgba(255,255,255,0.16)'}
+      stroke={on ? '#ffd84d' : 'rgba(255,255,255,0.8)'}
+      strokeWidth={on ? 7 : 4}
+      strokeLinejoin="round"
+    />
+    {on && <path d="M24 11.500l3.800 8 8.800 1.100" fill="none" stroke="#fff6c4" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
+    {on && <path d="M16 36.500l8-4.400 8 4.400" fill="none" stroke="#f0a92a" strokeWidth="3.400" strokeLinecap="round" strokeLinejoin="round" />}
+  </svg>
+);
+
 export const WandIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M8 42L29 21" stroke={OUT} strokeWidth="8" strokeLinecap="round" />
@@ -318,6 +333,20 @@ export const BoxIcon = (p: IconProps) => (
     <path d="M6 17l18-8 18 8v19l-18 8-18-8z" fill="url(#g-box)" stroke={OUT} strokeWidth="2.4" strokeLinejoin="round" />
     <path d="M6 17l18 8 18-8M24 25v19" fill="none" stroke={OUT} strokeWidth="2.2" strokeLinejoin="round" />
     <path d="M15 13l18 8v6" fill="none" stroke="#f4e3c8" strokeWidth="3.4" />
+  </Svg>
+);
+
+/** a tube with three colours (Color Sort) */
+export const TubeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <g transform="rotate(14 24 24)">
+      <path d="M15 9h18v24a9 9 0 0 1-18 0z" fill="#fff" stroke={OUT} strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M17 16h14v7H17z" fill="#ffd23f" />
+      <path d="M17 23h14v7H17z" fill="#ff6f9d" />
+      <path d="M17 30h14v3a7 7 0 0 1-14 0z" fill="#4bb0ff" />
+      <rect x="12" y="5" width="24" height="6" rx="3" fill="url(#g-lav)" stroke={OUT} strokeWidth="2.4" />
+      <path d="M20 18v14" stroke="#fff" strokeOpacity="0.6" strokeWidth="2.6" strokeLinecap="round" />
+    </g>
   </Svg>
 );
 

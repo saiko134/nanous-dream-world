@@ -1,0 +1,141 @@
+/* ==========================================================================
+   Color Sort — playing screen (the shelves and tubes are painted, see scene.ts)
+   ========================================================================== */
+.cs-screen {
+  --cs-safe: var(--safe-bottom, 0px);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #ffd6e5;
+}
+.cs-w1 {
+  background: #c8f1fb;
+}
+.cs-w2 {
+  background: #5d4391;
+}
+.cs-w3 {
+  background: #2b3186;
+}
+.cs-w4 {
+  background: #e6e4ff;
+}
+.cs-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cs-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.cs-moves {
+  min-width: 58px;
+  border-radius: 999px;
+  padding: 5px 11px 4px;
+  justify-content: center;
+}
+.cs-moves.past {
+  color: var(--ink-soft);
+}
+.cs-toast {
+  z-index: 8;
+}
+.cs-lesson {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top) + 78px);
+  z-index: 5;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 36px);
+  padding: 8px 18px 9px;
+  border-radius: 18px;
+  border: 2.5px solid #fff;
+  background: linear-gradient(180deg, rgba(255, 250, 241, 0.97), rgba(253, 235, 215, 0.97));
+  box-shadow: 0 6px 16px rgba(74, 58, 140, 0.25);
+  color: var(--ink);
+  text-align: center;
+  line-height: 1.2;
+  pointer-events: none;
+  animation: csLesson 380ms var(--ease-spring);
+}
+.cs-lesson b {
+  display: block;
+  color: var(--bord-500);
+  font-size: var(--fs-m);
+}
+.cs-lesson span {
+  font-size: var(--fs-s);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+@keyframes csLesson {
+  from {
+    transform: translateY(-12px) scale(0.86);
+    opacity: 0;
+  }
+}
+.cs-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(8px, 7vw, 46px);
+  height: var(--cs-foot, 120px);
+  padding-bottom: var(--cs-safe);
+  pointer-events: none;
+  transition: transform 420ms var(--ease-out), opacity 300ms;
+}
+.cs-foot > * {
+  pointer-events: auto;
+}
+.cs-cat {
+  position: relative;
+  width: 124px;
+  height: calc(100% + 16px);
+}
+.cs-cat > .cat-stage {
+  position: absolute !important;
+  inset: 0;
+}
+.cs-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: 70px;
+  padding-bottom: 6px;
+}
+.cs-tool > span {
+  color: #fff;
+  font: 800 var(--fs-xs) var(--font-ui);
+  text-shadow: 0 1px 0 rgba(70, 20, 70, 0.75), 0 0 6px rgba(70, 20, 70, 0.55);
+}
+.cs-tool.calls .btn {
+  animation: csCalls 900ms ease-in-out infinite;
+}
+@keyframes csCalls {
+  50% {
+    transform: scale(1.14);
+  }
+}
+@media (max-height: 690px) {
+  .cs-tool {
+    padding-bottom: 3px;
+  }
+  .cs-tool > span {
+    line-height: 1.1;
+  }
+  .cs-cat {
+    width: 104px;
+  }
+}

@@ -12,6 +12,7 @@ import { Sticker } from '../ui/stickers';
 import { sfx, haptic } from '../core/feedback';
 import type { CatLook } from '../cat/CatRig';
 import { Gallery } from './Gallery';
+import { useSeason } from '../ui/useSeason';
 
 type Sel = { kind: 'skin'; id: SkinId } | { kind: 'acc'; id: AccessoryId };
 type View = 'skins' | 'acc' | 'podium' | 'gallery';
@@ -168,6 +169,7 @@ export function LockerTab({ active }: { active: boolean }) {
 function More({ children }: { children: ReactNode }) {
   const setTab = useNav((n) => n.setTab);
   const push = useNav((n) => n.push);
+  const { over } = useSeason();
   if (!children) return null;
   return (
     <div className="lk-more">
@@ -176,9 +178,11 @@ function More({ children }: { children: ReactNode }) {
         <Btn variant="lav" size="s" icon={<TabShopIcon />} sound="tab" onClick={() => setTab(2)}>
           Shop
         </Btn>
-        <Btn variant="mint" size="s" icon={<EnergyIcon size={24} />} sound="open" onClick={() => push({ kind: 'battlepass' })}>
-          Free pass
-        </Btn>
+        {!over && (
+          <Btn variant="mint" size="s" icon={<EnergyIcon size={24} />} sound="open" onClick={() => push({ kind: 'battlepass' })}>
+            Free pass
+          </Btn>
+        )}
       </span>
     </div>
   );
@@ -189,13 +193,14 @@ function MyPodium() {
   const score = useGame((g) => totalTrophies(g));
   const podium = useGame((g) => g.podium);
   const owned = useGame((g) => g.ownedStickers);
+  const { over } = useSeason();
   return (
     <div className="lk-podium">
       <button className="lk-block" onClick={() => (sfx('open'), push({ kind: 'podium' }))} aria-label="Decorate my podium">
         <PodiumBlock place={1} score={score} stickers={podium} />
       </button>
       <div className="lk-side">
-        <p>{owned.length ? 'Your place on the leaderboard, decorated by you.' : 'Win stickers in the free pass and decorate your place on the leaderboard.'}</p>
+        <p>{owned.length ? 'Your place on the leaderboard, decorated by you.' : over ? 'Your place on the leaderboard. The stickers of this season are gone; new ones come with a next season.' : 'Win stickers in the free pass and decorate your place on the leaderboard.'}</p>
         {owned.length > 0 && (
           <span className="lk-stickers">
             {owned.map((id) => (
@@ -203,9 +208,11 @@ function MyPodium() {
             ))}
           </span>
         )}
-        <Btn variant="gold" size="s" shine icon={<BrushIcon />} sound="open" onClick={() => push({ kind: owned.length ? 'podium' : 'battlepass' })}>
-          {owned.length ? 'Decorate' : 'To the pass'}
-        </Btn>
+        {(owned.length > 0 || !over) && (
+          <Btn variant="gold" size="s" shine icon={<BrushIcon />} sound="open" onClick={() => push({ kind: owned.length ? 'podium' : 'battlepass' })}>
+            {owned.length ? 'Decorate' : 'To the pass'}
+          </Btn>
+        )}
       </div>
     </div>
   );

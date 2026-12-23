@@ -25,6 +25,11 @@ export function LeaderboardScreen() {
     push({ kind: 'podium' });
   };
   const [filter, setFilter] = useState<BoardFilter>('all');
+  // yourself: your own profile; somebody else: theirs
+  const open = (e: RankedEntry) => {
+    sfx('open');
+    push(e.isYou ? { kind: 'profile' } : { kind: 'player', entry: e, filter });
+  };
   const [data, setData] = useState<BoardResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -95,12 +100,12 @@ export function LeaderboardScreen() {
           <>
             <div className="podium">
               {[1, 0, 2].map((i) =>
-                top[i] ? <PodiumSpot key={top[i].id} e={top[i]} place={(i + 1) as 1 | 2 | 3} filter={filter} onDecorate={decorate} /> : <div key={i} className="podium-spot is-empty" />,
+                top[i] ? <PodiumSpot key={top[i].id} e={top[i]} place={(i + 1) as 1 | 2 | 3} filter={filter} onOpen={open} onDecorate={decorate} /> : <div key={i} className="podium-spot is-empty" />,
               )}
             </div>
             <ol className="lb-list">
               {rest.map((e) => (
-                <Row key={e.id} e={e} filter={filter} />
+                <Row key={e.id} e={e} filter={filter} onOpen={open} />
               ))}
             </ol>
           </>
@@ -108,16 +113,17 @@ export function LeaderboardScreen() {
       </div>
       {!error && you && (
         <div className={`lb-you ${youVisible ? '' : 'is-outside'}`}>
-          <Row e={you} filter={filter} />
+          <Row e={you} filter={filter} onOpen={open} />
         </div>
       )}
     </div>
   );
 }
 
-function PodiumSpot({ e, place, filter, onDecorate }: { e: RankedEntry; place: 1 | 2 | 3; filter: BoardFilter; onDecorate: () => void }) {
+function PodiumSpot({ e, place, filter, onOpen, onDecorate }: { e: RankedEntry; place: 1 | 2 | 3; filter: BoardFilter; onOpen: (e: RankedEntry) => void; onDecorate: () => void }) {
   return (
     <div className={`podium-spot p${place} ${e.isYou ? 'is-you' : ''}`}>
+      <button className="podium-open" onClick={() => onOpen(e)} aria-label={`Open the profile of ${e.name}`} />
       {place === 1 && (
         <span className="podium-crown">
           <CrownIcon />
@@ -140,9 +146,10 @@ function PodiumSpot({ e, place, filter, onDecorate }: { e: RankedEntry; place: 1
   );
 }
 
-function Row({ e, filter }: { e: RankedEntry; filter: BoardFilter }) {
+function Row({ e, filter, onOpen }: { e: RankedEntry; filter: BoardFilter; onOpen: (e: RankedEntry) => void }) {
   return (
     <li className={`lb-row ${e.isYou ? 'is-you' : ''}`}>
+      <button className="lb-open" onClick={() => onOpen(e)} aria-label={`Open the profile of ${e.name}`} />
       <span className="lb-rank">{e.score > 0 ? e.rank : '–'}</span>
       <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} size={44} rarity={SKIN_MAP[e.skin]?.rarity ?? 'common'} />
       <span className="lb-who">
@@ -160,22 +167,19 @@ function Row({ e, filter }: { e: RankedEntry; filter: BoardFilter }) {
         <small>
           {filter === 'all' ? (
             <span className="lb-split" aria-label={GAME_IDS.map((g) => `${GAMES[g].short} ${e.trophies[g]}`).join(', ')}>
-              {GAME_IDS.map((g) => (
-                <i key={g} style={{ ['--dot' as string]: GAME_LOOK[g].dot }}>
-                  {e.trophies[g] < 1000 ? e.trophies[g] : `${(Math.floor(e.trophies[g] / 100) / 10).toFixed(1)}k`}
-                </i>
-              ))}
+              {e.score > 0 ? GAME_IDS.filter((g) => e.trophies[g] > 0).map((g) => <i key={g} style={{ flexGrow: e.trophies[g], background: GAME_LOOK[g].dot }} />) : 'Just started'}
             </span>
           ) : isLevelGame(filter) ? (
             `${e.completed[filter]}/${levelCount(filter)} levels`
           ) : (
-            `Best score ${formatNumber(e.blocksBest)}`
+            `Best score ${formatNumber(e.best[filter])}`
           )}
         </small>
       </span>
       <span className="lb-score">
         <TrophyIcon /> {formatNumber(e.score)}
       </span>
+      <i className="lb-more" aria-hidden />
     </li>
   );
 }

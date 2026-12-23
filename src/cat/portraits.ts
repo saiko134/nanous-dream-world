@@ -8,7 +8,7 @@ import { Cat, type CatLook, type CatPose } from './CatRig';
 import { dreamyLights, snapshot } from '../three/stage';
 import { useEnv } from '../three/env';
 import { useEffect, useState } from 'react';
-import { getImage, putImage } from '../core/imageCache';
+import { checkImage, getImage, putImage } from '../core/imageCache';
 import { addJob } from '../core/idle';
 
 /** head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat */
@@ -22,49 +22,81 @@ export function lookKey(look: CatLook) {
 
 const portraitKey = (look: CatLook, kind: PortraitKind, size: number) => `cat|${lookKey(look)}|${kind}|${size}`;
 
+/**
+ * The little photo studio: the same cat changes clothes for picture after
+ * picture. Building a new cat for every one took most of the time.
+ */
+interface Studio {
+  scene: THREE.Scene;
+  cat: Cat;
+  ground: THREE.Mesh;
+}
+const studios: Partial<Record<'low' | 'high', Studio>> = {};
+let closing: ReturnType<typeof setTimeout> | undefined;
+
+function studio(lod: 'low' | 'high', look: CatLook): Studio {
+  clearTimeout(closing);
+  // nobody asked for a picture in a while: give the memory back
+  closing = setTimeout(() => {
+    for (const k of ['low', 'high'] as const) {
+      const s = studios[k];
+      if (!s) continue;
+      s.cat.dispose();
+      s.ground.geometry.dispose();
+      (s.ground.material as THREE.Material).dispose();
+      delete studios[k];
+    }
+  }, 12_000);
+  const known = studios[lod];
+  if (known) {
+    known.cat.setLook(look);
+    return known;
+  }
+  const scene = new THREE.Scene();
+  useEnv(scene, 0.5);
+  scene.add(dreamyLights({ shadow: true, area: 3, shadowSize: 512 }).group);
+  const cat = new Cat(look, { lod });
+  cat.idle = false;
+  cat.fx.voice = false;
+  scene.add(cat.root);
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(1.4, 40), new THREE.ShadowMaterial({ opacity: 0.22 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  return (studios[lod] = { scene, cat, ground });
+}
+
 export function catPortrait(look: CatLook, kind: PortraitKind = 'head', size = 256): string {
   const key = portraitKey(look, kind, size);
   const hit = getImage(key);
   if (hit) return hit;
 
-  const scene = new THREE.Scene();
-  useEnv(scene, 0.5);
-  const lights = dreamyLights({ shadow: true, area: 3, shadowSize: 512 });
-  scene.add(lights.group);
-  const cat = new Cat(look, { lod: size <= 128 ? 'low' : 'high' });
-  cat.idle = false;
-  cat.fx.voice = false;
+  const { scene, cat, ground } = studio(size <= 128 ? 'low' : 'high', look);
   const pose: CatPose = kind === 'loaf' ? 'loaf' : 'sit';
   cat.setPose(pose, 0);
   cat.lookAt(new THREE.Vector3(0.3, 1.6, 6));
   for (let i = 0; i < 40; i++) cat.update(1 / 30);
-  scene.add(cat.root);
-
   // (the loaf portrait naps on the splash cloud, which draws its own soft contact shadow)
-  if (kind === 'full') {
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(1.4, 40), new THREE.ShadowMaterial({ opacity: 0.22 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-  }
+  ground.visible = kind === 'full';
 
   const cam = new THREE.PerspectiveCamera(kind === 'head' || kind === 'bust' ? 26 : 30, 1, 0.1, 50);
   if (kind === 'head') {
     cam.position.set(0.55, 1.95, 5.2);
     cam.lookAt(0, 1.48, 0);
   } else if (kind === 'bust') {
-    cam.position.set(0.45, 1.68, 4.25);
-    cam.lookAt(0, 1.36, 0);
+    // a hat or a crown needs a little more air above the ears
+    const hat = look.accessories?.head ? 1 : 0;
+    cam.position.set(0.45, 1.68 + hat * 0.14, 4.25 + hat * 0.62);
+    cam.lookAt(0, 1.36 + hat * 0.16, 0);
   } else if (kind === 'loaf') {
     cam.position.set(0.4, 1.6, 5.6);
     cam.lookAt(0, 0.62, 0);
   } else {
-    cam.position.set(0.45, 1.6, 5.9);
-    cam.lookAt(0, 1.02, 0);
+    cam.position.set(0.45, 1.68, 5.9);
+    cam.lookAt(0, 1.13, 0);
   }
 
   const url = snapshot(scene, cam, size, size);
-  cat.dispose();
   putImage(key, url);
   return url;
 }
@@ -74,17 +106,18 @@ export function usePortrait(look: CatLook, kind: PortraitKind = 'head', size = 2
   const key = portraitKey(look, kind, size);
   const [url, setUrl] = useState<string | null>(() => getImage(key) ?? null);
   useEffect(() => {
+    let alive = true;
+    // spread out, so a list full of new looks never causes a long stall
+    const draw = () =>
+      addJob(
+        () => setUrl(catPortrait(look, kind, size)),
+        () => alive,
+      );
     const hit = getImage(key);
     if (hit) {
       setUrl(hit);
-      return;
-    }
-    let alive = true;
-    // spread out, so a list full of new looks never causes a long stall
-    addJob(
-      () => setUrl(catPortrait(look, kind, size)),
-      () => alive,
-    );
+      checkImage(hit, key, draw);
+    } else draw();
     return () => {
       alive = false;
     };

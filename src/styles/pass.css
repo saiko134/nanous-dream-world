@@ -129,6 +129,38 @@
   letter-spacing: 0.6px;
   transform: rotate(6deg);
 }
+/* the clock hangs right under the logo */
+.ps-time {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translate(-50%, 2px);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 11px 3px 4px;
+  border-radius: 999px;
+  background: rgba(9, 10, 26, 0.8);
+  border: 2px solid rgba(144, 251, 185, 0.5);
+  color: #d9ffe7;
+  font-size: var(--fs-s);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ps-time svg {
+  width: 21px;
+  height: 21px;
+}
+.ps-time.is-soon {
+  border-color: #ffb84d;
+  color: #ffe6b0;
+  background: rgba(82, 28, 22, 0.88);
+}
+.ps-time.is-over {
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #e6e2ff;
+}
 .ps-hero {
   position: relative;
   flex: 1;
@@ -331,7 +363,7 @@
   top: 0;
   bottom: 0;
   border-radius: 999px;
-  background: linear-gradient(180deg, #e2ffe9, #3cf284 %, #0e9445);
+  background: linear-gradient(180deg, #e2ffe9, #3cf284 48%, #0e9445);
   transition: width 900ms var(--ease-out);
 }
 .ps-bar > span {
@@ -398,7 +430,7 @@
 .ps-line i b {
   display: block;
   height: 100%;
-  background: linear-gradient(180deg, #e2ffe9, #3cf284 %, #0e9445);
+  background: linear-gradient(180deg, #e2ffe9, #3cf284 48%, #0e9445);
   transform-origin: 0 50%;
   transition: transform 700ms var(--ease-out);
 }
@@ -541,7 +573,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 999px;
-  background: linear-gradient(180deg, #e2ffe9, #3cf284 %, #0e9445);
+  background: linear-gradient(180deg, #e2ffe9, #3cf284 48%, #0e9445);
 }
 .ps-mbar small {
   position: absolute;
@@ -801,13 +833,55 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 999px;
-  background: linear-gradient(180deg, #e2ffe9, #3cf284 %, #0e9445);
+  background: linear-gradient(180deg, #e2ffe9, #3cf284 48%, #0e9445);
 }
-.sb-claim {
+.sb-chips {
   position: absolute;
   right: 8px;
   top: -12px;
   z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.sb-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 3px 4px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #123a24, #0a2417);
+  border: 2.5px solid #46f087;
+  color: #d9ffe7;
+  font-size: var(--fs-s);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sb-time svg {
+  width: 18px;
+  height: 18px;
+}
+.sb-time.is-soon {
+  background: linear-gradient(180deg, #a3372c, #6d1d20);
+  border-color: #ffc861;
+  color: #fff2d0;
+}
+/* the season is over: the lights go down */
+.season-banner.is-over {
+  border-color: #7c74b4;
+  box-shadow: 0 0 0 2px #1a1538, 0 5px 0 2px #2c2558, 0 12px 20px rgba(10, 8, 36, 0.45);
+  filter: saturate(0.55) brightness(0.92);
+}
+.season-banner.is-over .sb-sky i {
+  animation: none;
+}
+.season-banner.is-over .sb-time {
+  background: linear-gradient(180deg, #4b4384, #2f2960);
+  border-color: #a9a1e2;
+  color: #fff;
+}
+.sb-claim {
   padding: 2px 11px 3px;
   border-radius: 11px;
   background: linear-gradient(180deg, #ffefae, #f2b43c);
@@ -822,6 +896,11 @@
   .season-banner { height: 78px; }
   .sb-cats { height: 98px; }
   .sb-text { width: 178px; }
+}
+@media (max-height: 640px) {
+  .season-banner { height: 66px; border-radius: 19px; }
+  .sb-cats { height: 84px; transform: scale(0.9); transform-origin: 100% 100%; }
+  .sb-text { width: 150px; top: 6px; bottom: 6px; }
 }
 
 /* ---------------- Announcement ---------------- */
@@ -973,6 +1052,18 @@
 .ss-go .btn-l {
   font-size: 23px;
 }
+.ss-ends {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  color: #a9fcc9;
+}
+.ss-ends svg {
+  width: 20px;
+  height: 20px;
+}
 .ss-go small {
   display: block;
   margin-top: 9px;
@@ -984,6 +1075,30 @@
   .ss-title { width: min(70vw, 300px); }
   .ss-who h2 { font-size: 28px; }
   .ss-facts .cat-avatar, .ss-facts .sticker { zoom: 0.8; }
+}
+
+/* ---------------- Small phones ---------------- */
+@media (max-height: 640px) {
+  .ps-panel { padding-top: 7px; }
+  .ps-track, .ps-missions { height: 160px; }
+  .ps-box { height: 90px; margin-top: 3px; }
+  .is-big .ps-box { height: 104px; }
+  .ss-title { width: min(62vw, 260px); }
+  .ss-facts > span { padding: 2px 4px; }
+  .ss-go { margin-top: 7px; }
+  .ss-go small { margin-top: 6px; }
+  .pe-podium { min-width: 150px; }
+  .pe-podium .podium-num { font-size: 30px; }
+  .pe-podium .podium-top { padding: 6px 6px 4px; }
+}
+@media (max-height: 540px) {
+  /* tiny: let the whole page scroll instead of squeezing it */
+  .ps-screen, .ss-screen { overflow: hidden auto; }
+  .ps-screen > *, .ss-screen > * { flex-shrink: 0; }
+  .ps-hero { flex: 0 0 150px; min-height: 150px; }
+  .ss-stage { flex: 0 0 210px; min-height: 210px; }
+  .pe-podium { min-width: 118px; }
+  .pe-podium .podium-num { font-size: 24px; }
 }
 
 /* ---------------- Energy on the results card ---------------- */
@@ -1046,7 +1161,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: 999px;
-  background: linear-gradient(180deg, #e2ffe9, #3cf284 %, #0e9445);
+  background: linear-gradient(180deg, #e2ffe9, #3cf284 48%, #0e9445);
   transition: width 640ms var(--ease-out);
 }
 .rs-pnews {
@@ -1134,27 +1249,6 @@
   font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
-}
-.pm-free {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 6px;
-  padding: 5px 10px 6px;
-  border-radius: 12px;
-  background: rgba(63, 181, 108, 0.16);
-  color: var(--mint-700);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.pm-free > span:first-child {
-  flex: 1;
-  text-align: left;
-}
-.pm-free .bar {
-  width: 62px;
-  height: 11px;
 }
 .chip-tabs button {
   position: relative;
@@ -1275,6 +1369,7 @@
 .pb1 { background: linear-gradient(180deg, #fff2c4, #f6cb72 34%, #d9953b); --carve: #a8681a; --lite: #ffeaa8; }
 .pb2 { background: linear-gradient(180deg, #ffffff, #d9dcef 34%, #9ea4c4); --carve: #6d7398; --lite: #ffffff; }
 .pb3 { background: linear-gradient(180deg, #ffe0c8, #e3a374 34%, #b86e3e); --carve: #854419; --lite: #ffd9b8; }
+.pb4 { background: linear-gradient(180deg, #efe6ff, #b7a0f0 34%, #7a5fd0); --carve: #4b3596; --lite: #e2d6ff; }
 .podium-top {
   position: relative;
   z-index: 2;

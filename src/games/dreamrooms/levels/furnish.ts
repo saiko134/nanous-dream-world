@@ -1,17 +1,24 @@
 /**
  * Dream Rooms — the furnisher. Takes a laid-out room (hand-built or composed)
- * and moves the whole household in: repeated things are swapped for others of
- * the same size, then extra storage, plants, toys, wall decor and shelves go
- * into the gaps and every table and shelf is dressed with things that suit the
- * room's themes (themes.ts). Works by the same rules as validate.ts, and the
- * result is checked against it, so a room always stays logical and reachable.
- * Deterministic: the same room always comes out the same.
+ * and moves the whole household in, strictly from the room's own list
+ * (stock.ts): what does not belong is taken out, repeated things are swapped
+ * for others of the same size, then shelves, plants and wall decor fill the
+ * gaps and every table and shelf is dressed.
+ *
+ * Where things may stand: with their back to a wall, beside a seat or a bed,
+ * low ones along the open front of the room, toys on the rug, and in the
+ * bigger rooms small groups (a tea table, a pair of chairs, a shop's display)
+ * on the open floor. Nothing ever stands loose in the middle of the room.
+ *
+ * Works by the same rules as validate.ts, and the result is checked against
+ * it. Deterministic: the same room always comes out the same.
  */
 import type { PlacementDef, RoomDef } from '../roomDef';
 import { ITEMS } from '../items';
-import { validateRoom, NEEDS_FRONT, SOFT, WALL_BACKED, WORLD_RANGES } from '../validate';
+import { validateRoom, NEEDS_FRONT, WALL_BACKED, WORLD_RANGES } from '../validate';
 import { hashString, mulberry32 } from '../../../core/util';
-import { FLOOR_GOODS, GOODS, ON_TOP, roomThemes, STORAGE, WALL_GOODS } from './themes';
+import { ALWAYS_ON, FURNITURE, goodsFor, roomStock, WALL_FITTINGS, type Likes, type Stock } from './stock';
+import { TRIES } from './tries';
 
 type WallId = 'R' | 'L';
 interface Rect {
@@ -62,10 +69,15 @@ const SETS: Record<string, number> = {
   boxShelf: 1,
 };
 /** only one of these per room, whatever the colour */
-const SINGLE = new Set(['cashRegister', 'clock', 'cuckoo', 'menuBoard', 'posterCat', 'laptop', 'drumKit', 'arcade', 'teepee', 'popcornCart', 'robotVacuum', 'catStatue', 'knight', 'signBoard', 'catBowls', 'catTree', 'bigGlobe', 'telescope', 'harp', 'marketStall', 'coffeeMachine', 'calendar', 'rockingHorse', 'magicBook', 'coatHooks', 'coatRack', 'umbrellaStand', 'towelLadder', 'micStand', 'moonPhases', 'balloons', 'giftPile', 'wallPlant', 'toaster', 'aquarium', 'sewingMachine']);
+const SINGLE = new Set(['cashRegister', 'clock', 'cuckoo', 'menuBoard', 'posterCat', 'laptop', 'coffeeMachine', 'calendar', 'coatHooks', 'moonPhases', 'wallPlant', 'toaster', 'aquarium', 'sewingMachine', 'mixer', 'blender', 'kettle', 'scale', 'typewriter', 'gameConsole', 'projector', 'stringLights', 'towelRail', 'shipWheel', 'panRack', 'corkBoard', 'fishBowl', 'petCage', 'pillow', 'dollhouse']);
 
-/** furniture that should not take over the room */
-const MOST: Record<string, number> = { roundTable: 1, lowTable: 1, sideTable: 2, trunk: 2, barCart: 1, sideboard: 1, dresser: 1, displayCase: 2, consoleTable: 2, lowShelf: 2, ladderShelf: 2, plantBig: 2, monstera: 2, pouf: 2, bench: 2, ropePosts: 1, floorLamp: 2, tripodLamp: 1, robotVacuum: 1 };
+/** how often a floor piece may come back in another colour (the rest: once) */
+const MOST: Record<string, number> = {
+  sideTable: 2, trunk: 2, displayCase: 3, consoleTable: 2, lowShelf: 2, ladderShelf: 2, bookcase: 3, shopShelf: 4, dresser: 2,
+  plantBig: 2, monstera: 2, snakePlant: 2, pouf: 3, bench: 2, floorLamp: 2, flowerBucket: 2, lavender: 2, mushroom: 3, toadstoolSeat: 3, coral: 3, seaweed: 2, anemone: 2, coralFan: 2,
+  jellyLamp: 2, paperLantern: 3, treasureChest: 2, dressForm: 3, vasePedestal: 2, catBed: 2, surfboard: 2, suitcase: 2, basket: 2, bookTower: 2, lollipopTree: 2, gummyBear: 2, candelabra: 1, palm: 2, stool: 2,
+  marshmallowSeat: 2, knight: 2, starShard: 2, flowerColumn: 2, clayPots: 2, toyCar: 2, armchair: 2, cloudSeat: 2, bamboo: 2, pampas: 2, balloons: 1,
+};
 
 /** usable part of a surface: size and centre (default: the whole top) */
 function area(k: string, lvl: number): { w: number; d: number; x?: number; z?: number; round?: boolean; block?: [number, number] } | null {
@@ -108,21 +120,28 @@ function area(k: string, lvl: number): { w: number; d: number; x?: number; z?: n
   }
 }
 const BEDLIKE = new Set(['bed', 'bigBed', 'shellBed', 'sofa', 'cloudSofa']);
-const SOFT_EXTRA = ['teddy', 'bunny', 'whale', 'dino', 'cushion', 'heartCushion', 'blanket'];
+const set = (s: string) => new Set(s.split(' '));
 
-/** storage that may also stand away from the walls */
+/** pieces that like to stand next to a seat, a bed or a desk */
+const BESIDE = set('sideTable floorLamp tripodLamp cloudLamp starLamp2 pouf magazineRack basket bookTower catBed bench stool toadstoolSeat marshmallowSeat bin cloudSeat');
+/** low things that also look right along the open front of the room */
+const FRONT = set('flowerBucket lavender catBed catBowls basket mushroom coral anemone giantClam pufferFish amphora paperLantern toadstoolSeat snail treasureChest giantYarn beachBall roseBush rocks fern clayPots jellyBeans marshmallowSeat gummyBear starShard cannonballs catTeaser toyChest rockingHorse sandBucket zenGarden');
+/** somebody sits or lies here: things may stand beside it */
+const SEATING = set('sofa cloudSofa armchair bed bigBed shellBed lounger hammockChair throne cloudSeat');
+
+/** tables that need no space in front of them */
 const LOW_TABLES = new Set(['sideTable', 'roundTable', 'lowTable', 'trunk']);
 const SEAT_FRONT = new Set(['armchair', 'sofa', 'cloudSofa', 'throne', 'toilet', 'bathtub']);
 /** decor that belongs high up on the wall */
 const HIGH = new Set(['bunting', 'stringLights', 'moonPhases', 'pennants']);
 
-/** how much each world adds before the shelves are dressed: storage, floor, shelves, wall decor */
+/** how much each world adds before the shelves are dressed: storage, groups on the open floor, other floor pieces, shelves, wall decor */
 const QUOTA = [
-  [2, 5, 2, 4],
-  [3, 8, 3, 5],
-  [4, 11, 5, 8],
-  [6, 16, 7, 11],
-  [8, 22, 9, 15],
+  [2, 0, 4, 2, 4],
+  [3, 1, 6, 3, 5],
+  [3, 1, 9, 5, 8],
+  [5, 2, 13, 7, 11],
+  [7, 3, 18, 9, 15],
 ];
 
 export const furnishTarget = (base: number, world: number) => Math.max(WORLD_RANGES[world][0] + 2, Math.min(WORLD_RANGES[world][1] - 2, Math.round(base * 2.12) + 1));
@@ -136,7 +155,7 @@ class Furnisher {
   W: number;
   D: number;
   H: number;
-  themes: string[];
+  stock: Stock;
   tone: number;
   doors: Rect[] = [];
   catFloor: Rect[] = [];
@@ -146,7 +165,6 @@ class Furnisher {
   /* worked out once, thrown away whenever something moves */
   private solids: { g: Geo; front: Rect | null }[] | null = null;
   private walls: Record<WallId, Geo[]> | null = null;
-  private liking = new Map<Record<string, string[]>, Map<string, number>>();
 
   constructor(
     public def: RoomDef,
@@ -155,7 +173,7 @@ class Furnisher {
   ) {
     [this.W, this.D] = def.size;
     this.H = def.wallH ?? 3.4;
-    this.themes = roomThemes(def.name);
+    this.stock = roomStock(def.name);
     this.tone = Math.floor(rnd() * 5);
     for (const o of def.openings) {
       if (o.kind !== 'door') continue;
@@ -264,21 +282,10 @@ class Furnisher {
 
   /* ---------- choosing things ---------- */
 
-  /** how well a kind suits the room (0 = not at all) */
-  suits(tags: string[] | undefined): number {
-    if (!tags) return 0;
-    let best = 0;
-    tags.forEach((t) => {
-      const i = this.themes.indexOf(t);
-      if (i >= 0) best = Math.max(best, i === 0 ? 3 : i === 1 ? 2.3 : 1.7);
-      else if (t === 'home') best = Math.max(best, 0.8);
-    });
-    return best;
-  }
-
   kindCap(k: string) {
     if (SINGLE.has(k)) return 1;
-    return Math.min(colorsOf(k), MOST[k] ?? (this.world >= 4 ? 3 : 2));
+    const m = ITEMS[k].mount ?? 'floor';
+    return Math.min(colorsOf(k), MOST[k] ?? (m === 'floor' ? 1 : m === 'wall' ? 2 : this.world >= 3 ? 3 : 2));
   }
 
   /** a colour of this kind that is not in the room yet (−1 = none left) */
@@ -291,23 +298,13 @@ class Furnisher {
     return -1;
   }
 
-  /** kinds from a table, the best suited and least used first */
-  ranked(table: Record<string, string[]>, boost?: (k: string, tags: string[]) => number): string[] {
+  /** kinds from one of the room's lists, the most telling and least used first */
+  ranked(likes: Likes): string[] {
     const out: { k: string; s: number }[] = [];
-    let liking = this.liking.get(table);
-    if (!liking) {
-      liking = new Map(Object.keys(table).map((k) => [k, this.suits(table[k])]));
-      this.liking.set(table, liking);
-    }
-    for (const [k, like] of liking) {
+    for (const k in likes) {
       const have = this.kinds.get(k) ?? 0;
       if (have >= this.kindCap(k)) continue;
-      let s = like;
-      const b = boost ? boost(k, table[k]) : 0;
-      if (b === -99) continue;
-      s += b;
-      if (s <= 0) continue;
-      out.push({ k, s: s - have * 2.2 + this.rnd() * 2.4 });
+      out.push({ k, s: likes[k] - have * 2.2 + this.rnd() * 2.2 });
     }
     return out.sort((a, b) => b.s - a.s).map((x) => x.k);
   }
@@ -316,7 +313,7 @@ class Furnisher {
 
   /** the strip a piece needs free in front of it */
   private front(k: string, rect: Rect, q: number): Rect | null {
-    const need = NEEDS_FRONT.has(k) || k in STORAGE ? 0.42 : SEAT_FRONT.has(k) ? 0.3 : 0;
+    const need = NEEDS_FRONT.has(k) || (ITEMS[k].surfaces && k in this.stock.store) ? 0.42 : SEAT_FRONT.has(k) ? 0.3 : 0;
     if (!need || LOW_TABLES.has(k)) return null;
     const fx = Math.round(Math.sin((q * Math.PI) / 2));
     const fz = Math.round(Math.cos((q * Math.PI) / 2));
@@ -377,34 +374,186 @@ class Furnisher {
     return best ? this.add(best.p) : null;
   }
 
-  /** something low anywhere on the floor, next to other things rather than in the way */
-  onFloor(k: string, c: number): Geo | null {
+  /** beside a seat, a bed or a sofa in the open, in line with its back */
+  beside(k: string, c: number): Geo | null {
     const [w, h, d] = ITEMS[k].size;
-    if (h > 1.12) return null;
-    const square = Math.abs(w - d) < 0.09;
-    const q = ITEMS[k].surfaces ? 0 : square ? 0.5 : this.rnd() < 0.5 ? 0 : 1;
-    const odd = Math.round(q) % 2 === 1;
-    const fw = odd ? d : w;
-    const fd = odd ? w : d;
-    let best: { x: number; z: number; s: number } | null = null;
-    const solid = this.floor();
-    for (let x = fw / 2 + 0.06; x <= this.W - fw / 2 - 0.06; x += 0.13)
-      for (let z = fd / 2 + 0.06; z <= this.D - fd / 2 - 0.06; z += 0.13) {
+    let best: { x: number; z: number; q: number; s: number } | null = null;
+    for (const { g: o } of this.floor()) {
+      if (!SEATING.has(o.k) || Math.abs(o.q % 1) > 0.01) continue;
+      const q = Math.round(o.q);
+      const odd = Math.abs(q) % 2 === 1;
+      const fw = odd ? d : w;
+      const fd = odd ? w : d;
+      const fx = Math.round(Math.sin((q * Math.PI) / 2));
+      const fz = Math.round(Math.cos((q * Math.PI) / 2));
+      const cx = (o.rect.x0 + o.rect.x1) / 2;
+      const cz = (o.rect.z0 + o.rect.z1) / 2;
+      const hw = (o.rect.x1 - o.rect.x0) / 2;
+      const hd = (o.rect.z1 - o.rect.z0) / 2;
+      for (const side of [-1, 1]) {
+        const x = odd ? cx - fx * (hw - fw / 2) : cx + side * (hw + fw / 2 + 0.06);
+        const z = odd ? cz + side * (hd + fd / 2 + 0.06) : cz - fz * (hd - fd / 2);
+        // tall things would hide the room from the front corner
+        if (h > 0.95 && x + z > (this.W + this.D) * 0.62) continue;
         const rect: Rect = { x0: x - fw / 2, x1: x + fw / 2, z0: z - fd / 2, z1: z + fd / 2 };
-        // tall-ish things stay toward the back so they hide nothing
-        if (h > 0.6 && x > this.W * 0.6 && z > this.D * 0.6) continue;
-        if (!this.floorFree(k, rect, q, 0.07)) continue;
-        let near = 9;
-        for (const { g: o } of solid) {
-          const dx = Math.max(0, o.rect.x0 - rect.x1, rect.x0 - o.rect.x1);
-          const dz = Math.max(0, o.rect.z0 - rect.z1, rect.z0 - o.rect.z1);
-          near = Math.min(near, dx + dz);
-        }
-        const edge = Math.min(this.W - rect.x1, this.D - rect.z1, rect.x0, rect.z0);
-        const s = Math.min(near, edge + 0.1, 1.2) * 0.9 + this.rnd() * 0.7;
-        if (!best || s < best.s) best = { x, z, s };
+        if (!this.floorFree(k, rect, q, 0.02)) continue;
+        if (rect.z0 < 0.35 && !this.tallOK('R', rect.x0, rect.x1, h)) continue;
+        if (rect.x0 < 0.35 && !this.tallOK('L', rect.z0, rect.z1, h)) continue;
+        const s = this.rnd();
+        if (!best || s < best.s) best = { x, z, q, s };
       }
-    return best ? this.add({ k, x: r3(best.x), z: r3(best.z), r: q, c }) : null;
+    }
+    return best ? this.add({ k, x: r3(best.x), z: r3(best.z), r: ((best.q % 4) + 4) % 4, c }) : null;
+  }
+
+  /** a low thing along the open front, near a corner or something that already stands there */
+  atFront(k: string, c: number): Geo | null {
+    const [w, h, d] = ITEMS[k].size;
+    if (h > 0.85) return null;
+    const square = Math.abs(w - d) < 0.09;
+    let best: { x: number; z: number; q: number; s: number } | null = null;
+    for (const along of ['x', 'z'] as const) {
+      const q = square ? 0.5 : along === 'x' ? 0 : 1;
+      const odd = along === 'z' && !square;
+      const fw = odd ? d : w;
+      const fd = odd ? w : d;
+      const len = along === 'x' ? this.W : this.D;
+      const half = (along === 'x' ? fw : fd) / 2;
+      for (let u = half + 0.08; u <= len - half - 0.08; u += 0.1) {
+        const x = along === 'x' ? u : this.W - fw / 2 - 0.09;
+        const z = along === 'x' ? this.D - fd / 2 - 0.09 : u;
+        const rect: Rect = { x0: x - fw / 2, x1: x + fw / 2, z0: z - fd / 2, z1: z + fd / 2 };
+        if (!this.floorFree(k, rect, q, 0.06)) continue;
+        const near = grow(rect, 0.22);
+        const kept = u > len - half - 0.4 || this.floor().some((o) => hits(near, o.g.rect));
+        const s = this.rnd() + (kept ? 0 : 0.8);
+        if (!best || s < best.s) best = { x, z, q, s };
+      }
+    }
+    return best ? this.add({ k, x: r3(best.x), z: r3(best.z), r: best.q, c }) : null;
+  }
+
+  /** a toy on one of the rugs */
+  onRug(k: string, c: number): Geo | null {
+    const [w, , d] = ITEMS[k].size;
+    const half = Math.max(w, d) / 2;
+    let best: { x: number; z: number; s: number } | null = null;
+    for (const g of this.geo.values()) {
+      if (!isFlat(g.k) || g.k === 'bathMat' || g.depth > 0) continue;
+      for (let x = g.rect.x0 + half; x <= g.rect.x1 - half; x += 0.12)
+        for (let z = g.rect.z0 + half; z <= g.rect.z1 - half; z += 0.12) {
+          const rect: Rect = { x0: x - half, x1: x + half, z0: z - half, z1: z + half };
+          if (!this.floorFree(k, rect, 0.5, 0.08)) continue;
+          const s = this.rnd();
+          if (!best || s < best.s) best = { x, z, s };
+        }
+    }
+    return best ? this.add({ k, x: r3(best.x), z: r3(best.z), r: 0.5, c }) : null;
+  }
+
+  /** puts a floor piece where that kind of thing belongs */
+  private settle(k: string, c: number): Geo | null {
+    if (k in this.stock.play) return this.onRug(k, c) ?? this.atFront(k, c);
+    if (BESIDE.has(k) && this.rnd() < 0.65) return this.beside(k, c) ?? this.againstWall(k, c) ?? (FRONT.has(k) ? this.atFront(k, c) : null);
+    if (FRONT.has(k) && this.rnd() < 0.3) return this.atFront(k, c) ?? this.againstWall(k, c);
+    return this.againstWall(k, c) ?? (BESIDE.has(k) ? this.beside(k, c) : null) ?? (FRONT.has(k) ? this.atFront(k, c) : null);
+  }
+
+  /* ---------- groups on the open floor ---------- */
+
+  /** the roomiest free spot for a group of this size */
+  private clearing(w: number, d: number): { x: number; z: number } | null {
+    let best: { x: number; z: number; s: number } | null = null;
+    const rugs = [...this.geo.values()].filter((g) => isFlat(g.k) && g.depth === 0);
+    for (let x = w / 2 + 0.3; x <= this.W - w / 2 - 0.08; x += 0.1)
+      for (let z = d / 2 + 0.3; z <= this.D - d / 2 - 0.08; z += 0.1) {
+        const rect: Rect = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 };
+        if (this.doors.some((o) => hits(rect, o)) || this.catFloor.some((o) => hits(rect, o))) continue;
+        let near = 9;
+        let ok = true;
+        for (const { g: o, front } of this.floor()) {
+          if (front && hits(rect, front)) ok = false;
+          const dx = Math.max(o.rect.x0 - rect.x1, rect.x0 - o.rect.x1);
+          const dz = Math.max(o.rect.z0 - rect.z1, rect.z0 - o.rect.z1);
+          near = Math.min(near, Math.max(dx, dz));
+          if (near < 0.26) ok = false;
+          if (!ok) break;
+        }
+        if (!ok) continue;
+        // on a rug of its own or none at all, not halfway across somebody else's
+        const half = rugs.some((r) => {
+          const o = overlap(rect, r.rect) / (w * d);
+          return o > 0.05 && o < 0.6;
+        });
+        const s = -Math.min(near, 0.9) + (half ? 0.8 : 0) + this.rnd() * 0.25;
+        if (!best || s < best.s) best = { x: r3(x), z: r3(z), s };
+      }
+    return best && { x: best.x, z: best.z };
+  }
+
+  private isles = 0;
+  private addIsle(): boolean {
+    for (const kind of this.rankedIsles()) {
+      const col = (k: string) => Math.max(0, this.freshColor(k));
+      const id = `~${kind}${++this.isles}`;
+      if (kind === 'show') {
+        const c = this.freshColor('roundTable');
+        const at = c < 0 ? null : this.clearing(0.84, 0.84);
+        if (!at) continue;
+        const P = this.add({ id, k: 'roundTable', ...at, c });
+        for (let i = 0; i < 3; i++) this.stand(P, 0, this.ranked(goodsFor(this.stock, P.k, id)));
+        return true;
+      }
+      if (kind === 'play') {
+        const at = this.clearing(1.7, 1.7);
+        const rug = this.ranked({ rugStar: 3, rugCloud: 2.6, rugHeart: 2.2, rugRound: 2 })[0];
+        if (!at || !rug) continue;
+        if (this.rugFree(at.x, at.z, 1.75, 1.75)) this.add({ k: rug, ...at, c: col(rug) });
+        for (let i = 0; i < 4; i++) {
+          for (const k of this.ranked(this.stock.play).slice(0, 4)) {
+            const c = this.freshColor(k);
+            if (c >= 0 && this.onRug(k, c)) break;
+          }
+        }
+        return true;
+      }
+      // a table (or none) with seats left and right of it
+      const [table, seat, turned] =
+        kind === 'tea' ? ['roundTable', 'chair', true] : kind === 'low' ? ['lowTable', 'zabuton', true] : kind === 'poufs' ? ['coffeeTable', 'pouf', true] : ['sideTable', 'armchair', false];
+      const t = table as string;
+      const st = seat as string;
+      const [tw, , td] = ITEMS[t].size;
+      const [sw, , sd] = ITEMS[st].size;
+      const reach = (turned ? sd : sw) + 0.08;
+      const w = tw + 2 * reach;
+      const d = Math.max(td, turned ? sw : sd);
+      const c = this.freshColor(t);
+      if (c < 0) continue;
+      const at = this.clearing(w, d);
+      if (!at) continue;
+      const rug = kind === 'tea' || kind === 'low' ? 'rugRound' : 'rugRect';
+      const rc = this.freshColor(rug);
+      const [rw, , rd] = ITEMS[rug].size;
+      if (rc >= 0 && at.x - rw / 2 > 0.1 && at.z - rd / 2 > 0.1 && at.x + rw / 2 < this.W - 0.05 && at.z + rd / 2 < this.D - 0.05 && this.rugFree(at.x, at.z, rw, rd)) this.add({ k: rug, ...at, c: rc });
+      this.add({ id, k: t, ...at, c });
+      const off = tw / 2 + 0.08 + (turned ? sd : sw) / 2;
+      const c1 = col(st);
+      this.add({ k: st, x: r3(at.x - off), z: at.z, r: turned ? 1 : 0, c: c1 });
+      this.add({ k: st, x: r3(at.x + off), z: at.z, r: turned ? 3 : 0, c: kind === 'poufs' || kind === 'low' ? col(st) : c1 });
+      return true;
+    }
+    return false;
+  }
+  private rankedIsles() {
+    const l = this.stock.isle;
+    return Object.keys(l)
+      .map((k) => ({ k, s: l[k] + this.rnd() * 2 }))
+      .sort((a, b) => b.s - a.s)
+      .map((x) => x.k);
+  }
+  private rugFree(x: number, z: number, w: number, d: number) {
+    const rect: Rect = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 };
+    return ![...this.geo.values()].some((g) => isFlat(g.k) && g.depth === 0 && hits(rect, g.rect));
   }
 
   /** an extra rug where most of the floor is still visible */
@@ -605,18 +754,11 @@ class Furnisher {
           const n = softMax.get(P.id) ?? 0;
           if (n >= (P.k === 'bigBed' ? 2 : 1)) continue;
           softMax.set(P.id, n + 1);
-          const soft = Object.fromEntries(SOFT_EXTRA.filter((k) => (P.k.endsWith('ofa') ? k.endsWith('ushion') : SOFT.has(k))).map((k) => [k, ['home']]));
-          if (this.stand(P, lvl, this.ranked(soft))) next.push(s);
+          const soft = goodsFor(this.stock, P.k);
+          if (this.stand(P, lvl, this.ranked(soft).filter((k) => !P.k.endsWith('ofa') || k.endsWith('ushion')))) next.push(s);
           continue;
         }
-        const fit = ON_TOP[P.k];
-        const list = this.ranked(GOODS, (_, tags) => {
-          if (!fit) return 0;
-          const ok = tags.some((t) => fit.tags.includes(t));
-          if (fit.only && !ok && !tags.includes(this.themes[0])) return -99;
-          return ok ? 1.2 : 0;
-        });
-        if (this.stand(P, lvl, list)) next.push(s);
+        if (this.stand(P, lvl, this.ranked(goodsFor(this.stock, P.k, P.id)))) next.push(s);
       }
       open = next;
     }
@@ -662,6 +804,32 @@ class Furnisher {
     for (const [pid, kids] of this.kidsOf) this.kidsOf.set(pid, kids.map((k) => this.geo.get(k.id)!));
   }
 
+  /* ---------- only what belongs here ---------- */
+
+  /** is this placement on the room's list? */
+  private belongs(p: PlacementDef): boolean {
+    if (p.fixed) return true;
+    if (p.wall) return WALL_FITTINGS.has(p.k) || p.k in this.stock.wall;
+    if (p.on) {
+      const P = this.geo.get(p.on)!;
+      return p.k in goodsFor(this.stock, P.k, P.id) || (ALWAYS_ON[P.k]?.includes(p.k) ?? false);
+    }
+    return FURNITURE.has(p.k) || p.k in this.stock.floor || p.k in this.stock.play || p.k in this.stock.store;
+  }
+
+  /** takes out what does not suit the room; small things make way for others of the same size */
+  sortOut() {
+    this.kinds.clear();
+    this.keys.clear();
+    for (const p of this.items) this.bump(p, 1);
+    for (const p of [...this.items]) {
+      if (!this.geo.has(p.id!) || this.belongs(p)) continue;
+      if ((p.on || p.wall) && this.swap(p)) continue;
+      for (const kid of [...(this.kidsOf.get(p.id!) ?? [])]) this.drop(kid.p);
+      this.drop(p);
+    }
+  }
+
   /* ---------- no two the same ---------- */
 
   /** gives repeated things another colour, or swaps them for something else of the same size */
@@ -700,7 +868,7 @@ class Furnisher {
       }
       this.bump(p, 1);
       // no other thing fits here: leave the spot to the neighbours (the dressing tops the room up again)
-      if (!stuck(p) && !this.swap(p) && (p.on || p.wall)) this.drop(p);
+      if (!stuck(p) && !((p.on || p.wall) && this.swap(p))) this.drop(p);
     }
   }
 
@@ -724,14 +892,7 @@ class Furnisher {
       const lvl = Math.min(surf.length - 1, p.lvl ?? surf.length - 1);
       const room = this.clearance(P, lvl);
       const soft = BEDLIKE.has(P.k);
-      const fit = ON_TOP[P.k];
-      const list = soft
-        ? SOFT_EXTRA.filter((k) => this.freshColor(k) >= 0)
-        : this.ranked(GOODS, (_, tags) => {
-            const ok = fit && tags.some((t) => fit.tags.includes(t));
-            if (fit?.only && !ok && !tags.includes(this.themes[0])) return -99;
-            return ok ? 1.2 : 0;
-          });
+      const list = this.ranked(goodsFor(this.stock, P.k, P.id));
       const ar = area(P.k, lvl);
       const others = (this.kidsOf.get(P.id) ?? []).filter((o) => o.p !== p && Math.min(surf.length - 1, o.p.lvl ?? surf.length - 1) === lvl).map((o) => this.local(o.p));
       const px = p.x ?? 0;
@@ -762,7 +923,7 @@ class Furnisher {
     }
     if (p.wall) {
       const at = p.at ?? 0;
-      for (const k of this.ranked(WALL_GOODS)) {
+      for (const k of this.ranked(this.stock.wall)) {
         const [a, h] = ITEMS[k].size;
         if (HIGH.has(k) || !this.wallFree(p.wall, at - a / 2, at + a / 2, g.y, g.y + h, g)) continue;
         const c = this.freshColor(k);
@@ -770,29 +931,6 @@ class Furnisher {
         this.alter(p, { k, c });
         return true;
       }
-      return false;
-    }
-    // a cat may be sitting on this one
-    if (this.def.cat.some((c) => !c.on && c.x > g.rect.x0 && c.x < g.rect.x1 && c.z > g.rect.z0 && c.z < g.rect.z1)) return false;
-    const nearR = g.rect.z0 < 0.3;
-    const nearL = g.rect.x0 < 0.3;
-    for (const k of this.ranked(FLOOR_GOODS)) {
-      const [a, h, b] = ITEMS[k].size;
-      const odd = Math.abs(Math.round(g.q)) % 2 === 1;
-      const fw = odd ? b : a;
-      const fd = odd ? a : b;
-      if (k === p.k || h > Math.max(g.h, nearR || nearL ? 9 : 0.8)) continue;
-      if (fw > g.rect.x1 - g.rect.x0 + 0.3 || fd > g.rect.z1 - g.rect.z0 + 0.3) continue;
-      const x = Math.max(fw / 2 + 0.04, Math.min(this.W - fw / 2 - 0.04, g.x));
-      const z = Math.max(fd / 2 + 0.04, Math.min(this.D - fd / 2 - 0.04, g.z));
-      const rect: Rect = { x0: x - fw / 2, x1: x + fw / 2, z0: z - fd / 2, z1: z + fd / 2 };
-      if (!this.floorFree(k, rect, g.q, 0.01, g)) continue;
-      if (nearR && !this.tallOK('R', rect.x0, rect.x1, h)) continue;
-      if (nearL && !this.tallOK('L', rect.z0, rect.z1, h)) continue;
-      const c = this.freshColor(k);
-      if (c < 0) continue;
-      this.alter(p, { k, c, x: r3(x), z: r3(z) });
-      return true;
     }
     return false;
   }
@@ -800,24 +938,24 @@ class Furnisher {
   /* ---------- the whole house move ---------- */
 
   private addStorage(): boolean {
-    // rooms without any homely furniture still get shelves for their goods
-    for (const k of this.ranked(STORAGE).slice(0, 8)) {
-      if (k === 'marketStall' && this.world === 0) continue;
+    for (const k of this.ranked(this.stock.store)) {
       const c = this.freshColor(k);
-      if (c < 0) continue;
-      if (LOW_TABLES.has(k) ? this.onFloor(k, c) : this.againstWall(k, c)) return true;
+      if (c >= 0 && this.againstWall(k, c)) return true;
     }
     return false;
   }
   private addFloor(most = 9): boolean {
-    for (const k of this.ranked(FLOOR_GOODS).slice(0, most)) {
+    for (const k of this.ranked({ ...this.stock.play, ...this.stock.floor }).slice(0, most)) {
       const c = this.freshColor(k);
-      if (c < 0) continue;
-      const h = ITEMS[k].size[1];
-      const small = ITEMS[k].mount === 'surface' || h < 0.6;
-      if (small ? this.onFloor(k, c) || this.againstWall(k, c) : this.againstWall(k, c) || this.onFloor(k, c)) return true;
+      if (c >= 0 && this.settle(k, c)) return true;
     }
     return false;
+  }
+  /** a little table for whoever sits there */
+  private addSideTable(): boolean {
+    if ((this.kinds.get('sideTable') ?? 0) >= this.kindCap('sideTable')) return false;
+    const c = this.freshColor('sideTable');
+    return c >= 0 && !!this.beside('sideTable', c);
   }
   private addShelf(): boolean {
     const box = (this.kinds.get('boxShelf') ?? 0) < colorsOf('boxShelf') && this.rnd() < 0.4;
@@ -831,15 +969,16 @@ class Furnisher {
     return false;
   }
   private addDecor(): boolean {
-    for (const k of this.ranked(WALL_GOODS).slice(0, 10)) {
+    for (const k of this.ranked(this.stock.wall).slice(0, 14)) {
       const c = this.freshColor(k);
       if (c >= 0 && this.hang(k, c)) return true;
     }
     return false;
   }
   private addRug(): boolean {
-    const kinds = Object.fromEntries(['rugRound', 'rugRect', 'rugStar', 'rugRunner', 'rugCloud', 'rugHeart'].map((k) => [k, ['home']]));
-    for (const k of this.ranked(kinds)) {
+    // hearts, stars and clouds underfoot belong in a playful room
+    const playful = /Nursery|Kids|Candy|Cupcake|Princess|Bridal|Cloud|Dream|Toy|Chocolate|Paris|Rainbow|Cat|Fairy|Attic/.test(this.def.name);
+    for (const k of this.ranked({ rugRound: 2, rugRect: 2, rugRunner: 2, ...(playful ? { rugStar: 1, rugCloud: 1.2, rugHeart: 1.2 } : {}) })) {
       const c = this.freshColor(k);
       if (c >= 0 && this.rug(k, c)) return true;
     }
@@ -848,10 +987,13 @@ class Furnisher {
 
   run(target: number) {
     const base = new Set(this.items.map((p) => p.id!));
+    this.sortOut();
     this.diversify();
-    const [st, fl, sh, de] = QUOTA[this.world];
+    const [st, il, fl, sh, de] = QUOTA[this.world];
     const steps: [() => boolean, number][] = [
       [() => this.addStorage(), st],
+      [() => this.addIsle(), il],
+      [() => this.addSideTable(), this.world >= 2 ? 2 : 1],
       [() => this.addShelf(), sh],
       [() => this.addFloor(), fl],
       [() => this.addDecor(), de],
@@ -873,19 +1015,58 @@ class Furnisher {
   }
 }
 
+/** a second set of chairs gets another colour: at most four alike (three of anything else) */
+function repaint(items: PlacementDef[]) {
+  const seen = new Map<string, number[]>();
+  for (const p of items) {
+    if (typeof p.c === 'string') continue;
+    const n = colorsOf(p.k);
+    let list = seen.get(p.k);
+    if (!list) seen.set(p.k, (list = Array.from({ length: n }, () => 0)));
+    const max = /chair/i.test(p.k) ? 4 : 3;
+    let c = (p.c ?? 0) % n;
+    if (list[c] >= max) {
+      const other = list.map((v, i) => ({ v, i })).sort((a, b) => (a.v % max === 0 ? 1 : 0) - (b.v % max === 0 ? 1 : 0) || a.v - b.v).find((x) => x.v < max);
+      if (other) {
+        c = other.i;
+        p.c = c;
+      }
+    }
+    list[c]++;
+  }
+}
+
 const cache = new WeakMap<RoomDef, RoomDef>();
 
-/** The fully furnished version of a room (cached per base room). */
-export function furnishRoom(base: RoomDef, world: number, why?: string[]): RoomDef {
+/**
+ * The fully furnished version of a room (cached per base room). Several tries
+ * are possible; which one is the best was worked out beforehand (tries.ts), so
+ * that a phone only has to do one of them. `search` looks for the best again.
+ */
+export function furnishRoom(base: RoomDef, world: number, why?: string[], search = false): RoomDef & { took?: number } {
   const done = cache.get(base);
-  if (done && !why) return done;
+  if (done && !why && !search) return done;
   const n0 = base.items.filter((p) => !p.fixed).length;
   const target = furnishTarget(n0, world);
-  let best: RoomDef | null = null;
-  for (let k = 0; k < 8; k++) {
+  const attempt = (k: number) => {
     const f = new Furnisher(base, world, mulberry32(hashString(`furnish-${base.name}-${k}`)));
     f.run(target);
-    const def: RoomDef = { ...base, items: f.items };
+    f.items = f.items.map((p) => ({ ...p }));
+    repaint(f.items);
+    // a cat cannot nap in a basket that is no longer there
+    const ids = new Set(f.items.map((p) => p.id));
+    const def: RoomDef & { took?: number } = { ...base, items: f.items, cat: base.cat.filter((c) => !c.on || ids.has(c.on)) };
+    return { f, def };
+  };
+  if (!why && !search) {
+    const { def } = attempt(TRIES[base.name] ?? 0);
+    cache.set(base, def);
+    return def;
+  }
+  let best: (RoomDef & { took?: number }) | null = null;
+  for (let k = 0; k < 8; k++) {
+    const { f, def } = attempt(k);
+    def.took = k;
     const errs = validateRoom(def, world).filter((x) => x.severity === 'error');
     if (errs.length) {
       why?.push(`try ${k}: ${f.count}/${target} ${errs.map((e) => e.msg).join('; ')}`);
@@ -896,6 +1077,5 @@ export function furnishRoom(base: RoomDef, world: number, why?: string[]): RoomD
     why?.push(`try ${k}: only ${f.count} of ${target}`);
   }
   if (!best) throw new Error(`Could not furnish ${base.name}`);
-  cache.set(base, best);
   return best;
 }

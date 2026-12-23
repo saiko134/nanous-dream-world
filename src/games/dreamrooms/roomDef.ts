@@ -70,6 +70,8 @@ export interface RoomDef {
   cat: CatSpotDef[];
   /** target number of items per box */
   perBox?: number;
+  /** somewhere out in the open instead of between two walls (places/) */
+  site?: string;
 }
 
 export interface Slot {

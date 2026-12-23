@@ -1,15 +1,11 @@
-/** Little studio renders of single items for the card in the hub. */
+/** Little studio pictures of single items (made once, by scripts/bake-pics.mjs). */
 import * as THREE from 'three';
-import { useEffect, useState } from 'react';
-import { getImage, putImage } from '../../core/imageCache';
-import { addJob } from '../../core/idle';
 import { snapshot, dreamyLights } from '../../three/stage';
 import { useEnv } from '../../three/env';
-import { itemKey, ItemFactory } from './items';
+import { ItemFactory } from './items';
 import { paintingTexture } from './textures';
 import type { PostCtx } from './itemTypes';
 
-const thumbKey = (kind: string, v: number | string | undefined, size = 160) => `item|${itemKey(kind, v)}|${size}`;
 let studio: { scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 const ctx: PostCtx = { color: '#fff', art: (seed) => paintingTexture(seed + 1) };
 const factory = new ItemFactory(ctx);
@@ -27,9 +23,6 @@ function getStudio() {
 }
 
 export function itemThumb(kind: string, v: number | string | undefined, size = 160): string {
-  const key = thumbKey(kind, v, size);
-  const hit = getImage(key);
-  if (hit) return hit;
   const { scene, cam } = getStudio();
   const obj = factory.make(kind, v);
   scene.add(obj);
@@ -45,29 +38,5 @@ export function itemThumb(kind: string, v: number | string | undefined, size = 1
   cam.updateProjectionMatrix();
   const url = snapshot(scene, cam, size, size, 'image/png');
   scene.remove(obj);
-  putImage(key, url);
   return url;
 }
-
-export function useItemThumb(kind: string, v: number | string | undefined): string | null {
-  const key = thumbKey(kind, v);
-  const [url, setUrl] = useState<string | null>(() => getImage(key) ?? null);
-  useEffect(() => {
-    const hit = getImage(key);
-    if (hit) {
-      setUrl(hit);
-      return;
-    }
-    let alive = true;
-    addJob(
-      () => setUrl(itemThumb(kind, v)),
-      () => alive,
-    );
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return url;
-}
-

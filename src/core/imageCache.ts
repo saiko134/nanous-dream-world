@@ -1,9 +1,13 @@
 /**
- * Pictures the game renders for itself (cat portraits, room and jewel
- * thumbnails), kept in memory and — in the published game — on the device, so
- * they are only made once per version instead of at every start.
+ * The game's own pictures (cat portraits, room and jewel thumbnails).
+ *
+ * Most come along ready-made (public/pics, made by scripts/bake-pics.mjs), so a
+ * phone only has to show them. The rest — Duddley in your own combination of
+ * things, jewel pictures — is drawn on the spot and kept in memory and, in the
+ * published game, on the device.
  */
 import { APP_VERSION } from '../config/updates';
+import { PICS } from './pics';
 
 const MAX_STORED = 260;
 const mem = new Map<string, string>();
@@ -11,7 +15,32 @@ const PREFIX = `${APP_VERSION}|`;
 const store = 'img';
 let db: IDBDatabase | null = null;
 
-export const getImage = (key: string) => mem.get(key);
+/** ready-made pictures that could not be fetched (first visit without internet) */
+const lost = new Set<string>();
+const DRAW = import.meta.env.DEV && typeof window !== 'undefined' && /[?&]bake\b/.test(window.location.search);
+const FOLDER = `${import.meta.env.BASE_URL}pics/`;
+
+/** one ready-made cat picture serves every size, so the size at the end does not count */
+const bakedKey = (key: string) => (key.startsWith('cat|') || key.startsWith('item|') ? key.slice(0, key.lastIndexOf('|')) : key);
+
+function baked(key: string): string | undefined {
+  const k = bakedKey(key);
+  const file = DRAW || lost.has(k) ? undefined : (PICS.pics as Record<string, string>)[k];
+  return file && `${FOLDER}${file}.webp`;
+}
+
+export const getImage = (key: string) => mem.get(key) ?? baked(key);
+
+/** Does the ready-made picture arrive? If not, forget it: `redraw` can then make one itself. */
+export function checkImage(url: string, key: string, redraw: () => void) {
+  if (!url.startsWith(FOLDER)) return;
+  const im = new Image();
+  im.onerror = () => {
+    lost.add(bakedKey(key));
+    redraw();
+  };
+  im.src = url;
+}
 
 export function putImage(key: string, url: string) {
   mem.set(key, url);

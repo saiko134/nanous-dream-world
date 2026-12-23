@@ -1,11 +1,35 @@
 /** Brand marks: the Nanou's Dream world logo, the two game logos and the dreamy sky. */
-import { useMemo, type CSSProperties } from 'react';
+import { memo, useMemo, type CSSProperties } from 'react';
 import { mulberry32 } from '../core/util';
 import type { GameId } from '../config/games';
 
+/** [x, y, radius] of the sparkles around the logo */
+const SPARKS = [
+  [56, 40, 10],
+  [312, 118, 8],
+  [48, 150, 7],
+  [262, 160, 6],
+  [120, 20, 6],
+];
+
 export function MainLogo({ width = 300, style, className }: { width?: number; style?: CSSProperties; className?: string }) {
+  const k = width / 360;
   return (
-    <svg viewBox="0 0 360 190" width={width} height={(width * 190) / 360} style={style} className={className} aria-label="Nanou's Dream world">
+    <span className={`main-logo ${className ?? ''}`} style={{ width, height: 190 * k, ...style }}>
+      <LogoArt width={width} />
+      {/* little pictures of their own: inside the logo every twinkle would make the phone paint all letters and shadows again */}
+      {SPARKS.map(([x, y, r], i) => (
+        <svg key={i} viewBox="-10 -10 20 20" className="logo-twinkle" aria-hidden style={{ left: (x - r) * k, top: (y - r) * k, width: 2 * r * k, height: 2 * r * k, animationDelay: `${i * 0.37}s` }}>
+          <path d="M0-10C1.5-3 3-1.5 10 0 3 1.5 1.5 3 0 10-1.5 3-3 1.5-10 0-3-1.5-1.5-3 0-10z" fill="#fff8d6" />
+        </svg>
+      ))}
+    </span>
+  );
+}
+
+const LogoArt = memo(function LogoArt({ width }: { width: number }) {
+  return (
+    <svg viewBox="0 0 360 190" width={width} height={(width * 190) / 360} aria-label="Nanou's Dream world">
       <defs>
         <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#fffbe8" />
@@ -78,25 +102,9 @@ export function MainLogo({ width = 300, style, className }: { width?: number; st
           WORLD
         </text>
       </g>
-      {/* sparkles */}
-      {[
-        [56, 40, 10],
-        [312, 118, 8],
-        [48, 150, 7],
-        [262, 160, 6],
-        [120, 20, 6],
-      ].map(([x, y, r], i) => (
-        <path
-          key={i}
-          d={`M${x} ${y - r}c${r * 0.15} ${r * 0.7} ${r * 0.3} ${r * 0.85} ${r} ${r}c-${r * 0.7} ${r * 0.15}-${r * 0.85} ${r * 0.3}-${r} ${r}c-${r * 0.15}-${r * 0.7}-${r * 0.3}-${r * 0.85}-${r}-${r}c${r * 0.7}-${r * 0.15} ${r * 0.85}-${r * 0.3} ${r}-${r}z`}
-          fill="#fff8d6"
-          className="logo-twinkle"
-          style={{ animationDelay: `${i * 0.37}s` }}
-        />
-      ))}
     </svg>
   );
-}
+});
 
 export function DreamRoomsLogo({ width = 150 }: { width?: number }) {
   return (
@@ -121,7 +129,7 @@ export function DreamRoomsLogo({ width = 150 }: { width?: number }) {
       <text x="112" y="88" textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="46" letterSpacing="2" fill="url(#drl-g)" stroke="#5a1b3d" strokeWidth="8" paintOrder="stroke" strokeLinejoin="round">
         ROOMS
       </text>
-      <rect x="166" y="24" width="12" height="12" rx="2" fill="#ffe08a" stroke="#5a1b3d" strokeWidth="2" className="logo-window" />
+      <rect x="166" y="24" width="12" height="12" rx="2" fill="#ffe08a" stroke="#5a1b3d" strokeWidth="2" />
     </svg>
   );
 }
@@ -225,9 +233,82 @@ export function FridgeDreamsLogo({ width = 150 }: { width?: number }) {
   );
 }
 
+export function DreamWarsLogo({ width = 150 }: { width?: number }) {
+  return (
+    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Dream Wars">
+      <defs>
+        <linearGradient id="dwl-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fffbe0" />
+          <stop offset="0.45" stopColor="#ffd75a" />
+          <stop offset="1" stopColor="#ff8a3a" />
+        </linearGradient>
+        <linearGradient id="dwl-s" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#ff8fd0" stopOpacity="0" />
+          <stop offset="0.6" stopColor="#ff8fd0" />
+          <stop offset="1" stopColor="#8df0ff" />
+        </linearGradient>
+      </defs>
+      {/* a shooting star flies around the word */}
+      <path d="M10 82C52 99 150 98 200 48" fill="none" stroke="#3a1270" strokeWidth="11" strokeLinecap="round" />
+      <path d="M10 82C52 99 150 98 200 48" fill="none" stroke="url(#dwl-s)" strokeWidth="5" strokeLinecap="round" />
+      <text x="108" y="80" textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="55" letterSpacing="1.5" fill="url(#dwl-g)" stroke="#3a1270" strokeWidth="9" paintOrder="stroke" strokeLinejoin="round">
+        WARS
+      </text>
+      <text x="76" y="37" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="44" fill="#fff" stroke="#8a2fb4" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
+        Dream
+      </text>
+      <path d="M194 12l5.600 11.400 12.500 1.800-9 8.800 2.100 12.500-11.200-5.900-11.200 5.900 2.100-12.500-9-8.800 12.500-1.800z" fill="#fff2a0" stroke="#3a1270" strokeWidth="3.600" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ColorSortLogo({ width = 150 }: { width?: number }) {
+  const letters: [string, number, string, string][] = [['C', 31, '#ffb3bf', '#f43d62'], ['o', 66, '#ffd9a0', '#ff8b22'], ['l', 92, '#fff3a8', '#f5bd12'], ['o', 117, '#c9f58a', '#4fb63a'], ['r', 146, '#b5f3ff', '#2d9df0']];
+  return (
+    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Color Sort">
+      <defs>
+        {letters.map(([, , a, b], i) => (
+          <linearGradient key={i} id={`csl-${i}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0.1" stopColor={a} />
+            <stop offset="0.8" stopColor={b} />
+          </linearGradient>
+        ))}
+        <linearGradient id="csl-s" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.5" stopColor="#ffe3f0" />
+          <stop offset="1" stopColor="#ff9cc4" />
+        </linearGradient>
+      </defs>
+      <g textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" stroke="#5a1740" paintOrder="stroke" strokeLinejoin="round">
+        {letters.map(([l, x], i) => (
+          <text key={i} x={x} y={45 + (i % 2 ? 1.5 : -1)} fontSize="51" strokeWidth="9" fill={`url(#csl-${i})`}>
+            {l}
+          </text>
+        ))}
+        <text x="104" y="89" fontSize="50" letterSpacing="2" strokeWidth="9" fill="url(#csl-s)">
+          SORT
+        </text>
+      </g>
+      {/* a tube with three layers and a cat for a stopper */}
+      <g stroke="#5a1740" strokeWidth="3.4" strokeLinejoin="round">
+        <path d="M178 38h27v36a13.500 13.500 0 0 1-27 0z" fill="#fff" />
+        <path d="M181.500 50h20v11h-20z" fill="#ffd92e" stroke="none" />
+        <path d="M181.500 60h20v11h-20z" fill="#ff6b8b" stroke="none" />
+        <path d="M181.500 70.500h20V74a10 10 0 0 1-20 0z" fill="#4bb0ff" stroke="none" />
+        <path d="M178 38h27v36a13.500 13.500 0 0 1-27 0z" fill="none" />
+        <path d="M177 34c-3-6-2-18 1-19l7 5.500h13l7-5.500c3 1 4 13 1 19-3 5-26 5-29 0z" fill="#2f2740" />
+      </g>
+      <path d="M184 30q2.500-3.500 5 0M194 30q2.500-3.500 5 0" fill="none" stroke="#ffe27a" strokeWidth="2.200" strokeLinecap="round" />
+      <path d="M185 53v18" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+    </svg>
+  );
+}
+
 const LOGOS: Record<GameId, (p: { width?: number }) => React.JSX.Element> = {
   dreamrooms: DreamRoomsLogo,
   jeweldreams: JewelDreamsLogo,
+  dreamwars: DreamWarsLogo,
+  colorsort: ColorSortLogo,
   dreamblocks: DreamBlocksLogo,
   fridgedreams: FridgeDreamsLogo,
 };

@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { applyEnv } from './env';
+import { Pace, power } from '../core/power';
 
 export interface StageOptions {
   scene: THREE.Scene;
@@ -24,8 +25,8 @@ export interface StageOptions {
   afterRender?: (renderer: THREE.WebGLRenderer, w: number, h: number) => void;
   /** redraw the shadows only every n-th frame (calm scenes) */
   shadowEvery?: number;
-  /** calm scenes need no more than this, even on a 120 Hz screen */
-  maxFps?: number;
+  /** nothing here needs quick eyes: a slow phone may draw it at half speed */
+  calm?: boolean;
   /** a little extra next to a game: on a phone that cannot keep up it moves at half speed, so the game itself stays smooth */
   aside?: boolean;
   /** prepare the shaders in the background instead of freezing the first frame */
@@ -62,13 +63,15 @@ class StageRenderer {
   /** frames per second (smoothed) — handy for the dev overlay */
   fps = 60;
   private frame = 0;
-  /** sharpness factor: lowered step by step on phones that cannot keep up */
-  scale = 1;
+  private pace = new Pace();
   private settle = 60;
   private count = 0;
   private sum = 0;
+  private late = 0;
   private halved = false;
   private trial: { scale: number; avg: number } | null = null;
+  /** fewer dots did not help */
+  private sharp = false;
   private locked = false;
 
   private ensure() {
@@ -162,7 +165,7 @@ class StageRenderer {
     applyEnv(r, top.opts.scene);
     top.dirty = true;
     this.settle = 45;
-    this.count = this.sum = 0;
+    this.count = this.sum = this.late = 0;
     this.trial = null;
     this.halved = false;
     r.setClearColor(0x000000, 0);
@@ -186,7 +189,7 @@ class StageRenderer {
     h.size = { w, h: hh };
     h.dirty = true;
     const pr = Math.min(window.devicePixelRatio || 1, h.opts.maxPixelRatio ?? 2);
-    this.renderer.setPixelRatio(Math.max(Math.min(pr, 1), pr * this.scale));
+    this.renderer.setPixelRatio(Math.max(Math.min(pr, 1), pr * power.scale));
     this.renderer.setSize(w, hh, false);
     const cam = h.opts.camera as THREE.PerspectiveCamera | THREE.OrthographicCamera;
     if ((cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
@@ -198,8 +201,10 @@ class StageRenderer {
 
   /**
    * Phones that cannot keep up get a slightly softer picture instead of a
-   * stuttering one. If drawing fewer pixels does not help (battery saver
-   * limits every page to 30 frames), the sharp picture comes back for good.
+   * stuttering one, then a picture without extras, and in the end a steady 30
+   * a second. If drawing fewer dots does not help, the sharp picture comes
+   * back; and when the phone itself allows no more than 30 (battery saver),
+   * nothing is taken away at all. core/power.ts remembers the outcome.
    */
   private adapt(ms: number) {
     if (this.locked) return;
@@ -208,25 +213,37 @@ class StageRenderer {
       return;
     }
     this.sum += Math.min(ms, 100);
+    if (ms > SLOW_MS) this.late++;
     if (++this.count < WINDOW) return;
-    const avg = this.sum / this.count;
-    this.count = this.sum = 0;
+    // a single hiccup (something being loaded) says nothing about the phone: most pictures must be late
+    const avg = this.late > WINDOW / 2 ? this.sum / this.count : Math.min(SLOW_MS, this.sum / this.count);
+    this.count = this.sum = this.late = 0;
     if (this.current?.opts.aside && avg > SLOW_MS) {
       this.halved = true;
       return;
     }
     if (this.trial) {
       if (avg > this.trial.avg * 0.9) {
-        this.scale = this.trial.scale;
-        this.locked = true;
+        power.set({ scale: this.trial.scale });
+        this.sharp = true;
+        // exactly thirty, whatever is drawn: that is the phone's own choice
+        if (Math.abs(avg - 1000 / 30) < 1.2 && Math.abs(this.trial.avg - avg) < 1.2) this.locked = true;
         this.resize();
       }
       this.trial = null;
-    } else if (avg > SLOW_MS && this.scale > 0.5 && this.renderer!.getPixelRatio() > 1) {
-      this.trial = { scale: this.scale, avg };
-      this.scale *= 0.8;
-      this.settle = 8;
-      this.resize();
+    } else if (avg > SLOW_MS) {
+      if (!this.sharp && power.scale > 0.5 && this.renderer!.getPixelRatio() > 1) {
+        this.trial = { scale: power.scale, avg };
+        power.set({ scale: power.scale * 0.8 });
+        this.settle = 8;
+        this.resize();
+      } else if (!power.eco) {
+        power.set({ eco: true });
+        this.settle = 30;
+      } else if (avg > 24) {
+        power.set({ half: true });
+        this.locked = true;
+      }
     }
   }
 
@@ -237,11 +254,11 @@ class StageRenderer {
       this.last = now;
       return;
     }
-    const max = this.halved ? 30 : h.opts.maxFps;
-    if (max && now - this.last < 1000 / max - 4) return;
+    const half = this.halved || power.half || (power.eco && !!h.opts.calm);
+    if (!this.pace.due(now, half ? 30 : 60)) return;
     // a frame's timestamp may lie before the moment the loop was started, so never go back in time
     const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
-    if (!this.halved) this.adapt(now - this.last);
+    if (!half) this.adapt(now - this.last);
     this.last = now;
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     this.elapsed += dt;
@@ -302,6 +319,9 @@ export function snapshot(scene: THREE.Scene, camera: THREE.Camera, w: number, h:
 }
 
 /** Standard dreamy lighting rig (hemisphere + warm key with soft shadows + cool fill). */
+/** size of the shadow picture: on a phone the finest one is far more than anyone can see */
+export const shadowMapSize = (wide = 2048) => (power.eco ? 768 : Math.min(window.innerWidth, window.innerHeight) < 600 ? wide / 2 : wide);
+
 export function dreamyLights(opts: { shadow?: boolean; shadowSize?: number; keyIntensity?: number; area?: number } = {}) {
   const g = new THREE.Group();
   g.name = 'lights';

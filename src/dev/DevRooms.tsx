@@ -5,7 +5,9 @@
  * Not reachable from the game UI.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ROOM_COUNT, roomDef, roomLevel, roomWorld } from '../games/dreamrooms/levels';
+import { ROOM_COUNT, roomDef, roomLevel, roomName, roomWorld } from '../games/dreamrooms/levels';
+import { isPlace } from '../games/dreamrooms/places';
+
 import { roomThumb } from '../games/dreamrooms/thumbs';
 import { validateRoom } from '../games/dreamrooms/validate';
 import { PER_WORLD } from '../config/games';
@@ -21,13 +23,34 @@ export function DevRooms() {
   const w = num('w');
   const from = w !== null ? w * PER_WORLD : (num('from') ?? 0);
   const to = w !== null ? Math.min(ROOM_COUNT, (w + 1) * PER_WORLD) : Math.min(ROOM_COUNT, num('to') ?? ROOM_COUNT);
-  const list = useMemo(() => Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k), [from, to]);
+  const only = /[?&]only=([\d,]+)/.exec(hash)?.[1];
+  const list = useMemo(
+    () =>
+      (only === undefined && hash.includes('places')
+        ? Array.from({ length: ROOM_COUNT }, (_, k) => k).filter((k) => isPlace(roomName(k))).slice(from, to)
+        : only
+          ? only.split(',').map((n) => Number(n) - 1)
+          : Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k)
+      ).filter((i) => {
+        try {
+          return !!roomLevel(i);
+        } catch (e) {
+          console.warn(String(e));
+          return false;
+        }
+      }),
+    [from, to, only],
+  );
 
   useEffect(() => {
     let alive = true;
     let i = 0;
     const next = () => {
-      if (!alive || i >= list.length) return;
+      if (!alive) return;
+      if (i >= list.length) {
+        document.body.dataset.sheet = 'done';
+        return;
+      }
       const idx = list[i++];
       const url = roomThumb(idx, big ? 900 : 520, big ? 760 : 440);
       setShots((s) => ({ ...s, [idx]: url }));
@@ -40,7 +63,7 @@ export function DevRooms() {
   }, [big, list]);
 
   return (
-    <div style={{ position: 'fixed', inset: 0, overflow: 'auto', background: '#2b2140', color: '#fff', font: '14px system-ui', padding: 12, zIndex: 100 }}>
+    <div style={{ position: 'fixed', inset: 0, overflow: 'auto', background: hash.includes('plain') ? '#e9dff5' : '#2b2140', color: hash.includes('plain') ? '#322' : '#fff', font: '14px system-ui', padding: hash.includes('plain') ? 2 : 12, zIndex: 100 }}>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${big ? 440 : 260}px, 1fr))`, gap: 10 }}>
         {list.map((idx) => {
           const def = roomDef(idx);

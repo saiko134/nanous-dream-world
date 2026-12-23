@@ -1,0 +1,191 @@
+/** Color Sort: the rules of pouring, the 125 mixes and storing a game halfway. */
+import { describe, expect, test } from 'vitest';
+import { levelCount, levelName } from '../src/config/games';
+import { Sort, isDone, topRun, type TubeDef } from '../src/games/colorsort/logic';
+import { SORT_COUNT, recipe, sortLevel } from '../src/games/colorsort/levels';
+import { solve } from '../src/games/colorsort/solver';
+import { COLORS, SETS } from '../src/games/colorsort/palette';
+import { PREVIEW_FILMS } from '../src/games/colorsort/SortPreview';
+import { mulberry32 } from '../src/core/util';
+import { careless } from './sortPlayer';
+
+const tube = (units: number[], more: Partial<TubeDef> = {}): TubeDef => ({ units, cap: 4, ...more });
+const all = Array.from({ length: SORT_COUNT }, (_, i) => i);
+
+describe('pouring', () => {
+  test('everything of the top colour goes along, as far as it fits', () => {
+    const g = new Sort([tube([1, 2, 2, 2]), tube([1, 1, 1, 2]), tube([])]);
+    expect(g.pour(1, 2)).toMatchObject({ n: 1, color: 2 });
+    expect(g.pour(0, 2)).toMatchObject({ n: 3, color: 2 });
+    expect(isDone(g.tubes[2])).toBe(true);
+    expect(g.pour(0, 1)).toMatchObject({ n: 1 });
+    expect(g.solved).toBe(true);
+    expect(g.finished).toBe(2);
+  });
+
+  test('only on its own colour, never out of an empty or a finished tube', () => {
+    const g = new Sort([tube([1, 1, 1, 1]), tube([2, 2, 3]), tube([3, 3, 2]), tube([])]);
+    expect(g.fits(0, 3)).toBe(0); // finished
+    expect(g.fits(3, 1)).toBe(0); // empty
+    expect(g.fits(1, 2)).toBe(0); // another colour
+    expect(g.fits(1, 1)).toBe(0); // itself
+    expect(g.pour(1, 2)).toBeNull();
+    expect(g.history).toHaveLength(0);
+    expect(g.fits(1, 3)).toBe(1);
+  });
+
+  test('part of it stays behind when the other tube is nearly full', () => {
+    const g = new Sort([tube([3, 2, 2, 2]), tube([1, 1, 2]), tube([])]);
+    expect(g.pour(0, 1)).toMatchObject({ n: 1 });
+    expect(g.tubes[0].units).toEqual([3, 2, 2]);
+    expect(topRun(g.tubes[0])).toBe(2);
+  });
+
+  test('a collar takes one colour only', () => {
+    const g = new Sort([tube([1, 1, 2, 2]), tube([2, 2, 1, 1]), tube([], { only: 1 }), tube([])]);
+    expect(g.fits(0, 2)).toBe(0);
+    expect(g.fits(1, 2)).toBe(2);
+  });
+
+  test('a sleeping tube does nothing until enough tubes are finished', () => {
+    const g = new Sort([tube([1, 1, 1]), tube([2, 2, 2, 1]), tube([2, 3, 3, 3]), tube([], { sleep: 1 }), tube([3])]);
+    expect(g.fits(1, 3)).toBe(0);
+    g.pour(1, 0);
+    expect(g.asleep(3)).toBe(false);
+    expect(g.fits(1, 3)).toBe(3);
+    // taking that back puts it to sleep again
+    g.undo();
+    expect(g.asleep(3)).toBe(true);
+  });
+
+  test('secret layers show themselves once they are on top, and stay known after an undo', () => {
+    const g = new Sort([tube([1, 2, 2, 1], { secret: 3 }), tube([]), tube([])]);
+    expect(topRun(g.tubes[0])).toBe(1);
+    g.pour(0, 1);
+    expect(g.tubes[0].secret).toBe(1); // the two of the same colour show up together
+    g.undo();
+    expect(g.tubes[0].units).toEqual([1, 2, 2, 1]);
+    expect(g.tubes[0].secret).toBe(1);
+    expect(g.helped).toBe(true);
+    // what is one with the top is no secret either
+    expect(new Sort([tube([1, 2, 2, 2], { secret: 2 })]).tubes[0].secret).toBe(1);
+  });
+
+  test('a little bottle is a place to put things, not a tube to finish', () => {
+    const g = new Sort([tube([1, 1, 2, 2]), tube([2, 2, 1, 1]), { units: [], cap: 2 }, { units: [], cap: 2 }]);
+    g.pour(0, 2);
+    expect(isDone(g.tubes[2])).toBe(false);
+    expect(g.canTake(2)).toBe(true);
+    expect(g.solved).toBe(false);
+    g.pour(1, 0);
+    g.pour(2, 1);
+    expect(g.solved).toBe(true);
+  });
+
+  test('one extra tube per level', () => {
+    const g = new Sort([tube([1, 2, 1, 2]), tube([2, 1, 2, 1])]);
+    expect(g.useful()).toHaveLength(0);
+    expect(g.addTube()).toBe(true);
+    expect(g.addTube()).toBe(false);
+    expect(g.helped).toBe(true);
+    expect(g.useful().length).toBeGreaterThan(0);
+  });
+});
+
+describe('the 125 mixes', () => {
+  test('there is a name and a mix for every level', () => {
+    expect(levelCount('colorsort')).toBe(125);
+    expect(SORT_COUNT).toBe(125);
+    expect(new Set(all.map((i) => levelName('colorsort', i))).size).toBe(125);
+  });
+
+  test('every colour comes to exactly one full tube, nothing is finished at the start', () => {
+    for (const i of all) {
+      const l = sortLevel(i);
+      const n = new Map<number, number>();
+      for (const t of l.tubes) for (const c of t.units) n.set(c, (n.get(c) ?? 0) + 1);
+      expect(n.size, `level ${i + 1}`).toBe(l.colors);
+      for (const [c, k] of n) {
+        expect(k, `level ${i + 1}`).toBe(l.cap);
+        expect(COLORS[c], `level ${i + 1}`).toBeDefined();
+      }
+      for (const t of l.tubes) expect(t.units.length, `level ${i + 1}`).toBeLessThanOrEqual(t.cap);
+      const g = new Sort(l.tubes);
+      expect(g.finished, `level ${i + 1}`).toBe(0);
+      expect(g.goal, `level ${i + 1}`).toBe(l.colors);
+      // a sleeper always wakes up
+      for (const t of l.tubes) expect(t.sleep ?? 0, `level ${i + 1}`).toBeLessThan(l.colors);
+    }
+  });
+
+  test('no two levels are alike', () => {
+    expect(new Set(all.map((i) => JSON.stringify(sortLevel(i).tubes))).size).toBe(125);
+  });
+
+  test('every level can be solved within its move goal, by the rules of the game', () => {
+    for (const i of all) {
+      const l = sortLevel(i);
+      const way = [2, 1.6, 1.3].map((k) => solve(new Sort(l.tubes).tubes, 60_000, k).moves).filter((m) => m && m.length <= l.par)[0];
+      expect(way, `level ${i + 1}`).toBeTruthy();
+      const g = new Sort(l.tubes);
+      for (const [a, b] of way!) expect(g.pour(a, b), `level ${i + 1}`).not.toBeNull();
+      expect(g.solved, `level ${i + 1}`).toBe(true);
+      expect(g.history.length, `level ${i + 1}`).toBeLessThanOrEqual(l.par);
+    }
+  }, 120_000);
+
+  test('it starts friendly and grows harder', () => {
+    const wins = (from: number, to: number) => {
+      let n = 0;
+      let won = 0;
+      for (let i = from; i < to; i++)
+        for (let k = 0; k < 24; k++, n++) if (careless(sortLevel(i).tubes, mulberry32(i * 31 + k)).won) won++;
+      return won / n;
+    };
+    const w = [0, 1, 2, 3, 4].map((k) => wins(k * 25, k * 25 + 25));
+    expect(w[0]).toBeGreaterThan(0.65);
+    expect(w[4]).toBeLessThan(0.35);
+    for (let k = 1; k < 5; k++) expect(w[k]).toBeLessThan(w[k - 1]);
+  }, 60_000);
+
+  test('all three materials and every idea turn up early', () => {
+    const first = all.slice(0, 25).map(recipe);
+    expect(new Set(first.slice(0, 3).map((r) => r.material)).size).toBe(3);
+    expect(first.some((r) => r.secret)).toBe(true);
+    expect(first.some((r) => r.cap === 5)).toBe(true);
+    for (const k of ['b', 'r', '1']) expect(first.some((r) => r.spare.includes(k)), k).toBe(true);
+  });
+
+  test('every set of colours holds each colour once', () => {
+    for (const set of SETS) expect(new Set(set).size).toBe(set.length);
+  });
+});
+
+describe('storing', () => {
+  test('a game goes on where it stopped', () => {
+    const l = sortLevel(30);
+    const g = new Sort(l.tubes);
+    const way = solve(g.tubes, 60_000, 1.6).moves!;
+    for (const [a, b] of way.slice(0, 5)) g.pour(a, b);
+    g.undo();
+    g.addTube();
+    const back = Sort.load(l.tubes, JSON.parse(JSON.stringify(g.save(1234))))!;
+    expect(back.tubes).toEqual(g.tubes);
+    expect(back.helped).toBe(true);
+    expect(back.extra).toBe(true);
+    expect(back.undos).toBe(1);
+  });
+
+  test('something that does not belong to the level is thrown away', () => {
+    const l = sortLevel(3);
+    for (const bad of [null, 5, {}, { moves: 'x' }, { moves: [[0, 0]] }, { moves: [[99, 1]] }, { moves: [null] }]) expect(Sort.load(l.tubes, bad)).toBeNull();
+  });
+});
+
+test('the films on the card of the game play to the end', () => {
+  for (const f of PREVIEW_FILMS) {
+    const g = new Sort(f.tubes.map((units) => ({ units: [...units], cap: 3 })));
+    for (const [a, b] of f.way) expect(g.pour(a, b), f.material).not.toBeNull();
+    expect(g.solved, f.material).toBe(true);
+  }
+});

@@ -14,6 +14,24 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '1.5.0',
+    date: 'December 23, 2026',
+    title: 'Two new games',
+    items: [
+      { tag: 'new', text: 'Dream Wars: Duddley takes off! Shoot grumpy meteors, catch power-ups, beat the bosses and see how far you get.' },
+      { tag: 'new', text: 'Color Sort: pour the glittery sand until every tube has one colour. 125 levels.' },
+      { tag: 'new', text: 'Tap the star on a game to make it a favourite. Favourites always come first.' },
+      { tag: 'new', text: 'Tap a player on the leaderboard to see their whole profile, with all their stats.' },
+      { tag: 'new', text: 'Dream Rooms: 44 levels are no longer a room. Decorate a floating island, a Valentine garden, shops, a beach and lots more.' },
+      { tag: 'new', text: 'The Doomsday pass now has a clock: it is open for two weeks. Collect your rewards before it closes!' },
+      { tag: 'better', text: 'Dream Rooms: every level has been checked, so things are where you would expect them.' },
+      { tag: 'better', text: 'Fridge Dreams is friendlier, and you also fill market stalls, bakeries, lunch boxes, picnic hampers and ice cream carts.' },
+      { tag: 'better', text: 'The menu fits on every phone, and everything starts and runs smoother.' },
+      { tag: 'fixed', text: 'Jewel Dreams: after every move your hand is empty again.' },
+      { tag: 'fixed', text: 'Outfits nobody bought no longer turn up in the Locker.' },
+    ],
+  },
+  {
     version: '1.4.0',
     date: 'December 22, 2026',
     title: 'Doomsday is here',

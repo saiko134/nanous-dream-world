@@ -10,8 +10,17 @@ import { DECOR } from './decor';
 import { SMALL } from './small';
 import { THINGS } from './things';
 import { FLOOR_EXTRAS, RUG_EXTRAS, WALL_DECOR } from './extras';
+import { ANIMALS, CAMP, NATURE } from './garden';
+import { CITY, FAIR, PARIS, PARTY, SHOPS, TRAIN } from './town';
+import { BEACH, DESERT, ORIENT, SAFARI, SNOW } from './coast';
+import { CATLAND, CLOUDS, DINO, FAIRY, LOVE, PIRATE, REEF, SPACE, SPOOKY, SWEETS } from './wonder';
+import { GROCERIES } from './groceries';
 
-export const ITEMS: Record<string, ItemDef> = { ...FURNITURE, ...DECOR, ...SMALL, ...THINGS, ...WALL_DECOR, ...FLOOR_EXTRAS, ...RUG_EXTRAS };
+/** everything that lives indoors */
+export const INDOOR: Record<string, ItemDef> = { ...FURNITURE, ...DECOR, ...SMALL, ...THINGS, ...WALL_DECOR, ...FLOOR_EXTRAS, ...RUG_EXTRAS };
+/** the second half: gardens, streets, beaches and dream worlds */
+export const OUTDOOR: Record<string, ItemDef> = { ...NATURE, ...ANIMALS, ...CAMP, ...CITY, ...SHOPS, ...TRAIN, ...FAIR, ...PARTY, ...PARIS, ...BEACH, ...SNOW, ...SAFARI, ...ORIENT, ...DESERT, ...LOVE, ...SWEETS, ...PIRATE, ...SPACE, ...REEF, ...FAIRY, ...SPOOKY, ...DINO, ...CLOUDS, ...CATLAND, ...GROCERIES };
+export const ITEMS: Record<string, ItemDef> = { ...INDOOR, ...OUTDOOR };
 
 export function itemDef(kind: string): ItemDef {
   const d = ITEMS[kind];
@@ -32,6 +41,15 @@ export function itemKey(kind: string, v?: number | string) {
   return `${kind}|${variantColors(kind, v).c}`;
 }
 
+/** The new models are not all built around their middle: put them there, so that the size says it all. */
+function centre(g: THREE.Group) {
+  const box = new THREE.Box3().setFromObject(g);
+  const x = -(box.min.x + box.max.x) / 2;
+  const z = -(box.min.z + box.max.z) / 2;
+  if (Math.abs(x) + Math.abs(z) < 0.004) return;
+  for (const m of g.children) (m as THREE.Mesh).geometry.translate(x, 0, z);
+}
+
 /**
  * Builds and caches item prototypes. Each game / thumbnail job owns a
  * factory and disposes it when done, so caches never share GPU buffers
@@ -47,9 +65,10 @@ export class ItemFactory {
     const key = `${kind}|${c}`;
     if (this.protos.has(key)) return false;
     const d = itemDef(kind);
-    const b = new ModelBuilder();
+    const b = new ModelBuilder(true);
     d.build(b, c, a);
     const proto = b.build(kind);
+    if (kind in OUTDOOR) centre(proto);
     d.post?.(proto, { ...this.ctx, color: c });
     proto.userData.kind = kind;
     this.protos.set(key, proto);

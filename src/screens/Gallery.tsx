@@ -15,6 +15,7 @@ import { toast } from '../ui/toast';
 const TEXTS: Record<LevelGameId, { title: string; empty: string; more: string }> = {
   dreamrooms: { title: 'Dream Rooms', empty: 'Finish a Dream Room to keep it here — and use it as your profile background.', more: 'rooms' },
   jeweldreams: { title: 'Jewel Art', empty: 'Reveal a jewel picture to frame it — and hang it in your Dream Rooms.', more: 'pictures' },
+  colorsort: { title: 'Sorted Shelves', empty: 'Sort every tube of a level and the whole shelf shines here.', more: 'shelves' },
   fridgedreams: { title: 'Dream Fridges', empty: 'Pack a fridge to the last gap and it is kept here, light on.', more: 'fridges' },
 };
 
@@ -104,7 +105,7 @@ function GalleryViewer({ game, index, onClose }: { game: LevelGameId; index: num
         {world.name} · Level {index + 1}
       </p>
       <div className="gv-actions">
-        {game === 'fridgedreams' ? null : active ? (
+        {game === 'fridgedreams' || game === 'colorsort' ? null : active ? (
           <span className="equipped-badge">
             <CheckIcon /> {game === 'jeweldreams' ? 'Hanging in your rooms' : 'Your profile background'}
           </span>

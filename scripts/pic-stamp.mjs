@@ -1,0 +1,24 @@
+// A fingerprint of everything that decides what the ready-made pictures look like.
+// Used by bake-pics.mjs (writes it down) and tests/pics.test.ts (checks it).
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+
+const LIGHT = ['src/three/builder.ts', 'src/three/softMaterial.ts', 'src/three/env.ts'];
+const DR = 'src/games/dreamrooms';
+const FD = 'src/games/fridgedreams';
+export const SOURCES = {
+  cats: [...LIGHT, 'src/cat/CatRig.ts', 'src/cat/skins.ts', 'src/cat/parts.ts', 'src/cat/doomsday.ts', 'src/cat/portraits.ts', 'src/config/cosmetics.ts'],
+  wars: [...LIGHT, 'src/cat/CatRig.ts', 'src/cat/skins.ts', 'src/cat/parts.ts', 'src/cat/doomsday.ts', ...['sheet', 'models', 'studio'].map((f) => `src/games/dreamwars/${f}.ts`)],
+  rooms: [...LIGHT, `${DR}/items`, `${DR}/levels`, `${DR}/places`, `${DR}/roomShell.ts`, `${DR}/roomScene.ts`, `${DR}/textures.ts`, `${DR}/thumbs.ts`, `${DR}/itemThumbs.ts`],
+  fridges: [...LIGHT, ...['cabinets', 'fridgeScene', 'goods', 'models', 'moreModels', 'dryModels', 'parts', 'storages', 'levels', 'variants', 'thumbs'].map((f) => `${FD}/${f}.ts`)],
+};
+
+const files = (p) => (statSync(p).isDirectory() ? readdirSync(p).sort().flatMap((f) => files(`${p}/${f}`)) : [p]);
+
+export function stamp(group) {
+  const h = createHash('sha256');
+  // comments and blank lines change nothing about a picture
+  const plain = (s) => s.replace(/\r/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\n\s*\n/g, '\n');
+  for (const f of SOURCES[group].flatMap(files)) h.update(f + '\n' + plain(readFileSync(f, 'utf8')));
+  return h.digest('hex').slice(0, 12);
+}

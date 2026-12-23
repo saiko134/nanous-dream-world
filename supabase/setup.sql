@@ -13,8 +13,8 @@
 --     impossible claims. The game never sends a trophy total.
 --   * Per level only the best result counts: 30 for finishing + 5 per
 --     challenge = max 40, so each game is capped at 125 x 40 = 5000.
---   * Dream Blocks is endless: every point ever scored becomes trophies
---     (60 points each), with the same ceiling of 5000.
+--   * Dream Blocks and Dream Wars are endless: every point ever scored becomes
+--     trophies (60 and 250 points each), with the same ceiling of 5000.
 -- ============================================================================
 
 create table if not exists public.players (
@@ -27,6 +27,8 @@ create table if not exists public.players (
 );
 -- the stickers on their podium block (added in 1.4.0)
 alter table public.players add column if not exists podium jsonb not null default '[]'::jsonb;
+-- what others see on their profile: collection, pass tier and stats (added in 1.5.0)
+alter table public.players add column if not exists about jsonb;
 
 -- what is possible in each level (filled at the end of this script)
 create table if not exists public.level_facts (
@@ -55,6 +57,14 @@ create table if not exists public.blocks_results (
   updated_at  timestamptz not null default now()
 );
 
+-- Dream Wars: the same (added in 1.5.0)
+create table if not exists public.wars_results (
+  player_id   uuid primary key references public.players (id) on delete cascade,
+  points      bigint not null default 0 check (points >= 0),
+  best        integer not null default 0 check (best >= 0 and best <= points),
+  updated_at  timestamptz not null default now()
+);
+
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
 create or replace view public.leaderboard
@@ -72,9 +82,16 @@ select
   coalesce(r.dr_n, 0)::int                                          as dr_completed,
   coalesce(r.jd_n, 0)::int                                          as jd_completed,
   coalesce(r.fd_n, 0)::int                                          as fd_completed,
-  (coalesce(r.dr, 0) + coalesce(r.jd, 0) + coalesce(r.fd, 0) + least(5000, coalesce(b.points, 0) / 60))::int as total_trophies,
+  (coalesce(r.dr, 0) + coalesce(r.jd, 0) + coalesce(r.fd, 0) + coalesce(r.cs, 0)
+    + least(5000, coalesce(b.points, 0) / 60) + least(5000, coalesce(w.points, 0) / 250))::int as total_trophies,
   -- new columns go at the end, so that this script can be run again
-  p.podium
+  p.podium,
+  p.about,
+  p.created_at                                                      as joined_at,
+  least(5000, coalesce(w.points, 0) / 250)::int                     as dw_trophies,
+  coalesce(w.best, 0)                                               as dw_best,
+  coalesce(r.cs, 0)::int                                            as cs_trophies,
+  coalesce(r.cs_n, 0)::int                                          as cs_completed
 from public.players p
 left join (
   select
@@ -82,13 +99,16 @@ left join (
     sum(trophies) filter (where level_id like 'dr-%') as dr,
     sum(trophies) filter (where level_id like 'jd-%') as jd,
     sum(trophies) filter (where level_id like 'fd-%') as fd,
+    sum(trophies) filter (where level_id like 'cs-%') as cs,
     count(*) filter (where level_id like 'dr-%') as dr_n,
     count(*) filter (where level_id like 'jd-%') as jd_n,
-    count(*) filter (where level_id like 'fd-%') as fd_n
+    count(*) filter (where level_id like 'fd-%') as fd_n,
+    count(*) filter (where level_id like 'cs-%') as cs_n
   from public.level_results
   group by player_id
 ) r on r.player_id = p.id
-left join public.blocks_results b on b.player_id = p.id;
+left join public.blocks_results b on b.player_id = p.id
+left join public.wars_results w on w.player_id = p.id;
 
 -- ---------------------------------------------------------------------------
 -- Everyone may read the board, nobody may write to a table directly.
@@ -97,6 +117,7 @@ alter table public.players        enable row level security;
 alter table public.level_facts    enable row level security;
 alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
+alter table public.wars_results   enable row level security;
 
 drop policy if exists "players are public" on public.players;
 create policy "players are public" on public.players for select to anon, authenticated using (true);
@@ -104,9 +125,11 @@ drop policy if exists "results are public" on public.level_results;
 create policy "results are public" on public.level_results for select to anon, authenticated using (true);
 drop policy if exists "blocks are public" on public.blocks_results;
 create policy "blocks are public" on public.blocks_results for select to anon, authenticated using (true);
+drop policy if exists "wars are public" on public.wars_results;
+create policy "wars are public" on public.wars_results for select to anon, authenticated using (true);
 
-revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.leaderboard from anon, authenticated;
-grant select on public.players, public.level_results, public.blocks_results, public.leaderboard to anon, authenticated;
+revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.leaderboard from anon, authenticated;
+grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.leaderboard to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- The only way in. Runs with the rights of the owner of these tables, but only
@@ -119,6 +142,14 @@ security definer
 set search_path = ''
 as $$
 declare
+  -- everything there is to wear and to stick (tests/server-facts checks these)
+  all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'crimsonHex', 'pantherPrincess', 'drDuddley'];
+  all_wear     constant text[] := array['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace',
+                                        'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles', 'stormHelm', 'moonclaw', 'starVisor', 'ironCrown'];
+  all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish', 'ironMask'];
+  all_stats    constant text[] := array['objects', 'jewels', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
+                                        'meteors', 'bosses', 'wave', 'tubes'];
+  card       jsonb;
   uid        uuid := auth.uid();
   clean      text;
   flat       text;
@@ -129,6 +160,7 @@ declare
   claim      numeric;
   claim_best numeric;
   had        public.blocks_results%rowtype;
+  flown      public.wars_results%rowtype;
   roof       bigint;
   total      bigint;
 begin
@@ -156,14 +188,13 @@ begin
   end if;
 
   look := payload ->> 'skin';
-  if look is null or look not in ('original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'crimsonHex', 'pantherPrincess', 'drDuddley') then
+  if look is null or look <> all (all_skins) then
     look := 'original';
   end if;
   select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into extras
   from jsonb_each_text(case when jsonb_typeof(payload -> 'accessories') = 'object' then payload -> 'accessories' else '{}'::jsonb end) e
   where e.key in ('head', 'neck', 'face')
-    and e.value in ('pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace',
-                    'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles', 'stormHelm', 'moonclaw', 'starVisor', 'ironCrown');
+    and e.value = any (all_wear);
 
   -- the podium: at most six known stickers, each on the block and of a normal
   -- size. An older version of the game does not send it: then nothing changes.
@@ -179,17 +210,42 @@ begin
         case when jsonb_typeof(t.e -> 'z') = 'number' then round(least(170, greatest(60, (t.e ->> 'z')::numeric))) else 100 end as z
       from jsonb_array_elements(payload -> 'podium') with ordinality as t(e, n)
       where jsonb_typeof(t.e) = 'object'
-        and t.e ->> 's' in ('kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish', 'ironMask')
+        and t.e ->> 's' = any (all_stickers)
       order by t.n
       limit 6
     ) q;
   end if;
 
-  insert into public.players as cur (id, name, skin, accessories, podium, updated_at)
-  values (uid, clean, look, extras, coalesce(stuck, '[]'::jsonb), now())
+  -- the profile: only for show (no trophies come from it), but still only known
+  -- items and plain numbers. An older version of the game does not send it.
+  if jsonb_typeof(payload -> 'about') = 'object' then
+    card := payload -> 'about';
+    select jsonb_build_object(
+      'tier', case when jsonb_typeof(card -> 'tier') = 'number' then trunc(least(30, greatest(0, (card ->> 'tier')::numeric))) else 0 end,
+      'skins', (
+        select coalesce(jsonb_agg(k order by n), '[]'::jsonb) from unnest(all_skins) with ordinality as a(k, n)
+        where k = 'original' or (jsonb_typeof(card -> 'skins') = 'array' and card -> 'skins' ? k)
+      ),
+      'wear', (
+        select coalesce(jsonb_agg(k order by n), '[]'::jsonb) from unnest(all_wear) with ordinality as a(k, n)
+        where jsonb_typeof(card -> 'wear') = 'array' and card -> 'wear' ? k
+      ),
+      'stickers', (
+        select coalesce(jsonb_agg(k order by n), '[]'::jsonb) from unnest(all_stickers) with ordinality as a(k, n)
+        where jsonb_typeof(card -> 'stickers') = 'array' and card -> 'stickers' ? k
+      ),
+      'stats', (
+        select jsonb_object_agg(k, case when jsonb_typeof(card -> 'stats' -> k) = 'number' then trunc(least(1000000000000, greatest(0, (card -> 'stats' ->> k)::numeric))) else 0 end)
+        from unnest(all_stats) as a(k)
+      )
+    ) into card;
+  end if;
+
+  insert into public.players as cur (id, name, skin, accessories, podium, about, updated_at)
+  values (uid, clean, look, extras, coalesce(stuck, '[]'::jsonb), card, now())
   on conflict (id) do update
     set name = excluded.name, skin = excluded.skin, accessories = excluded.accessories,
-        podium = coalesce(stuck, cur.podium), updated_at = now();
+        podium = coalesce(stuck, cur.podium), about = coalesce(card, cur.about), updated_at = now();
 
   -- levels: skip impossible claims, work out the trophies, keep improvements
   insert into public.level_results as cur (player_id, level_id, trophies, time_ms, moves, updated_at)
@@ -248,6 +304,26 @@ begin
     end if;
   end if;
 
+  -- Dream Wars: the same, at 250 points a second
+  if jsonb_typeof(payload -> 'wars' -> 'points') = 'number' and jsonb_typeof(payload -> 'wars' -> 'best') = 'number' then
+    claim := trunc((payload -> 'wars' ->> 'points')::numeric);
+    claim_best := trunc((payload -> 'wars' ->> 'best')::numeric);
+    if claim > 0 and claim_best >= 0 then
+      select * into flown from public.wars_results where player_id = uid;
+      if flown.player_id is null then
+        roof := 250000;
+      else
+        roof := flown.points + floor(extract(epoch from now() - flown.updated_at) * 250)::bigint;
+      end if;
+      total := greatest(coalesce(flown.points, 0), least(claim, roof)::bigint);
+      insert into public.wars_results (player_id, points, best, updated_at)
+      values (uid, total, greatest(coalesce(flown.best, 0), least(claim_best, total, 2000000000)::int), now())
+      on conflict (player_id) do update
+        set points = excluded.points, best = excluded.best, updated_at = now()
+        where excluded.points > public.wars_results.points or excluded.best > public.wars_results.best;
+    end if;
+  end if;
+
   return jsonb_build_object('ok', true);
 end;
 $$;
@@ -261,31 +337,31 @@ grant execute on function public.submit_score(jsonb) to authenticated;
 -- ---------------------------------------------------------------------------
 -- facts:begin
 insert into public.level_facts (level_id, min_ms, par_ms, min_moves, par_moves) values
-  ('dr-001',16200,null,null,null), ('dr-002',15750,null,null,null), ('dr-003',14400,null,null,null), ('dr-004',16650,null,null,null), ('dr-005',16650,null,null,null),
-  ('dr-006',14400,null,null,null), ('dr-007',16200,null,null,null), ('dr-008',16200,null,null,null), ('dr-009',14850,null,null,null), ('dr-010',15300,null,null,null),
-  ('dr-011',13950,null,null,null), ('dr-012',14400,null,null,null), ('dr-013',14850,null,null,null), ('dr-014',15750,null,null,null), ('dr-015',15750,null,null,null),
-  ('dr-016',14400,null,null,null), ('dr-017',14850,null,null,null), ('dr-018',14400,null,null,null), ('dr-019',15750,null,null,null), ('dr-020',14850,null,null,null),
-  ('dr-021',14850,null,null,null), ('dr-022',14400,null,null,null), ('dr-023',14850,null,null,null), ('dr-024',15300,null,null,null), ('dr-025',15300,null,null,null),
-  ('dr-026',25200,null,null,null), ('dr-027',24300,null,null,null), ('dr-028',23400,null,null,null), ('dr-029',26100,null,null,null), ('dr-030',22500,null,null,null),
-  ('dr-031',22050,null,null,null), ('dr-032',21150,null,null,null), ('dr-033',23400,null,null,null), ('dr-034',23850,null,null,null), ('dr-035',20700,null,null,null),
-  ('dr-036',22500,null,null,null), ('dr-037',24300,null,null,null), ('dr-038',22500,null,null,null), ('dr-039',23400,null,null,null), ('dr-040',24750,null,null,null),
-  ('dr-041',22050,null,null,null), ('dr-042',22950,null,null,null), ('dr-043',23400,null,null,null), ('dr-044',24750,null,null,null), ('dr-045',27000,null,null,null),
-  ('dr-046',23400,null,null,null), ('dr-047',24300,null,null,null), ('dr-048',23400,null,null,null), ('dr-049',25200,null,null,null), ('dr-050',25650,null,null,null),
-  ('dr-051',31950,null,null,null), ('dr-052',32850,null,null,null), ('dr-053',37800,null,null,null), ('dr-054',31050,null,null,null), ('dr-055',32400,null,null,null),
-  ('dr-056',32400,null,null,null), ('dr-057',32400,null,null,null), ('dr-058',32850,null,null,null), ('dr-059',31950,null,null,null), ('dr-060',27900,null,null,null),
-  ('dr-061',32850,null,null,null), ('dr-062',30600,null,null,null), ('dr-063',31950,null,null,null), ('dr-064',33750,null,null,null), ('dr-065',34200,null,null,null),
-  ('dr-066',33750,null,null,null), ('dr-067',33300,null,null,null), ('dr-068',32850,null,null,null), ('dr-069',35550,null,null,null), ('dr-070',34650,null,null,null),
-  ('dr-071',36900,null,null,null), ('dr-072',37800,null,null,null), ('dr-073',37800,null,null,null), ('dr-074',33750,null,null,null), ('dr-075',36900,null,null,null),
-  ('dr-076',46350,null,null,null), ('dr-077',54450,null,null,null), ('dr-078',46350,null,null,null), ('dr-079',46350,null,null,null), ('dr-080',52200,null,null,null),
-  ('dr-081',43200,null,null,null), ('dr-082',44550,null,null,null), ('dr-083',43200,null,null,null), ('dr-084',44550,null,null,null), ('dr-085',46350,null,null,null),
-  ('dr-086',47250,null,null,null), ('dr-087',48150,null,null,null), ('dr-088',47250,null,null,null), ('dr-089',43200,null,null,null), ('dr-090',49950,null,null,null),
-  ('dr-091',50850,null,null,null), ('dr-092',49050,null,null,null), ('dr-093',49500,null,null,null), ('dr-094',50850,null,null,null), ('dr-095',54000,null,null,null),
-  ('dr-096',54900,null,null,null), ('dr-097',55800,null,null,null), ('dr-098',55800,null,null,null), ('dr-099',56700,null,null,null), ('dr-100',57600,null,null,null),
-  ('dr-101',59400,null,null,null), ('dr-102',62550,null,null,null), ('dr-103',59400,null,null,null), ('dr-104',58500,null,null,null), ('dr-105',60750,null,null,null),
-  ('dr-106',61650,null,null,null), ('dr-107',62550,null,null,null), ('dr-108',58500,null,null,null), ('dr-109',63000,null,null,null), ('dr-110',64350,null,null,null),
-  ('dr-111',67050,null,null,null), ('dr-112',68400,null,null,null), ('dr-113',62550,null,null,null), ('dr-114',70200,null,null,null), ('dr-115',72000,null,null,null),
-  ('dr-116',60750,null,null,null), ('dr-117',64350,null,null,null), ('dr-118',72900,null,null,null), ('dr-119',71550,null,null,null), ('dr-120',74700,null,null,null),
-  ('dr-121',70200,null,null,null), ('dr-122',67050,null,null,null), ('dr-123',68400,null,null,null), ('dr-124',69300,null,null,null), ('dr-125',68400,null,null,null),
+  ('dr-001',15750,null,null,null), ('dr-002',13050,null,null,null), ('dr-003',13050,null,null,null), ('dr-004',13950,null,null,null), ('dr-005',15750,null,null,null),
+  ('dr-006',14400,null,null,null), ('dr-007',13500,null,null,null), ('dr-008',15750,null,null,null), ('dr-009',14850,null,null,null), ('dr-010',13950,null,null,null),
+  ('dr-011',14850,null,null,null), ('dr-012',15750,null,null,null), ('dr-013',13950,null,null,null), ('dr-014',11700,null,null,null), ('dr-015',14850,null,null,null),
+  ('dr-016',13500,null,null,null), ('dr-017',14850,null,null,null), ('dr-018',15300,null,null,null), ('dr-019',14850,null,null,null), ('dr-020',13950,null,null,null),
+  ('dr-021',13500,null,null,null), ('dr-022',14850,null,null,null), ('dr-023',14850,null,null,null), ('dr-024',16650,null,null,null), ('dr-025',16200,null,null,null),
+  ('dr-026',23400,null,null,null), ('dr-027',22500,null,null,null), ('dr-028',17100,null,null,null), ('dr-029',22950,null,null,null), ('dr-030',25200,null,null,null),
+  ('dr-031',20700,null,null,null), ('dr-032',20700,null,null,null), ('dr-033',18450,null,null,null), ('dr-034',20700,null,null,null), ('dr-035',22950,null,null,null),
+  ('dr-036',21600,null,null,null), ('dr-037',19350,null,null,null), ('dr-038',22500,null,null,null), ('dr-039',21600,null,null,null), ('dr-040',22500,null,null,null),
+  ('dr-041',19800,null,null,null), ('dr-042',21150,null,null,null), ('dr-043',24300,null,null,null), ('dr-044',22500,null,null,null), ('dr-045',18900,null,null,null),
+  ('dr-046',23400,null,null,null), ('dr-047',24300,null,null,null), ('dr-048',22050,null,null,null), ('dr-049',24300,null,null,null), ('dr-050',21600,null,null,null),
+  ('dr-051',30150,null,null,null), ('dr-052',23850,null,null,null), ('dr-053',36900,null,null,null), ('dr-054',24300,null,null,null), ('dr-055',31050,null,null,null),
+  ('dr-056',24750,null,null,null), ('dr-057',31050,null,null,null), ('dr-058',23400,null,null,null), ('dr-059',31950,null,null,null), ('dr-060',25200,null,null,null),
+  ('dr-061',34650,null,null,null), ('dr-062',19800,null,null,null), ('dr-063',28350,null,null,null), ('dr-064',22950,null,null,null), ('dr-065',33750,null,null,null),
+  ('dr-066',22050,null,null,null), ('dr-067',31950,null,null,null), ('dr-068',25200,null,null,null), ('dr-069',33750,null,null,null), ('dr-070',27000,null,null,null),
+  ('dr-071',27900,null,null,null), ('dr-072',35550,null,null,null), ('dr-073',32400,null,null,null), ('dr-074',38700,null,null,null), ('dr-075',28800,null,null,null),
+  ('dr-076',44100,null,null,null), ('dr-077',30150,null,null,null), ('dr-078',51750,null,null,null), ('dr-079',29250,null,null,null), ('dr-080',44550,null,null,null),
+  ('dr-081',31050,null,null,null), ('dr-082',43650,null,null,null), ('dr-083',31500,null,null,null), ('dr-084',48150,null,null,null), ('dr-085',28350,null,null,null),
+  ('dr-086',49950,null,null,null), ('dr-087',28350,null,null,null), ('dr-088',48150,null,null,null), ('dr-089',33300,null,null,null), ('dr-090',44550,null,null,null),
+  ('dr-091',33750,null,null,null), ('dr-092',52200,null,null,null), ('dr-093',23400,null,null,null), ('dr-094',41850,null,null,null), ('dr-095',43200,null,null,null),
+  ('dr-096',27450,null,null,null), ('dr-097',47700,null,null,null), ('dr-098',47250,null,null,null), ('dr-099',34200,null,null,null), ('dr-100',34650,null,null,null),
+  ('dr-101',57150,null,null,null), ('dr-102',38250,null,null,null), ('dr-103',62550,null,null,null), ('dr-104',58500,null,null,null), ('dr-105',33750,null,null,null),
+  ('dr-106',58500,null,null,null), ('dr-107',59850,null,null,null), ('dr-108',57150,null,null,null), ('dr-109',40050,null,null,null), ('dr-110',59400,null,null,null),
+  ('dr-111',65250,null,null,null), ('dr-112',39150,null,null,null), ('dr-113',60300,null,null,null), ('dr-114',60750,null,null,null), ('dr-115',31950,null,null,null),
+  ('dr-116',63450,null,null,null), ('dr-117',42750,null,null,null), ('dr-118',55800,null,null,null), ('dr-119',58050,null,null,null), ('dr-120',38250,null,null,null),
+  ('dr-121',61650,null,null,null), ('dr-122',55800,null,null,null), ('dr-123',40950,null,null,null), ('dr-124',58500,null,null,null), ('dr-125',64800,null,null,null),
   ('jd-001',1250,null,5,18), ('jd-002',1500,null,6,39), ('jd-003',2500,null,10,44), ('jd-004',2250,null,9,52), ('jd-005',2000,null,8,55),
   ('jd-006',2000,null,8,47), ('jd-007',2500,null,10,68), ('jd-008',2000,null,8,60), ('jd-009',2500,null,10,61), ('jd-010',2250,null,9,55),
   ('jd-011',2000,null,8,48), ('jd-012',2250,null,9,53), ('jd-013',2750,null,11,58), ('jd-014',3000,null,12,64), ('jd-015',2250,null,9,45),
@@ -311,31 +387,56 @@ insert into public.level_facts (level_id, min_ms, par_ms, min_moves, par_moves) 
   ('jd-111',6000,null,24,181), ('jd-112',5250,null,21,110), ('jd-113',7000,null,28,163), ('jd-114',6250,null,25,139), ('jd-115',6000,null,24,113),
   ('jd-116',7000,null,28,172), ('jd-117',7250,null,29,134), ('jd-118',6500,null,26,134), ('jd-119',6250,null,25,138), ('jd-120',7000,null,28,177),
   ('jd-121',10500,null,42,235), ('jd-122',10500,null,42,213), ('jd-123',11000,null,44,238), ('jd-124',10250,null,41,234), ('jd-125',10000,null,40,246),
-  ('fd-001',3600,110000,null,null), ('fd-002',3900,120000,null,null), ('fd-003',4500,135000,null,null), ('fd-004',3600,110000,null,null), ('fd-005',4500,135000,null,null),
-  ('fd-006',4200,125000,null,null), ('fd-007',4500,135000,null,null), ('fd-008',3900,120000,null,null), ('fd-009',4200,125000,null,null), ('fd-010',4200,125000,null,null),
-  ('fd-011',4500,135000,null,null), ('fd-012',4500,135000,null,null), ('fd-013',4500,135000,null,null), ('fd-014',3900,120000,null,null), ('fd-015',5400,155000,null,null),
-  ('fd-016',4800,140000,null,null), ('fd-017',5100,150000,null,null), ('fd-018',5400,155000,null,null), ('fd-019',5100,150000,null,null), ('fd-020',5400,155000,null,null),
-  ('fd-021',5700,165000,null,null), ('fd-022',5100,150000,null,null), ('fd-023',5100,150000,null,null), ('fd-024',4800,140000,null,null), ('fd-025',5100,150000,null,null),
-  ('fd-026',5400,170000,null,null), ('fd-027',5100,165000,null,null), ('fd-028',5400,170000,null,null), ('fd-029',4800,155000,null,null), ('fd-030',4800,155000,null,null),
-  ('fd-031',5100,165000,null,null), ('fd-032',5400,170000,null,null), ('fd-033',5400,170000,null,null), ('fd-034',5700,180000,null,null), ('fd-035',5100,165000,null,null),
-  ('fd-036',5400,170000,null,null), ('fd-037',6000,190000,null,null), ('fd-038',5700,180000,null,null), ('fd-039',5700,180000,null,null), ('fd-040',5100,165000,null,null),
-  ('fd-041',6300,195000,null,null), ('fd-042',6000,190000,null,null), ('fd-043',5400,170000,null,null), ('fd-044',6000,190000,null,null), ('fd-045',6900,215000,null,null),
-  ('fd-046',6600,205000,null,null), ('fd-047',6300,195000,null,null), ('fd-048',6600,205000,null,null), ('fd-049',6000,190000,null,null), ('fd-050',6300,195000,null,null),
-  ('fd-051',6600,225000,null,null), ('fd-052',6300,215000,null,null), ('fd-053',6000,205000,null,null), ('fd-054',6600,225000,null,null), ('fd-055',6000,205000,null,null),
-  ('fd-056',6600,225000,null,null), ('fd-057',6300,215000,null,null), ('fd-058',6900,235000,null,null), ('fd-059',6300,215000,null,null), ('fd-060',5400,185000,null,null),
-  ('fd-061',7200,245000,null,null), ('fd-062',6900,235000,null,null), ('fd-063',6600,225000,null,null), ('fd-064',7500,255000,null,null), ('fd-065',6300,215000,null,null),
-  ('fd-066',7500,255000,null,null), ('fd-067',7500,255000,null,null), ('fd-068',6900,235000,null,null), ('fd-069',8100,270000,null,null), ('fd-070',7800,260000,null,null),
-  ('fd-071',8100,270000,null,null), ('fd-072',7800,260000,null,null), ('fd-073',8400,280000,null,null), ('fd-074',6600,225000,null,null), ('fd-075',7200,245000,null,null),
-  ('fd-076',7800,285000,null,null), ('fd-077',7200,265000,null,null), ('fd-078',7500,275000,null,null), ('fd-079',7500,275000,null,null), ('fd-080',8100,295000,null,null),
-  ('fd-081',7200,265000,null,null), ('fd-082',7800,285000,null,null), ('fd-083',7500,275000,null,null), ('fd-084',8100,295000,null,null), ('fd-085',7500,275000,null,null),
-  ('fd-086',8100,295000,null,null), ('fd-087',7800,285000,null,null), ('fd-088',6900,255000,null,null), ('fd-089',9600,345000,null,null), ('fd-090',9000,325000,null,null),
-  ('fd-091',8100,295000,null,null), ('fd-092',8400,305000,null,null), ('fd-093',8700,315000,null,null), ('fd-094',8700,315000,null,null), ('fd-095',8400,305000,null,null),
-  ('fd-096',8400,305000,null,null), ('fd-097',8400,305000,null,null), ('fd-098',9000,325000,null,null), ('fd-099',9300,335000,null,null), ('fd-100',8400,305000,null,null),
-  ('fd-101',9000,355000,null,null), ('fd-102',7500,300000,null,null), ('fd-103',8100,320000,null,null), ('fd-104',8700,340000,null,null), ('fd-105',9300,365000,null,null),
-  ('fd-106',8700,340000,null,null), ('fd-107',9000,355000,null,null), ('fd-108',9600,375000,null,null), ('fd-109',9000,355000,null,null), ('fd-110',9000,355000,null,null),
-  ('fd-111',9300,365000,null,null), ('fd-112',8700,340000,null,null), ('fd-113',8700,340000,null,null), ('fd-114',9300,365000,null,null), ('fd-115',8700,340000,null,null),
-  ('fd-116',9600,375000,null,null), ('fd-117',9900,385000,null,null), ('fd-118',9000,355000,null,null), ('fd-119',10200,395000,null,null), ('fd-120',8100,320000,null,null),
-  ('fd-121',9000,355000,null,null), ('fd-122',9300,365000,null,null), ('fd-123',9300,365000,null,null), ('fd-124',9300,365000,null,null), ('fd-125',8400,330000,null,null)
+  ('cs-001',1750,null,7,10), ('cs-002',2250,null,9,12), ('cs-003',2250,null,9,11), ('cs-004',2000,null,8,11), ('cs-005',3250,null,13,17),
+  ('cs-006',3250,null,13,17), ('cs-007',3250,null,13,18), ('cs-008',3500,null,14,18), ('cs-009',4000,null,16,21), ('cs-010',3000,null,12,16),
+  ('cs-011',4250,null,17,21), ('cs-012',4000,null,16,20), ('cs-013',4000,null,16,21), ('cs-014',4250,null,17,21), ('cs-015',4000,null,16,20),
+  ('cs-016',5000,null,20,26), ('cs-017',5250,null,21,28), ('cs-018',4000,null,16,21), ('cs-019',4500,null,18,24), ('cs-020',4000,null,16,21),
+  ('cs-021',4500,null,18,22), ('cs-022',4000,null,16,20), ('cs-023',4750,null,19,26), ('cs-024',5250,null,21,28), ('cs-025',5750,null,23,28),
+  ('cs-026',4250,null,17,21), ('cs-027',4500,null,18,24), ('cs-028',4250,null,17,21), ('cs-029',4250,null,17,24), ('cs-030',4000,null,16,21),
+  ('cs-031',4000,null,16,20), ('cs-032',4750,null,19,24), ('cs-033',4000,null,16,21), ('cs-034',4250,null,17,24), ('cs-035',5000,null,20,25),
+  ('cs-036',4750,null,19,24), ('cs-037',5500,null,22,31), ('cs-038',5000,null,20,26), ('cs-039',5250,null,21,27), ('cs-040',5000,null,20,27),
+  ('cs-041',4500,null,18,22), ('cs-042',5250,null,21,27), ('cs-043',5500,null,22,29), ('cs-044',6000,null,24,35), ('cs-045',5250,null,21,27),
+  ('cs-046',5750,null,23,29), ('cs-047',6250,null,25,31), ('cs-048',5250,null,21,27), ('cs-049',6000,null,24,29), ('cs-050',6500,null,26,36),
+  ('cs-051',4500,null,18,24), ('cs-052',5000,null,20,26), ('cs-053',5750,null,23,29), ('cs-054',4500,null,18,26), ('cs-055',5000,null,20,27),
+  ('cs-056',5250,null,21,28), ('cs-057',6000,null,24,29), ('cs-058',4750,null,19,24), ('cs-059',6000,null,24,34), ('cs-060',5750,null,23,32),
+  ('cs-061',5500,null,22,28), ('cs-062',6000,null,24,30), ('cs-063',5500,null,22,27), ('cs-064',6500,null,26,34), ('cs-065',6000,null,24,34),
+  ('cs-066',6000,null,24,30), ('cs-067',6250,null,25,34), ('cs-068',6000,null,24,29), ('cs-069',6250,null,25,34), ('cs-070',7500,null,30,37),
+  ('cs-071',6250,null,25,30), ('cs-072',7250,null,29,38), ('cs-073',7500,null,30,38), ('cs-074',7000,null,28,36), ('cs-075',6750,null,27,34),
+  ('cs-076',5750,null,23,30), ('cs-077',5000,null,20,26), ('cs-078',6750,null,27,38), ('cs-079',5750,null,23,31), ('cs-080',6000,null,24,29),
+  ('cs-081',6500,null,26,35), ('cs-082',6500,null,26,31), ('cs-083',6250,null,25,30), ('cs-084',7250,null,29,40), ('cs-085',6000,null,24,34),
+  ('cs-086',6250,null,25,31), ('cs-087',7500,null,30,40), ('cs-088',6000,null,24,31), ('cs-089',7500,null,30,40), ('cs-090',6750,null,27,32),
+  ('cs-091',6500,null,26,36), ('cs-092',7250,null,29,38), ('cs-093',6000,null,24,31), ('cs-094',7000,null,28,38), ('cs-095',7250,null,29,36),
+  ('cs-096',8250,null,33,39), ('cs-097',8250,null,33,40), ('cs-098',7250,null,29,36), ('cs-099',7500,null,30,41), ('cs-100',7750,null,31,37),
+  ('cs-101',6750,null,27,34), ('cs-102',6250,null,25,35), ('cs-103',7500,null,30,37), ('cs-104',6500,null,26,34), ('cs-105',7000,null,28,34),
+  ('cs-106',6500,null,26,34), ('cs-107',7000,null,28,34), ('cs-108',7250,null,29,38), ('cs-109',7750,null,31,38), ('cs-110',7500,null,30,41),
+  ('cs-111',6500,null,26,32), ('cs-112',8250,null,33,39), ('cs-113',6750,null,27,37), ('cs-114',9000,null,36,46), ('cs-115',8000,null,32,44),
+  ('cs-116',8000,null,32,43), ('cs-117',8000,null,32,39), ('cs-118',6750,null,27,39), ('cs-119',7750,null,31,38), ('cs-120',8000,null,32,38),
+  ('cs-121',7500,null,30,39), ('cs-122',8000,null,32,39), ('cs-123',7250,null,29,40), ('cs-124',8250,null,33,40), ('cs-125',8500,null,34,46),
+  ('fd-001',2700,90000,null,null), ('fd-002',3000,95000,null,null), ('fd-003',2100,75000,null,null), ('fd-004',2400,80000,null,null), ('fd-005',2100,75000,null,null),
+  ('fd-006',2100,75000,null,null), ('fd-007',3000,95000,null,null), ('fd-008',2700,90000,null,null), ('fd-009',3300,105000,null,null), ('fd-010',2400,80000,null,null),
+  ('fd-011',2700,90000,null,null), ('fd-012',4800,140000,null,null), ('fd-013',2700,90000,null,null), ('fd-014',3600,110000,null,null), ('fd-015',3900,120000,null,null),
+  ('fd-016',2400,80000,null,null), ('fd-017',2700,90000,null,null), ('fd-018',2700,90000,null,null), ('fd-019',3300,105000,null,null), ('fd-020',3600,110000,null,null),
+  ('fd-021',3900,120000,null,null), ('fd-022',3900,120000,null,null), ('fd-023',3600,110000,null,null), ('fd-024',3600,110000,null,null), ('fd-025',3900,120000,null,null),
+  ('fd-026',3900,130000,null,null), ('fd-027',3300,110000,null,null), ('fd-028',3300,110000,null,null), ('fd-029',3600,120000,null,null), ('fd-030',4200,140000,null,null),
+  ('fd-031',3900,130000,null,null), ('fd-032',4200,140000,null,null), ('fd-033',4200,140000,null,null), ('fd-034',3600,120000,null,null), ('fd-035',3900,130000,null,null),
+  ('fd-036',3600,120000,null,null), ('fd-037',3600,120000,null,null), ('fd-038',4800,155000,null,null), ('fd-039',4200,140000,null,null), ('fd-040',4500,145000,null,null),
+  ('fd-041',4200,140000,null,null), ('fd-042',4200,140000,null,null), ('fd-043',4200,140000,null,null), ('fd-044',5100,165000,null,null), ('fd-045',5100,165000,null,null),
+  ('fd-046',5100,165000,null,null), ('fd-047',5700,180000,null,null), ('fd-048',5100,165000,null,null), ('fd-049',4500,145000,null,null), ('fd-050',4200,140000,null,null),
+  ('fd-051',4200,150000,null,null), ('fd-052',4800,170000,null,null), ('fd-053',5400,185000,null,null), ('fd-054',5400,185000,null,null), ('fd-055',6000,205000,null,null),
+  ('fd-056',5400,185000,null,null), ('fd-057',5700,195000,null,null), ('fd-058',4800,170000,null,null), ('fd-059',5400,185000,null,null), ('fd-060',5700,195000,null,null),
+  ('fd-061',5100,180000,null,null), ('fd-062',6300,215000,null,null), ('fd-063',5100,180000,null,null), ('fd-064',5400,185000,null,null), ('fd-065',6000,205000,null,null),
+  ('fd-066',5700,195000,null,null), ('fd-067',5700,195000,null,null), ('fd-068',5400,185000,null,null), ('fd-069',5700,195000,null,null), ('fd-070',5400,185000,null,null),
+  ('fd-071',6600,225000,null,null), ('fd-072',5700,195000,null,null), ('fd-073',5400,185000,null,null), ('fd-074',6000,205000,null,null), ('fd-075',5400,185000,null,null),
+  ('fd-076',5400,205000,null,null), ('fd-077',7500,275000,null,null), ('fd-078',5700,215000,null,null), ('fd-079',5700,215000,null,null), ('fd-080',6300,235000,null,null),
+  ('fd-081',6000,225000,null,null), ('fd-082',6300,235000,null,null), ('fd-083',6000,225000,null,null), ('fd-084',7200,265000,null,null), ('fd-085',4800,185000,null,null),
+  ('fd-086',6300,235000,null,null), ('fd-087',7200,265000,null,null), ('fd-088',6300,235000,null,null), ('fd-089',6900,255000,null,null), ('fd-090',6000,225000,null,null),
+  ('fd-091',5700,215000,null,null), ('fd-092',6300,235000,null,null), ('fd-093',7800,285000,null,null), ('fd-094',8400,305000,null,null), ('fd-095',6300,235000,null,null),
+  ('fd-096',7200,265000,null,null), ('fd-097',6300,235000,null,null), ('fd-098',6300,235000,null,null), ('fd-099',8100,295000,null,null), ('fd-100',8100,295000,null,null),
+  ('fd-101',7500,300000,null,null), ('fd-102',6900,275000,null,null), ('fd-103',7500,300000,null,null), ('fd-104',6300,255000,null,null), ('fd-105',6600,265000,null,null),
+  ('fd-106',6900,275000,null,null), ('fd-107',6600,265000,null,null), ('fd-108',7800,310000,null,null), ('fd-109',7200,285000,null,null), ('fd-110',8700,340000,null,null),
+  ('fd-111',7500,300000,null,null), ('fd-112',7500,300000,null,null), ('fd-113',7200,285000,null,null), ('fd-114',9000,355000,null,null), ('fd-115',7500,300000,null,null),
+  ('fd-116',7200,285000,null,null), ('fd-117',9600,375000,null,null), ('fd-118',7200,285000,null,null), ('fd-119',9600,375000,null,null), ('fd-120',8100,320000,null,null),
+  ('fd-121',8100,320000,null,null), ('fd-122',9600,375000,null,null), ('fd-123',7200,285000,null,null), ('fd-124',6600,265000,null,null), ('fd-125',8100,320000,null,null)
 on conflict (level_id) do update
   set min_ms = excluded.min_ms, par_ms = excluded.par_ms, min_moves = excluded.min_moves, par_moves = excluded.par_moves;
 -- facts:end

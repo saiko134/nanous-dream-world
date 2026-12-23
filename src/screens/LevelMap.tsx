@@ -4,7 +4,7 @@ import { useNav, usePlayerLook } from '../app/nav';
 import { useGame, isLevelUnlocked, nextLevelIndex, loadResume } from '../core/store';
 import { GAMES, PER_WORLD, difficultyOf, levelId, levelName, worldIndex, worldOf, type LevelGameId } from '../config/games';
 import { CHALLENGES, TROPHIES_MAX_PER_LEVEL } from '../config/rewards';
-import { levelInfo } from '../games/registry';
+import { prepareLevelInfo, useLevelInfo } from '../games/registry';
 import { Btn, CatAvatar, Modal } from '../ui/components';
 import { BackIcon, LockIcon, TrophyIcon, CheckIcon, ClockIcon, PlayIcon, CrownIcon } from '../ui/icons';
 import { GameLogo, SkyBackdrop } from '../ui/Logo';
@@ -58,6 +58,7 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
   };
 
   useEffect(() => {
+    void prepareLevelInfo(game).catch(() => undefined);
     const el = scroller.current?.querySelector(`[data-level="${focus ?? next}"]`) as HTMLElement | null;
     el?.scrollIntoView({ block: 'center' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -157,11 +158,11 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
   const unlocked = useGame((s) => isLevelUnlocked(s, game, index));
   const startGame = useNav((s) => s.startGame);
   const closeAll = useNav((s) => s.closeAll);
-  const info = levelInfo(game, index);
+  const info = useLevelInfo(game, index);
   const ch = CHALLENGES[game];
   const resume = loadResume(game, index);
-  // the goal picture of a jewel level is no spoiler; a finished room or fridge is
-  const thumb = useThumbnail(game, index, game === 'jeweldreams' || !!rec?.completed);
+  // the goal of a jewel or colour level is no spoiler; a finished room or fridge is
+  const thumb = useThumbnail(game, index, game === 'jeweldreams' || game === 'colorsort' || !!rec?.completed);
 
   const play = () => {
     onClose();
@@ -177,8 +178,9 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
         <span className="ls-diff">{difficultyOf(index)}</span>
       </div>
       <p className="ls-meta">
-        {worldOf(game, index).name} · {info.pieces} {info.unit}
-        {info.detail ? ` · ${info.detail}` : ''}
+        {worldOf(game, index).name}
+        {info && ` · ${info.pieces} ${info.unit}`}
+        {info?.detail && ` · ${info.detail}`}
       </p>
 
       <div className="ls-goals">
@@ -192,10 +194,10 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
             <span className="ls-check">{rec?.challenges[k] ? <CheckIcon /> : null}</span>
             <span>
               {c.label}
-              {c.id === 'moves' && info.parMoves ? ` (${info.parMoves})` : ''}
-              {c.id === 'streak' && info.streak ? ` (${info.streak} without a miss)` : ''}
-              {c.id === 'quick' && info.parTimeMs ? ` (${formatTime(info.parTimeMs)})` : ''}
-              {c.id === 'steady' && info.parRepacks !== undefined ? ` (${info.parRepacks} at most)` : ''}
+              {c.id === 'moves' && info?.parMoves ? ` (${info.parMoves})` : ''}
+              {c.id === 'streak' && info?.streak ? ` (${info.streak} without a miss)` : ''}
+              {c.id === 'quick' && info?.parTimeMs ? ` (${formatTime(info.parTimeMs)})` : ''}
+              {c.id === 'steady' && info?.parRepacks !== undefined ? ` (${info.parRepacks} at most)` : ''}
             </span>
             <b>+5</b>
           </div>

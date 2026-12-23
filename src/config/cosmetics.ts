@@ -5,8 +5,6 @@
  * Adding a skin: add an entry to SKINS and a builder in src/cat/skins.ts
  * (keyed by the same id). Every screen picks it up automatically.
  */
-import type { LevelGameId } from './games';
-
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic';
 
 export const RARITIES: Record<Rarity, { label: string; order: number; color: string; deep: string; glow: string }> = {
@@ -17,11 +15,10 @@ export const RARITIES: Record<Rarity, { label: string; order: number; color: str
   mythic: { label: 'Mythic', order: 4, color: '#ff9bd0', deep: '#7b2fa6', glow: 'rgba(255,155,208,.8)' },
 };
 
+/** An outfit is bought in the shop or claimed in the pass. Nothing ever turns up in the Locker by itself. */
 export type UnlockRule =
   | { type: 'default' }
   | { type: 'shop'; price: number }
-  | { type: 'levels'; game: LevelGameId; count: number; price?: number }
-  | { type: 'trophies'; total: number; price?: number }
   /** a reward of the pass (which tier: src/config/battlepass.ts); never for sale */
   | { type: 'pass' };
 
@@ -59,7 +56,7 @@ export const SKINS: SkinDef[] = [
     name: 'Dreamer',
     rarity: 'rare',
     tagline: 'Starry pyjamas and a sleepy nightcap.',
-    unlock: { type: 'levels', game: 'dreamrooms', count: 5, price: 700 },
+    unlock: { type: 'shop', price: 700 },
     theme: ['#b9cdfa', '#5a6bc4'],
   },
   {
@@ -67,7 +64,7 @@ export const SKINS: SkinDef[] = [
     name: 'Strawberry',
     rarity: 'epic',
     tagline: 'Sweet, juicy and a little bit cheeky.',
-    unlock: { type: 'levels', game: 'jeweldreams', count: 5, price: 900 },
+    unlock: { type: 'shop', price: 900 },
     theme: ['#ffb3c1', '#d23e5c'],
   },
   {
@@ -91,7 +88,7 @@ export const SKINS: SkinDef[] = [
     name: 'Celestial',
     rarity: 'mythic',
     tagline: 'Woven from moonlight and the quietest stars.',
-    unlock: { type: 'trophies', total: 1000, price: 3500 },
+    unlock: { type: 'shop', price: 3500 },
     theme: ['#9f8cff', '#22154f'],
   },
   {
@@ -226,8 +223,5 @@ export const COLLECTIONS: CollectionDef[] = [
 ];
 
 export function skinPrice(skin: SkinDef): number | null {
-  const u = skin.unlock;
-  if (u.type === 'shop') return u.price;
-  if (u.type === 'levels' || u.type === 'trophies') return u.price ?? null;
-  return null;
+  return skin.unlock.type === 'shop' ? skin.unlock.price : null;
 }

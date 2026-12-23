@@ -7,8 +7,11 @@ import * as THREE from 'three';
 import { Cat, type CatLook, type CatPose } from '../../cat/CatRig';
 import { itemDef } from './items';
 import type { CatSpot, ResolvedRoom, Slot } from './roomDef';
+import { groundOf } from './places';
 import { ISO_DIR } from './roomScene';
 import { sfx, haptic } from '../../core/feedback';
+import { power } from '../../core/power';
+import { contactShadow } from '../../three/builder';
 
 export const CAT_SCALE = 0.24;
 const CELL = 0.25;
@@ -50,9 +53,16 @@ export class RoomCat {
     look: CatLook,
     private sills: [number, number, number, number][],
   ) {
-    this.cat = new Cat(look, { lod: 'high' });
+    this.cat = new Cat(look, { lod: 'low' });
     this.cat.root.scale.setScalar(CAT_SCALE);
     this.cat.fx.voice = true;
+    // on a slow phone the shadows are not drawn again for every step of a cat: it walks on a soft spot
+    if (power.eco) {
+      this.cat.root.traverse((o) => (o.castShadow = false));
+      const spot = contactShadow(2, 1.9, 0.75);
+      spot.position.y = 0.03;
+      this.cat.root.add(spot);
+    }
     this.cols = Math.max(1, Math.floor(room.W / CELL));
     this.rows = Math.max(1, Math.floor(room.D / CELL));
     this.blocked = new Uint8Array(this.cols * this.rows);
@@ -83,6 +93,16 @@ export class RoomCat {
     for (const s of this.room.slots) {
       if (placed.has(s.id)) mark(s, this.blocked, 0.08);
       else mark(s, this.reserved, 0.15);
+    }
+    // out in the open: no walking off the edge or into the water
+    if (this.room.def.site) {
+      const g = groundOf(this.room.def.site);
+      for (let r = 0; r < this.rows; r++)
+        for (let c = 0; c < this.cols; c++) {
+          const x = (c + 0.5) * CELL;
+          const z = (r + 0.5) * CELL;
+          if (!g.fits({ x0: x - 0.06, x1: x + 0.06, z0: z - 0.06, z1: z + 0.06 })) this.blocked[r * this.cols + c] = 1;
+        }
     }
     // the outer ring hugs the walls — fine to walk, but not to idle in
     for (let c = 0; c < this.cols; c++) {

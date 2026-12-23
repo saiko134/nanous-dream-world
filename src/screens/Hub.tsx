@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from
 import { isFloating, useNav, usePlayerLook } from '../app/nav';
 import { addJob, holdJobs } from '../core/idle';
 import { SEEN_FLAG } from '../config/updates';
-import { SEASON_FLAG } from '../config/battlepass';
+import { SEASON_FLAG, passOver } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
 import { GearIcon, PodiumIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
@@ -14,6 +14,7 @@ import { SkyBackdrop } from '../ui/Logo';
 import { SKIN_MAP } from '../config/cosmetics';
 import { sfx, haptic } from '../core/feedback';
 import { preparePass } from '../ui/pass';
+import { fetchPictures } from '../pwa/register';
 import { PlayTab } from './PlayTab';
 import { LockerTab } from './LockerTab';
 import { ShopTab } from './ShopTab';
@@ -234,6 +235,13 @@ export function Hub({ hidden }: { hidden: boolean }) {
     return () => clearTimeout(t);
   }, [hidden]);
 
+  // much later: the pictures of all levels, so they are there without internet as well
+  useEffect(() => {
+    if (hidden) return;
+    const t = setTimeout(fetchPictures, 12_000);
+    return () => clearTimeout(t);
+  }, [hidden]);
+
   // the new season first (after a first finished game), the update log at the next visit
   useEffect(() => {
     if (hidden) {
@@ -241,8 +249,8 @@ export function Hub({ hidden }: { hidden: boolean }) {
       return;
     }
     const s = useGame.getState();
-    const played = Object.keys(s.records).length > 0 || s.blocks.best > 0;
-    const what = !s.flags[SEASON_FLAG] && played ? 'season' : !s.flags[SEEN_FLAG] ? 'updates' : null;
+    const played = Object.keys(s.records).length > 0 || s.blocks.best > 0 || s.wars.best > 0;
+    const what = !s.flags[SEASON_FLAG] && played && !passOver() ? 'season' : !s.flags[SEEN_FLAG] ? 'updates' : null;
     if (!what || announced) return;
     const t = setTimeout(() => {
       const n = useNav.getState();

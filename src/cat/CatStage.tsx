@@ -97,7 +97,8 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     scene.add(e.group);
     paint.current = e.tint;
     if (tint) e.tint?.(tint);
-    const cat = new Cat(look);
+    // on the island it is only a few centimetres tall
+    const cat = new Cat(look, { lod: env === 'island' ? 'low' : 'high' });
     cat.root.position.copy(e.catPos);
     cat.root.scale.setScalar(e.catScale);
     cat.root.rotation.y = e.catRotY;
@@ -131,7 +132,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
       camera: e.camera,
       maxPixelRatio: 2,
       shadowEvery: 3,
-      maxFps: 60,
+      calm: true,
       aside,
       warmUp: true,
       afterRender: melt ? (r) => melt.draw(r) : undefined,

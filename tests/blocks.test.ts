@@ -1,7 +1,7 @@
 /** Dream Blocks: the rules, fair dealing, and the trophy balance with the level games. */
 import { describe, expect, test } from 'vitest';
 import { Blocks, N, SHAPES, botMove, drop, fits, linePoints, solvable, type BlocksSave } from '../src/games/dreamblocks/logic';
-import { BLOCKS_MAX_TROPHIES, BLOCKS_POINTS_PER_TROPHY, blocksTrophies } from '../src/config/rewards';
+import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY, blocksTrophies } from '../src/config/rewards';
 import { mulberry32 } from '../src/core/util';
 
 const one = (g: Blocks, h: number, id: number) => (g.hand[h] = { shape: id, color: 1, treat: -1 });
@@ -132,7 +132,7 @@ describe('balance', () => {
     const points = rows.reduce((n, g) => n + g.score, 0);
     const pieces = rows.reduce((n, g) => n + g.placed, 0);
     const perMin = (points / pieces) * PLACEMENTS_PER_MIN;
-    const trophies = perMin / BLOCKS_POINTS_PER_TROPHY;
+    const trophies = perMin / POINTS_PER_TROPHY.dreamblocks;
     const sorted = rows.map((g) => g.score).sort((a, b) => a - b);
     if (process.env.SHOW) console.log(`points/min ${perMin.toFixed(0)} → ${trophies.toFixed(1)} trophies/min · median run ${sorted[12]} pts, ${rows.map((g) => g.placed).sort((a, b) => a - b)[12]} pieces · range ${sorted[0]}–${sorted[23]}`);
     expect(trophies).toBeGreaterThan(LEVEL_TROPHIES_PER_MIN[0]);
@@ -141,8 +141,8 @@ describe('balance', () => {
 
   test('points go on for ever, trophies stop at the same maximum as the other games', () => {
     expect(blocksTrophies(0)).toBe(0);
-    expect(blocksTrophies(BLOCKS_POINTS_PER_TROPHY * 12 + 1)).toBe(12);
-    expect(blocksTrophies(1e12)).toBe(BLOCKS_MAX_TROPHIES);
-    expect(BLOCKS_MAX_TROPHIES).toBe(125 * 40);
+    expect(blocksTrophies(POINTS_PER_TROPHY.dreamblocks * 12 + 1)).toBe(12);
+    expect(blocksTrophies(1e12)).toBe(ENDLESS_MAX_TROPHIES);
+    expect(ENDLESS_MAX_TROPHIES).toBe(125 * 40);
   });
 });

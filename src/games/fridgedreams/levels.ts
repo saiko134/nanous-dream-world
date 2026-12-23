@@ -1,5 +1,5 @@
 /**
- * Fridge Dreams — 125 fridges.
+ * Fridge Dreams — 125 fridges, cupboards, market stalls and more (storages.ts).
  *
  * Each level is packed first and unpacked afterwards: the generator fills every
  * bay with groceries that really stand there, hands them out over the baskets
@@ -12,6 +12,7 @@ import { Fridge, type Bay, type BayKind, type FridgeLevel, type Spot, type Thing
 import { PER_WORLD, WORLD_COUNT } from '../../config/games';
 import { hashString, lerp, mulberry32, shuffle, type Rand } from '../../core/util';
 import { VARIANTS } from './variants';
+import { STORAGES, fridgeTheme, storageOf, type StorageId } from './storages';
 
 /** thickness of a shelf and of a divider, in cells */
 export const SHELF = 0.3;
@@ -22,47 +23,44 @@ export const DIVIDER = 0.22;
  * bays next to each other by "+". s = shelf, d = crisper drawer, f = freezer,
  * o = door rack; "4x2" = four cells wide, two high.
  *
- * The first fridges are chosen by hand: a freezer, a drawer and shelves right
- * from the start. All others are put together by `layoutFor`.
+ * The first places are chosen by hand: six levels, six different ones. All
+ * others are put together by `layoutFor`.
  */
-const FIRST = ['f4x2/s4x2/s4x2/d4x1', 'f5x1/s5x2/s5x2/d5x1', 's4x3/s4x2/d4x1|f2x3/o2x3', 's3x3+s2x3/s5x2/d5x1', 'f2x2/f2x2/f2x2|s4x2/s4x2/d4x2'];
+const FIRST = ['f4x1/s4x2/s4x2/d4x1', 's4x3/s4x2/d4x1', 's4x2/d2x2+d2x2/d4x1', 's4x3/s4x2/f4x1', 's3x2+d2x2/s2x2+s3x2', 's5x2/s5x2/s5x1'];
 
-/** how many cells a level has: from a small family fridge to a double one */
-const cellsWanted = (index: number) => 28 + 58 * Math.pow(index / (PER_WORLD * WORLD_COUNT - 1), 0.82);
+/** how many cells a level has: from a small cupboard to a double fridge */
+const cellsWanted = (index: number) => 21 + 55 * Math.pow(index / (PER_WORLD * WORLD_COUNT - 1), 0.88);
+/** which part of the space may stay empty: plenty at first, next to nothing in the end */
+const airWanted = (t: number) => 0.17 * Math.pow(1 - t, 1.35) + 0.03;
 
-/** what each level is about: these groceries turn up first */
-const THEMES: string[] = [
-  /* First Groceries */
-  'milk butter jam', 'eggs butter milk jam', 'apple orange berries', 'juice orange bottle', 'sandwich apple soda',
-  'yoghurt pudding', 'eggs butter bacon', 'cheeseSlices butter cheese', 'bottle berries cupcake', 'tomato lettuce pickles',
-  'berries yoghurt', 'butter jam honey', 'bananas milk', 'tomato pickles pot', 'eggs milk honey',
-  'soda yoghurt sandwich', 'apple juice honey', 'tomato mushrooms corn', 'sandwich berries bottle', 'bananas berries yoghurt',
-  'jam butter cheeseSlices honey', 'milk berries pudding', 'bacon eggs tomato', 'chocolate soda pudding', 'milk eggs yoghurt juice',
-  /* Market Day */
-  'apple tomato eggs corn', 'butter eggs honey croissants', 'fish tin fish', 'orange bottle juice', 'tomato ketchup tin',
-  'lettuce celery cucumber', 'honey jam yoghurt', 'cheese cheeseSlices', 'mushrooms butter eggs', 'pumpkin carrots pot',
-  'melon berries bottle', 'croissants baguette butter', 'pickles tin baguette cheese', 'tomato pickles corn', 'corn butter lettuce',
-  'carrots celery mushrooms', 'berries yoghurt cupcake', 'celery tomato cheese', 'bacon sandwich pickles', 'berries juice cheese',
-  'pickles jam', 'milk cheese butter yoghurt', 'apple orange pineapple', 'pot carrots celery', 'melon eggs lettuce cheese',
-  /* Party Time */
-  'cake cupcake icecup cola', 'chocolate cola icepops', 'pizza frozenPizza cola', 'icecup gelato berries pudding', 'melon bottle icepops',
-  'tomato ketchup cheese corn', 'cupcake cake icecup', 'soda sixpack cola gelato', 'cheese pickles wine', 'ketchup corn chicken iceCubes',
-  'chocolate pizza icecup', 'icepops icepops iceCubes', 'cupcake pudding gelato', 'ketchup cheeseSlices cola frozenPizza', 'bottle pineapple iceCubes orange',
-  'soda chocolate sandwich icecup', 'cheese chocolate berries', 'sandwich melon jug icepops', 'chocolate berries tierCake', 'wine macarons iceCubes',
-  'soda chocolate icepops', 'cupcake macarons gelato', 'croissants juice eggs icecup', 'pizza pudding fishFingers', 'tierCake sixpack iceCake jug',
-  /* World Kitchen */
-  'sushi fish bottle', 'pot tomato cheese baguette', 'pot corn pickles', 'bento peas sushi', 'bacon cheese wine',
-  'pot eggs celery', 'tomato cucumber cheese', 'croissants jam butter', 'bento pot peas', 'yoghurt juice bottle',
-  'bento sushi', 'pickles bacon cucumber', 'pickles lettuce pot', 'chocolate toaster', 'fish sushi cucumber',
-  'cheese milk butter', 'toaster honey milk', 'gelato icecup', 'fish pot tomato', 'bottle teapot pudding',
-  'fishFingers fish ketchup', 'cucumber tomato sandwich', 'toaster honey berries', 'ketchup pickles pumpkin', 'bento cheese sushi fruitBowl',
-  /* Nanou's Feast */
-  'eggs croissants teapot toaster', 'berries tierCake iceCake', 'sixpack crate honey', 'teapot macarons tierCake', 'dessert pudding cupcake',
-  'chicken wine iceCubes', 'jug wine bottle', 'chicken wine cheese', 'teapot croissants fruitBowl', 'fish wine feast',
-  'macarons dessert gelato', 'feast wine iceCake', 'chicken pot feast', 'iceCake iceCubes gelato', 'melon jug icepops',
-  'chocolate dessert mushrooms', 'fish tin milk peas', 'croissants cake toaster', 'pickles honey teapot', 'teapot sandwich lettuce',
-  'feast chicken crate', 'pizza chocolate frozenPizza cake', 'tierCake wine dessert', 'crate bento fruitBowl', 'feast tierCake chicken jug iceCake',
-];
+/** How a kind of place is divided (letters as in the layouts above). */
+interface Plan {
+  /** what a second column can be made of */
+  side?: string[];
+  /** chance of a freezer row at the top and of a crate for fruit and veggies at the bottom */
+  ice: number;
+  fresh: number;
+  /** number of shelves in the main column (none: grows with the level) */
+  rows?: number[];
+  /** how high those shelves can be */
+  high: number[];
+  /** all but the first few shelves are something else: crates in a market, ice in a cart */
+  main?: { k: string; keep: number[] };
+  /** how often a shelf is split in two */
+  split?: number;
+  tall?: number;
+  size?: number;
+}
+const PLANS: Record<StorageId, Plan> = {
+  fridge: { side: ['f', 'f', 'o', 'fo'], ice: 0.85, fresh: 0.85, high: [2, 2, 3, 3, 4] },
+  pantry: { side: ['o', 's', 'o'], ice: 0, fresh: 0.6, high: [2, 3, 3, 2, 4], split: 0.5 },
+  market: { ice: 0, fresh: 0, rows: [3, 3, 4], high: [2, 2, 3, 1], main: { k: 'd', keep: [1, 1, 2] }, split: 0.6 },
+  bakery: { side: ['s'], ice: 0, fresh: 0, rows: [3, 3, 4], high: [1, 2, 2, 2, 3], split: 0.4 },
+  icecart: { ice: 0, fresh: 0, rows: [3, 3, 4], high: [2, 2, 1, 3], main: { k: 'f', keep: [1] }, split: 0.6 },
+  drinks: { side: ['s', 'f'], ice: 0.5, fresh: 0.35, high: [2, 3, 3, 4], split: 0.35 },
+  hamper: { side: ['f', 'f', 'fd'], ice: 0.5, fresh: 0.4, rows: [2, 2, 3], high: [2, 2, 3], split: 0.5, tall: 8.6, size: 0.9 },
+  lunch: { side: ['d', 'ds'], ice: 0, fresh: 0.4, rows: [2, 3, 3], high: [1, 2, 2, 3], split: 0.7, tall: 8, size: 0.84 },
+};
 
 function parseLayout(src: string): { bays: Omit<Bay, 'tins'>[]; W: number; H: number } {
   const KIND: Record<string, BayKind> = { s: 'shelf', d: 'drawer', f: 'freezer', o: 'door' };
@@ -105,27 +103,30 @@ const cellSize = (W: number, H: number) => Math.min(382 / (W + 1.35), 533 / (H +
 /** Puts a fridge together: another one for every level, with a place for everything the level is about. */
 function layoutFor(index: number, variant: number, theme: GoodId[]): string {
   if (index < FIRST.length) return FIRST[index];
-  const r = mulberry32(hashString(`layout-${index}-${variant}-v4`));
-  const want = cellsWanted(index);
+  const plan = PLANS[storageOf(index)];
+  const r = mulberry32(hashString(`layout-${index}-${variant}-v5`));
+  const want = cellsWanted(index) * (plan.size ?? 1);
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)];
   type Row = { k: string; h: number; w: number[] };
   const frozen = theme.some((g) => GOODS[g].cold);
   let best = '';
   let bestScore = -Infinity;
   for (let n = 0; n < 420; n++) {
-    const two = r() < (want < 36 ? 0.35 : 0.62);
+    const two = !!plan.side && r() < (want < 36 ? 0.35 : 0.62);
     const w = two ? pick(want > 66 ? [5, 5, 5, 4] : [4, 4, 5]) : pick(want > 58 ? [6, 7, 8] : want > 44 ? [5, 6, 6, 7] : [4, 5, 5, 6]);
     const side = two ? pick(want > 66 ? [2, 3, 3, 3] : [1, 2, 2, 3]) : 0;
-    const sideKind = !two ? '' : side === 1 ? 'o' : pick(['f', 'f', 'o', 'fo']);
+    const sideKind = !two ? '' : side === 1 && plan.side!.includes('o') ? 'o' : pick(plan.side!);
     const rows: Row[] = [];
-    if (!sideKind.includes('f') && r() < 0.85) rows.push({ k: 'f', h: pick([1, 2, 2, 3]), w: [w] });
-    const shelves = pick(want > 60 ? [2, 3, 3] : [2, 2, 3]);
-    for (let i = 0; i < shelves; i++) rows.push({ k: 's', h: pick([2, 2, 3, 3, 4]), w: [w] });
-    if (r() < 0.85) rows.push({ k: 'd', h: pick([1, 2, 2]), w: [w] });
+    if (!sideKind.includes('f') && r() < plan.ice) rows.push({ k: 'f', h: pick([1, 2, 2, 3]), w: [w] });
+    const shelves = pick(plan.rows ?? (want > 60 ? [2, 3, 3] : [2, 2, 3]));
+    const keep = plan.main ? pick(plan.main.keep) : shelves;
+    for (let i = 0; i < shelves; i++) rows.push({ k: i < keep ? 's' : plan.main!.k, h: pick(plan.high), w: [w] });
+    if (r() < plan.fresh) rows.push({ k: 'd', h: pick([1, 2, 2]), w: [w] });
     // some shelves and drawers are split in two
-    for (const q of rows) if (w >= 5 && r() < (w > 6 ? 0.7 : 0.42)) q.w = w === 5 ? pick([[2, 3], [3, 2]]) : w === 6 ? pick([[3, 3], [2, 4], [4, 2]]) : w === 7 ? pick([[3, 4], [4, 3], [2, 5]]) : pick([[4, 4], [3, 5], [5, 3]]);
+    if (w === 4) for (const q of rows) if (r() < (plan.split ?? 0) * 0.6) q.w = [2, 2];
+    for (const q of rows) if (w >= 5 && r() < (plan.split ?? (w > 6 ? 0.7 : 0.42))) q.w = w === 5 ? pick([[2, 3], [3, 2]]) : w === 6 ? pick([[3, 3], [2, 4], [4, 2]]) : w === 7 ? pick([[3, 4], [4, 3], [2, 5]]) : pick([[4, 4], [3, 5], [5, 3]]);
     const high = rows.reduce((a, q) => a + q.h, 0) + SHELF * (rows.length - 1);
-    if (high > 10.6) continue;
+    if (high > (plan.tall ?? 10.6)) continue;
     const beside: Row[] = [];
     if (two) {
       // the second column ends at the same height
@@ -135,7 +136,7 @@ function layoutFor(index: number, variant: number, theme: GoodId[]): string {
         while (sum < high - 1.4 && list.length < 5) {
           const h = pick(sideKind === 'o' ? [2, 3, 3, 4] : [2, 2, 3, 3]);
           sum += h + (list.length ? SHELF : 0);
-          list.push({ k: sideKind === 'fo' ? (list.length < 2 ? 'f' : 'o') : sideKind, h, w: [side] });
+          list.push({ k: sideKind[Math.min(sideKind.length - 1, list.length >> (sideKind === 'fo' ? 1 : 0))], h, w: [side] });
         }
         if (Math.abs(sum - high) < 0.36) beside.push(...list);
       }
@@ -143,7 +144,8 @@ function layoutFor(index: number, variant: number, theme: GoodId[]): string {
     }
     const all = [...rows, ...beside];
     const cells = all.reduce((a, q) => a + q.h * q.w.reduce((x, y) => x + y, 0), 0);
-    if (Math.abs(cells - want) > (best ? 6 : 14)) continue;
+    // boxes and hampers stay lower, so they may end up a bit smaller than asked
+    if (Math.abs(cells - want) > (best ? 7 : 30)) continue;
     const src = [rows, beside]
       .filter((c) => c.length)
       .map((c) => c.map((q) => q.w.map((x) => `${q.k}${x}x${q.h}`).join('+')).join('/'))
@@ -237,13 +239,14 @@ function pack(bay: Bay, r: Rand, weight: (g: GoodId) => number, holes: number, r
 export function buildFridge(index: number, variant: number): FridgeLevel {
   const world = Math.min(WORLD_COUNT - 1, Math.floor(index / PER_WORLD));
   const t = index / (PER_WORLD * WORLD_COUNT - 1);
-  const r = mulberry32(hashString(`fridge-${index}-${variant}-v4`));
-  const theme = (THEMES[index] ?? '').split(' ') as GoodId[];
+  const r = mulberry32(hashString(`fridge-${index}-${variant}-v5`));
+  const storage = storageOf(index);
+  const theme = fridgeTheme(index);
   const { bays: raw, W, H } = parseLayout(layoutFor(index, variant, theme));
   const bays: Bay[] = raw.map((b) => ({ ...b, tins: [] }));
 
   // Duddley's own tins stay where they are
-  const tinCount = index < 7 ? 0 : (index % 3 === 1 ? 1 : 0) + (world >= 2 && index % 2 ? 1 : 0) + (world >= 3 && index % 5 < 2 ? 1 : 0);
+  const tinCount = index < 18 ? 0 : (index % 3 === 1 ? 1 : 0) + (world >= 2 && index % 2 ? 1 : 0) + (world >= 3 && index % 5 < 2 ? 1 : 0);
   const homes = shuffle(
     bays.filter((b) => b.kind === 'shelf' && b.w >= 3 && b.h >= 2),
     r,
@@ -251,18 +254,20 @@ export function buildFridge(index: number, variant: number): FridgeLevel {
   for (let k = 0; k < tinCount && k < homes.length; k++) homes[k].tins = [[Math.floor(r() * homes[k].w), 0]];
 
   const cellsTotal = bays.reduce((n, b) => n + b.w * b.h - b.tins.length, 0);
-  const wantSpare = index === FRIDGE_COUNT - 1 ? 0 : Math.max(1, Math.round(cellsTotal * lerp(0.07, 0.014, t)));
+  const wantSpare = index === FRIDGE_COUNT - 1 ? 1 : Math.max(1, Math.round(cellsTotal * airWanted(t)));
 
-  // every level brings its own mix from the whole shopping list
-  const stock = new Set(shuffle([...GOOD_IDS], r).slice(0, 46));
+  // every level brings its own mix of what belongs in this kind of place
+  const belongs = new Set<GoodId>(STORAGES[storage].goods);
+  const stock = new Set(shuffle([...STORAGES[storage].goods], r).slice(0, Math.max(22, Math.round(belongs.size * 0.6))));
   const weight = (g: GoodId) => {
+    if (!belongs.has(g)) return 0;
     const th = theme.filter((x) => x === g).length;
     if (th) return 7 * th;
     const d = GOODS[g];
     const n = areaOf(g);
     const step = n !== d.w * d.h;
     // single cells fill any hole: only a few of them. Odd shapes make you think.
-    return (stock.has(g) ? 1 : 0.1) * (n === 1 ? lerp(0.5, 0.3, t) : step ? 1.7 : 1);
+    return (stock.has(g) ? 1 : 0.1) * (n === 1 ? lerp(0.62, 0.32, t) : step ? lerp(0.55, 1.65, Math.min(1, t * 1.8)) : 1);
   };
 
   // pack every bay many times over and keep the nicest: varied, on theme, and as full as this level asks
@@ -345,6 +350,7 @@ export function buildFridge(index: number, variant: number): FridgeLevel {
   return {
     index,
     world,
+    storage,
     bays,
     W,
     H,
@@ -365,4 +371,4 @@ export function fridgeLevel(index: number): FridgeLevel {
   if (!l) cache.set(i, (l = buildFridge(i, VARIANTS[i] ?? 0)));
   return l;
 }
-export const fridgeTheme = (index: number) => (THEMES[index] ?? '').split(' ') as GoodId[];
+export { fridgeTheme, storageOf };

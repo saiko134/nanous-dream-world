@@ -30,14 +30,17 @@ function serviceWorkerPlugin(): Plugin {
       walk(outDir);
       const precache = files
         // every browser with service workers reads woff2, so the .woff fallbacks stay out of the cache
-        .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('screenshots/'))
+        .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('screenshots/') && !f.startsWith('pics/'))
         .map((f) => './' + f);
       const hash = createHash('sha256');
       for (const f of precache) hash.update(f + statSync(join(outDir, f)).size);
       const version = hash.digest('hex').slice(0, 12);
       const template = readFileSync('src/pwa/sw-template.js', 'utf8');
+      // the ready-made pictures: fetched later on, in a quiet moment, and only the ones that are new
+      const pics = files.filter((f) => f.startsWith('pics/')).sort((a, b) => Number(b.includes('/cat-')) - Number(a.includes('/cat-')));
       const sw = template
         .replace('__VERSION__', version)
+        .replace('__PICS__', JSON.stringify(pics.map((f) => './' + f)))
         .replace('__PRECACHE__', JSON.stringify(['./', ...precache], null, 0));
       writeFileSync(join(outDir, 'sw.js'), sw);
       // eslint-disable-next-line no-console

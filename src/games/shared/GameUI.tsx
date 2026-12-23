@@ -4,10 +4,10 @@ import { Btn, CountUp, Modal, burstAt, coinShower } from '../../ui/components';
 import { CheckIcon, CoinIcon, CrownIcon, MapIcon, MusicIcon, PauseIcon, PlayIcon, RestartIcon, SoundIcon, TrophyIcon, VibrateIcon, BackIcon, CameraIcon, StarIcon } from '../../ui/icons';
 import { useGame, type PassGain, type RewardSummary } from '../../core/store';
 import { useNav } from '../../app/nav';
-import { ENERGY, TIERS, tierProgress } from '../../config/battlepass';
+import { ENERGY, TIERS, passOver, tierProgress } from '../../config/battlepass';
 import { EnergyIcon, RewardArt } from '../../ui/pass';
 import { CHALLENGES, TROPHIES_COMPLETE, TROPHIES_CHALLENGE } from '../../config/rewards';
-import { SKINS } from '../../config/cosmetics';
+
 import { PER_WORLD, levelCount, levelName, worldOf, type LevelGameId } from '../../config/games';
 import { formatTime } from '../../core/util';
 import { sfx, haptic } from '../../core/feedback';
@@ -67,13 +67,15 @@ export interface PauseProps {
   level?: number;
   heading?: { small: string; big: string };
   restartLabel?: string;
+  leaveLabel?: string;
+  note?: string;
   onResume: () => void;
   onRestart: () => void;
   onHome: () => void;
   onMap?: () => void;
 }
 
-export function PauseMenu({ game, level = 0, heading, restartLabel = 'Restart', onResume, onRestart, onHome, onMap }: PauseProps) {
+export function PauseMenu({ game, level = 0, heading, restartLabel = 'Restart', leaveLabel = 'Save & leave', note = 'Your progress is saved automatically.', onResume, onRestart, onHome, onMap }: PauseProps) {
   const settings = useGame((s) => s.settings);
   const setSetting = useGame((s) => s.setSetting);
   const head = heading ?? (game ? { small: worldOf(game, level).name, big: `Level ${level + 1} · ${levelName(game, level)}` } : { small: '', big: '' });
@@ -119,10 +121,10 @@ export function PauseMenu({ game, level = 0, heading, restartLabel = 'Restart', 
           )}
         </div>
         <Btn variant="cream" block icon={<BackIcon />} onClick={onHome}>
-          Save & leave
+          {leaveLabel}
         </Btn>
       </div>
-      <p className="pm-note">Your progress is saved automatically.</p>
+      <p className="pm-note">{note}</p>
     </Modal>
   );
 }
@@ -156,7 +158,7 @@ export function EnergyGain({ gain, show, onOpen }: { gain: PassGain; show: boole
   const part = phase === 0 ? from.part : up > 0 && phase === 1 ? 1 : to.part;
   const shown = phase === 2 ? to : from;
   const reward = TIERS[Math.max(0, to.tier - 1)].reward;
-  if (from.done && !news.length) return null;
+  if ((from.done && !news.length) || (passOver() && gain.after === gain.before)) return null;
   return (
     <button
       className={`rs-pass ${show ? 'show' : ''} ${phase === 2 ? 'is-up' : ''}`}
@@ -191,7 +193,7 @@ export function EnergyGain({ gain, show, onOpen }: { gain: PassGain; show: boole
   );
 }
 
-const RIBBON: Record<LevelGameId, string> = { dreamrooms: 'Room complete!', jeweldreams: 'Picture complete!', fridgedreams: 'Perfectly packed!' };
+const RIBBON: Record<LevelGameId, string> = { dreamrooms: 'All in place!', jeweldreams: 'Picture complete!', colorsort: 'All sorted!', fridgedreams: 'Perfectly packed!' };
 
 export interface ResultsProps {
   game: LevelGameId;
@@ -317,9 +319,6 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
               World {newWorld.index + 1} · {newWorld.name}
             </b>
           </div>
-        )}
-        {summary.unlockedSkins.length > 0 && step >= 4 && (
-          <div className="rs-unlock">Unlocked: {summary.unlockedSkins.map((id) => SKINS.find((s) => s.id === id)?.name ?? id).join(', ')} — see your Locker!</div>
         )}
         {extra}
         <div className="rs-actions">

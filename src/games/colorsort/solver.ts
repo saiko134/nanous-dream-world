@@ -1,0 +1,127 @@
+/**
+ * Finds a way to the end of a Color Sort level. Used to make the levels (every
+ * one can be solved, and its move goal is one that somebody really played) and
+ * in the game to notice when a mix has become hopeless.
+ */
+import type { Tube } from './logic';
+
+interface T {
+  u: string;
+  cap: number;
+  only: number;
+  sleep: number;
+  whole: boolean;
+}
+interface Path {
+  from: number;
+  to: number;
+  before: Path | null;
+}
+interface Node {
+  tubes: T[];
+  g: number;
+  path: Path | null;
+}
+
+const ch = (c: number) => String.fromCharCode(97 + c);
+const run = (u: string) => {
+  let k = u.length ? 1 : 0;
+  while (k < u.length && u[u.length - 1 - k] === u[u.length - 1]) k++;
+  return k;
+};
+const layers = (u: string) => {
+  let n = u ? 1 : 0;
+  for (let i = 1; i < u.length; i++) if (u[i] !== u[i - 1]) n++;
+  return n;
+};
+const full = (t: T) => t.whole && t.u.length === t.cap && layers(t.u) === 1;
+
+export interface Found {
+  /** the way to the end, or null when none was found */
+  moves: [number, number][] | null;
+  /** there certainly is no way (everything has been looked at) */
+  hopeless: boolean;
+  /** positions looked at */
+  seen: number;
+}
+
+/**
+ * Looks at the most promising positions first. With `greedy` 1 the way it finds
+ * is the shortest there is; higher is quicker, but the way may be a bit longer.
+ */
+export function solve(start: Tube[], limit = 60_000, greedy = 1): Found {
+  const s = search(start, limit, greedy);
+  for (;;) {
+    const r = s.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** The same in small steps, so that the game can look around without a hitch. */
+export function* search(start: Tube[], limit = 60_000, greedy = 1): Generator<void, Found> {
+  const first: T[] = start.map((t) => ({ u: t.units.map(ch).join(''), cap: t.cap, only: t.only, sleep: t.sleep, whole: t.whole }));
+  const cap = first.find((t) => t.whole)?.cap ?? 1;
+  const goal = Math.round(first.reduce((n, t) => n + t.u.length, 0) / cap);
+  // every pour joins at most two layers: so many are needed at least
+  const guess = (ts: T[]) => ts.reduce((n, t) => n + layers(t.u), 0) - goal;
+  const id = (ts: T[]) =>
+    ts
+      .map((t) => `${t.u}.${t.cap}${t.only >= 0 ? ch(t.only) : ''}${t.sleep || ''}`)
+      .sort()
+      .join('|');
+  // one pile per estimated length: no need for a real priority queue
+  const piles: Node[][] = [];
+  let at = 0;
+  const add = (n: Node) => {
+    const f = Math.max(0, Math.round(n.g + guess(n.tubes) * greedy));
+    (piles[f] ??= []).push(n);
+    if (f < at) at = f;
+  };
+  const best = new Map<string, number>([[id(first), 0]]);
+  add({ tubes: first, g: 0, path: null });
+  let seen = 0;
+  for (;;) {
+    while (at < piles.length && !piles[at]?.length) at++;
+    if (at >= piles.length) return { moves: null, hopeless: true, seen };
+    const n = piles[at].pop()!;
+    if ((best.get(id(n.tubes)) ?? 0) < n.g) continue;
+    if (n.tubes.every((t) => !t.u || full(t))) {
+      const moves: [number, number][] = [];
+      for (let p = n.path; p; p = p.before) moves.unshift([p.from, p.to]);
+      return { moves, hopeless: false, seen };
+    }
+    if (++seen > limit) return { moves: null, hopeless: false, seen };
+    if (seen % 12 === 0) yield;
+    const done = n.tubes.reduce((k, t) => k + (full(t) ? 1 : 0), 0);
+    for (let i = 0; i < n.tubes.length; i++) {
+      const a = n.tubes[i];
+      if (!a.u || full(a) || a.sleep > done) continue;
+      const k = run(a.u);
+      const c = a.u[a.u.length - 1];
+      const tried = new Set<string>();
+      for (let j = 0; j < n.tubes.length; j++) {
+        const b = n.tubes[j];
+        if (i === j || b.sleep > done || b.u.length >= b.cap) continue;
+        if (b.only >= 0 && ch(b.only) !== c) continue;
+        if (b.u && b.u[b.u.length - 1] !== c) continue;
+        const m = Math.min(k, b.cap - b.u.length);
+        if (!b.u) {
+          // one empty tube is as good as the next, and moving a whole tube over changes nothing
+          const kind = `${b.cap}/${b.only}`;
+          if (tried.has(kind)) continue;
+          tried.add(kind);
+          if (k === a.u.length && m === k && b.only < 0 && a.only < 0 && b.cap <= a.cap) continue;
+        }
+        const tubes = n.tubes.slice();
+        tubes[i] = { ...a, u: a.u.slice(0, a.u.length - m) };
+        tubes[j] = { ...b, u: b.u + c.repeat(m) };
+        const key = id(tubes);
+        const g = n.g + 1;
+        const old = best.get(key);
+        if (old !== undefined && old <= g) continue;
+        best.set(key, g);
+        add({ tubes, g, path: { from: i, to: j, before: n.path } });
+      }
+    }
+  }
+}

@@ -12,7 +12,9 @@ export type MusicTheme =
   | 'dr0' | 'dr1' | 'dr2' | 'dr3' | 'dr4'
   | 'jd0' | 'jd1' | 'jd2' | 'jd3' | 'jd4'
   | 'db0' | 'db1' | 'db2' | 'db3' | 'db4'
-  | 'fd0' | 'fd1' | 'fd2' | 'fd3' | 'fd4';
+  | 'fd0' | 'fd1' | 'fd2' | 'fd3' | 'fd4'
+  | 'dw0' | 'dw1' | 'dw2' | 'dw3' | 'dw4'
+  | 'cs0' | 'cs1' | 'cs2' | 'cs3' | 'cs4';
 
 type Lead = 'musicbox' | 'celesta' | 'marimba' | 'flute' | 'harp' | 'glass';
 
@@ -66,6 +68,34 @@ const GAME_TUNES: Record<string, { leads: Lead[]; lead2: Lead; shift: number; se
       { bpm: 96, root: 57, scale: DORIAN, progression: [0, 3, 0, 6], arp: 'harp', perc: 'shaker', density: 0.5 },
       { bpm: 100, root: 59, scale: MIXO, progression: [0, 6, 3, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.6 },
       { bpm: 106, root: 65, scale: MAJOR, progression: [0, 4, 5, 3], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.65 },
+    ],
+  },
+  // up in the air: quick and bright, and quicker with every new sky
+  dw: {
+    leads: ['glass', 'marimba', 'celesta', 'glass', 'musicbox'],
+    lead2: 'marimba',
+    shift: 0,
+    seed: 500,
+    mood: [
+      { bpm: 118, root: 57, scale: DORIAN, progression: [0, 5, 3, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.6, swing: 0 },
+      { bpm: 122, root: 62, scale: MIXO, progression: [0, 6, 3, 0], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.65, swing: 0 },
+      { bpm: 126, root: 55, scale: DORIAN, progression: [0, 6, 5, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.6, swing: 0 },
+      { bpm: 130, root: 59, scale: LYDIAN, progression: [0, 1, 5, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.7, swing: 0 },
+      { bpm: 136, root: 60, scale: MAJOR, progression: [5, 3, 0, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.7, swing: 0 },
+    ],
+  },
+  // drops falling into glass
+  cs: {
+    leads: ['marimba', 'glass', 'celesta', 'harp', 'musicbox'],
+    lead2: 'glass',
+    shift: 0,
+    seed: 600,
+    mood: [
+      { bpm: 78, root: 64, scale: MAJOR, progression: [0, 3, 5, 4], arp: 'pluck', density: 0.42 },
+      { bpm: 82, root: 62, scale: LYDIAN, progression: [0, 1, 0, 4], arp: 'pluck', density: 0.42 },
+      { bpm: 72, root: 57, scale: DORIAN, progression: [0, 3, 6, 4], arp: 'harp', density: 0.4 },
+      { bpm: 76, root: 59, scale: LYDIAN, progression: [0, 4, 1, 5], arp: 'harp', density: 0.4 },
+      { bpm: 88, root: 60, scale: MAJOR, progression: [0, 5, 3, 4], meter: 4, arp: 'pluck', density: 0.45 },
     ],
   },
   // slow and sparse, so the little clicks of the fridge stay in front

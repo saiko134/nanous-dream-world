@@ -8,10 +8,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { ACCESSORIES, SKINS } from '../src/config/cosmetics';
 import { LEVEL_GAMES, levelCount, levelId } from '../src/config/games';
 import { MAX_PLACED, STICKER_SIZE, STICKERS } from '../src/config/stickers';
-import { BLOCKS_MAX_TROPHIES, BLOCKS_POINTS_PER_TROPHY } from '../src/config/rewards';
+import { CARD_STATS } from '../src/services/playerCard';
+import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY } from '../src/config/rewards';
 import { roomLevel } from '../src/games/dreamrooms/levels';
 import { jewelLevel } from '../src/games/jeweldreams/levels';
 import { fridgeLevel } from '../src/games/fridgedreams/levels';
+import { sortLevel } from '../src/games/colorsort/levels';
 
 const path = (p: string) => decodeURIComponent(new URL(p, import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const FILE = path('../supabase/setup.sql');
@@ -28,6 +30,12 @@ function facts() {
         const l = jewelLevel(i);
         // every patch has to be picked up; allow two of them to have merged
         const minMoves = Math.ceil(l.patches / 2);
+        out[levelId(g, i)] = { minMs: minMoves * 250, minMoves, parMoves: l.par };
+      } else if (g === 'colorsort') {
+        const l = sortLevel(i);
+        // a pour joins at most two layers: so many are needed at least
+        const layers = l.tubes.reduce((n, t) => n + t.units.filter((c, k) => c !== t.units[k - 1]).length, 0);
+        const minMoves = layers - l.colors;
         out[levelId(g, i)] = { minMs: minMoves * 250, minMoves, parMoves: l.par };
       } else {
         const l = fridgeLevel(i);
@@ -52,16 +60,17 @@ test('the leaderboard script matches the game levels', () => {
   const [head, , tail] = sql.split(/-- facts:begin\n|-- facts:end\n/);
   const now = `${head}-- facts:begin\n${factsSql()}-- facts:end\n${tail}`;
   if (process.env.UPDATE_FACTS) writeFileSync(FILE, now);
-  expect(Object.keys(facts()).length).toBe(375);
+  expect(Object.keys(facts()).length).toBe(500);
   expect(process.env.UPDATE_FACTS ? now : sql).toBe(now);
 });
 
 test('the server knows every outfit, accessory and sticker of the game', () => {
   const sql = readFileSync(FILE, 'utf8');
   const list = (from: RegExp) => [...(sql.match(from)?.[1] ?? '').matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
-  expect(list(/look not in \(([^)]*)\)/)).toEqual(SKINS.map((s) => s.id).sort());
-  expect(list(/e\.value in \(([^)]*)\)/)).toEqual(ACCESSORIES.map((a) => a.id).sort());
-  expect(list(/->> 's' in \(([^)]*)\)/)).toEqual(STICKERS.map((s) => s.id).sort());
+  expect(list(/all_skins\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual(SKINS.map((s) => s.id).sort());
+  expect(list(/all_wear\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual(ACCESSORIES.map((a) => a.id).sort());
+  expect(list(/all_stickers\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual(STICKERS.map((s) => s.id).sort());
+  expect(list(/all_stats\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual([...CARD_STATS].sort());
   expect(sql).toContain(`limit ${MAX_PLACED}\n`.replace('\n', sql.includes('\r\n') ? '\r\n' : '\n'));
   expect(sql).toContain(`least(${STICKER_SIZE.max}, greatest(${STICKER_SIZE.min}, `);
 });
@@ -73,7 +82,8 @@ test('the goals leave room above the fastest possible run', () => {
   }
 });
 
-test('the database turns Dream Blocks points into the same trophies as the game', () => {
+test('the database turns points into the same trophies as the game', () => {
   const sql = readFileSync(path('../supabase/setup.sql'), 'utf8');
-  expect(sql).toContain(`least(${BLOCKS_MAX_TROPHIES}, coalesce(b.points, 0) / ${BLOCKS_POINTS_PER_TROPHY})`);
+  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, coalesce(b.points, 0) / ${POINTS_PER_TROPHY.dreamblocks})`);
+  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, coalesce(w.points, 0) / ${POINTS_PER_TROPHY.dreamwars})`);
 });

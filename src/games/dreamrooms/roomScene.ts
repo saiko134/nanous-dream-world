@@ -7,6 +7,7 @@ import { ModelBuilder, contactShadow, isShared } from '../../three/builder';
 import { Batcher } from '../../three/batch';
 import { useEnv } from '../../three/env';
 import { buildShell, type RoomShell } from './roomShell';
+import { buildSite, siteFrame } from './places/scenery';
 import { itemDef, ItemFactory } from './items';
 import { paintingTexture } from './textures';
 import type { ResolvedRoom, Slot } from './roomDef';
@@ -68,9 +69,9 @@ function cloudBase(room: ResolvedRoom): THREE.Group {
 export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { all?: boolean; batch?: boolean } = {}): RoomScene {
   const scene = new THREE.Scene();
   useEnv(scene, 0.45);
-  const shell = buildShell(room);
+  const shell = room.def.site ? buildSite(room) : buildShell(room);
   scene.add(shell.group);
-  scene.add(cloudBase(room));
+  if (!room.def.site) scene.add(cloudBase(room));
   const items = new THREE.Group();
   items.name = 'items';
   scene.add(items);
@@ -157,10 +158,13 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
     setLit(t) {
       rs.lit = t;
       const { hemi, key, fill } = shell.lights;
-      hemi.intensity = 1.25 - t * 0.42;
-      key.intensity = 2.1 - t * 0.75;
-      key.color.set('#fff1e0').lerp(new THREE.Color('#ffc9a8'), t);
-      fill.intensity = 0.55 + t * 0.25;
+      const tone = shell.tone ?? { hemi: 1.25, key: 2.1, fill: 0.55, from: '#fff1e0', to: '#ffc9a8' };
+      // out in the open it stays a little lighter than indoors
+      const dim = room.def.site ? 0.55 : 1;
+      hemi.intensity = tone.hemi - t * 0.42 * dim;
+      key.intensity = tone.key - t * 0.75 * dim;
+      key.color.set(tone.from).lerp(new THREE.Color(tone.to), t);
+      fill.intensity = tone.fill + t * 0.25;
       for (const p of shell.panes) p.emissiveIntensity = 0.25 + t * 0.55;
       // light pool → the biggest lamps
       const lamps = [...objs.values()]
@@ -267,9 +271,14 @@ export class IsoView {
   w = 1;
   h = 1;
   private target = new THREE.Vector3();
+  /** the corners that have to be in the picture */
+  readonly frame: THREE.Vector3[];
 
-  constructor(private room: ResolvedRoom) {
+  constructor(room: ResolvedRoom) {
     const { W, D, H } = room;
+    this.frame = room.def.site
+      ? siteFrame(room)
+      : [-0.15, W + 0.2].flatMap((x) => [-0.45, H + 0.08].flatMap((y) => [-0.15, D + 0.2].map((z) => new THREE.Vector3(x, y, z))));
     this.target.set(W / 2, H * 0.35, D / 2);
     this.camera.position.copy(this.target).addScaledVector(ISO_DIR, 30);
     this.camera.up.set(0, 1, 0);
@@ -280,25 +289,19 @@ export class IsoView {
   fit(w: number, h: number, ins: Insets) {
     this.w = w;
     this.h = h;
-    const { W, D, H } = this.room;
     const inv = this.camera.matrixWorldInverse;
     const p = new THREE.Vector3();
     let minX = Infinity,
       maxX = -Infinity,
       minY = Infinity,
       maxY = -Infinity;
-    const xs = [-0.15, W + 0.2];
-    const ys = [-0.45, H + 0.08];
-    const zs = [-0.15, D + 0.2];
-    for (const x of xs)
-      for (const y of ys)
-        for (const z of zs) {
-          p.set(x, y, z).applyMatrix4(inv);
-          minX = Math.min(minX, p.x);
-          maxX = Math.max(maxX, p.x);
-          minY = Math.min(minY, p.y);
-          maxY = Math.max(maxY, p.y);
-        }
+    for (const q of this.frame) {
+      p.copy(q).applyMatrix4(inv);
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
     const bw = maxX - minX;
     const bh = maxY - minY;
     const availW = Math.max(50, w - ins.left - ins.right);

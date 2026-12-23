@@ -178,10 +178,46 @@ const MORE = {
   veggieBox: g('Veggie Box', L_RIGHT, 'wood', 'tf', 2, 1),
 } as const satisfies Record<string, Good>;
 
-export const GOODS = { ...BASE, ...MORE };
+/** for the cupboard, the market, the bakery and the picnic (models in dryModels.ts) */
+const DRY = {
+  /* one cell */
+  soup: g('Soup Can', [1, 1], 'metal', 't', 3, 3),
+  spice: g('Spice Jar', [1, 1], 'glass', 't', 3, 4),
+  coffee: g('Coffee Tin', [1, 1], 'metal', 't', 3, 2),
+  peanut: g('Peanut Butter', [1, 1], 'plastic', 't', 3, 1),
+  onion: g('Onion', [1, 1], 'soft', 'f', 3, 2),
+  lemon: g('Lemon', [1, 1], 'soft', 'f', 3, 2),
+  muffin: g('Muffin', [1, 1], 'soft', '', 3, 3),
+  /* standing tall */
+  pasta: g('Pasta Box', [1, 2], 'paper', 'tr', 3, 3),
+  flour: g('Flour Bag', [1, 2], 'paper', 't', 2, 2),
+  oil: g('Olive Oil', [1, 2], 'glass', '', 3, 1),
+  popcorn: g('Popcorn', [1, 2], 'paper', '', 3, 2),
+  crisps: g('Crisps', [1, 2], 'soft', '', 3, 4),
+  flowers: g('Flowers', [1, 2], 'plant', '', 2, 4),
+  spaghetti: g('Spaghetti', [1, 3], 'paper', 'tr', 3, 2),
+  /* wide and low */
+  bread: g('Bread', [2, 1], 'soft', '', 2, 1),
+  crackers: g('Crackers', [2, 1], 'paper', 'tr', 2, 2),
+  rice: g('Rice', [2, 1], 'soft', 't', 2, 2),
+  biscuits: g('Biscuit Tin', [2, 1], 'metal', 't', 2, 3),
+  candy: g('Box of Sweets', [2, 1], 'paper', 't', 2, 3),
+  pie: g('Cherry Pie', [2, 1], 'ceramic', '', 2, 2),
+  /* big things */
+  cereal: g('Cereal', [2, 3], 'paper', 't', 2, 3),
+  cookieJar: g('Cookie Jar', [2, 2], 'glass', '', 1, 2),
+  potatoes: g('Potatoes', [2, 2], 'soft', 'f', 1, 1),
+  breadBasket: g('Bread Basket', [3, 2], 'wood', '', 1, 1),
+  /* with a step in it */
+  canPyramid: g('Can Pyramid', TEE, 'metal', 't', 1, 2),
+  jamTrio: g('Jam Trio', L_LEFT, 'glass', 't', 2, 2),
+} as const satisfies Record<string, Good>;
+
+export const GOODS = { ...BASE, ...MORE, ...DRY };
 export type BaseGoodId = keyof typeof BASE;
 export type MoreGoodId = keyof typeof MORE;
-export type GoodId = BaseGoodId | MoreGoodId;
+export type DryGoodId = keyof typeof DRY;
+export type GoodId = BaseGoodId | MoreGoodId | DryGoodId;
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
 export const good = (id: GoodId): Good => GOODS[id];
 

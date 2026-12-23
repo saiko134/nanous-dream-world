@@ -11,7 +11,7 @@ explicit approval first.**
 
 `setup.sql` is the whole server: tables, the `leaderboard` view, the access
 rules, the function `submit_score()` that checks every result, and the facts
-per level (375 levels) those checks need. Running it twice is safe and never
+per level (500 levels) those checks need. Running it twice is safe and never
 deletes players or results.
 
 `npm test` runs this script in a local in-memory Postgres
@@ -31,8 +31,8 @@ ones were tested.
 * The game never sends a trophy total. The server works it out from the results
   per level and ignores impossible times or move counts.
 * Per level only the best result counts; each game is capped at 5000 trophies.
-* Dream Blocks is endless: its points become trophies (60 points each, same cap
-  of 5000). Stored points grow only as fast as somebody could really play, on
+* Dream Blocks and Dream Wars are endless: their points become trophies (same
+  cap of 5000). Stored points grow only as fast as somebody could really play, on
   top of at most 60,000 points from before the first submit.
 
 Known limit: a determined player can still fake *plausible* results, as in any
@@ -68,5 +68,11 @@ leaderboard block) and the new outfits and accessories to the allowed lists.
 Run `setup.sql` once more before 1.4.0 goes online. Until then the old server
 keeps working and scores still count, but the board shows the new outfits as
 plain Duddley and leaves out the stickers.
+
+**Version 1.5.0 (Dream Wars, Color Sort, player profiles)** adds the table
+`wars_results`, the facts of the Color Sort levels, the trophies of both games
+to the `leaderboard` view, and the columns behind a player's profile (`about`,
+`joined_at`). Run `setup.sql` once more **before** 1.5.0 goes online: the new
+filters ask for the new columns.
 
 To switch the online board off, set `VITE_LEADERBOARD_MODE=offline` and rebuild.

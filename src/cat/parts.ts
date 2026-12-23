@@ -135,16 +135,33 @@ function headField(x: number, y: number, z: number): number {
 /** the point of the head's surface in this direction, lifted by `off` */
 export function headAt(dir: THREE.Vector3, off = 0, out = new THREE.Vector3()): THREE.Vector3 {
   const at = (t: number) => headField(HEAD_MID.x + dir.x * t, HEAD_MID.y + dir.y * t, HEAD_MID.z + dir.z * t);
+  // the field tells about how far the surface still is, so a few steps are enough
   let hi = 1.0;
-  while (hi > 0.1 && at(hi) > 0) hi -= 0.04;
+  let dHi = at(hi);
   let lo = hi;
-  hi += 0.04;
-  for (let i = 0; i < 7; i++) {
-    const m = (lo + hi) / 2;
-    if (at(m) > 0) hi = m;
-    else lo = m;
+  let dLo = dHi;
+  while (lo > 0.1 && dLo > 0) {
+    hi = lo;
+    dHi = dLo;
+    lo -= Math.max(0.01, dLo * 1.05);
+    dLo = at(lo);
   }
-  return out.copy(HEAD_MID).addScaledVector(dir, (lo + hi) / 2 + off);
+  for (let i = 0; i < 4 && hi - lo > 1e-4; i++) {
+    const m = lo + (hi - lo) * Math.min(0.95, Math.max(0.05, dLo / (dLo - dHi)));
+    const d = at(m);
+    if (d > 0) {
+      hi = m;
+      dHi = d;
+    } else {
+      lo = m;
+      dLo = d;
+    }
+    if (Math.abs(d) < 2e-4) {
+      lo = hi = m;
+      break;
+    }
+  }
+  return out.copy(HEAD_MID).addScaledVector(dir, (hi === lo ? hi : lo + (hi - lo) * (dLo / (dLo - dHi || 1))) + off);
 }
 
 /** a direction from the middle of the head: yaw to the side (+ = the cat's left), pitch upwards */

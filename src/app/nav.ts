@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import type { GameId, LevelGameId } from '../config/games';
 import type { CatLook } from '../cat/CatRig';
+import type { BoardFilter, RankedEntry } from '../services/leaderboard';
 import { useGame } from '../core/store';
 import { holdJobs, setPlaying } from '../core/idle';
 
@@ -17,6 +18,8 @@ export type Overlay =
   | { kind: 'podium' }
   | { kind: 'leaderboard' }
   | { kind: 'profile' }
+  /** somebody from the leaderboard; `filter` is the list their rank belongs to */
+  | { kind: 'player'; entry: RankedEntry; filter: BoardFilter }
   | { kind: 'settings' }
   | { kind: 'updates' }
   | { kind: 'levels'; game: LevelGameId; focus?: number };

@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/games.css';
 import { DreamRoomGame, comboWord, roomStamp, type DRResume, type DRSnapshot } from './engine';
-import { roomLevel } from './levels';
+import { roomLevel, roomName } from './levels';
+import { isPlace, placeOf } from './places';
 import { defaultArt } from './roomScene';
 import { featuredArtTexture } from './art';
 
@@ -171,6 +172,8 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
     if (snap.placed > 0 && !tutorialDone) setFlag('dr-air-tutorial');
   }, [snap.placed, tutorialDone, setFlag]);
 
+  const name = roomName(level);
+  const sky = isPlace(name) ? placeOf(name).sky : null;
   const leave = () => endGame();
   const restart = () => {
     clearResume('dreamrooms');
@@ -184,7 +187,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
 
   return (
     <div className="game-screen dr-screen">
-      <div className="dr-sky">
+      <div className={`dr-sky${sky ? ` sky-${sky}` : ''}`}>
         <i className="dr-tw a" />
         <i className="dr-tw b" />
       </div>

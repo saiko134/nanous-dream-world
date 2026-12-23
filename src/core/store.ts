@@ -7,14 +7,14 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import {
   ACCESSORY_MAP,
   COLLECTIONS,
-  SKINS,
   SKIN_MAP,
+  skinPrice,
   type AccessoryId,
   type AccessorySlot,
   type SkinId,
 } from '../config/cosmetics';
-import { GAME_IDS, isLevelGame, levelCount, levelId, type GameId, type LevelGameId } from '../config/games';
-import { STARTING_COINS, blocksCoins, blocksTrophies, coinsFor, trophiesFor } from '../config/rewards';
+import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
+import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, trophiesFor, warsCoins } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
 import { SEEN_FLAG } from '../config/updates';
@@ -22,8 +22,10 @@ import {
   cleanPass,
   countTowards,
   energyForBlocks,
+  energyForWars,
   energyForLevel,
   freshPass,
+  passOver,
   tierAt,
   waitingTiers,
   type Metric,
@@ -61,6 +63,8 @@ export interface Stats {
   levelsCompleted: number;
   boxesOpened: number;
   groceriesPacked: number;
+  /** Color Sort: tubes filled with one colour */
+  tubesSorted: number;
   linesCleared: number;
 }
 
@@ -81,6 +85,25 @@ export interface BlocksRun {
   timeMs: number;
 }
 
+/** Dream Wars: endless as well. */
+export interface WarsState {
+  best: number;
+  lifetime: number;
+  runs: number;
+  /** the furthest wave */
+  wave: number;
+  pops: number;
+  bosses: number;
+}
+
+export interface WarsRun {
+  points: number;
+  wave: number;
+  pops: number;
+  bosses: number;
+  timeMs: number;
+}
+
 /** What one finished level or run did for the pass. */
 export interface PassGain {
   /** energy for the level or run itself */
@@ -91,14 +114,13 @@ export interface PassGain {
   tiersUp: number;
 }
 
-export interface BlocksSummary {
+export interface EndlessSummary<Run> {
   pass: PassGain;
-  run: BlocksRun;
+  run: Run;
   newBest: boolean;
   best: number;
   previousBest: number;
   coins: number;
-  unlockedSkins: SkinId[];
 }
 
 export interface Profile {
@@ -127,7 +149,6 @@ export interface RewardSummary {
   coins: number;
   firstClear: boolean;
   newRecord: boolean;
-  unlockedSkins: SkinId[];
   run: RunResult;
   pass: PassGain;
 }
@@ -144,6 +165,7 @@ export interface SaveState {
   equipped: Partial<Record<AccessorySlot, AccessoryId>>;
   records: Record<string, LevelRecord>;
   blocks: BlocksState;
+  wars: WarsState;
   featuredArt: string | null;
   profileBackground: string | null;
   settings: Settings;
@@ -154,6 +176,8 @@ export interface SaveState {
   ownedStickers: StickerId[];
   /** the stickers on the player's own podium block */
   podium: PlacedSticker[];
+  /** favourite games, in the order they were starred: they open the front page */
+  favs: GameId[];
 }
 
 interface Actions {
@@ -165,7 +189,10 @@ interface Actions {
   completeLevel(game: LevelGameId, index: number, run: RunResult): RewardSummary;
   /** Dream Blocks: points count the moment they are scored */
   scoreBlocks(points: number, lines: number): void;
-  finishBlocks(run: BlocksRun): BlocksSummary;
+  finishBlocks(run: BlocksRun): EndlessSummary<BlocksRun>;
+  /** Dream Wars: the same */
+  scoreWars(points: number, pops: number, bosses: number): void;
+  finishWars(run: WarsRun): EndlessSummary<WarsRun>;
   addStats(delta: Partial<Stats>): void;
   setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void;
   setFlag(key: string, v?: boolean): void;
@@ -175,14 +202,38 @@ interface Actions {
   /** collects the reward of one tier; null when there is nothing to collect */
   claimTier(tier: number): PassReward | null;
   setPodium(list: PlacedSticker[]): void;
+  /** stars a game, or takes the star away again */
+  toggleFav(game: GameId): void;
   /** the finished missions have been shown */
   clearPassNews(): void;
   grantCoins(n: number): void;
   resetAll(): void;
 }
 
-/** 2: worlds grew from 5 to 25 levels each (old levels keep their records, renumbered). */
-export const SAVE_VERSION = 2;
+/**
+ * 2: worlds grew from 5 to 25 levels each (old levels keep their records, renumbered).
+ * 3: outfits are no longer handed out for levels or trophies; the ones that were go back to the shop.
+ */
+export const SAVE_VERSION = 3;
+
+/** the outfits older versions slipped into the Locker after some levels or trophies */
+const ONCE_GIFTS: SkinId[] = ['dreamer', 'strawberry', 'celestial'];
+
+/**
+ * Which of those outfits were certainly never paid for. Older saves did not
+ * write down what was bought, but the coins tell: when everything ever spent
+ * is not enough for an outfit (at the lowest price it ever had, a quarter off)
+ * on top of the other things in the Locker, it was a gift. In doubt it stays.
+ */
+export function neverBought(p: Partial<SaveState>): SkinId[] {
+  const owned = p.ownedSkins ?? [];
+  const spent = STARTING_COINS + (p.stats?.coinsEarned ?? 0) - (p.coins ?? 0);
+  const lowest = (price: number | null) => Math.floor((price ?? 0) * 0.75) - 5;
+  let others = 0;
+  for (const id of owned) if (SKIN_MAP[id] && !ONCE_GIFTS.includes(id)) others += Math.max(0, lowest(skinPrice(SKIN_MAP[id])));
+  for (const id of p.ownedAccessories ?? []) if (ACCESSORY_MAP[id]) others += Math.max(0, lowest(ACCESSORY_MAP[id].price));
+  return ONCE_GIFTS.filter((id) => owned.includes(id) && (!p.stats?.purchases || others + lowest(skinPrice(SKIN_MAP[id])) > spent));
+}
 
 /**
  * Version-1 saves had five levels per world (index w·5 + k). Each world now
@@ -215,6 +266,14 @@ export function migrateSave(persisted: Partial<SaveState>, version: number): Par
     // a level left half-done is stored by its old number: start it fresh
     for (const g of GAME_IDS) clearResume(g);
   }
+  if (version < 3 && p.ownedSkins) {
+    const back = neverBought(p);
+    if (back.length) {
+      p.ownedSkins = p.ownedSkins.filter((id) => !back.includes(id));
+      p.newItems = (p.newItems ?? []).filter((id) => !back.includes(id as SkinId));
+      if (p.equippedSkin && back.includes(p.equippedSkin)) p.equippedSkin = 'original';
+    }
+  }
   p.saveVersion = SAVE_VERSION;
   return p;
 }
@@ -233,6 +292,7 @@ const initialState = (): SaveState => ({
   equipped: {},
   records: {},
   blocks: { best: 0, lifetime: 0, runs: 0, lines: 0, bestCombo: 0 },
+  wars: { best: 0, lifetime: 0, runs: 0, wave: 0, pops: 0, bosses: 0 },
   featuredArt: null,
   profileBackground: null,
   settings: { music: true, sfx: true, haptics: true, symbols: false, musicVolume: 0.55, sfxVolume: 0.85 },
@@ -246,6 +306,7 @@ const initialState = (): SaveState => ({
     levelsCompleted: 0,
     boxesOpened: 0,
     groceriesPacked: 0,
+    tubesSorted: 0,
     linesCleared: 0,
   },
   flags: {},
@@ -253,17 +314,21 @@ const initialState = (): SaveState => ({
   pass: freshPass(),
   ownedStickers: [],
   podium: [],
+  favs: [],
 });
 
 /* ---------------- selectors (pure) ---------------- */
 
-export function gameTrophies(s: Pick<SaveState, 'records' | 'blocks'>, game: GameId): number {
-  if (!isLevelGame(game)) return blocksTrophies(s.blocks?.lifetime ?? 0);
+/** the part of the save that belongs to an endless game */
+export const endlessOf = (s: Pick<SaveState, 'blocks' | 'wars'>, game: EndlessGameId): { best: number; lifetime: number; runs: number } => (game === 'dreamwars' ? s.wars : s.blocks);
+
+export function gameTrophies(s: Pick<SaveState, 'records' | 'blocks' | 'wars'>, game: GameId): number {
+  if (!isLevelGame(game)) return endlessTrophies(game, endlessOf(s, game)?.lifetime ?? 0);
   let t = 0;
   for (let i = 0; i < levelCount(game); i++) t += s.records[levelId(game, i)]?.trophies ?? 0;
   return t;
 }
-export function totalTrophies(s: Pick<SaveState, 'records' | 'blocks'>): number {
+export function totalTrophies(s: Pick<SaveState, 'records' | 'blocks' | 'wars'>): number {
   return GAME_IDS.reduce((n, g) => n + gameTrophies(s, g), 0);
 }
 export function completedCount(s: Pick<SaveState, 'records'>, game: LevelGameId): number {
@@ -287,22 +352,17 @@ export function nextLevelIndex(s: Pick<SaveState, 'records'>, game: LevelGameId)
 
 const add = <T>(list: T[], item: T) => (list.includes(item) ? list : [...list, item]);
 
+/** The games in the order of the front page: favourites first. */
+export const gameOrder = (favs: GameId[]): GameId[] => [...favs, ...GAME_IDS.filter((g) => !favs.includes(g))];
+
 /** adds energy and counts towards today's missions */
 function feedPass(pass: PassState, energy: number, delta: Partial<Record<Metric, number>>): { pass: PassState; gain: PassGain } {
+  // the season is over: nothing is added any more
+  if (passOver()) return { pass, gain: { energy: 0, before: pass.energy, after: pass.energy, tiersUp: 0 } };
   const next = countTowards({ ...pass, energy: pass.energy + energy }, delta);
   return { pass: next, gain: { energy, before: pass.energy, after: next.energy, tiersUp: tierAt(next.energy) - tierAt(pass.energy) } };
 }
 
-function skinsUnlockedByProgress(s: SaveState): SkinId[] {
-  const out: SkinId[] = [];
-  for (const skin of SKINS) {
-    if (s.ownedSkins.includes(skin.id)) continue;
-    const u = skin.unlock;
-    if (u.type === 'levels' && completedCount(s, u.game) >= u.count) out.push(skin.id);
-    if (u.type === 'trophies' && totalTrophies(s) >= u.total) out.push(skin.id);
-  }
-  return out;
-}
 
 export const useGame = create<SaveState & Actions>()(
   persist(
@@ -345,6 +405,8 @@ export const useGame = create<SaveState & Actions>()(
       buy(item, price) {
         const s = get();
         if (!Number.isFinite(price) || price < 0) return { ok: false, reason: 'Invalid price.' };
+        // rewards of the pass are earned, never sold
+        if (item.kind === 'skin' && skinPrice(SKIN_MAP[item.id]) === null) return { ok: false, reason: 'This outfit is not for sale.' };
         // duplicate-purchase protection
         if (item.kind === 'skin' && s.ownedSkins.includes(item.id)) return { ok: false, reason: 'Already in your Locker.' };
         if (item.kind === 'accessory' && s.ownedAccessories.includes(item.id))
@@ -404,7 +466,6 @@ export const useGame = create<SaveState & Actions>()(
             levelsCompleted: s.stats.levelsCompleted + (firstClear ? 1 : 0),
           },
         };
-        const unlockedSkins = skinsUnlockedByProgress(next);
         const stars = (run.challenges[0] ? 1 : 0) + (run.challenges[1] ? 1 : 0);
         const fed = feedPass(s.pass, energyForLevel(firstClear, newChallenges), { levels: 1, [game]: 1, stars });
         set({
@@ -412,8 +473,6 @@ export const useGame = create<SaveState & Actions>()(
           records,
           coins: next.coins,
           stats: next.stats,
-          ownedSkins: [...s.ownedSkins, ...unlockedSkins],
-          newItems: [...s.newItems, ...unlockedSkins],
           profileBackground: game === 'dreamrooms' && firstClear && !s.profileBackground ? id : s.profileBackground,
         });
         return {
@@ -425,7 +484,6 @@ export const useGame = create<SaveState & Actions>()(
           coins,
           firstClear,
           newRecord: runTrophies > before,
-          unlockedSkins,
           run,
           pass: fed.gain,
         };
@@ -456,17 +514,37 @@ export const useGame = create<SaveState & Actions>()(
           },
           stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
         };
-        const unlockedSkins = skinsUnlockedByProgress(next);
         const fed = feedPass(s.pass, energyForBlocks(run.points), {});
         set({
           pass: fed.pass,
           coins: next.coins,
           blocks: next.blocks,
           stats: next.stats,
-          ownedSkins: [...s.ownedSkins, ...unlockedSkins],
-          newItems: [...s.newItems, ...unlockedSkins],
         });
-        return { run, newBest, best: next.blocks.best, previousBest, coins, unlockedSkins, pass: fed.gain };
+        return { run, newBest, best: next.blocks.best, previousBest, coins, pass: fed.gain };
+      },
+
+      scoreWars(points, pops, bosses) {
+        const s = get();
+        set({
+          wars: { ...s.wars, lifetime: s.wars.lifetime + points, pops: s.wars.pops + pops, bosses: s.wars.bosses + bosses },
+          pass: countTowards(s.pass, { warPoints: points, pops }),
+        });
+      },
+
+      finishWars(run) {
+        const s = get();
+        const previousBest = s.wars.best;
+        const newBest = run.points > previousBest;
+        const coins = warsCoins(run.points, newBest);
+        const fed = feedPass(s.pass, energyForWars(run.points), {});
+        set({
+          pass: fed.pass,
+          coins: s.coins + coins,
+          wars: { ...s.wars, best: Math.max(previousBest, run.points), runs: s.wars.runs + 1, wave: Math.max(s.wars.wave, run.wave) },
+          stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
+        });
+        return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain };
       },
 
       addStats(delta) {
@@ -476,6 +554,7 @@ export const useGame = create<SaveState & Actions>()(
         if (delta.objectsPlaced) today.objects = delta.objectsPlaced;
         if (delta.gemsPlaced) today.gems = delta.gemsPlaced;
         if (delta.groceriesPacked) today.groceries = delta.groceriesPacked;
+        if (delta.tubesSorted) today.tubes = delta.tubesSorted;
         set(Object.keys(today).length ? { stats: st, pass: countTowards(get().pass, today) } : { stats: st });
       },
 
@@ -501,6 +580,7 @@ export const useGame = create<SaveState & Actions>()(
 
       claimTier(tier) {
         const s = get();
+        if (passOver()) return null;
         const t = waitingTiers(s.pass).find((x) => x.tier === tier);
         if (!t) return null;
         const pass = { ...s.pass, claimed: [...s.pass.claimed, tier] };
@@ -514,6 +594,11 @@ export const useGame = create<SaveState & Actions>()(
 
       setPodium(list) {
         set({ podium: cleanPodium(list, get().ownedStickers) });
+      },
+
+      toggleFav(game) {
+        const { favs } = get();
+        set({ favs: favs.includes(game) ? favs.filter((g) => g !== game) : [...favs, game] });
       },
 
       clearPassNews() {
@@ -533,8 +618,8 @@ export const useGame = create<SaveState & Actions>()(
       version: SAVE_VERSION,
       storage: createJSONStorage(kv),
       partialize: (s) => {
-        const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks } = s;
-        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium } = s;
+        const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars } = s;
+        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs } = s;
         return {
           saveVersion,
           profile,
@@ -545,6 +630,7 @@ export const useGame = create<SaveState & Actions>()(
           equipped,
           records,
           blocks,
+          wars,
           featuredArt,
           profileBackground,
           settings,
@@ -554,6 +640,7 @@ export const useGame = create<SaveState & Actions>()(
           pass,
           ownedStickers,
           podium,
+          favs,
         };
       },
       migrate: (persisted, version) => {
@@ -568,6 +655,7 @@ export const useGame = create<SaveState & Actions>()(
           settings: { ...current.settings, ...(p.settings ?? {}) },
           stats: { ...current.stats, ...(p.stats ?? {}) },
           blocks: { ...current.blocks, ...(p.blocks ?? {}) },
+          wars: { ...current.wars, ...(p.wars ?? {}) },
         };
         // sanitise ids from older saves
         merged.ownedSkins = Array.from(new Set(['original', ...(merged.ownedSkins ?? [])])).filter((x) => x in SKIN_MAP) as SkinId[];
@@ -575,6 +663,7 @@ export const useGame = create<SaveState & Actions>()(
         merged.pass = cleanPass(p.pass);
         merged.ownedStickers = Array.from(new Set(Array.isArray(p.ownedStickers) ? p.ownedStickers : [])).filter((x) => x in STICKER_MAP);
         merged.podium = cleanPodium(p.podium, merged.ownedStickers);
+        merged.favs = Array.from(new Set(Array.isArray(p.favs) ? p.favs : [])).filter((g) => GAME_IDS.includes(g));
         return merged;
       },
     },

@@ -13,6 +13,7 @@ import { Sparkles } from '../../three/sparkles';
 import { contactShadowTexture, moveTo, standIns } from '../../three/builder';
 import { easeOutBack, easeOutCubic, easeInOutCubic, damp, clamp, hashString } from '../../core/util';
 import { sfx, haptic, materialSfx } from '../../core/feedback';
+import { power } from '../../core/power';
 import type { CatLook } from '../../cat/CatRig';
 import { itemDef } from './items';
 import type { ResolvedRoom, Slot } from './roomDef';
@@ -541,6 +542,13 @@ export class DreamRoomGame {
   private hull(live: boolean): Pt[] {
     const { W, D, H } = this.room;
     const pts: Pt[] = [];
+    if (this.room.def.site) {
+      for (const q of this.view.frame) {
+        const p = live ? this.view.toScreen(q) : this.view.restScreen(q);
+        pts.push({ x: p.x, y: p.y });
+      }
+      return convexHull(pts);
+    }
     for (const x of [-0.15, W + 0.2])
       for (const y of [-0.75, H + 0.1])
         for (const z of [-0.15, D + 0.2]) {
@@ -1709,7 +1717,7 @@ export class DreamRoomGame {
     this.view.step(dt);
     this.rs.update(dt, t);
     // while only the cat walks and the plants sway, the shadows can take it easy
-    this.handle.opts.shadowEvery = this.tweens.length ? 1 : 2;
+    this.handle.opts.shadowEvery = this.tweens.length ? 1 : power.eco ? 1e9 : 3;
     this.cat.update(dt);
     this.updateFloaters(dt, t);
     this.fxWorld.update(dt);

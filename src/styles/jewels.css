@@ -460,6 +460,15 @@
   }
 }
 
+@media (max-height: 640px) {
+  .jd-tut-card {
+    padding: 6px 14px 8px;
+  }
+  .jd-dock {
+    padding-top: 5px;
+    padding-bottom: calc(var(--safe-bottom) + 6px);
+  }
+}
 @media (max-height: 700px) {
   .jd-goal {
     width: 58px;

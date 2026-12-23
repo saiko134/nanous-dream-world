@@ -1,6 +1,13 @@
 /** Registers the generated service worker in production builds only. */
 import { toast } from '../ui/toast';
 
+/** Fetches the remaining pictures for playing offline; not for people who watch their data. */
+export function fetchPictures() {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage('pics')).catch(() => undefined);
+}
+
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {

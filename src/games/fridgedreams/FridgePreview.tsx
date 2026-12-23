@@ -2,38 +2,28 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useThumbnail } from '../registry';
 import { useGame, nextLevelIndex } from '../../core/store';
-import { FRIDGE_COUNT, fridgeLevel } from './levels';
+import { getImage } from '../../core/imageCache';
+import { PICS } from '../../core/pics';
+import { levelCount } from '../../config/games';
 
+const hops = (level: number) => ((PICS.cards.fridgedreams as readonly (readonly string[])[])[level] ?? []).map((k) => getImage(`good|${k}`)).filter((u) => !!u);
 
 export function FridgePreview() {
-  const level = useGame((s) => Math.min(FRIDGE_COUNT - 1, nextLevelIndex(s, 'fridgedreams')));
+  const level = useGame((s) => Math.min(levelCount('fridgedreams') - 1, nextLevelIndex(s, 'fridgedreams')));
   const [ready, setReady] = useState(false);
-  const [goods, setGoods] = useState<string[]>([]);
-  // let the hub paint first; the pictures are made a moment later
+  // let the hub paint first
   useEffect(() => {
     const t = setTimeout(() => setReady(true), 650);
     return () => clearTimeout(t);
   }, []);
   const url = useThumbnail('fridgedreams', level, ready);
-  useEffect(() => {
-    if (!url) return;
-    const things = fridgeLevel(level).things;
-    const pick = things.filter((t, i) => things.findIndex((q) => q.good === t.good) === i).slice(0, 3);
-    let alive = true;
-    // the 3D models are only loaded once the hub stands
-    void import('./thumbs').then(({ goodThumb }) => {
-      if (alive) setGoods(pick.map((p) => goodThumb(p.good, p.v, 96)));
-    });
-    return () => {
-      alive = false;
-    };
-  }, [url, level]);
   return (
     <div className="room-preview">
       {url && <img className="fp-fridge" src={url} alt="" draggable={false} />}
-      {goods.map((g, i) => (
-        <img key={g} className="fp-good" src={g} alt="" draggable={false} style={{ '--x': `${8 + i * 33}%`, '--dx': `${(1 - i) * 26}px`, animationDelay: `${i * 0.5}s` } as CSSProperties} />
-      ))}
+      {ready &&
+        hops(level).map((g, i) => (
+          <img key={g} className="fp-good" src={g} alt="" draggable={false} onError={(e) => e.currentTarget.remove()} style={{ '--x': `${8 + i * 33}%`, '--dx': `${(1 - i) * 26}px`, animationDelay: `${i * 0.5}s` } as CSSProperties} />
+        ))}
     </div>
   );
 }

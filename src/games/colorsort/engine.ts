@@ -1,0 +1,427 @@
+/**
+ * Color Sort as a game: the finger, the sounds, the score, and saving. The
+ * rules are in logic.ts, everything that moves is in view.ts.
+ */
+import { Sort, type SortSave } from './logic';
+import { search, solve } from './solver';
+import type { SortLevel } from './levels';
+import { COLORS } from './palette';
+import { SortView, type Area, type ViewEvent } from './view';
+import { paintScene } from './scene';
+import { Pace, power } from '../../core/power';
+import { haptic, sfx } from '../../core/feedback';
+import { audio } from '../../core/audio/engine';
+import type { CatAction } from '../../cat/CatRig';
+
+export interface SortSnapshot {
+  phase: 'play' | 'party' | 'done';
+  finished: number;
+  goal: number;
+  moves: number;
+  canUndo: boolean;
+  extra: boolean;
+  /** an undo or the extra tube was used */
+  helped: boolean;
+  selected: number;
+  /** nothing more can be poured, or it can never work out any more */
+  stuck: '' | 'none' | 'lost';
+  toast: { id: number; text: string } | null;
+}
+export interface SortResult {
+  timeMs: number;
+  moves: number;
+  helped: boolean;
+}
+export interface SortHooks {
+  onSave(s: SortSave): void;
+  /** a tube is full (every colour counts once per try) */
+  onTube(): void;
+  onComplete(r: SortResult): void;
+  onCat(a: CatAction): void;
+}
+
+export class SortGame {
+  sort: Sort;
+  view: SortView;
+  private back = document.createElement('canvas');
+  private front = document.createElement('canvas');
+  private c: CanvasRenderingContext2D;
+  private raf = 0;
+  private last = 0;
+  private pace = new Pace();
+  private dpr = 1;
+  private size = { w: 0, h: 0 };
+  private area: Area | null = null;
+  private floor = 0;
+  private listeners = new Set<() => void>();
+  private snap: SortSnapshot;
+  private phase: SortSnapshot['phase'] = 'play';
+  private paused = false;
+  private timeMs = 0;
+  private stamp = performance.now();
+  private toast: SortSnapshot['toast'] = null;
+  private stuck: SortSnapshot['stuck'] = '';
+  private ids = 1;
+  private counted = new Set<number>();
+  private check = 0;
+  private press: { id: number; from: number; x: number; y: number; far: boolean } | null = null;
+  private teach: boolean;
+  private seen = 0;
+  private gone = false;
+
+  constructor(
+    private host: HTMLElement,
+    private level: SortLevel,
+    private world: number,
+    saved: unknown,
+    signs: boolean,
+    teach: boolean,
+    private hooks: SortHooks,
+  ) {
+    this.sort = Sort.load(level.tubes, saved) ?? new Sort(level.tubes);
+    this.timeMs = this.sort.history.length ? ((saved as SortSave).timeMs ?? 0) : 0;
+    this.view = new SortView(this.sort, level.material, { signs, eco: power.eco, ghost: true, on: this.on });
+    this.teach = teach && !this.sort.history.length;
+    this.sort.tubes.forEach((t, i) => this.view.corks && t.units.length === t.cap && t.whole && !this.sort.canTake(i) && this.counted.add(t.units[0]));
+    this.back.className = 'cs-back';
+    this.front.className = 'cs-front';
+    host.append(this.back, this.front);
+    this.c = this.front.getContext('2d')!;
+    this.snap = this.look();
+    host.addEventListener('pointerdown', this.down);
+    window.addEventListener('pointermove', this.move);
+    window.addEventListener('pointerup', this.up);
+    window.addEventListener('pointercancel', this.cancel);
+    document.addEventListener('visibilitychange', this.away);
+    this.later();
+  }
+
+  dispose() {
+    this.gone = true;
+    cancelAnimationFrame(this.raf);
+    clearTimeout(this.check);
+    if (this.phase === 'play' && this.sort.history.length) this.save();
+    this.host.removeEventListener('pointerdown', this.down);
+    window.removeEventListener('pointermove', this.move);
+    window.removeEventListener('pointerup', this.up);
+    window.removeEventListener('pointercancel', this.cancel);
+    document.removeEventListener('visibilitychange', this.away);
+    this.back.remove();
+    this.front.remove();
+  }
+
+  /* ---------------- for the screen around it ---------------- */
+
+  subscribe = (f: () => void) => {
+    this.listeners.add(f);
+    return () => void this.listeners.delete(f);
+  };
+  getSnapshot = () => this.snap;
+  private look(): SortSnapshot {
+    const s = this.sort;
+    return { phase: this.phase, finished: this.view.corks, goal: s.goal, moves: s.history.length, canUndo: this.phase === 'play' && s.history.length > 0, extra: s.extra, helped: s.helped, selected: this.view.sel, stuck: this.stuck, toast: this.toast };
+  }
+  private emit() {
+    this.snap = this.look();
+    this.listeners.forEach((f) => f());
+  }
+  private say(text: string) {
+    this.toast = { id: this.ids++, text };
+  }
+
+  /** `area` is where the shelves may be, `floor` the top of the counter */
+  setLayout(w: number, h: number, area: Area, floor: number) {
+    this.size = { w, h };
+    this.area = area;
+    this.floor = floor;
+    this.dpr = Math.min(power.eco ? 1.5 : 2.5, window.devicePixelRatio || 1);
+    // a small phone has small tubes: they deserve every dot there is
+    const back = Math.min(this.dpr, 2);
+    this.back.width = Math.round(w * back);
+    this.back.height = Math.round(h * back);
+    this.front.width = Math.round(w * this.dpr);
+    this.front.height = Math.round(h * this.dpr);
+    this.view.resize(area, this.dpr);
+    const b = this.back.getContext('2d')!;
+    b.setTransform(back, 0, 0, back, 0, 0);
+    paintScene(b, this.world, w, h, this.view.where.rows, this.view.where.w, floor);
+    this.draw();
+    this.wake();
+  }
+  setPaused(v: boolean) {
+    if (this.paused === v) return;
+    this.clock();
+    this.paused = v;
+    if (v && this.phase === 'play' && this.sort.history.length) this.save();
+    if (!v) this.wake();
+  }
+  setSigns(on: boolean) {
+    if (!this.area) return;
+    this.view.setSigns(on);
+    this.draw();
+  }
+
+  private clock() {
+    const now = performance.now();
+    if (!this.paused && !document.hidden && this.phase === 'play') this.timeMs += Math.min(5000, now - this.stamp);
+    this.stamp = now;
+  }
+  private away = () => {
+    if (document.hidden) {
+      this.timeMs += this.paused || this.phase !== 'play' ? 0 : Math.min(5000, performance.now() - this.stamp);
+      if (this.phase === 'play' && this.sort.history.length) this.save();
+    }
+    this.stamp = performance.now();
+    if (!document.hidden) this.wake();
+  };
+  private save() {
+    this.clock();
+    this.hooks.onSave(this.sort.save(Math.round(this.timeMs)));
+  }
+
+  /* ---------------- frames ---------------- */
+
+  private wake() {
+    if (this.raf || this.gone || !this.area) return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.loop);
+  }
+  private loop = (now: number) => {
+    this.raf = 0;
+    if (this.gone || this.paused) return;
+    if (this.pace.due(now)) {
+      const dt = Math.min(0.034, Math.max(0.001, (now - this.last) / 1000));
+      this.last = now;
+      const moving = this.view.step(dt);
+      this.draw();
+      if (!moving) return;
+    }
+    this.raf = requestAnimationFrame(this.loop);
+  };
+  private draw() {
+    const { c } = this;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.clearRect(0, 0, this.size.w, this.size.h);
+    this.view.draw(c);
+  }
+
+  /* ---------------- the finger ---------------- */
+
+  private at(e: PointerEvent) {
+    const r = this.host.getBoundingClientRect();
+    return this.view.hit(e.clientX - r.left, e.clientY - r.top);
+  }
+  private down = (e: PointerEvent) => {
+    if (this.paused || this.phase !== 'play' || !this.area || this.press) return;
+    if ((e.target as HTMLElement).closest?.('button')) return;
+    const i = this.at(e);
+    const before = this.view.sel;
+    this.tap(i);
+    // still holding it: it can be dragged to where it should go
+    if (this.view.sel >= 0 && this.view.sel !== before) this.press = { id: e.pointerId, from: i, x: e.clientX, y: e.clientY, far: false };
+  };
+  private move = (e: PointerEvent) => {
+    const p = this.press;
+    if (p?.id === e.pointerId && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 22) p.far = true;
+  };
+  private up = (e: PointerEvent) => {
+    const p = this.press;
+    if (p?.id !== e.pointerId) return;
+    this.press = null;
+    if (!p.far || this.view.sel !== p.from) return;
+    const i = this.at(e);
+    if (i >= 0 && i !== p.from) this.tap(i, true);
+  };
+  private cancel = (e: PointerEvent) => {
+    if (this.press?.id === e.pointerId) this.press = null;
+  };
+
+  /** Tap one tube, then the other. Whatever happens: afterwards nothing stays selected. */
+  tap(i: number, dragged = false) {
+    if (this.phase !== 'play') return;
+    audio.unlock?.();
+    const { sort, view } = this;
+    const from = view.sel;
+    if (i >= 0 && i === view.ghost) return this.addTube();
+    if (from >= 0 && i >= 0 && i !== from && sort.fits(from, i)) return this.pour(from, i);
+    if (i >= 0 && i !== from && sort.canTake(i) && !dragged) {
+      view.sel = i;
+      sfx('csPick', { pitch: 1 + (sort.tubes[i].units.length - 2) * 0.05 });
+      haptic('soft');
+    } else {
+      view.sel = -1;
+      if (from >= 0 && (i === from || i < 0)) sfx('csDown');
+      else if (i >= 0) this.refuse(from, i);
+    }
+    this.guide();
+    this.emit();
+    this.wake();
+  }
+
+  private refuse(from: number, i: number) {
+    const { sort, view } = this;
+    const t = sort.tubes[i];
+    if (sort.asleep(i)) {
+      const left = t.sleep - sort.finished;
+      this.say(`Zzz… wakes up after ${left} more full tube${left > 1 ? 's' : ''}`);
+    } else if (from >= 0 && t.only >= 0 && t.units.length < t.cap) this.say(`This one only likes ${COLORS[t.only].name}`);
+    else if (from < 0 && t.units.length === t.cap) {
+      view.giggle(i);
+      sfx('csPick', { pitch: 1.5 });
+      return;
+    } else if (from < 0) return;
+    view.no(i);
+    sfx('csNo');
+    haptic('light');
+  }
+
+  private pour(from: number, to: number) {
+    const m = this.sort.pour(from, to);
+    if (!m) return;
+    this.view.pour(from, to, m.n, m.color);
+    haptic('soft');
+    this.moved();
+  }
+  undo() {
+    if (this.phase !== 'play') return;
+    const m = this.sort.undo();
+    if (!m) return;
+    this.view.pour(m.to, m.from, m.n, m.color, true);
+    sfx('csUndo');
+    haptic('soft');
+    this.moved();
+  }
+  addTube() {
+    if (this.phase !== 'play' || !this.sort.addTube()) return;
+    this.view.sel = -1;
+    this.view.grow();
+    sfx('csTube');
+    haptic('medium');
+    this.hooks.onCat('happy');
+    this.moved();
+  }
+  private moved() {
+    clearTimeout(this.check);
+    this.stuck = '';
+    this.view.beckon = false;
+    this.guide();
+    if (!this.sort.solved) this.save();
+    else this.clock();
+    this.emit();
+    this.wake();
+  }
+
+  /** the very first level: a paw shows the first two pours */
+  private guide() {
+    const { sort, view } = this;
+    view.point = -1;
+    if (!this.teach || sort.history.length >= 2 || sort.solved) return;
+    const way = solve(sort.tubes, 3000, 1.2).moves?.[0];
+    if (way) view.point = view.sel === way[0] ? way[1] : way[0];
+  }
+
+  /** a moment after the last pour: is there still a way out? */
+  private later() {
+    clearTimeout(this.check);
+    this.guide();
+    this.check = window.setTimeout(() => {
+      if (this.gone || this.phase !== 'play' || this.sort.solved || !this.view.calm) return;
+      if (!this.sort.useful().length) return this.dead('none');
+      // looked at in small bites between two pictures
+      const s = search(this.sort.tubes, power.eco ? 1500 : 4000, 1.6);
+      const bite = () => {
+        const until = performance.now() + 3;
+        do {
+          const r = s.next();
+          if (!r.done) continue;
+          if (r.value.hopeless) this.dead('lost');
+          return;
+        } while (performance.now() < until);
+        this.check = window.setTimeout(bite, 14);
+      };
+      bite();
+    }, 420);
+  }
+  private dead(why: 'none' | 'lost') {
+    this.stuck = why;
+    this.view.beckon = !this.sort.extra;
+    if (why === 'none') {
+      this.say(this.sort.extra ? 'No more pours. Undo a few steps!' : 'No more pours. Undo, or add a tube!');
+      sfx('csNo');
+      this.hooks.onCat('surprised');
+    }
+    this.emit();
+    this.wake();
+  }
+
+  /* ---------------- what happens on the shelves ---------------- */
+
+  private on = (e: ViewEvent) => {
+    switch (e.e) {
+      case 'stream':
+        sfx(this.level.material === 'sand' ? 'csSand' : 'csSyrup', { dur: e.dur + 0.12, pitch: 0.85 + e.from * 0.5, gain: e.undo ? 0.7 : 1 });
+        haptic('soft');
+        break;
+      case 'hop':
+        sfx('csHop');
+        break;
+      case 'bead':
+        sfx('csPearl', { pitch: e.at + (e.undo ? -2 : 0), gain: e.undo ? 0.6 : 1, minGap: 0.03 });
+        haptic('soft');
+        break;
+      case 'home':
+        sfx('csDown', { gain: 0.7 });
+        break;
+      case 'cork': {
+        const c = this.sort.tubes[e.tube].units[0];
+        sfx('csCork', { pitch: e.count });
+        haptic('medium');
+        if (!this.counted.has(c)) {
+          this.counted.add(c);
+          this.hooks.onTube();
+        }
+        if (!this.sort.solved) this.hooks.onCat(['happy', 'nod', 'meow'][this.seen++ % 3] as CatAction);
+        this.emit();
+        if (this.sort.solved && this.view.corks >= this.sort.goal) this.finish();
+        break;
+      }
+      case 'reveal':
+        sfx('csReveal');
+        break;
+      case 'wake':
+        sfx('csWake');
+        this.hooks.onCat('yawn');
+        break;
+      case 'settled':
+        this.later();
+        break;
+      case 'burst':
+        sfx('csBurst', { pitch: e.step, minGap: 0.02 });
+        if (e.step % 3 === 0) haptic('light');
+        break;
+      case 'done':
+        this.phase = 'done';
+        this.emit();
+        this.hooks.onComplete({ timeMs: this.timeMs, moves: this.sort.history.length, helped: this.sort.helped });
+    }
+  };
+  private finish() {
+    if (this.phase !== 'play') return;
+    this.phase = 'party';
+    clearTimeout(this.check);
+    this.view.point = -1;
+    this.view.finale();
+    sfx('csDone');
+    haptic('success');
+    this.hooks.onCat('victory');
+    this.emit();
+    this.wake();
+  }
+
+  /** for testing: plays the next best pours (all of them without a number) */
+  devSolve(n = 999) {
+    const way = solve(this.sort.tubes, 60_000, 1.6).moves;
+    for (const [a, b] of (way ?? []).slice(0, n)) this.pour(a, b);
+    return way?.length ?? -1;
+  }
+}

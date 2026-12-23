@@ -11,7 +11,7 @@ import { RARITIES, type Rarity } from '../config/cosmetics';
 
 /* ---------------- Button ---------------- */
 
-export type BtnVariant = 'gold' | 'lav' | 'rose' | 'mint' | 'sky' | 'bord' | 'cream';
+export type BtnVariant = 'gold' | 'lav' | 'rose' | 'mint' | 'sky' | 'plum' | 'coral' | 'bord' | 'cream';
 
 interface BtnProps {
   children?: ReactNode;

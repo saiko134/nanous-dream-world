@@ -5,6 +5,7 @@ import '../../styles/fridge.css';
 import { FridgeGame, type FridgeSnapshot } from './engine';
 import { Fridge, type FridgeSave } from './logic';
 import { fridgeLevel } from './levels';
+import { STORAGES } from './storages';
 import { GOODS } from './goods';
 import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
@@ -28,6 +29,7 @@ export default function FridgeScreen({ level }: { level: number }) {
   const [toast, setToast] = useState<string | null>(null);
   const look = usePlayerLook();
   const def = useMemo(() => fridgeLevel(level), [level]);
+  const place = STORAGES[def.storage];
   const startGame = useNav((s) => s.startGame);
   const endGame = useNav((s) => s.endGame);
   const push = useNav((s) => s.push);
@@ -97,16 +99,28 @@ export default function FridgeScreen({ level }: { level: number }) {
     return () => clearTimeout(t);
   }, [snap.toast]);
 
-  // three short lessons, each shown the first time it matters
+  // short lessons, each shown the first time it matters: dragging, turning, ice, and every new kind of place
   const playing = snap.phase === 'play';
   const canTurn = def.things.some((t, i) => GOODS[t.good].turn && t.startTurned !== def.solution[i].turned);
   const frozen = def.things.some((t) => GOODS[t.good].cold);
-  const lesson = !playing ? null : !flags['fd-drag'] && snap.placed < 1 ? 'drag' : frozen && !flags['fd-cold'] && snap.placed < 3 ? 'cold' : canTurn && !flags['fd-turn'] && snap.placed < 5 ? 'turn' : null;
+  const seen = `fd-at-${def.storage}`;
+  const lesson = !playing
+    ? null
+    : !flags['fd-drag'] && snap.placed < 1
+      ? 'drag'
+      : flags['fd-drag'] && !flags[seen] && def.storage !== 'fridge' && snap.placed < 2
+        ? 'place'
+        : frozen && !flags['fd-cold'] && snap.placed < 3
+          ? 'cold'
+          : canTurn && !flags['fd-turn'] && snap.placed < 5
+            ? 'turn'
+            : null;
   useEffect(() => {
     if (snap.placed >= 1 && !flags['fd-drag']) setFlag('fd-drag');
+    if (snap.placed >= 2 && !flags[seen]) setFlag(seen);
     if (frozen && snap.placed >= 3 && !flags['fd-cold']) setFlag('fd-cold');
     if (canTurn && snap.placed >= 5 && !flags['fd-turn']) setFlag('fd-turn');
-  }, [snap.placed, flags, canTurn, frozen, setFlag]);
+  }, [snap.placed, flags, canTurn, frozen, seen, setFlag]);
 
   const restart = () => {
     clearResume('fridgedreams');
@@ -115,7 +129,7 @@ export default function FridgeScreen({ level }: { level: number }) {
   const pct = Math.round(snap.fill * 100);
 
   return (
-    <div className={`game-screen fd-screen fd-w${worldIndex(level)}`} ref={screenRef}>
+    <div className={`game-screen fd-screen fd-w${worldIndex(level)} fd-scene-${place.scene}`} ref={screenRef}>
       <div className="fd-kitchen" aria-hidden>
         <i className="fd-tiles" />
         <i className="fd-window" />
@@ -130,7 +144,7 @@ export default function FridgeScreen({ level }: { level: number }) {
           <Btn variant="lav" round size="s" icon={<UndoIcon />} disabled={!snap.canUndo} onClick={() => game?.undo()} ariaLabel="Undo" sound={null} />
         </div>
         <div className="fd-right">
-          <div className={`fd-gauge ${pct === 100 ? 'full' : ''}`} role="progressbar" aria-valuenow={pct} aria-label="How full the fridge is">
+          <div className={`fd-gauge ${pct === 100 ? 'full' : ''}`} role="progressbar" aria-valuenow={pct} aria-label={`How full the ${place.name} is`}>
             <svg viewBox="0 0 64 64" aria-hidden>
               <circle cx="32" cy="32" r="26" />
               <circle className="on" cx="32" cy="32" r="26" pathLength={100} strokeDasharray={`${pct} 100`} />
@@ -162,7 +176,7 @@ export default function FridgeScreen({ level }: { level: number }) {
         <div className="fd-lesson" key={lesson}>
           {lesson === 'drag' && (
             <>
-              <b>Drag the groceries into the fridge</b>
+              <b>Drag the groceries into the {place.name}</b>
               <span>It all fits, but only if you plan ahead!</span>
             </>
           )}
@@ -174,8 +188,14 @@ export default function FridgeScreen({ level }: { level: number }) {
           )}
           {lesson === 'cold' && (
             <>
-              <b>Blue is the freezer, green the veggie drawer</b>
-              <span>Frozen food must go in the blue part.</span>
+              <b>Blue is for frozen food</b>
+              <span>Green is only for fruit and veggies.</span>
+            </>
+          )}
+          {lesson === 'place' && (
+            <>
+              <b>{place.title}</b>
+              <span>{place.hint}</span>
             </>
           )}
         </div>

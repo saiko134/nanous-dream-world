@@ -51,6 +51,104 @@
 .fd-w4 .fd-window {
   background: radial-gradient(60% 30% at 50% 6%, rgba(255, 214, 150, 0.4), rgba(255, 214, 150, 0) 100%);
 }
+/* a shop: striped wallpaper, a string of flags and a wooden floor */
+.fd-scene-shop .fd-tiles {
+  background-image: repeating-linear-gradient(90deg, var(--tile) 0 26px, transparent 26px 52px);
+  background-size: auto;
+}
+.fd-scene-shop .fd-window {
+  background:
+    conic-gradient(from 150deg at 50% 100%, #ff7fae 60deg, transparent 0) 4px 0 / 44px 26px repeat-x,
+    conic-gradient(from 150deg at 50% 100%, #ffc93c 60deg, transparent 0) 26px 0 / 44px 26px repeat-x,
+    linear-gradient(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.9)) 0 0 / 100% 3px no-repeat;
+  top: calc(var(--safe-top) + 2px);
+  opacity: 0.85;
+}
+.fd-scene-shop .fd-counter {
+  --wood-a: #ffe3ee;
+  --wood-b: #f3b3cb;
+}
+.fd-scene-shop.fd-w1 .fd-counter {
+  --wood-a: #dff5ea;
+  --wood-b: #a5d9c1;
+}
+.fd-scene-shop.fd-w2 .fd-counter {
+  --wood-a: #ece4ff;
+  --wood-b: #bfa9f2;
+}
+.fd-scene-shop.fd-w4 .fd-counter {
+  --wood-a: #8d4a78;
+  --wood-b: #552a55;
+}
+/* outside: sky, a sun, clouds, hills and grass */
+.fd-scene-outside {
+  --sky-a: #8fd8ff;
+  --sky-b: #dff5ff;
+  --hill-a: #a5dc8a;
+  --hill-b: #7cc46f;
+  --sun: rgba(255, 246, 200, 0.95);
+}
+.fd-scene-outside.fd-w1 {
+  --sky-a: #9be0f2;
+  --sky-b: #fff3cf;
+}
+.fd-scene-outside.fd-w2 {
+  --sky-a: #ffb7d8;
+  --sky-b: #fff0d8;
+  --hill-a: #b5dc9a;
+  --hill-b: #86c585;
+}
+.fd-scene-outside.fd-w3 {
+  --sky-a: #ffc48a;
+  --sky-b: #ffeccf;
+  --hill-a: #c3cf7a;
+  --hill-b: #94b25e;
+}
+.fd-scene-outside.fd-w4 {
+  --sky-a: #2c2560;
+  --sky-b: #7a5bb0;
+  --hill-a: #4d6fa0;
+  --hill-b: #35507f;
+  --sun: rgba(255, 250, 225, 0.9);
+}
+.fd-scene-outside .fd-kitchen {
+  background: linear-gradient(180deg, var(--sky-a), var(--sky-b) 74%);
+}
+.fd-scene-outside .fd-tiles {
+  background:
+    radial-gradient(closest-side, #fff 96%, transparent) 9% 15% / 74px 40px no-repeat,
+    radial-gradient(closest-side, #fff 96%, transparent) 16% 12.6% / 58px 44px no-repeat,
+    radial-gradient(closest-side, #fff 96%, transparent) 25% 15.2% / 64px 34px no-repeat,
+    radial-gradient(closest-side, #fff 96%, transparent) 78% 21% / 62px 32px no-repeat,
+    radial-gradient(closest-side, #fff 96%, transparent) 87% 19.4% / 62px 42px no-repeat,
+    radial-gradient(closest-side, #fff 96%, transparent) 96% 21% / 58px 30px no-repeat;
+  -webkit-mask-image: none;
+  mask-image: none;
+  opacity: 0.85;
+}
+.fd-scene-outside.fd-w4 .fd-tiles {
+  background:
+    radial-gradient(circle, #fff 1.3px, transparent 1.9px) 0 0 / 83px 71px,
+    radial-gradient(circle, #ffe9b0 1.1px, transparent 1.7px) 31px 37px / 109px 97px;
+}
+.fd-scene-outside .fd-window {
+  background:
+    radial-gradient(circle at 80% 9%, var(--sun) 0 25px, transparent 27px),
+    radial-gradient(circle at 80% 9%, rgba(255, 244, 190, 0.6) 20px, rgba(255, 244, 190, 0) 78px),
+    radial-gradient(70% 90px at 16% calc(var(--fd-floor, 80%) - 6px), var(--hill-b) 98%, transparent),
+    radial-gradient(80% 120px at 88% calc(var(--fd-floor, 80%) - 2px), var(--hill-a) 98%, transparent);
+}
+.fd-scene-outside .fd-counter {
+  background:
+    radial-gradient(circle, #fff 2px, transparent 2.6px) 11px 30px / 74px 58px,
+    radial-gradient(circle, #ffd23a 1.6px, transparent 2.2px) 48px 52px / 92px 66px,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0 4px, transparent 4px),
+    linear-gradient(180deg, var(--hill-a), var(--hill-b));
+  box-shadow: 0 -5px 14px rgba(40, 90, 40, 0.16);
+}
+.fd-scene-outside .fd-shadow {
+  background: radial-gradient(closest-side, rgba(20, 60, 30, 0.45), rgba(20, 60, 30, 0));
+}
 /* the worktop the fridge and the basket stand on */
 .fd-kitchen .fd-counter {
   top: calc(var(--fd-floor, 80%) - 26px);
@@ -211,15 +309,14 @@
     opacity: 0;
   }
 }
-.fd-toast,
-.fd-lesson {
+.fd-toast {
   top: auto !important;
   bottom: calc(var(--fd-tray, 200px) + 16px);
 }
-@media (max-height: 690px) {
-  .fd-lesson {
-    bottom: calc(var(--fd-tray, 200px) - 22px);
-  }
+/* over the edge of the basket: the lowest shelf stays in sight */
+.fd-lesson {
+  top: auto !important;
+  bottom: calc(var(--fd-tray, 200px) + 22px);
 }
 .fd-toast {
   z-index: 5;

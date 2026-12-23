@@ -28,13 +28,13 @@ export function fridgeThumb(index: number, w = 360, h = 300): string {
     }
   });
   const view = new FridgeView(0.15);
-  view.fit(w, h, { x0: -WALL, x1: level.W + WALL, y0: -WALL, y1: level.H + WALL }, { x: 14, y: 10, w: w - 28, h: h - 20 });
+  view.fit(w, h, { x0: -WALL, x1: level.W + WALL, y0: -WALL, y1: f.top }, { x: 14, y: 10, w: w - 28, h: h - 20 });
   const url = snapshot(f.scene, view.camera, w, h, 'image/webp');
   f.dispose();
   return url;
 }
 
-/** one kind of grocery on its own (dev sheet, card animation) */
+/** one kind of grocery on its own (dev sheet, the ready-made pictures for the card) */
 let studio: { scene: THREE.Scene; view: FridgeView } | null = null;
 const goodCache = new Map<string, string>();
 export function goodThumb(id: GoodId, v = 0, size = 120): string {

@@ -5,7 +5,7 @@ import { bindAudioSettings } from './core/feedback';
 import { audio } from './core/audio/engine';
 import { useNav, type GameSession, type Overlay } from './app/nav';
 import { useGame } from './core/store';
-import { startScoreSync } from './services/leaderboard';
+import { leaderboard, startScoreSync } from './services/leaderboard';
 import { Splash } from './screens/Splash';
 import { Onboarding } from './screens/Onboarding';
 import { Hub } from './screens/Hub';
@@ -14,6 +14,7 @@ import { SeasonScreen } from './screens/Season';
 import { PodiumEditor } from './screens/PodiumEditor';
 import { LeaderboardScreen } from './screens/Leaderboard';
 import { ProfileScreen } from './screens/Profile';
+import { PlayerScreen } from './screens/Player';
 import { SettingsScreen } from './screens/Settings';
 import { LevelMapScreen } from './screens/LevelMap';
 import { UpdatesScreen } from './screens/Updates';
@@ -22,10 +23,12 @@ import { SkyBackdrop, MainLogo } from './ui/Logo';
 const DreamRoomsScreen = lazy(() => import('./games/dreamrooms/DreamRoomsScreen'));
 const JewelScreen = lazy(() => import('./games/jeweldreams/JewelScreen'));
 const BlocksScreen = lazy(() => import('./games/dreamblocks/BlocksScreen'));
+const WarsScreen = lazy(() => import('./games/dreamwars/WarsScreen'));
+const ColorSortScreen = lazy(() => import('./games/colorsort/ColorSortScreen'));
 const FridgeScreen = lazy(() => import('./games/fridgedreams/FridgeScreen'));
 const DevTools = import.meta.env.DEV ? lazy(() => import('./dev/DevTools')) : null;
 // dev builds only: lets QA scripts jump straight to a level (use with ?sandbox)
-if (import.meta.env.DEV) Object.assign(window, { __nav: useNav, __game: useGame });
+if (import.meta.env.DEV) Object.assign(window, { __nav: useNav, __game: useGame, __board: leaderboard });
 
 function OverlayView({ o }: { o: Overlay }) {
   switch (o.kind) {
@@ -39,6 +42,8 @@ function OverlayView({ o }: { o: Overlay }) {
       return <LeaderboardScreen />;
     case 'profile':
       return <ProfileScreen />;
+    case 'player':
+      return <PlayerScreen e={o.entry} filter={o.filter} />;
     case 'settings':
       return <SettingsScreen />;
     case 'updates':
@@ -68,6 +73,8 @@ function GameHost({ s }: { s: GameSession }) {
       {s.game === 'dreamrooms' && <DreamRoomsScreen key={s.key} level={s.level} />}
       {s.game === 'jeweldreams' && <JewelScreen key={s.key} level={s.level} />}
       {s.game === 'dreamblocks' && <BlocksScreen key={s.key} />}
+      {s.game === 'dreamwars' && <WarsScreen key={s.key} />}
+      {s.game === 'colorsort' && <ColorSortScreen key={s.key} level={s.level} />}
       {s.game === 'fridgedreams' && <FridgeScreen key={s.key} level={s.level} />}
     </Suspense>
   );

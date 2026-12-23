@@ -6,18 +6,17 @@ import '../../styles/blocks.css';
 import { BlocksGame, STAGES, type BlocksSnapshot } from './engine';
 import { Blocks, type BlocksSave } from './logic';
 import { useNav, usePlayerLook } from '../../app/nav';
-import { useGame, saveResume, loadResume, clearResume, gameTrophies, type BlocksRun, type BlocksSummary } from '../../core/store';
-import { BLOCKS_MAX_TROPHIES, BLOCKS_POINTS_PER_TROPHY, blocksTrophies } from '../../config/rewards';
-import { SKINS } from '../../config/cosmetics';
+import { useGame, saveResume, loadResume, clearResume, type BlocksRun, type EndlessSummary } from '../../core/store';
+
 import { audio, type MusicTheme } from '../../core/audio/engine';
-import { EnergyGain, HomeGlyph, PauseMenu } from '../shared/GameUI';
-import { Btn, CountUp, burstAt, coinShower } from '../../ui/components';
-import { CheckIcon, CoinIcon, CrownIcon, PauseIcon, RestartIcon, TrophyIcon } from '../../ui/icons';
+import { PauseMenu } from '../shared/GameUI';
+import { EndlessResults, TrophyRing } from '../shared/Endless';
+import { Btn, CountUp } from '../../ui/components';
+import { CrownIcon, PauseIcon } from '../../ui/icons';
 import { Cloud } from '../../ui/Logo';
 import { CatStage, type CatStageApi } from '../../cat/CatStage';
-import { usePortrait } from '../../cat/portraits';
 import { formatNumber, formatTime } from '../../core/util';
-import { sfx, haptic } from '../../core/feedback';
+import { haptic } from '../../core/feedback';
 
 const EMPTY: BlocksSnapshot = { score: 0, streak: 0, streakLeft: 0, meter: 0, ready: false, needsCat: false, phase: 'play', stage: 0, placed: 0, holding: false, toast: null };
 const noSub = () => () => {};
@@ -29,7 +28,7 @@ export default function BlocksScreen() {
   const topRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<BlocksGame | null>(null);
   const [paused, setPaused] = useState(false);
-  const [summary, setSummary] = useState<BlocksSummary | null>(null);
+  const [summary, setSummary] = useState<EndlessSummary<BlocksRun> | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [box, setBox] = useState({ board: { x: 12, y: 180, s: 360 }, hand: { x: 8, y: 560, w: 374, h: 130 }, catH: 110 });
   const catApi = useRef<CatStageApi | null>(null);
@@ -151,7 +150,7 @@ export default function BlocksScreen() {
             <CountUp value={snap.score} duration={450} />
           </b>
         </div>
-        <TrophyRing />
+        <TrophyRing game="dreamblocks" />
       </header>
 
       {/* the cat keeps watch on the edge of the quilt */}
@@ -216,7 +215,17 @@ export default function BlocksScreen() {
         />
       )}
 
-      {summary && <BlocksResults summary={summary} onAgain={() => startGame('dreamblocks')} onHome={() => endGame()} />}
+      {summary && (
+        <EndlessResults
+          game="dreamblocks"
+          summary={summary}
+          ribbon="Sweet dreams!"
+          line="The quilt is full — time for a nap"
+          facts={[`${summary.run.lines} lines`, `streak ×${Math.max(1, summary.run.bestCombo)}`, formatTime(summary.run.timeMs)]}
+          onAgain={() => startGame('dreamblocks')}
+          onHome={() => endGame()}
+        />
+      )}
     </div>
   );
 }
@@ -234,130 +243,5 @@ function PawGlyph() {
         <ellipse cx="25.6" cy="14" rx="3" ry="4" transform="rotate(24 25.6 14)" />
       </g>
     </svg>
-  );
-}
-
-/** Trophies are made of every point you ever score: the ring shows the way to the next one. */
-function TrophyRing() {
-  const lifetime = useGame((s) => s.blocks.lifetime);
-  const n = blocksTrophies(lifetime);
-  const capped = n >= BLOCKS_MAX_TROPHIES;
-  const part = capped ? 1 : (lifetime % BLOCKS_POINTS_PER_TROPHY) / BLOCKS_POINTS_PER_TROPHY;
-  const [gain, setGain] = useState<{ id: number; n: number } | null>(null);
-  const prev = useRef(n);
-  useEffect(() => {
-    const d = n - prev.current;
-    prev.current = n;
-    if (d <= 0) return;
-    setGain((g) => ({ id: (g?.id ?? 0) + 1, n: d }));
-    sfx('trophy', { pitch: 1.15, gain: 0.35 });
-    const t = setTimeout(() => setGain(null), 1200);
-    return () => clearTimeout(t);
-  }, [n]);
-  return (
-    <div className="db-trophy" aria-label={`${n} trophies`}>
-      <span className="db-ring">
-        <svg viewBox="0 0 44 44" aria-hidden>
-          <circle cx="22" cy="22" r="18.5" />
-          <circle className="on" cx="22" cy="22" r="18.5" pathLength={100} strokeDasharray={`${part * 100} 100`} />
-        </svg>
-        <TrophyIcon size={24} />
-      </span>
-      <b key={`n${n}`}>{formatNumber(n)}</b>
-      {gain && (
-        <i key={`g${gain.id}`}>
-          +{gain.n}
-        </i>
-      )}
-    </div>
-  );
-}
-
-function BlocksResults({ summary, onAgain, onHome }: { summary: BlocksSummary; onAgain: () => void; onHome: () => void }) {
-  const [step, setStep] = useState(0);
-  const look = usePlayerLook();
-  const portrait = usePortrait(look, 'full', 256);
-  const lifetime = useGame((s) => s.blocks.lifetime);
-  const total = useGame((s) => gameTrophies(s, 'dreamblocks'));
-  const run: BlocksRun = summary.run;
-  const gained = total - blocksTrophies(lifetime - run.points);
-  useEffect(() => {
-    const t = [setTimeout(() => setStep(1), 300), setTimeout(() => setStep(2), 1150), setTimeout(() => setStep(3), 1750)];
-    return () => t.forEach(clearTimeout);
-  }, []);
-  useEffect(() => {
-    if (step === 1) sfx('coin', { pitch: 0.8 });
-    if (step === 2) {
-      sfx(summary.newBest ? 'record' : 'trophy');
-      haptic(summary.newBest ? 'success' : 'light');
-      if (summary.newBest) burstAt(document.querySelector('.db-res-score'), 22, 130);
-    }
-    if (step === 3) {
-      sfx('trophy', { pitch: 1.2 });
-      if (summary.coins) coinShower(document.querySelector('.rs-reward-coins'), Math.min(12, 4 + Math.round(summary.coins / 12)));
-    }
-  }, [step, summary]);
-  return (
-    <div className="results-scrim db-results">
-      <div className="results-card">
-        <div className="rs-ribbon ribbon">Sweet dreams!</div>
-        {portrait && <img className="rs-cat" src={portrait} alt="" draggable={false} />}
-        <div className="rs-level">The quilt is full — time for a nap</div>
-        <div className={`db-res-score ${summary.newBest && step >= 2 ? 'best' : ''}`}>
-          <CountUp value={step >= 1 ? run.points : 0} duration={900} />
-        </div>
-        <div className="db-res-best">
-          {summary.newBest ? (
-            step >= 2 && <span className="rs-record">{summary.previousBest ? `New best! (was ${formatNumber(summary.previousBest)})` : 'Your first best score!'}</span>
-          ) : (
-            <span className="db-res-was">
-              <CrownIcon size={18} /> Best {formatNumber(summary.best)}
-            </span>
-          )}
-        </div>
-        <div className={`rs-rewards ${step >= 3 ? 'show' : ''}`}>
-          <div className="rs-reward">
-            <TrophyIcon />
-            <b>
-              +<CountUp value={step >= 3 ? gained : 0} />
-            </b>
-            <span>trophies</span>
-          </div>
-          <div className="rs-reward rs-reward-coins">
-            <CoinIcon />
-            <b>
-              <CountUp value={step >= 3 ? summary.coins : 0} />
-            </b>
-            <span>coins</span>
-          </div>
-        </div>
-        <EnergyGain gain={summary.pass} show={step >= 3} onOpen={onHome} />
-        <div className="rs-facts">
-          <span>
-            <CheckIcon /> {run.lines} lines
-          </span>
-          <span>
-            <CheckIcon /> streak ×{Math.max(1, run.bestCombo)}
-          </span>
-          <span>
-            <CheckIcon /> {formatTime(run.timeMs)}
-          </span>
-        </div>
-        <p className="db-res-note">
-          Every point you ever score counts: {formatNumber(total)}/{formatNumber(BLOCKS_MAX_TROPHIES)} trophies
-        </p>
-        {summary.unlockedSkins.length > 0 && step >= 3 && (
-          <div className="rs-unlock">Unlocked: {summary.unlockedSkins.map((id) => SKINS.find((s) => s.id === id)?.name ?? id).join(', ')} — see your Locker!</div>
-        )}
-        <div className="rs-actions">
-          <Btn variant="gold" size="l" block shine icon={<RestartIcon />} onClick={onAgain} sound="open">
-            PLAY AGAIN
-          </Btn>
-          <Btn variant="cream" block icon={<HomeGlyph />} onClick={onHome}>
-            Home
-          </Btn>
-        </div>
-      </div>
-    </div>
   );
 }

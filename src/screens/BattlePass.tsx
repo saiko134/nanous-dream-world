@@ -27,10 +27,11 @@ import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { nextLevelIndex, useGame } from '../core/store';
 import { sfx, haptic } from '../core/feedback';
 import { Btn, CountUp, RarityChip, burstAt, coinShower } from '../ui/components';
-import { BackIcon, CheckIcon, HangerIcon, LockIcon, PlayIcon, PodiumIcon } from '../ui/icons';
+import { BackIcon, CheckIcon, ClockIcon, HangerIcon, LockIcon, PlayIcon, PodiumIcon } from '../ui/icons';
 import { CoinPile, DoomLogo, DoomSky, EnergyIcon, RewardArt, rewardLook, rewardTint } from '../ui/pass';
 import { Sticker } from '../ui/stickers';
 import { useCountdown } from '../ui/useCountdown';
+import { useSeason } from '../ui/useSeason';
 import { confetti } from '../ui/confetti';
 
 const hides = (skin: string, slot: string) => !!SKIN_OCCUPIES[skin as SkinId]?.includes(slot as AccessorySlot);
@@ -42,10 +43,12 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
   const claimTier = useGame((s) => s.claimTier);
   const clearPassNews = useGame((s) => s.clearPassNews);
   const mine = usePlayerLook();
-  const waiting = useMemo(() => waitingTiers(pass), [pass]);
+  const clock = useSeason();
+  const over = clock.over;
+  const waiting = useMemo(() => (over ? [] : waitingTiers(pass)), [pass, over]);
   const at = tierProgress(pass.energy);
   // opens on what is worth looking at: a reward that waits, else the next one (a newcomer sees the big prize)
-  const [sel, setSel] = useState(() => tier ?? waiting[0]?.tier ?? (pass.energy ? Math.min(LAST_TIER, at.tier + 1) : LAST_TIER));
+  const [sel, setSel] = useState(() => tier ?? waiting[0]?.tier ?? (over && pass.claimed.length ? Math.max(...pass.claimed) : pass.energy ? Math.min(LAST_TIER, at.tier + 1) : LAST_TIER));
   const [view, setView] = useState<'rewards' | 'missions'>('rewards');
   const [haul, setHaul] = useState<PassTier[] | null>(null);
   const [flash, setFlash] = useState(0);
@@ -124,6 +127,10 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
           <DoomLogo width="100%" />
         </div>
         <span className="ps-free">FREE</span>
+        <span className={`ps-time ${over ? 'is-over' : clock.soon ? 'is-soon' : ''}`} role="timer">
+          <ClockIcon />
+          {over ? 'This season is over' : `Ends in ${clock.left}`}
+        </span>
       </header>
 
       <div className="ps-hero" ref={hero}>
@@ -159,7 +166,7 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
       </div>
 
       <div className="ps-action">
-        <TierAction t={t} waiting={waiting.length} energy={pass.energy} claimed={pass.claimed.includes(sel)} onClaim={claim} onClaimAll={claimAll} onWorn={() => api.current?.equipBurst()} />
+        <TierAction t={t} over={over} waiting={waiting.length} energy={pass.energy} claimed={pass.claimed.includes(sel)} onClaim={claim} onClaimAll={claimAll} onWorn={() => api.current?.equipBurst()} />
       </div>
 
       <div className="ps-panel">
@@ -168,11 +175,13 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
           <button className={view === 'rewards' ? 'on' : ''} onClick={() => (sfx('tab'), setView('rewards'))}>
             Rewards {pass.claimed.length}/{LAST_TIER}
           </button>
-          <button className={view === 'missions' ? 'on' : ''} onClick={() => (sfx('tab'), setView('missions'))}>
-            Daily missions {missionsDone}/3
-          </button>
+          {!over && (
+            <button className={view === 'missions' ? 'on' : ''} onClick={() => (sfx('tab'), setView('missions'))}>
+              Daily missions {missionsDone}/3
+            </button>
+          )}
         </div>
-        {view === 'rewards' ? <Track energy={pass.energy} claimed={pass.claimed} sel={sel} onSelect={select} /> : <Missions />}
+        {view === 'rewards' || over ? <Track energy={over ? 0 : pass.energy} claimed={pass.claimed} sel={sel} onSelect={select} /> : <Missions />}
       </div>
       {haul && <Haul list={haul} onClose={() => setHaul(null)} />}
     </div>
@@ -180,7 +189,7 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
 }
 
 /** What you can do with the chosen reward right now. */
-function TierAction({ t, waiting, energy, claimed, onClaim, onClaimAll, onWorn }: { t: PassTier; waiting: number; energy: number; claimed: boolean; onClaim: () => void; onClaimAll: () => void; onWorn: () => void }) {
+function TierAction({ t, over, waiting, energy, claimed, onClaim, onClaimAll, onWorn }: { t: PassTier; over: boolean; waiting: number; energy: number; claimed: boolean; onClaim: () => void; onClaimAll: () => void; onWorn: () => void }) {
   const push = useNav((s) => s.push);
   const skin = useGame((s) => s.equippedSkin);
   const equipped = useGame((s) => s.equipped);
@@ -195,6 +204,13 @@ function TierAction({ t, waiting, energy, claimed, onClaim, onClaimAll, onWorn }
       </Btn>
     ) : null;
 
+  if (!claimed && over)
+    return (
+      <span className="ps-locked">
+        <LockIcon />
+        <span>Not collected in time</span>
+      </span>
+    );
   if (!claimed && energy >= t.total)
     return (
       <>
@@ -413,7 +429,7 @@ function Missions() {
             New star <b>+{ENERGY.star}</b>
           </i>
           <i>
-            {GAMES.dreamblocks.short} <b>≤{ENERGY.blocksMax}</b>
+            {GAMES.dreamblocks.short}, {GAMES.dreamwars.short} <b>≤{ENERGY.blocksMax}</b>
           </i>
         </span>
       </p>

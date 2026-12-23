@@ -1,6 +1,6 @@
 /** Old saves (five levels per world) keep their progress after the worlds grew to 25. */
 import { describe, expect, test } from 'vitest';
-import { isLevelUnlocked, migrateLevelId, migrateLevelIndex, migrateSave, nextLevelIndex, SAVE_VERSION, type LevelRecord } from '../src/core/store';
+import { isLevelUnlocked, migrateLevelId, migrateLevelIndex, migrateSave, nextLevelIndex, SAVE_VERSION, type LevelRecord, type SaveState } from '../src/core/store';
 import { levelName } from '../src/config/games';
 
 const rec = (trophies: number): LevelRecord => ({ completed: true, trophies, challenges: [true, false], plays: 1 });
@@ -38,6 +38,22 @@ describe('save migration', () => {
     expect(m.saveVersion).toBe(SAVE_VERSION);
     // running it again on a current save changes nothing
     expect(migrateSave(m, SAVE_VERSION).records).toEqual(m.records);
+  });
+
+  test('outfits nobody paid for go back to the shop; bought ones stay', () => {
+    const stats = { purchases: 0, coinsEarned: 300 } as SaveState['stats'];
+    // never bought anything: Dreamer came out of the blue
+    const gift = migrateSave({ ownedSkins: ['original', 'dreamer'], equippedSkin: 'dreamer', newItems: ['dreamer', 'kaboom'], coins: 500, stats }, 2);
+    expect(gift.ownedSkins).toEqual(['original']);
+    expect(gift.equippedSkin).toBe('original');
+    expect(gift.newItems).toEqual(['kaboom']);
+    // spent 700 coins on it
+    const bought = migrateSave({ ownedSkins: ['original', 'dreamer'], equippedSkin: 'dreamer', coins: 100, stats: { ...stats, purchases: 1, coinsEarned: 5000 } }, 2);
+    expect(bought.ownedSkins).toContain('dreamer');
+    expect(bought.equippedSkin).toBe('dreamer');
+    // the pass and the shop are never touched, and it happens only once
+    expect(migrateSave({ ownedSkins: ['original', 'royal', 'crimsonHex'], coins: 0, stats }, 2).ownedSkins).toEqual(['original', 'royal', 'crimsonHex']);
+    expect(migrateSave({ ownedSkins: ['original', 'dreamer'], coins: 500, stats }, SAVE_VERSION).ownedSkins).toContain('dreamer');
   });
 
   test('finished levels stay playable; the new ones come next', () => {

@@ -1,0 +1,206 @@
+/** Color Sort: the playing screen (shelves, moves, undo, Duddley on the counter, pause, results). */
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import '../../styles/games.css';
+import '../../styles/sort.css';
+import { SortGame, type SortSnapshot } from './engine';
+import { sortLevel } from './levels';
+import { useNav, usePlayerLook } from '../../app/nav';
+import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
+import { audio, type MusicTheme } from '../../core/audio/engine';
+import { CatStage, type CatStageApi } from '../../cat/CatStage';
+import { GameTopBar, PauseMenu, ResultsPanel } from '../shared/GameUI';
+import { Btn } from '../../ui/components';
+import { RestartIcon, UndoIcon } from '../../ui/icons';
+import { levelName, worldIndex } from '../../config/games';
+
+const EMPTY: SortSnapshot = { phase: 'play', finished: 0, goal: 1, moves: 0, canUndo: false, extra: false, helped: false, selected: -1, stuck: '', toast: null };
+const noSub = () => () => {};
+const noSnap = () => EMPTY;
+
+const LESSONS = {
+  pour: ['Tap a tube, then tap where it goes', 'Give every colour a tube of its own!'],
+  ring: ['Tubes with a bow are picky', 'They only take their own colour.'],
+  small: ['A little bottle', 'Room for two: a handy place to wait.'],
+  sleep: ['Shh… one tube is asleep', 'It wakes up once enough tubes are full.'],
+  secret: ['What is hiding in there?', 'A ? shows its colour when it comes to the top.'],
+  tall: ['Tall tubes today', 'Now it takes five of one colour.'],
+} as const;
+type Lesson = keyof typeof LESSONS;
+
+export default function ColorSortScreen({ level }: { level: number }) {
+  const screenRef = useRef<HTMLDivElement>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const cat = useRef<CatStageApi | null>(null);
+  const [game, setGame] = useState<SortGame | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [summary, setSummary] = useState<RewardSummary | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const look = usePlayerLook();
+  const def = useMemo(() => sortLevel(level), [level]);
+  const startGame = useNav((s) => s.startGame);
+  const endGame = useNav((s) => s.endGame);
+  const push = useNav((s) => s.push);
+  const flags = useGame((s) => s.flags);
+  const setFlag = useGame((s) => s.setFlag);
+  const symbols = useGame((s) => s.settings.symbols);
+
+  useEffect(() => {
+    audio.setTheme(`cs${worldIndex(level)}` as MusicTheme);
+    const st = useGame.getState();
+    const g = new SortGame(hostRef.current!, def, worldIndex(level), loadResume('colorsort', level)?.data, st.settings.symbols, level === 0 && !st.flags['cs-pour'], {
+      onSave: (s) => saveResume('colorsort', level, s),
+      onTube: () => useGame.getState().addStats({ tubesSorted: 1 }),
+      onCat: (a) => cat.current?.play(a),
+      onComplete: (r) => {
+        const run: RunResult = { challenges: [!r.helped, r.moves <= def.par], timeMs: Math.round(r.timeMs), moves: r.moves, par: def.par, hintsUsed: 0 };
+        const s = useGame.getState();
+        const sum = s.completeLevel('colorsort', level, run);
+        s.addStats({ playTimeMs: Math.round(r.timeMs) });
+        clearResume('colorsort');
+        setSummary(sum);
+      },
+    });
+    setGame(g);
+    if (import.meta.env.DEV) (window as unknown as { __cs?: SortGame }).__cs = g;
+    return () => g.dispose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const snap = useSyncExternalStore(game?.subscribe ?? noSub, game?.getSnapshot ?? noSnap);
+  const playing = snap.phase === 'play';
+
+  // short lessons, each the first time it matters
+  const here: Lesson[] = [
+    ...(level === 0 ? (['pour'] as const) : []),
+    ...(def.tubes.some((t) => t.only !== undefined) ? (['ring'] as const) : []),
+    ...(def.tubes.some((t) => !t.units.length && t.cap < def.cap) ? (['small'] as const) : []),
+    ...(def.tubes.some((t) => t.sleep) ? (['sleep'] as const) : []),
+    ...(def.secret ? (['secret'] as const) : []),
+    ...(def.cap > 4 ? (['tall'] as const) : []),
+  ];
+  const lesson = playing ? here.find((l) => !flags[`cs-${l}`]) : undefined;
+  // the shelves leave room for it, and stay there when it is gone
+  const [noteH] = useState(lesson ? 60 : 0);
+
+  // shelves in the middle, the counter with the cat and the buttons below
+  const relayout = useCallback(() => {
+    const el = screenRef.current;
+    if (!el || !game) return;
+    const W = el.clientWidth;
+    const H = el.clientHeight;
+    if (!W || !H) return;
+    const safe = parseFloat(getComputedStyle(el).getPropertyValue('--cs-safe')) || 0;
+    const bar = ((el.querySelector('.g-top') as HTMLElement | null)?.offsetHeight ?? 74) + noteH;
+    const foot = Math.max(82, Math.min(128, H * 0.142)) + safe;
+    const wide = Math.min(W - 12, 640);
+    const floor = H - foot + 10;
+    game.setLayout(W, H, { x: (W - wide) / 2, y: bar, w: wide, h: H - foot - bar }, floor);
+    el.style.setProperty('--cs-foot', `${Math.round(foot)}px`);
+  }, [game, noteH]);
+  useLayoutEffect(() => {
+    relayout();
+    const ro = new ResizeObserver(relayout);
+    if (screenRef.current) ro.observe(screenRef.current);
+    return () => ro.disconnect();
+  }, [relayout]);
+
+  useEffect(() => {
+    game?.setPaused(paused);
+  }, [game, paused]);
+  useEffect(() => {
+    game?.setSigns(symbols);
+  }, [game, symbols]);
+  useEffect(() => {
+    if (!snap.toast) return setToast(null);
+    setToast(snap.toast.text);
+    const t = setTimeout(() => setToast(null), 2100);
+    return () => clearTimeout(t);
+  }, [snap.toast]);
+
+  const [from] = useState(() => ({ moves: 0 }));
+  useEffect(() => {
+    if (!lesson) return;
+    // two pours later it has been read
+    if (snap.moves - from.moves < 2) return;
+    from.moves = snap.moves;
+    setFlag(`cs-${lesson}`);
+  }, [lesson, snap.moves, from, setFlag]);
+
+  const restart = () => {
+    clearResume('colorsort');
+    startGame('colorsort', level);
+  };
+  const over = snap.moves > def.par;
+
+  return (
+    <div className={`game-screen cs-screen cs-w${worldIndex(level)}`} ref={screenRef}>
+      <div className="cs-stage" ref={hostRef} data-noswipe />
+      <GameTopBar
+        onPause={() => setPaused(true)}
+        title={levelName('colorsort', level)}
+        progress={snap.finished / snap.goal}
+        sub={`${snap.finished}/${snap.goal}`}
+        pulse={snap.finished}
+        hidden={snap.phase === 'done'}
+        right={
+          <span className={`chip g-clock cs-moves ${over ? 'past' : ''}`} aria-label={`${snap.moves} moves, goal ${def.par}`}>
+            {snap.moves}
+            <small>/{def.par}</small>
+          </span>
+        }
+      />
+
+      {toast && playing && (
+        <div className="g-toast cs-toast" key={`t${snap.toast?.id}`}>
+          {toast}
+        </div>
+      )}
+      {lesson && !toast && (
+        <div className="cs-lesson" key={lesson}>
+          <b>{LESSONS[lesson][0]}</b>
+          <span>{LESSONS[lesson][1]}</span>
+        </div>
+      )}
+
+      <div className={`cs-foot ${snap.phase === 'done' ? 'g-hidden-down' : ''}`}>
+        <div className={`cs-tool ${snap.stuck ? 'calls' : ''}`}>
+          <Btn variant="lav" round icon={<UndoIcon />} disabled={!snap.canUndo} onClick={() => game?.undo()} ariaLabel="Undo" sound={null} />
+          <span>Undo</span>
+        </div>
+        <div className="cs-cat">
+          <CatStage aside env="perch" look={look} pose="sit" active={!paused && !summary} onReady={(a) => (cat.current = a)} />
+        </div>
+        <div className="cs-tool">
+          <Btn variant="cream" round icon={<RestartIcon />} disabled={!playing || (!snap.moves && !snap.extra)} onClick={restart} ariaLabel="Start again" sound="tap" />
+          <span>Restart</span>
+        </div>
+      </div>
+
+      {paused && (
+        <PauseMenu
+          game="colorsort"
+          level={level}
+          onResume={() => setPaused(false)}
+          onRestart={restart}
+          onHome={() => endGame()}
+          onMap={() => {
+            endGame();
+            push({ kind: 'levels', game: 'colorsort', focus: level });
+          }}
+        />
+      )}
+
+      {summary && snap.phase === 'done' && (
+        <ResultsPanel
+          game="colorsort"
+          level={level}
+          summary={summary}
+          notes={['no undo, no extra tube', `${def.par} or less`]}
+          onNext={() => startGame('colorsort', level + 1)}
+          onReplay={restart}
+          onHome={() => endGame()}
+        />
+      )}
+    </div>
+  );
+}

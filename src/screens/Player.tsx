@@ -1,0 +1,108 @@
+/** Somebody else's profile, opened from the leaderboard: their cat on their own podium, trophies, collection and stats. */
+import { useNav } from '../app/nav';
+import { useGame, gameTrophies } from '../core/store';
+import { GAMES, GAME_IDS, type GameId } from '../config/games';
+import { RARITIES, SKIN_MAP } from '../config/cosmetics';
+import { LAST_TIER, PASS } from '../config/battlepass';
+import { scoreOf, type BoardFilter, type RankedEntry } from '../services/leaderboard';
+import { Btn, CatAvatar, RarityChip } from '../ui/components';
+import { BackIcon, CrownIcon, InfoIcon, SparkleIcon, TrophyIcon } from '../ui/icons';
+import { SkyBackdrop } from '../ui/Logo';
+import { PodiumBlock } from '../ui/PodiumBlock';
+import { CollectionSection, GameCards, StatSection, joinedText } from '../ui/ProfileParts';
+import { GAME_LOOK } from '../ui/gameLook';
+import { formatNumber } from '../core/util';
+
+export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilter }) {
+  const pop = useNav((s) => s.pop);
+  const save = useGame();
+  const mine = Object.fromEntries(GAME_IDS.map((g) => [g, gameTrophies(save, g)])) as Record<GameId, number>;
+  const skin = SKIN_MAP[e.skin] ?? SKIN_MAP.original;
+  const total = scoreOf(e, 'all');
+  const placed = e.score > 0;
+  const place = (placed && e.rank <= 3 ? e.rank : 4) as 1 | 2 | 3 | 4;
+  const best = GAME_IDS.reduce((a, g) => (e.trophies[g] > e.trophies[a] ? g : a), GAME_IDS[0]);
+
+  return (
+    <div className="full-screen profile-screen player-screen" style={{ ['--rc' as string]: RARITIES[skin.rarity].color }}>
+      <SkyBackdrop night stars={40} clouds={false} />
+      <header className="screen-head">
+        <Btn round variant="lav" icon={<BackIcon />} sound="close" onClick={pop} ariaLabel="Back" />
+        <h1 className="t-stroke">Profile</h1>
+        <span style={{ width: 46 }} />
+      </header>
+      <div className="profile-scroll hidden-scroll">
+        <section className="pl-hero">
+          <div className="pl-rays" aria-hidden />
+          <div className="pl-stand">
+            {placed && e.rank === 1 && (
+              <span className="podium-crown">
+                <CrownIcon />
+              </span>
+            )}
+            <div className="podium-cat">
+              <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} kind="full" size={150} rarity={skin.rarity} ring={false} />
+            </div>
+            <PodiumBlock place={place} num={placed ? e.rank : 0} score={e.score} stickers={e.podium} />
+          </div>
+          <div className="pl-side">
+            <h2 className="t-stroke">{e.name}</h2>
+            <p className="pl-tag">
+              #{e.tag}
+              {e.joined && ` · ${joinedText(e.joined)}`}
+            </p>
+            <span className="pill">
+              <TrophyIcon className="pill-icon" />
+              {formatNumber(total)}
+            </span>
+            <ul className="pl-facts">
+              <li>
+                <CrownIcon />
+                <span>
+                  <b>{placed ? `Number ${e.rank}` : 'No place yet'}</b>
+                  <small>{filter === 'all' ? 'on the leaderboard' : `in ${GAMES[filter].name}`}</small>
+                </span>
+              </li>
+              {total > 0 && (
+                <li>
+                  <i className="pl-dot" style={{ background: GAME_LOOK[best].dot }} />
+                  <span>
+                    <b>{GAMES[best].name}</b>
+                    <small>best game</small>
+                  </span>
+                </li>
+              )}
+              {e.card && (
+                <li>
+                  <SparkleIcon />
+                  <span>
+                    <b>
+                      Tier {e.card.tier}/{LAST_TIER}
+                    </b>
+                    <small>{PASS.name} pass</small>
+                  </span>
+                </li>
+              )}
+            </ul>
+          </div>
+          <div className="pl-wears">
+            <RarityChip rarity={skin.rarity} /> wears <b>{skin.name}</b>
+          </div>
+        </section>
+
+        <GameCards e={e} mine={mine} />
+        {e.card ? (
+          <CollectionSection card={e.card} />
+        ) : (
+          <div className="lb-note pl-wait">
+            <InfoIcon />
+            <span>
+              {e.name} has not played the newest version yet. Their collection and the rest of their stats show up here as soon as they do.
+            </span>
+          </div>
+        )}
+        <StatSection e={e} card={e.card} />
+      </div>
+    </div>
+  );
+}

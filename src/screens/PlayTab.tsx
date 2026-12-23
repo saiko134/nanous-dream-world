@@ -1,12 +1,13 @@
-/** PLAY tab: the floating dream island with the cat, the banner of the pass and the four games. */
-import { useRef } from 'react';
+/** PLAY tab: the floating dream island with the cat, the banner of the pass and all the games. */
+import { useLayoutEffect, useRef, useState } from 'react';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { useNav, usePlayerLook } from '../app/nav';
-import { useGame, completedCount, nextLevelIndex, gameTrophies, loadResume } from '../core/store';
-import { GAMES, GAME_IDS, isLevelGame, levelCount, levelName, type GameId } from '../config/games';
-import { BLOCKS_MAX_TROPHIES } from '../config/rewards';
-import { Btn } from '../ui/components';
-import { MapIcon, PlayIcon, TrophyIcon } from '../ui/icons';
+import { useGame, completedCount, endlessOf, gameOrder, nextLevelIndex, gameTrophies, loadResume } from '../core/store';
+import { GAMES, GAME_IDS, NEW_GAMES, isLevelGame, levelCount, levelName, type GameId } from '../config/games';
+import { ENDLESS_MAX_TROPHIES } from '../config/rewards';
+import { Btn, burstAt } from '../ui/components';
+import { ClockIcon, FavIcon, MapIcon, PlayIcon, TrophyIcon } from '../ui/icons';
+import { useSeason } from '../ui/useSeason';
 import { GameLogo, MainLogo } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
 import { HEADLINERS, LAST_TIER, PASS, tierProgress, waitingTiers } from '../config/battlepass';
@@ -15,8 +16,35 @@ import { sfx, haptic } from '../core/feedback';
 import { GamePreview } from './GamePreview';
 import { formatNumber } from '../core/util';
 
+/** Cards that change places glide there instead of jumping. */
+function useGlide(order: GameId[]) {
+  const ref = useRef<HTMLDivElement>(null);
+  const before = useRef(new Map<Element, { x: number; y: number }>());
+  const key = order.join();
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    for (const card of Array.from(el.children) as HTMLElement[]) {
+      const was = before.current.get(card);
+      const now = { x: card.offsetLeft, y: card.offsetTop };
+      before.current.set(card, now);
+      const dx = was ? was.x - now.x : 0;
+      const dy = was ? was.y - now.y : 0;
+      if (!dx && !dy) continue;
+      card.style.zIndex = dy > 0 || (!dy && dx > 0) ? '3' : '1';
+      const a = card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(0.3, 1.25, 0.5, 1)' });
+      a.onfinish = () => (card.style.zIndex = '');
+    }
+  }, [key]);
+  return ref;
+}
+
 export function PlayTab({ active }: { active: boolean }) {
   const look = usePlayerLook();
+  const favs = useGame((s) => s.favs);
+  const order = gameOrder(favs);
+  const cards = useGlide(order);
+  // the island rests while it is scrolled out of sight
+  const [seen, setSeen] = useState(true);
   const api = useRef<CatStageApi | null>(null);
   const startGame = useNav((s) => s.startGame);
 
@@ -30,17 +58,17 @@ export function PlayTab({ active }: { active: boolean }) {
   };
 
   return (
-    <div className="play-tab">
+    <div className="play-tab" onScroll={(e) => setSeen(e.currentTarget.scrollTop < e.currentTarget.clientHeight * 0.24)}>
       <div className="island-wrap">
-        <CatStage env="island" look={look} active={active} fade={46} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
+        <CatStage env="island" look={look} active={active && seen} fade={46} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
         <div className="island-logo">
           <MainLogo width={176} />
         </div>
       </div>
       <SeasonBanner />
-      <div className="game-cards">
-        {GAME_IDS.map((g) => (
-          <GameCard key={g} game={g} />
+      <div className="game-cards" ref={cards}>
+        {order.map((g) => (
+          <GameCard key={g} game={g} fav={favs.includes(g)} />
         ))}
       </div>
     </div>
@@ -51,18 +79,20 @@ export function PlayTab({ active }: { active: boolean }) {
 function SeasonBanner() {
   const push = useNav((s) => s.push);
   const pass = useGame((s) => s.pass);
-  const waiting = waitingTiers(pass).length;
+  const clock = useSeason();
+  const waiting = clock.over ? 0 : waitingTiers(pass).length;
   const p = tierProgress(pass.energy);
   const [hex, panther, doctor] = HEADLINERS.map((t) => t.reward);
+  if (clock.gone) return null;
   return (
     <button
-      className="season-banner"
+      className={`season-banner ${clock.over ? 'is-over' : ''}`}
       onClick={() => {
         sfx('open');
         haptic('soft');
         push({ kind: 'battlepass' });
       }}
-      aria-label={`${PASS.name} pass, tier ${p.tier} of ${LAST_TIER}${waiting ? `, ${waiting} rewards to claim` : ''}`}
+      aria-label={`${PASS.name} pass, tier ${p.tier} of ${LAST_TIER}${waiting ? `, ${waiting} rewards to claim` : ''}, ${clock.over ? 'over' : `${clock.left} left`}`}
     >
       <span className="sb-sky" aria-hidden>
         <i className="sb-swirl" />
@@ -86,7 +116,11 @@ function SeasonBanner() {
         <DoomLogo width="100%" />
         <span className="sb-state">
           <EnergyIcon size={18} />
-          {p.done ? (
+          {clock.over ? (
+            <>
+              You reached <b>tier {p.tier}</b>
+            </>
+          ) : p.done ? (
             <b>Complete!</b>
           ) : pass.energy ? (
             <>
@@ -102,7 +136,13 @@ function SeasonBanner() {
           <i style={{ width: `${Math.max(3, p.part * 100)}%` }} />
         </span>
       </span>
-      {waiting > 0 && <span className="sb-claim">CLAIM {waiting}</span>}
+      <span className="sb-chips">
+        <span className={`sb-time ${clock.soon && !clock.over ? 'is-soon' : ''}`}>
+          <ClockIcon />
+          {clock.over ? 'Season over' : clock.left}
+        </span>
+        {waiting > 0 && <span className="sb-claim">CLAIM {waiting}</span>}
+      </span>
     </button>
   );
 }
@@ -113,21 +153,23 @@ function useCardFacts(game: GameId) {
   const trophies = gameTrophies(save, game);
   if (!isLevelGame(game)) {
     const resume = !!loadResume(game, 0);
-    return { trophies, level: 0, resume, small: resume ? 'Run paused' : 'Endless', big: save.blocks.best ? `Best ${formatNumber(save.blocks.best)}` : 'Beat your best', part: trophies / BLOCKS_MAX_TROPHIES };
+    const { best, runs } = endlessOf(save, game);
+    return { trophies, level: 0, resume, fresh: !runs && !best, small: resume ? 'Run paused' : 'Endless', big: best ? `Best ${formatNumber(best)}` : 'Beat your best', part: trophies / ENDLESS_MAX_TROPHIES };
   }
   const done = completedCount(save, game);
   const total = levelCount(game);
   const level = nextLevelIndex(save, game);
   const resume = !!loadResume(game, level);
   const all = done >= total;
-  return { trophies, level, resume, small: all ? 'All clear!' : `Level ${level + 1}${resume ? ' · paused' : ''}`, big: all ? GAMES[game].tagline : levelName(game, level), part: done / total };
+  return { trophies, level, resume, fresh: !done && !resume, small: all ? 'All clear!' : `Level ${level + 1}${resume ? ' · paused' : ''}`, big: all ? GAMES[game].tagline : levelName(game, level), part: done / total };
 }
 
-function GameCard({ game }: { game: GameId }) {
+function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
   const meta = GAMES[game];
   const f = useCardFacts(game);
   const startGame = useNav((s) => s.startGame);
   const push = useNav((s) => s.push);
+  const toggleFav = useGame((s) => s.toggleFav);
   const look = GAME_LOOK[game];
   const play = () => {
     sfx('select');
@@ -136,7 +178,7 @@ function GameCard({ game }: { game: GameId }) {
   };
 
   return (
-    <div className={`game-card gc-${game}`}>
+    <div className={`game-card gc-${game} ${fav ? 'is-fav' : ''}`}>
       <button className="gc-preview" onClick={play} aria-label={`Play ${meta.name}`} tabIndex={-1}>
         <GamePreview game={game} />
         <span className="gc-trophies">
@@ -146,6 +188,20 @@ function GameCard({ game }: { game: GameId }) {
         <span className="gc-logo">
           <GameLogo game={game} width={132} />
         </span>
+      </button>
+      {f.fresh && NEW_GAMES.includes(game) && <span className="gc-new">NEW</span>}
+      <button
+        className={`gc-fav ${fav ? 'on' : ''}`}
+        aria-pressed={fav}
+        aria-label={fav ? `${meta.name} is a favourite` : `Make ${meta.name} a favourite`}
+        onClick={(e) => {
+          sfx(fav ? 'close' : 'streakStar');
+          haptic(fav ? 'soft' : 'success');
+          if (!fav) burstAt(e.currentTarget, 9, 46);
+          toggleFav(game);
+        }}
+      >
+        <FavIcon key={String(fav)} on={fav} size={25} />
       </button>
       {isLevelGame(game) && <Btn variant="cream" round size="s" className="gc-map" icon={<MapIcon />} ariaLabel={`${meta.name} levels`} onClick={() => push({ kind: 'levels', game })} />}
       <div className="gc-foot">

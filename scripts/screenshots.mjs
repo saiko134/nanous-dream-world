@@ -26,6 +26,7 @@ const TYPES = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.json': 'application/json',
@@ -46,7 +47,7 @@ const server = createServer(async (req, res) => {
     let file = join('dist', p || 'index.html');
     if (!existsSync(file) || (await stat(file)).isDirectory()) file = join('dist', 'index.html');
     const body = await readFile(file);
-    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache', Vary: 'Origin' });
     res.end(body);
   } catch {
     res.writeHead(500).end();
@@ -220,6 +221,59 @@ try {
       await page.getByText('Save & leave').click({ force: true });
       await wait(1500);
     });
+    await step('wars game', async () => {
+      await page.locator('.gc-dreamwars .gc-play').click({ force: true });
+      await page.getByText('Touch and drag to fly').waitFor({ timeout: 30000 });
+      await wait(1200);
+      await shot('25-wars-wait');
+      // fly to and fro for a while
+      await page.mouse.move(w / 2, h * 0.75);
+      await page.mouse.down();
+      const none = () => page.evaluate(() => document.querySelector('.dw-score b')?.textContent === '0');
+      for (let i = 0; i < 26 || (i < 400 && (await none())); i++) await page.mouse.move(w / 2 + Math.sin(i / 9) * w * 0.32, h * 0.72, { steps: 6 });
+      await shot('26-wars-game');
+      await page.mouse.up();
+      await wait(400);
+      await page.getByLabel('Pause').click({ force: true });
+      await wait(700);
+      await shot('27-wars-pause');
+      await page.getByText('Land & leave').click({ force: true });
+      await wait(1500);
+    });
+    // the announcement of the season comes after the first real result (that flight)
+    await step('season', async () => {
+      if (await page.locator('.ss-screen').isVisible().catch(() => false)) {
+        await wait(1500);
+        await shot('31-season');
+        await page.locator('.ss-close').click({ force: true });
+        await wait(600);
+      }
+    });
+
+    await step('sort levels', async () => {
+      await page.getByLabel('Color Sort levels').click({ force: true });
+      await wait(1500);
+      await shot('28-sort-levels');
+      await page.getByLabel('Back').click({ force: true });
+      await wait(800);
+    });
+    await step('sort game', async () => {
+      await page.locator('.gc-colorsort .gc-play').click({ force: true });
+      await page.locator('.cs-stage canvas').first().waitFor({ timeout: 30000 });
+      await wait(2200);
+      await shot('29-sort-game');
+      // tap about where the tubes are, one after the other: something gets poured
+      for (const [x, y] of [[0.2, 0.4], [0.2, 0.75], [0.5, 0.4], [0.5, 0.75]]) {
+        await page.mouse.click(w * x, h * y);
+        await wait(330);
+      }
+      await shot('30-sort-pour');
+      await wait(1200);
+      await page.getByLabel('Pause').click({ force: true });
+      await wait(700);
+      await page.getByText('Save & leave').click({ force: true });
+      await wait(1500);
+    });
     await step('fridge levels', async () => {
       await page.getByLabel('Fridge Dreams levels').click({ force: true });
       await wait(1500);
@@ -247,16 +301,6 @@ try {
       await page.getByText('Save & leave').click({ force: true });
       await wait(1500);
       await shot('21-hub-after');
-    });
-
-    // the announcement of the season comes after the first real result
-    await step('season', async () => {
-      if (await page.locator('.ss-screen').isVisible().catch(() => false)) {
-        await wait(1500);
-        await shot('25-season');
-        await page.locator('.ss-close').click({ force: true });
-        await wait(600);
-      }
     });
 
     if (w === VIEWPORTS[0][0] && h === VIEWPORTS[0][1]) {

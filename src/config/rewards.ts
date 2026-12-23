@@ -5,10 +5,10 @@
  * Only the best single run per level counts, so replaying an easy level can
  * never inflate the leaderboard. 125 levels × 40 = 5,000 per game.
  *
- * Dream Blocks has no levels: every point you ever score there counts towards
- * trophies, with the same ceiling of 5,000 so all games weigh the same.
+ * The endless games have no levels: every point you ever score there counts
+ * towards trophies, with the same ceiling of 5,000 so all games weigh the same.
  */
-import { PER_WORLD, type LevelGameId } from './games';
+import { PER_WORLD, type EndlessGameId, type LevelGameId } from './games';
 
 export const TROPHIES_COMPLETE = 30;
 export const TROPHIES_CHALLENGE = 5;
@@ -29,18 +29,24 @@ export const CHALLENGES: Record<LevelGameId, [ChallengeDef, ChallengeDef]> = {
     { id: 'tidy', label: 'Never fill the storage completely', short: 'Tidy storage' },
     { id: 'moves', label: 'Finish within the move goal', short: 'Clever moves' },
   ],
+  colorsort: [
+    { id: 'pure', label: 'No undo and no extra tube', short: 'No take-backs' },
+    { id: 'moves', label: 'Finish within the move goal', short: 'Clever pours' },
+  ],
   fridgedreams: [
     { id: 'steady', label: 'Hardly move anything twice', short: 'Steady paws' },
     { id: 'quick', label: 'Finish within the par time', short: 'Quick shopper' },
   ],
 };
 
-/** Dream Blocks: points → trophies (see tests/blocks.test.ts for the balance). */
-export const BLOCKS_POINTS_PER_TROPHY = 60;
-export const BLOCKS_MAX_TROPHIES = 5000;
-export const blocksTrophies = (lifetimePoints: number) => Math.min(BLOCKS_MAX_TROPHIES, Math.floor(Math.max(0, lifetimePoints) / BLOCKS_POINTS_PER_TROPHY));
+/** Points → trophies: about as much per minute as the other games give (see tests/blocks and tests/wars). */
+export const POINTS_PER_TROPHY: Record<EndlessGameId, number> = { dreamblocks: 60, dreamwars: 250 };
+export const ENDLESS_MAX_TROPHIES = 5000;
+export const endlessTrophies = (game: EndlessGameId, lifetimePoints: number) => Math.min(ENDLESS_MAX_TROPHIES, Math.floor(Math.max(0, lifetimePoints) / POINTS_PER_TROPHY[game]));
+export const blocksTrophies = (lifetimePoints: number) => endlessTrophies('dreamblocks', lifetimePoints);
 /** Coins for one endless run: a thank-you for playing, a bonus for a new best. */
 export const blocksCoins = (points: number, newBest: boolean) => Math.min(150, Math.floor(points / 80)) + (newBest && points >= 500 ? 25 : 0);
+export const warsCoins = (points: number, newBest: boolean) => Math.min(150, Math.floor(points / 250)) + (newBest && points >= 1500 ? 25 : 0);
 
 export function trophiesFor(completed: boolean, challenges: [boolean, boolean]): number {
   if (!completed) return 0;

@@ -8,6 +8,7 @@
  * get stuck. The level is done when everything is inside.
  */
 import { GOODS, cellsOf, type Cell, type GoodId } from './goods';
+import type { StorageId } from './storages';
 
 export type BayKind = 'shelf' | 'drawer' | 'door' | 'freezer';
 
@@ -42,6 +43,8 @@ export interface Spot {
 export interface FridgeLevel {
   index: number;
   world: number;
+  /** what kind of place this is */
+  storage: StorageId;
   bays: Bay[];
   /** inside measurements */
   W: number;

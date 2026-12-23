@@ -4,7 +4,9 @@ import type { GameId } from '../config/games';
 import { drawSocket, gemSprite, spriteMargin } from '../games/jeweldreams/gemArt';
 import { usePreview } from '../ui/previewLoop';
 import { RoomPreview } from '../games/dreamrooms/RoomPreview';
+import { WarsPreview } from '../games/dreamwars/WarsPreview';
 import { BlocksPreview } from '../games/dreamblocks/BlocksPreview';
+import { SortPreview } from '../games/colorsort/SortPreview';
 import { FridgePreview } from '../games/fridgedreams/FridgePreview';
 
 const HEART = [
@@ -90,7 +92,7 @@ function JewelPreview() {
   return <canvas ref={ref} className="gp-canvas" />;
 }
 
-const PREVIEWS: Record<GameId, () => React.JSX.Element> = { dreamrooms: RoomPreview, jeweldreams: JewelPreview, dreamblocks: BlocksPreview, fridgedreams: FridgePreview };
+const PREVIEWS: Record<GameId, () => React.JSX.Element> = { dreamrooms: RoomPreview, jeweldreams: JewelPreview, dreamwars: WarsPreview, colorsort: SortPreview, dreamblocks: BlocksPreview, fridgedreams: FridgePreview };
 
 export function GamePreview({ game }: { game: GameId }) {
   const P = PREVIEWS[game];

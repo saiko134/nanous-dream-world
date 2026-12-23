@@ -15,6 +15,7 @@ import { SkyBackdrop } from '../ui/Logo';
 import { PodiumBlock } from '../ui/PodiumBlock';
 import { EnergyIcon } from '../ui/pass';
 import { Sticker } from '../ui/stickers';
+import { useSeason } from '../ui/useSeason';
 
 const STICKER_COUNT = Object.keys(STICKER_MAP).length;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -164,6 +165,7 @@ export function PodiumEditor() {
     gesture.current = null;
   };
 
+  const { over } = useSeason();
   const chosen = list[sel];
   const toPass = () => {
     // opened from the pass itself: simply go back to it
@@ -243,7 +245,7 @@ export function PodiumEditor() {
                 </button>
               );
             })}
-            {owned.length < STICKER_COUNT && (
+            {owned.length < STICKER_COUNT && !over && (
               <button className="pe-more" onClick={() => (sfx('open'), toPass())}>
                 <EnergyIcon size={30} />
                 <span>
@@ -261,10 +263,12 @@ export function PodiumEditor() {
                 <Sticker key={id} id={id} size={58} />
               ))}
             </span>
-            <p>Your first sticker is waiting on tier 1 of the free pass.</p>
-            <Btn variant="mint" size="s" icon={<EnergyIcon size={22} />} sound="open" onClick={toPass}>
-              Open the pass
-            </Btn>
+            <p>{over ? 'This season is over. New stickers come with a next season.' : 'Your first sticker is waiting on tier 1 of the free pass.'}</p>
+            {!over && (
+              <Btn variant="mint" size="s" icon={<EnergyIcon size={22} />} sound="open" onClick={toPass}>
+                Open the pass
+              </Btn>
+            )}
           </div>
         )}
         <p className="pe-tip">{chosen ? 'Drag to move. Pull the round handle to turn and size it.' : list.length ? 'Tap a sticker on the block to change it. Everybody on the leaderboard sees your podium.' : owned.length ? 'Tap a sticker to put it on your block. Everybody on the leaderboard sees your podium.' : ''}</p>

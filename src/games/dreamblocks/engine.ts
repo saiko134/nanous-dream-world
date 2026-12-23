@@ -7,6 +7,7 @@ import { Blocks, N, SHAPES, STREAK_PATIENCE, type BlocksSave, type Piece, type P
 import { BLOCK_COLORS, blockSprite, dotSprite, fishSprite, pawSprite, roundRect, starSprite, wellCell } from './blockArt';
 import { clamp, easeInOutCubic, easeOutBack, easeOutCubic } from '../../core/util';
 import { sfx, haptic } from '../../core/feedback';
+import { Pace, power } from '../../core/power';
 
 /** The sky behind the quilt changes as the points climb, and then starts over. */
 export const STAGES = [
@@ -191,6 +192,7 @@ export class BlocksGame {
   private toastSnap: BlocksSnapshot['toast'] = null;
   private stage = 0;
   private raf = 0;
+  private pace = new Pace();
   private last = 0;
   private time = 0;
   private paused = false;
@@ -239,7 +241,7 @@ export class BlocksGame {
     const r = this.host.getBoundingClientRect();
     this.W = r.width;
     this.H = r.height;
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(power.eco ? 1.5 : 2, window.devicePixelRatio || 1);
     this.cv.width = Math.round(this.W * this.dpr);
     this.cv.height = Math.round(this.H * this.dpr);
     this.still.width = this.still.height = Math.max(1, Math.round(L.board.s * this.dpr));
@@ -659,6 +661,7 @@ export class BlocksGame {
   private frame = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
+    if (!this.pace.due(now)) return;
     const dt = Math.max(0, Math.min(0.04, this.last ? (now - this.last) / 1000 : 0.016));
     this.last = now;
     if (document.hidden) return;

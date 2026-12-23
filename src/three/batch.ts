@@ -25,6 +25,11 @@ interface Page {
 }
 interface Entry {
   obj: THREE.Object3D;
+  /** everything whose place decides where the parts are, from the outside in */
+  links: THREE.Object3D[];
+  /** for things that are not always there */
+  shown: (() => boolean) | null;
+  on: boolean;
   parts: { page: Page; id: number; mesh: THREE.Object3D }[];
   shadow: { id: number; mesh: THREE.Object3D; opacity: number } | null;
   /** is the object itself in the scene (it has parts of its own)? */
@@ -108,9 +113,12 @@ export class Batcher {
     return this.shadows;
   }
 
-  /** Takes over the drawing of an object. Returns true when nothing of it is left to draw on its own. */
-  add(obj: THREE.Object3D): boolean {
-    const e: Entry = { obj, parts: [], shadow: null, loose: false, last: new Float64Array(11).fill(NaN) };
+  /**
+   * Takes over the drawing of an object. Returns true when nothing of it is left to draw on its own.
+   * `links`: the parents it moves along with (outermost first), when those are not the object itself.
+   */
+  add(obj: THREE.Object3D, links: THREE.Object3D[] = [obj], shown: (() => boolean) | null = null): boolean {
+    const e: Entry = { obj, links, shown, on: true, parts: [], shadow: null, loose: false, last: new Float64Array(links.length * 10 + 1).fill(NaN) };
     obj.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
@@ -148,7 +156,7 @@ export class Batcher {
   }
 
   private place(e: Entry) {
-    e.obj.updateMatrixWorld(true);
+    e.links[0].updateMatrixWorld(true);
     for (const p of e.parts) p.page.mesh.setMatrixAt(p.id, p.mesh.matrixWorld);
     if (e.shadow) {
       this.shadows!.setMatrixAt(e.shadow.id, e.shadow.mesh.matrixWorld);
@@ -161,21 +169,36 @@ export class Batcher {
   update(): number {
     let n = 0;
     for (const e of this.entries.values()) {
-      const { position: p, quaternion: q, scale: s } = e.obj;
+      if (e.shown) {
+        const on = e.shown();
+        if (on !== e.on) {
+          e.on = on;
+          for (const part of e.parts) part.page.mesh.setVisibleAt(part.id, on);
+        }
+        if (!on) continue;
+      }
       const l = e.last;
       const shade = (e.obj.userData.shade as number | undefined) ?? 1;
-      if (l[0] === p.x && l[1] === p.y && l[2] === p.z && l[3] === q.x && l[4] === q.y && l[5] === q.z && l[6] === q.w && l[7] === s.x && l[8] === s.y && l[9] === s.z && l[10] === shade) continue;
-      l[0] = p.x;
-      l[1] = p.y;
-      l[2] = p.z;
-      l[3] = q.x;
-      l[4] = q.y;
-      l[5] = q.z;
-      l[6] = q.w;
-      l[7] = s.x;
-      l[8] = s.y;
-      l[9] = s.z;
-      l[10] = shade;
+      let same = l[l.length - 1] === shade;
+      let k = 0;
+      for (const { position: p, quaternion: q, scale: s } of e.links) {
+        if (l[k] !== p.x || l[k + 1] !== p.y || l[k + 2] !== p.z || l[k + 3] !== q.x || l[k + 4] !== q.y || l[k + 5] !== q.z || l[k + 6] !== q.w || l[k + 7] !== s.x || l[k + 8] !== s.y || l[k + 9] !== s.z) {
+          same = false;
+          l[k] = p.x;
+          l[k + 1] = p.y;
+          l[k + 2] = p.z;
+          l[k + 3] = q.x;
+          l[k + 4] = q.y;
+          l[k + 5] = q.z;
+          l[k + 6] = q.w;
+          l[k + 7] = s.x;
+          l[k + 8] = s.y;
+          l[k + 9] = s.z;
+        }
+        k += 10;
+      }
+      if (same) continue;
+      l[l.length - 1] = shade;
       this.place(e);
       n++;
     }

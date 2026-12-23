@@ -1,7 +1,7 @@
 /**
  * The pass: thirty rewards for simply playing. There is one track and it is
  * free for everybody; nothing in it can be bought and nothing in it helps you
- * win. All four games give energy, energy fills the tiers.
+ * win. All games give energy, energy fills the tiers.
  *
  * This file is the whole season: what is on which tier, what a tier costs,
  * what gives energy and which missions can come up. The screens only draw it.
@@ -30,7 +30,24 @@ export const PASS = {
   name: 'Doomsday',
   tagline: 'The end of the world never looked this cute.',
   energy: 'Energy',
+  /** the day it opens; it runs for exactly two weeks and is then gone for good */
+  starts: Date.parse('2026-12-23T09:00:00Z'),
+  weeks: 2,
 } as const;
+
+export const PASS_ENDS = PASS.starts + PASS.weeks * 7 * 24 * 3600_000;
+/** After this moment there is no more energy, there are no missions, and nothing can be claimed. */
+export const passOver = (now = Date.now()) => now >= PASS_ENDS;
+/** The banner says goodbye for a week, then the front page is free for the games. */
+export const passGone = (now = Date.now()) => now >= PASS_ENDS + 7 * 24 * 3600_000;
+
+/** "13d 21h", on the last day "5h 12m", in the last hour "12m 08s" */
+export function timeLeft(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, '0');
+  const [d, h, m] = [Math.floor(s / 86400), Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60];
+  return d ? `${d}d ${h}h` : h ? `${h}h ${two(m)}m` : `${m}m ${two(s % 60)}s`;
+}
 
 /** set once a player has seen the announcement of this season */
 export const SEASON_FLAG = `season:${PASS.id}`;
@@ -135,15 +152,16 @@ export function passTierOf(id: string): number | null {
 
 /* ---------------- what gives energy ---------------- */
 
-export const ENERGY = { firstClear: 100, replay: 35, star: 20, blocksPer: 25, blocksMax: 150, mission: 120 } as const;
+export const ENERGY = { firstClear: 100, replay: 35, star: 20, blocksPer: 25, warsPer: 100, blocksMax: 150, mission: 120 } as const;
 
 /** A finished level: a new one pays best, a star you did not have yet adds a little. */
 export const energyForLevel = (firstClear: boolean, newStars: number) => (firstClear ? ENERGY.firstClear : ENERGY.replay) + newStars * ENERGY.star;
 export const energyForBlocks = (points: number) => Math.min(ENERGY.blocksMax, Math.floor(Math.max(0, points) / ENERGY.blocksPer));
+export const energyForWars = (points: number) => Math.min(ENERGY.blocksMax, Math.floor(Math.max(0, points) / ENERGY.warsPer));
 
 /* ---------------- daily missions ---------------- */
 
-export type Metric = 'levels' | 'stars' | 'dreamrooms' | 'jeweldreams' | 'fridgedreams' | 'objects' | 'gems' | 'groceries' | 'points' | 'lines';
+export type Metric = 'levels' | 'stars' | 'dreamrooms' | 'jeweldreams' | 'colorsort' | 'fridgedreams' | 'objects' | 'gems' | 'groceries' | 'tubes' | 'points' | 'lines' | 'warPoints' | 'pops';
 
 export interface Mission {
   id: string;
@@ -165,10 +183,14 @@ const PER_GAME: Mission[] = [
   { id: 'jd2', label: 'Finish 2 levels in Jewel Dreams', metric: 'jeweldreams', goal: 2, game: 'jeweldreams' },
   { id: 'fd2', label: 'Finish 2 levels in Fridge Dreams', metric: 'fridgedreams', goal: 2, game: 'fridgedreams' },
   { id: 'db1500', label: 'Score 1,500 points in Dream Blocks', metric: 'points', goal: 1500, game: 'dreamblocks' },
+  { id: 'dw4000', label: 'Score 4,000 points in Dream Wars', metric: 'warPoints', goal: 4000, game: 'dreamwars' },
+  { id: 'cs2', label: 'Finish 2 levels in Color Sort', metric: 'colorsort', goal: 2, game: 'colorsort' },
   { id: 'dr50', label: 'Put 50 things in their place', metric: 'objects', goal: 50, game: 'dreamrooms' },
   { id: 'jd150', label: 'Put 150 jewels in their place', metric: 'gems', goal: 150, game: 'jeweldreams' },
   { id: 'fd50', label: 'Pack 50 groceries', metric: 'groceries', goal: 50, game: 'fridgedreams' },
   { id: 'db20', label: 'Clear 20 lines in Dream Blocks', metric: 'lines', goal: 20, game: 'dreamblocks' },
+  { id: 'dw120', label: 'Pop 120 nightmares in Dream Wars', metric: 'pops', goal: 120, game: 'dreamwars' },
+  { id: 'cs15', label: 'Fill 15 tubes in Color Sort', metric: 'tubes', goal: 15, game: 'colorsort' },
 ];
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -197,6 +219,7 @@ export const freshPass = (): PassState => ({ season: PASS.id, energy: 0, claimed
 
 /** Counts something towards today's missions; a finished mission pays out at once. */
 export function countTowards(pass: PassState, delta: Partial<Record<Metric, number>>, date = dayKey()): PassState {
+  if (passOver()) return pass;
   const day = pass.day.date === date ? pass.day : { date, counts: {}, done: [] };
   const counts = { ...day.counts };
   for (const k of Object.keys(delta) as Metric[]) counts[k] = (counts[k] ?? 0) + (delta[k] ?? 0);

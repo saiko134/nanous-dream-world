@@ -98,17 +98,17 @@
   from { transform: translateX(0); }
   to { transform: translateX(260vw); }
 }
+.main-logo {
+  position: relative;
+  display: inline-block;
+  flex: none;
+}
+.main-logo > svg:first-child {
+  display: block;
+}
 .logo-twinkle {
-  transform-box: fill-box;
-  transform-origin: center;
+  position: absolute;
   animation: twinkle 2.6s ease-in-out infinite;
-}
-.logo-window {
-  animation: windowGlow 3s ease-in-out infinite;
-}
-@keyframes windowGlow {
-  0%, 100% { fill: #ffe08a; }
-  50% { fill: #fff6d0; }
 }
 
 /* ---------------- Cat avatar ---------------- */
@@ -635,12 +635,22 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 12px 10px;
+  padding: 0 12px 12px;
+  /* everything fits on most phones; on the smallest ones the rest is one swipe away */
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
 }
+.play-tab::-webkit-scrollbar {
+  display: none;
+}
+.play-tab > * {
+  flex-shrink: 0;
+}
+/* the island keeps a decent size; the last games are one swipe away, and show enough of themselves to invite it */
 .island-wrap {
   position: relative;
-  flex: 1;
-  min-height: 140px;
+  flex: 1 0 clamp(146px, 22.6vh, 250px);
   margin: 0 -12px;
 }
 .island-wrap > .cat-stage {
@@ -671,6 +681,9 @@
   .island-wrap > .cat-stage {
     top: 40px;
   }
+  .island-wrap {
+    flex-basis: 146px;
+  }
 }
 @media (max-height: 690px) {
   .island-logo {
@@ -680,11 +693,45 @@
     top: 0;
   }
   .island-wrap {
-    min-height: 118px;
+    flex-basis: 96px;
   }
   .play-tab {
-    gap: 6px;
-    padding-bottom: 12px;
+    gap: 7px;
+  }
+}
+/* small phones, and phones where the browser bars take a bite out of the screen */
+@media (max-height: 640px) {
+  :root {
+    --nav-h: 68px;
+    --topbar-h: 56px;
+  }
+  .bn-tab {
+    padding-bottom: 5px;
+  }
+  .bn-icon {
+    width: 38px;
+    height: 38px;
+  }
+  .bn-tab.on .bn-plate {
+    transform: translateY(-7px) scale(1);
+  }
+  .bn-tab.on .bn-icon {
+    transform: translateY(-15px) scale(1.22);
+  }
+  .bn-tab.on .bn-label {
+    transform: translateY(-7px);
+  }
+  @keyframes tabBounce {
+    0% { transform: translateY(-15px) scale(1.22); }
+    30% { transform: translateY(-21px) scale(1.1, 1.34); }
+    60% { transform: translateY(-12px) scale(1.3, 1.14); }
+    100% { transform: translateY(-15px) scale(1.22); }
+  }
+  .island-wrap {
+    flex-basis: 98px;
+  }
+  .play-tab {
+    padding-bottom: 14px;
   }
 }
 
@@ -745,16 +792,46 @@
 .gc-fridgedreams {
   --gc-foot: rgba(12, 88, 78, 0.6);
 }
+.gc-dreamwars {
+  --gc-foot: rgba(58, 16, 110, 0.7);
+}
+.gc-colorsort {
+  --gc-foot: rgba(140, 30, 66, 0.6);
+}
+.gc-colorsort .gc-preview {
+  background: radial-gradient(120% 120% at 50% 0%, #fff6ea, #ffd0bd 55%, #ff9a8c);
+}
+.gc-dreamwars .gc-preview {
+  background: linear-gradient(180deg, #2c1d72, #8a4fc0 60%, #f59cc0);
+}
+.gc-new {
+  position: absolute;
+  left: 50%;
+  top: -11px;
+  z-index: 4;
+  margin-left: -23px;
+  pointer-events: none;
+  padding: 2px 9px 1px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: linear-gradient(180deg, #ff9d6b, #e8366f);
+  color: #fff;
+  font: 800 11px/1.35 var(--font-ui);
+  letter-spacing: 0.06em;
+  box-shadow: 0 2px 0 #9c1f4a, 0 4px 9px rgba(120, 20, 70, 0.45);
+  transform: rotate(-4deg);
+}
 .gc-dreamblocks .gc-preview {
   background: radial-gradient(120% 120% at 50% 0%, #e2f4ff, #a5cdfb 55%, #8a8bea);
 }
 .gc-fridgedreams .gc-preview {
   background: radial-gradient(120% 120% at 50% 0%, #f0fffa, #b8f0dd 55%, #63c3ac);
 }
+/* the round buttons sit on the corners, so the logo and the film stay clear */
 .gc-map.btn {
   position: absolute;
-  right: 11px;
-  top: 11px;
+  right: -5px;
+  top: -6px;
   z-index: 3;
   width: 36px;
   height: 36px;
@@ -762,7 +839,7 @@
   padding: 0;
 }
 /* a finger-sized target around the small round button */
-.gc-map.btn::before {
+.gc-map.btn::after {
   content: '';
   position: absolute;
   inset: -7px;
@@ -790,10 +867,49 @@
   width: 100%;
   height: 100%;
 }
+/* the star of a favourite game: it puts the card at the top */
+.gc-fav {
+  position: absolute;
+  left: -5px;
+  top: -6px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 28%, #6a4aa8, #43297d 70%);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45), 0 3px 6px rgba(30, 12, 66, 0.4);
+  cursor: pointer;
+  transition: transform 160ms var(--ease-spring);
+}
+.gc-fav::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.gc-fav:active {
+  transform: scale(0.86);
+}
+.gc-fav.on {
+  background: radial-gradient(circle at 38% 28%, #7a4fc4, #4d2a96 70%);
+  box-shadow: 0 0 0 2px #ffe08a, 0 3px 8px rgba(60, 20, 110, 0.5);
+}
+.gc-fav.on svg {
+  animation: favPop 460ms var(--ease-spring);
+}
+@keyframes favPop {
+  0% { transform: scale(0.3) rotate(-70deg); }
+  60% { transform: scale(1.28) rotate(8deg); }
+  100% { transform: none; }
+}
 .gc-trophies {
   position: absolute;
-  left: 6px;
-  top: 6px;
+  left: 50%;
+  top: 7px;
+  transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -824,19 +940,42 @@
   max-width: 140px;
   height: auto;
 }
-/* low cards: keep the whole logo clear of the map button */
+@media (max-height: 760px) {
+  .gc-preview {
+    height: 73px;
+  }
+  .gc-trophies {
+    display: none;
+  }
+}
 @media (max-height: 690px) {
-  .gc-dreamrooms .gc-logo,
-  .gc-jeweldreams .gc-logo,
-  .gc-fridgedreams .gc-logo {
-    right: 24px;
+  .gc-preview {
+    height: 60px;
   }
   .gc-logo svg {
     width: 72%;
   }
+  .gc-fav {
+    width: 32px;
+    height: 32px;
+  }
   .gc-map.btn {
-    right: 8px;
-    top: 8px;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+}
+@media (max-width: 345px) {
+  .gc-lvl-name {
+    font-size: 12px;
+    letter-spacing: -0.3px;
+  }
+  .gc-foot {
+    gap: 3px;
+    padding-left: 2px;
+  }
+  .season-banner .sb-cats .c1 {
+    display: none;
   }
 }
 .gc-level {
@@ -873,6 +1012,36 @@
   height: 46px;
   min-height: 46px;
   padding: 0;
+}
+@media (max-height: 640px) {
+  .game-cards {
+    gap: 9px 8px;
+  }
+  .game-card {
+    gap: 4px;
+    padding: 5px 5px 6px;
+    border-radius: 19px;
+  }
+  .gc-preview {
+    height: clamp(54px, 10.4vh, 66px);
+  }
+  .gc-play.btn {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+  }
+  .gc-level .bar {
+    height: 8px;
+    margin-top: 2px;
+  }
+}
+@media (max-height: 600px) {
+  .island-wrap {
+    flex-basis: 82px;
+  }
+  .gc-preview {
+    height: 54px;
+  }
 }
 .room-preview {
   position: absolute;
@@ -1743,26 +1912,40 @@
   white-space: nowrap;
   font-size: var(--fs-m);
 }
-/* trophies per game: a coloured dot and a number */
+/* where the trophies come from: a bar with a piece in the colour of each game */
 .lb-split {
   display: flex;
-  gap: 0 7px;
-  font-size: 11.5px;
+  gap: 2px;
+  max-width: 168px;
+  margin-top: 5px;
+}
+.lb-split:empty {
+  display: none;
 }
 .lb-split i {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
+  flex: 0 1 0;
+  min-width: 5px;
+  height: 8px;
+  border-radius: 3px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -2px 0 rgba(0, 0, 0, 0.15);
 }
-.lb-split i::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--dot);
-  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+.lb-split i:first-child {
+  border-radius: 5px 3px 3px 5px;
+}
+.lb-split i:last-child {
+  border-radius: 3px 5px 5px 3px;
+}
+.lb-split i:only-child {
+  border-radius: 5px;
+}
+/* seven filters next to each other, also on a narrow phone */
+.lb-filters .chip-tabs {
+  gap: 1px;
+}
+.lb-filters .chip-tabs button {
+  flex: 1 1 auto;
+  padding: 7px 2px 8px;
+  font-size: clamp(11px, 3.35vw, 14px);
 }
 .lb-who small {
   font-size: var(--fs-xs);
@@ -1793,6 +1976,39 @@
 }
 .lb-you:not(.is-outside) {
   display: none;
+}
+/* the whole row / podium opens the profile (the Decorate button stays on top) */
+.lb-row {
+  position: relative;
+}
+.lb-open,
+.podium-open {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+.podium-spot .podium-edit {
+  z-index: 5;
+}
+.lb-row:has(.lb-open:active),
+.podium-spot:has(.podium-open:active) {
+  filter: brightness(1.18);
+}
+.lb-more {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 3px 0 0;
+  border-top: 2.5px solid currentColor;
+  border-right: 2.5px solid currentColor;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  opacity: 0.6;
 }
 
 /* ---------------- Profile ---------------- */
@@ -1893,6 +2109,156 @@
 .pcg-row svg {
   width: 14px;
   height: 14px;
+}
+.pcg-bar {
+  position: relative;
+  width: 100%;
+}
+/* a little pin on the bar: that is how far you are yourself */
+.pcg-bar em {
+  position: absolute;
+  top: -4px;
+  width: 4px;
+  height: 18px;
+  margin-left: -2px;
+  border-radius: 3px;
+  background: #e4638f;
+  outline: 1.5px solid #fff;
+}
+.pcg-you {
+  align-self: flex-end;
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  color: #c13f6e;
+}
+.pc-stickers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------------- Another player's profile ---------------- */
+.pl-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+  gap: 0 14px;
+  align-items: center;
+  padding: 12px 12px 12px;
+  border-radius: 26px;
+  border: 3px solid var(--gold-400);
+  overflow: hidden;
+  background: radial-gradient(90% 70% at 24% 40%, color-mix(in srgb, var(--rc) 55%, #6b55b8), #4b3a8c 70%, #392a72);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.18), var(--shadow-2);
+}
+.pl-rays {
+  position: absolute;
+  left: 24%;
+  top: 34%;
+  width: 460px;
+  height: 460px;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.13) 0deg 9deg, transparent 9deg 24deg);
+  border-radius: 50%;
+  animation: spinSlow 70s linear infinite;
+}
+.pl-stand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 6px;
+}
+.pl-stand .podium-cat {
+  margin-bottom: -20px;
+  pointer-events: none;
+}
+.pl-stand .podium-cat .cat-avatar {
+  max-width: 100%;
+}
+.pl-stand .podium-crown {
+  top: -6px;
+}
+.pl-stand .podium-foot {
+  height: 6px;
+}
+.pl-side {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.pl-side h2 {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.pl-tag {
+  margin: 5px 0 9px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  opacity: 0.9;
+}
+.pl-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 11px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-facts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pl-facts svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.pl-dot {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 4px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2.5px #fff;
+}
+.pl-facts span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.pl-facts b {
+  font-size: var(--fs-m);
+}
+.pl-facts small {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+.pl-wears {
+  position: relative;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 11px -12px -12px;
+  padding: 7px 10px 8px;
+  background: rgba(26, 16, 64, 0.5);
+  font-size: var(--fs-s);
+  font-weight: 700;
+}
+.pl-wait {
+  margin: 12px 0 0;
 }
 /* the whole collection on one row, whatever the screen width */
 .pc-skins {
@@ -2658,6 +3024,9 @@
   color: #fff;
   font-weight: 800;
   font-size: var(--fs-xs);
+}
+.ls-colorsort {
+  background: radial-gradient(120% 120% at 50% 0%, #fff6ea, #ffd0bd 55%, #ff9a8c);
 }
 .ls-fridgedreams {
   background: radial-gradient(120% 120% at 50% 0%, #f0fffa, #b8f0dd 55%, #63c3ac);

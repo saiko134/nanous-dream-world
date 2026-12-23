@@ -6,10 +6,12 @@ import * as THREE from 'three';
 import { stage, type StageHandle } from '../../three/stage';
 import { ModelBuilder, contactShadow, disposeObject, heartShape, roundRectShape } from '../../three/builder';
 import { Sparkles } from '../../three/sparkles';
+import { Batcher } from '../../three/batch';
 import { Cat, type CatAction, type CatLook } from '../../cat/CatRig';
 import { DEPTH, GoodsFactory } from './models';
 import { FridgeScene, FridgeView, WALL, makeThing, setSliding, spotCenter, type ThingModel } from './fridgeScene';
-import { Fridge, type FridgeLevel, type FridgeSave, type Refusal } from './logic';
+import { Fridge, type FridgeLevel, type FridgeSave } from './logic';
+import { STORAGES } from './storages';
 import { GOODS, cellsOf } from './goods';
 import { clamp, easeInOutCubic, easeOutBack, easeOutCubic } from '../../core/util';
 import { haptic, materialSfx, sfx } from '../../core/feedback';
@@ -72,20 +74,22 @@ interface Vis {
   born: number;
 }
 
-const REFUSED: Partial<Record<Refusal, string>> = {
-  cold: 'Frozen food goes in the freezer',
-  notcold: 'Only frozen food in the freezer',
-  fresh: 'The drawer is for fruit & veggies',
-};
+
 const LIFT = 1.55;
 const SLIDE = 0.2;
 
 export class FridgeGame {
+  /** does it have a motor and a rubber seal, or does it just rattle open? */
+  private get hum() {
+    return this.level.storage === 'fridge' || this.level.storage === 'drinks';
+  }
   readonly logic: Fridge;
   private f: FridgeScene;
   private view = new FridgeView();
   private handle: StageHandle;
   private factory = new GoodsFactory();
+  /** draws everything that stands still in a few strokes */
+  private batch = new Batcher(4);
   private vis: Vis[] = [];
   private slots = new Map<number, Slot>();
   private cat: Cat;
@@ -146,13 +150,14 @@ export class FridgeGame {
   ) {
     this.logic = new Fridge(level, save);
     this.f = new FridgeScene(level);
+    this.f.scene.add(this.batch.group);
     this.glow = level.bays.map(() => 0);
     this.full = level.bays.map((_, i) => this.logic.bayFull(i));
     level.bays.forEach((b) => {
       for (const [x, y] of b.tins) {
         const g = this.factory.tin();
         g.position.set(b.x + x + 0.5, b.y + y, -0.5);
-        this.f.things.add(g);
+        this.batch.add(g);
       }
     });
     level.things.forEach((th, i) => {
@@ -165,13 +170,14 @@ export class FridgeGame {
       }
       m.group.visible = !!s;
       this.f.things.add(m.group);
+      this.batch.add(m.still, [m.group, m.pivot], () => m.group.visible && m.still.visible);
       this.vis.push(v);
     });
 
-    // the cat keeps an eye on things from the top of the fridge
-    this.cat = new Cat(look);
+    // the cat keeps an eye on things from the top
+    this.cat = new Cat(look, { lod: 'low' });
     this.cat.setPose('sit', 0);
-    this.catHome.set(level.W / 2, level.H + WALL + 0.1, -DEPTH / 2 + 0.35);
+    this.catHome.set(level.W / 2, this.f.top, -DEPTH / 2 + 0.35);
     this.cat.root.position.copy(this.catHome);
     this.f.scene.add(this.cat.root);
     // the soft spot below the cat is enough; real shadows are only drawn again when groceries move
@@ -231,6 +237,7 @@ export class FridgeGame {
     disposeObject(this.basketMesh);
     const badge = [...this.badges.values()][0];
     if (badge) disposeObject(badge);
+    this.batch.dispose();
     this.f.dispose();
     this.factory.dispose();
     this.ghosts[0].geometry.dispose();
@@ -296,7 +303,7 @@ export class FridgeGame {
     const { W, H } = this.level;
     const { width: w, height: h } = this.host.getBoundingClientRect();
     if (w < 2 || h < 2) return;
-    this.view.fit(w, h, { x0: -WALL - 0.32, x1: W + WALL + 0.32, y0: -WALL - 0.1, y1: H + WALL + 0.1 }, this.L.fridge);
+    this.view.fit(w, h, { x0: -WALL - 0.32, x1: W + WALL + 0.32, y0: -WALL - 0.1, y1: this.f.top }, this.L.fridge);
     const { tray } = this.L;
     const a = this.view.world(tray.x, tray.y + tray.h, 0);
     const b = this.view.world(tray.x + tray.w, tray.y, 0);
@@ -343,7 +350,7 @@ export class FridgeGame {
     this.basketSize = [w, h];
     disposeObject(this.basketMesh);
     this.basketMesh.clear();
-    const b = new ModelBuilder();
+    const b = new ModelBuilder(true);
     const A = '#cf9f6c';
     const B = '#b68350';
     const C = '#e4bd8c';
@@ -668,7 +675,9 @@ export class FridgeGame {
     const b = this.level.bays.find((q) => p.x > q.x - 0.3 && p.x < q.x + q.w + 0.3 && p.y > q.y - 0.3 && p.y < q.y + q.h + 0.5);
     if (!b) return null;
     const z = Fridge.zone(this.level.things[i].good, b.kind);
-    return (z && REFUSED[z]) ?? null;
+    if (z === 'cold') return 'Frozen food goes in the blue part';
+    if (z === 'notcold') return 'Only frozen food in the blue part';
+    return z === 'fresh' ? STORAGES[this.level.storage].fresh : null;
   }
 
   /** a tap on something in the basket: boxes turn, the rest gives a happy hop */
@@ -874,7 +883,7 @@ export class FridgeGame {
     });
     if (T > waveEnd) this.door = 1 - easeInOutCubic(clamp((T - waveEnd) / 0.75, 0, 1));
     if (T > waveEnd + 0.35) this.light = 1 - clamp((T - waveEnd - 0.35) / 0.35, 0, 1) * 0.8;
-    step(3, waveEnd + 0.44, () => sfx('fridgeClose'));
+    step(3, waveEnd + 0.44, () => sfx(this.hum ? 'fridgeClose' : 'cupboardClose'));
     step(4, waveEnd + 0.74, () => {
       haptic('success');
       this.cat.play('victory');
@@ -903,7 +912,7 @@ export class FridgeGame {
       const T = this.phaseT;
       if (this.finaleStep === 0 && T > 0.28) {
         this.finaleStep = 1;
-        sfx('fridgeOpen');
+        sfx(this.hum ? 'fridgeOpen' : 'cupboardOpen');
         haptic('light');
       }
       this.door = easeOutBack(clamp((T - 0.3) / 0.75, 0, 1), 0.7);
@@ -933,6 +942,7 @@ export class FridgeGame {
 
     this.stirred = false;
     this.vis.forEach((v, i) => this.move(v, i, dt));
+    this.batch.update();
     if (this.stirred || this.phase === 'finale' || this.phase === 'intro') this.f.lights.key.shadow.needsUpdate = true;
     const bs = clamp(25 / this.view.unit, 0.2, 0.7);
     this.badges.forEach((g, i) => {

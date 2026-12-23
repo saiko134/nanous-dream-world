@@ -11,6 +11,8 @@ export interface SfxOpts {
   gain?: number;
   pan?: number;
   delay?: number;
+  /** how long a pouring sound lasts */
+  dur?: number;
   minGap?: number;
   important?: boolean;
 }
@@ -524,6 +526,20 @@ export const SFX = {
     noise(a, t + 0.31, { dur: 0.16, gain: 0.05, type: 'lowpass', freq: 300, wet: 0.1 });
     return 0.6;
   },
+  /** wooden doors, a lid or a rolling blind */
+  cupboardOpen: (a, t) => {
+    tone(a, t, { freq: 210, freqEnd: 150, dur: 0.07, gain: 0.2, wet: 0.12 });
+    for (let i = 0; i < 9; i++) noise(a, t + 0.05 + i * 0.045, { dur: 0.035, gain: 0.05 + (i % 2) * 0.02, type: 'bandpass', freq: 620 + i * 95, Q: 3, wet: 0.2 });
+    [1046.5, 1568].forEach((f, i) => bell(a, t + 0.46 + i * 0.07, f, 0.45, 0.045, [1, 2], 0, 0.8));
+    return 0.9;
+  },
+  cupboardClose: (a, t) => {
+    for (let i = 0; i < 6; i++) noise(a, t + i * 0.045, { dur: 0.035, gain: 0.05, type: 'bandpass', freq: 1150 - i * 95, Q: 3, wet: 0.2 });
+    tone(a, t + 0.28, { freq: 190, freqEnd: 95, dur: 0.14, gain: 0.36, wet: 0.15 });
+    noise(a, t + 0.28, { dur: 0.05, gain: 0.2, type: 'bandpass', freq: 900, Q: 1.2, wet: 0.15 });
+    tone(a, t + 0.37, { freq: 230, freqEnd: 140, dur: 0.07, gain: 0.13, wet: 0.15 });
+    return 0.6;
+  },
   shelfDone: (a, t, o) => {
     const root = 659.25 * pentaRatio(o.pitch ?? 0);
     [1, 5 / 4, 3 / 2, 2].forEach((r, i) => bell(a, t + i * 0.05, root * r, 0.7, 0.065, [1, 2.01, 3], 0, 1));
@@ -534,6 +550,240 @@ export const SFX = {
     tone(a, t, { freq: 150, freqEnd: 80, dur: 0.14, gain: 0.24, wet: 0.1 });
     for (let i = 0; i < 6; i++) noise(a, t + 0.01 + i * 0.024, { dur: 0.03, gain: 0.08, type: 'bandpass', freq: 1300 + i * 170, Q: 2.2, wet: 0.15 });
     return 0.25;
+  },
+
+  /* --- Dream Wars: a toy box at war, so everything squeaks, pops and rings --- */
+  /** very soft: it sounds seven times a second */
+  warsPew: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 1180 * p, freqEnd: 520 * p, dur: 0.06, gain: 0.035, glide: 0.05, type: 'triangle', wet: 0.15 });
+    return 0.06;
+  },
+  warsHit: (a, t, o) => {
+    tone(a, t, { freq: 340 * (o.pitch ?? 1), freqEnd: 210, dur: 0.05, gain: 0.06, glide: 0.03, wet: 0.1 });
+    return 0.05;
+  },
+  /** pops in a row climb the scale */
+  warsPop: (a, t, o) => {
+    const f = 523.25 * pentaRatio(o.pitch ?? 0);
+    const g = o.gain ?? 1;
+    tone(a, t, { freq: f * 0.6, freqEnd: f * 1.4, dur: 0.08, gain: 0.13 * g, glide: 0.05, wet: 0.35 });
+    bell(a, t + 0.01, f, 0.22, 0.05 * g, [1, 2.01], 0, 0.7);
+    noise(a, t, { dur: 0.05, gain: 0.09 * g, type: 'highpass', freq: 2600, wet: 0.25 });
+    return 0.2;
+  },
+  warsCrack: (a, t) => {
+    noise(a, t, { dur: 0.16, gain: 0.2, type: 'lowpass', freq: 1500, freqEnd: 300, wet: 0.2 });
+    tone(a, t, { freq: 150, freqEnd: 60, dur: 0.18, gain: 0.24, glide: 0.12, wet: 0.15 });
+    return 0.2;
+  },
+  warsBang: (a, t) => {
+    noise(a, t, { dur: 0.42, gain: 0.3, type: 'lowpass', freq: 2200, freqEnd: 160, wet: 0.35 });
+    tone(a, t, { freq: 130, freqEnd: 42, dur: 0.4, gain: 0.36, glide: 0.25, wet: 0.2 });
+    [1318.5, 1568, 2093].forEach((f, i) => bell(a, t + 0.05 + i * 0.04, f, 0.4, 0.035, [1, 2], 0, 1));
+    return 0.5;
+  },
+  warsDust: (a, t, o) => {
+    bell(a, t, 1760 * (o.pitch ?? 1), 0.16, 0.035, [1, 2.01], 0, 0.8);
+    return 0.12;
+  },
+  warsPower: (a, t) => {
+    [0, 2, 4, 7].forEach((n, i) => {
+      const f = 523.25 * pentaRatio(n);
+      tone(a, t + i * 0.055, { freq: f, freqEnd: f * 1.02, dur: 0.16, gain: 0.09, type: 'triangle', wet: 0.6 });
+      bell(a, t + i * 0.055, f * 2, 0.35, 0.045, [1, 2], 0, 1);
+    });
+    noise(a, t, { dur: 0.35, gain: 0.05, type: 'highpass', freq: 5200, attack: 0.12, wet: 0.8 });
+    return 0.6;
+  },
+  warsLaser: (a, t) => {
+    tone(a, t, { freq: 180, freqEnd: 1400, dur: 0.5, gain: 0.12, glide: 0.4, type: 'sawtooth', wet: 0.4 });
+    tone(a, t, { freq: 361, freqEnd: 2810, dur: 0.5, gain: 0.05, glide: 0.4, type: 'triangle', wet: 0.6 });
+    [0, 2, 4, 5, 7, 9].forEach((n, i) => bell(a, t + 0.16 + i * 0.05, 1046.5 * pentaRatio(n), 0.5, 0.04, [1, 2], 0, 1));
+    return 0.9;
+  },
+  warsHeart: (a, t) => {
+    [659.25, 830.61, 987.77, 1318.5].forEach((f, i) => bell(a, t + i * 0.085, f, 0.7, 0.085, [1, 2, 3], 0, 0.9));
+    return 0.9;
+  },
+  warsFish: (a, t) => {
+    noise(a, t, { dur: 0.14, gain: 0.05, type: 'bandpass', freq: 700, freqEnd: 2400, Q: 1.2, wet: 0.2 });
+    tone(a, t, { freq: 300, freqEnd: 680, dur: 0.09, gain: 0.04, wet: 0.2 });
+    return 0.14;
+  },
+  warsWarn: (a, t) => {
+    [0, 0.13].forEach((d) => tone(a, t + d, { freq: 880, freqEnd: 860, dur: 0.09, gain: 0.07, type: 'square', wet: 0.2 }));
+    return 0.25;
+  },
+  warsCharge: (a, t) => {
+    tone(a, t, { freq: 110, freqEnd: 330, dur: 0.55, gain: 0.1, glide: 0.5, type: 'sawtooth', attack: 0.15, wet: 0.3 });
+    return 0.55;
+  },
+  warsBoss: (a, t) => {
+    a.duck(0.3, 2.2);
+    [0, 0.42, 0.84].forEach((d) => {
+      tone(a, t + d, { freq: 233, freqEnd: 220, dur: 0.3, gain: 0.15, type: 'sawtooth', wet: 0.35 });
+      tone(a, t + d, { freq: 311, freqEnd: 294, dur: 0.3, gain: 0.1, type: 'square', wet: 0.35 });
+    });
+    tone(a, t + 1.2, { freq: 82, freqEnd: 41, dur: 1, gain: 0.34, wet: 0.4 });
+    noise(a, t + 1.2, { dur: 0.8, gain: 0.14, type: 'lowpass', freq: 700, freqEnd: 90, wet: 0.5 });
+    return 2.2;
+  },
+  warsBossDown: (a, t) => {
+    a.duck(0.25, 2.4);
+    for (let i = 0; i < 6; i++) {
+      noise(a, t + i * 0.13, { dur: 0.32, gain: 0.24, type: 'lowpass', freq: 2400 - i * 250, freqEnd: 140, wet: 0.4 });
+      tone(a, t + i * 0.13, { freq: 160 - i * 14, freqEnd: 46, dur: 0.3, gain: 0.26, wet: 0.2 });
+    }
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => bell(a, t + 0.8 + i * 0.085, f, 1.2, 0.085, [1, 2, 3.01], 0, 1));
+    return 2.6;
+  },
+  warsOuch: (a, t) => {
+    a.duck(0.45, 0.8);
+    tone(a, t, { freq: 620, freqEnd: 150, dur: 0.32, gain: 0.2, glide: 0.28, type: 'triangle', wet: 0.3 });
+    noise(a, t, { dur: 0.24, gain: 0.22, type: 'lowpass', freq: 1300, freqEnd: 200, wet: 0.2 });
+    SFX.meow(a, t + 0.05, { pitch: 1.35 });
+    return 0.6;
+  },
+  warsShieldPop: (a, t) => {
+    tone(a, t, { freq: 500, freqEnd: 1500, dur: 0.09, gain: 0.16, glide: 0.06, wet: 0.4 });
+    [1318.5, 1760, 2349].forEach((f, i) => bell(a, t + 0.03 + i * 0.03, f, 0.4, 0.05, [1, 2], 0, 1));
+    return 0.4;
+  },
+  /** a MEOW as big as the sky */
+  warsMeow: (a, t) => {
+    a.duck(0.2, 1.6);
+    SFX.meow(a, t, { pitch: 0.62 });
+    SFX.meow(a, t + 0.03, { pitch: 0.93 });
+    SFX.meow(a, t + 0.06, { pitch: 1.24 });
+    tone(a, t, { freq: 70, freqEnd: 34, dur: 1.1, gain: 0.42, wet: 0.35 });
+    noise(a, t + 0.05, { dur: 1, gain: 0.24, type: 'bandpass', freq: 300, freqEnd: 4200, Q: 0.6, attack: 0.1, wet: 0.7 });
+    [523.25, 783.99, 1046.5, 1568].forEach((f, i) => bell(a, t + 0.35 + i * 0.07, f, 1, 0.06, [1, 2, 3.01], 0, 1));
+    return 1.6;
+  },
+  warsWave: (a, t, o) => {
+    const s = o.pitch ?? 0;
+    [0, 2, 4].forEach((n, i) => bell(a, t + i * 0.09, 587.33 * pentaRatio(n + (s % 5)), 0.6, 0.075, [1, 2, 3.01], 0, 0.9));
+    return 0.8;
+  },
+  warsMult: (a, t, o) => {
+    const f = 440 * pentaRatio((o.pitch ?? 1) * 2);
+    [1, 5 / 4, 3 / 2, 2].forEach((r, i) => bell(a, t + i * 0.04, f * r, 0.6, 0.07, [1, 2], 0, 1));
+    return 0.7;
+  },
+  warsGold: (a, t) => {
+    for (let i = 0; i < 9; i++) bell(a, t + i * 0.05, 1046.5 * pentaRatio(i), 0.4, 0.05, [1, 2.01], 0, 1);
+    return 0.9;
+  },
+  /** the propeller starts and off he goes */
+  warsGo: (a, t) => {
+    for (let i = 0; i < 7; i++) noise(a, t + i * (0.075 - i * 0.006), { dur: 0.05, gain: 0.09, type: 'bandpass', freq: 380 + i * 90, Q: 1.5, wet: 0.2 });
+    noise(a, t + 0.35, { dur: 0.7, gain: 0.14, type: 'bandpass', freq: 400, freqEnd: 2800, Q: 0.8, attack: 0.2, wet: 0.5 });
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(a, t + 0.4 + i * 0.07, f, 0.6, 0.06, [1, 2], 0, 1));
+    return 1.1;
+  },
+  warsOver: (a, t) => {
+    a.duck(0.2, 2.6);
+    noise(a, t, { dur: 0.5, gain: 0.26, type: 'lowpass', freq: 1800, freqEnd: 120, wet: 0.4 });
+    tone(a, t, { freq: 760, freqEnd: 110, dur: 1.1, gain: 0.12, glide: 1, type: 'triangle', wet: 0.5 });
+    [783.99, 659.25, 523.25, 392].forEach((f, i) => bell(a, t + 0.75 + i * 0.2, f, 1, 0.08, [1, 2, 3.01], 0, 1));
+    return 2.4;
+  },
+
+  /* --- Color Sort: glass, sand, pearls and syrup --- */
+  csPick: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    bell(a, t, 1480 * p, 0.16, 0.05, [1, 2.4], 0, 0.5);
+    tone(a, t, { freq: 420 * p, freqEnd: 640 * p, dur: 0.08, gain: 0.09, glide: 0.06, wet: 0.2 });
+    return 0.15;
+  },
+  csDown: (a, t, o) => {
+    const g = o.gain ?? 1;
+    bell(a, t, 980, 0.12, 0.05 * g, [1, 2.7], 0, 0.3);
+    tone(a, t, { freq: 190, freqEnd: 120, dur: 0.09, gain: 0.16 * g, wet: 0.1 });
+    return 0.12;
+  },
+  /** dry and whispering, a little higher the fuller the tube gets */
+  csSand: (a, t, o) => {
+    const d = o.dur ?? 0.4;
+    const p = o.pitch ?? 1;
+    const g = o.gain ?? 1;
+    noise(a, t, { dur: d + 0.08, gain: 0.17 * g, type: 'bandpass', freq: 2300 * p, freqEnd: 3700 * p, Q: 0.9, attack: 0.05, wet: 0.2 });
+    noise(a, t, { dur: d, gain: 0.07 * g, type: 'highpass', freq: 5600, attack: 0.04, wet: 0.3 });
+    // single grains against the glass
+    for (let i = 0; i < d * 24; i++) bell(a, t + 0.05 + Math.random() * d, 2600 + Math.random() * 1900, 0.04, 0.012 * g, [1], 0, 0.4);
+    return d;
+  },
+  /** glug, glug, glug: every gulp higher than the one before */
+  csSyrup: (a, t, o) => {
+    const d = o.dur ?? 0.4;
+    const g = o.gain ?? 1;
+    const n = Math.max(2, Math.round(d / 0.082));
+    for (let i = 0; i < n; i++) {
+      const f = (270 + i * 38) * (o.pitch ?? 1) * (i % 2 ? 1.12 : 1);
+      tone(a, t + 0.05 + (i * d) / n, { freq: f, freqEnd: f * 1.75, dur: 0.085, gain: 0.15 * g, glide: 0.06, wet: 0.25 });
+    }
+    noise(a, t, { dur: d, gain: 0.045 * g, type: 'bandpass', freq: 700, freqEnd: 1300, Q: 1.4, attack: 0.05, wet: 0.2 });
+    return d;
+  },
+  csHop: (a, t) => {
+    tone(a, t, { freq: 330, freqEnd: 760, dur: 0.1, gain: 0.1, glide: 0.08, wet: 0.2 });
+    return 0.1;
+  },
+  /** a pearl on glass; higher in the tube, higher in the scale */
+  csPearl: (a, t, o) => {
+    const f = 587.33 * pentaRatio(o.pitch ?? 1);
+    const g = o.gain ?? 1;
+    bell(a, t, f, 0.26, 0.11 * g, [1, 2.76, 5.1], 0, 0.6);
+    tone(a, t, { freq: 240, freqEnd: 130, dur: 0.06, gain: 0.14 * g, wet: 0.1 });
+    return 0.2;
+  },
+  /** plop goes the stopper, and a chord that climbs with every finished tube */
+  csCork: (a, t, o) => {
+    const n = o.pitch ?? 1;
+    tone(a, t, { freq: 240, freqEnd: 560, dur: 0.07, gain: 0.26, glide: 0.05, wet: 0.2 });
+    noise(a, t, { dur: 0.05, gain: 0.1, type: 'bandpass', freq: 1500, Q: 1.5, wet: 0.2 });
+    [0, 2, 4].forEach((k, i) => bell(a, t + 0.06 + i * 0.07, 523.25 * pentaRatio(n - 1 + k), 0.7, 0.085, [1, 2, 3.01], 0, 0.9));
+    noise(a, t + 0.08, { dur: 0.5, gain: 0.035, type: 'highpass', freq: 6000, attack: 0.12, wet: 0.9 });
+    return 0.6;
+  },
+  csReveal: (a, t) => {
+    [0, 3, 5].forEach((k, i) => bell(a, t + i * 0.045, 1174.7 * pentaRatio(k), 0.35, 0.04, [1, 2], 0, 1));
+    return 0.3;
+  },
+  /** a yawn, and awake */
+  csWake: (a, t) => {
+    tone(a, t, { freq: 300, freqEnd: 520, dur: 0.28, gain: 0.09, glide: 0.14, type: 'triangle', wet: 0.4 });
+    [0, 2, 4, 5].forEach((k, i) => bell(a, t + 0.2 + i * 0.06, 783.99 * pentaRatio(k), 0.5, 0.06, [1, 2], 0, 1));
+    return 0.7;
+  },
+  csTube: (a, t) => {
+    tone(a, t, { freq: 200, freqEnd: 700, dur: 0.16, gain: 0.2, glide: 0.12, wet: 0.3 });
+    [0, 2, 4, 7].forEach((k, i) => bell(a, t + 0.08 + i * 0.05, 880 * pentaRatio(k), 0.45, 0.055, [1, 2.76], 0, 0.9));
+    return 0.5;
+  },
+  csUndo: (a, t) => {
+    tone(a, t, { freq: 660, freqEnd: 330, dur: 0.14, gain: 0.08, glide: 0.12, type: 'triangle', wet: 0.3 });
+    return 0.14;
+  },
+  /** no, but kindly */
+  csNo: (a, t) => {
+    tone(a, t, { freq: 262, freqEnd: 233, dur: 0.1, gain: 0.13, type: 'triangle', wet: 0.2 });
+    tone(a, t + 0.09, { freq: 220, freqEnd: 196, dur: 0.14, gain: 0.12, type: 'triangle', wet: 0.2 });
+    return 0.25;
+  },
+  csBurst: (a, t, o) => {
+    const f = 523.25 * pentaRatio(o.pitch ?? 0);
+    tone(a, t, { freq: f * 0.5, freqEnd: f * 1.2, dur: 0.1, gain: 0.14, glide: 0.06, wet: 0.3 });
+    noise(a, t, { dur: 0.22, gain: 0.08, type: 'bandpass', freq: 1400, freqEnd: 4200, Q: 0.8, wet: 0.4 });
+    bell(a, t + 0.02, f * 2, 0.6, 0.055, [1, 2, 3.01], 0, 1);
+    return 0.3;
+  },
+  csDone: (a, t) => {
+    a.duck(0.35, 1.8);
+    noise(a, t, { dur: 0.45, gain: 0.08, type: 'bandpass', freq: 500, freqEnd: 3600, Q: 0.8, attack: 0.3, wet: 0.5 });
+    [523.25, 659.25, 783.99].forEach((f) => tone(a, t + 0.42, { freq: f, dur: 1.1, gain: 0.05, attack: 0.03, type: 'triangle', wet: 0.9 }));
+    return 1.2;
   },
 
   /** the streak star is won: a little ladder of bells with a glittery tail */

@@ -1,6 +1,6 @@
 /** The free pass: what is on it, what it costs, and that a reward is handed out exactly once. */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { FULL_ENERGY, HEADLINERS, LAST_TIER, TIERS, cleanPass, freshPass, missionsFor, tierAt, tierProgress, waitingTiers } from '../src/config/battlepass';
+import { FULL_ENERGY, HEADLINERS, LAST_TIER, PASS, PASS_ENDS, TIERS, cleanPass, countTowards, freshPass, missionsFor, passGone, passOver, tierAt, tierProgress, timeLeft, waitingTiers } from '../src/config/battlepass';
 import { ACCESSORIES, SHOP_ACCESSORIES, SKINS } from '../src/config/cosmetics';
 import { STICKERS, cleanPodium } from '../src/config/stickers';
 
@@ -10,6 +10,10 @@ vi.hoisted(() => {
   (globalThis as any).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 });
 import { useGame } from '../src/core/store';
+
+// these tests have to pass after the season as well: they run while it is on
+vi.useFakeTimers({ toFake: ['Date'] });
+beforeEach(() => void vi.setSystemTime(PASS.starts + 86400_000));
 
 const ids = (kind: string) => TIERS.flatMap((t) => (t.reward.kind === kind && 'id' in t.reward ? [t.reward.id as string] : []));
 
@@ -91,6 +95,39 @@ describe('claiming', () => {
     useGame.setState({ ownedStickers: ['kaboom'] });
     useGame.getState().setPodium([{ s: 'kaboom', x: 50, y: 50, r: 0, z: 100 }, { s: 'ironMask', x: 50, y: 50, r: 0, z: 100 }]);
     expect(useGame.getState().podium.map((p) => p.s)).toEqual(['kaboom']);
+  });
+});
+
+describe('after two weeks it is over', () => {
+  const day = 86400_000;
+  const g = useGame.getState;
+
+  test('the clock', () => {
+    expect(PASS_ENDS - PASS.starts).toBe(14 * day);
+    expect([passOver(PASS_ENDS - 1), passOver(PASS_ENDS), passGone(PASS_ENDS), passGone(PASS_ENDS + 8 * day)]).toEqual([false, true, false, true]);
+    expect([timeLeft(14 * day), timeLeft(13 * day + 21.5 * 3600_000), timeLeft(day - 1), timeLeft(3600_000 * 5 + 60_000 * 2), timeLeft(728_000), timeLeft(-5)]).toEqual(['14d 0h', '13d 21h', '23h 59m', '5h 02m', '12m 08s', '0m 00s']);
+  });
+
+  test('a waiting reward can be claimed until the last second, and not after it', () => {
+    useGame.setState({ pass: { ...freshPass(), energy: TIERS[2].total }, ownedStickers: [], coins: 0 });
+    vi.setSystemTime(PASS_ENDS - 1000);
+    expect(g().claimTier(1)).not.toBeNull();
+    vi.setSystemTime(PASS_ENDS);
+    for (const t of TIERS) expect(g().claimTier(t.tier)).toBeNull();
+    expect(g().ownedStickers).toEqual(['kaboom']);
+  });
+
+  test('playing gives no more energy and no missions, but everything else still counts', () => {
+    useGame.setState({ pass: { ...freshPass(), energy: 500 }, records: {}, coins: 0 });
+    vi.setSystemTime(PASS_ENDS + day);
+    const before = g().pass;
+    const r = g().completeLevel('jeweldreams', 0, { challenges: [true, true], timeMs: 60000, moves: 10, hintsUsed: 0 });
+    expect(r.pass).toEqual({ energy: 0, before: 500, after: 500, tiersUp: 0 });
+    expect(r.coins).toBeGreaterThan(0);
+    g().addStats({ gemsPlaced: 500 });
+    g().scoreBlocks(5000, 50);
+    expect(g().pass).toBe(before);
+    expect(countTowards(before, { levels: 9 })).toBe(before);
   });
 });
 

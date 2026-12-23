@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { ModelBuilder } from '../../three/builder';
 import { SoftMaterial } from '../../three/softMaterial';
+import { shadowMapSize } from '../../three/stage';
 import { floorTexture, skyTexture, wallTexture } from './textures';
 import { tint } from './items/kit';
 import type { ResolvedRoom } from './roomDef';
@@ -20,6 +21,34 @@ export interface RoomShell {
   panes: SoftMaterial[];
   /** windowsill tops where the cat may sit: [x, y, z, rotY] */
   sills: [number, number, number, number][];
+  /** another kind of light than indoors: strengths, and the sun's colour before and after */
+  tone?: { hemi: number; key: number; fill: number; from: string; to: string };
+}
+
+/** soft daylight from the viewer's side, with one shadow */
+export function roomLights(W: number, D: number): RoomShell['lights'] {
+  const hemi = new THREE.HemisphereLight('#fff4fb', '#c9a8e0', 1.25);
+  const key = new THREE.DirectionalLight('#fff1e0', 2.1);
+  key.position.set(W * 0.5 + 6, 11, D * 0.5 + 9);
+  key.target.position.set(W * 0.5, 0, D * 0.5);
+  key.castShadow = true;
+  const size = shadowMapSize();
+  key.shadow.mapSize.set(size, size);
+  const ext = Math.max(W, D) * 0.95;
+  key.shadow.camera.left = -ext;
+  key.shadow.camera.right = ext;
+  key.shadow.camera.top = ext;
+  key.shadow.camera.bottom = -ext;
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 40;
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.02;
+  // on a small map one step is wider, so the same soft edge needs fewer of them
+  key.shadow.radius = size > 1500 ? 4 : 2.5;
+  const fill = new THREE.DirectionalLight('#d9c8ff', 0.55);
+  fill.position.set(W + 6, 4, -2);
+  fill.target.position.set(W * 0.5, 0, D * 0.5);
+  return { hemi, key, fill };
 }
 
 const T = 0.16; // wall thickness
@@ -162,28 +191,10 @@ export function buildShell(room: ResolvedRoom): RoomShell {
   group.add(shellMesh);
 
   /* ---------- lights ---------- */
-  const hemi = new THREE.HemisphereLight('#fff4fb', '#c9a8e0', 1.25);
-  const key = new THREE.DirectionalLight('#fff1e0', 2.1);
-  key.position.set(W * 0.5 + 6, 11, D * 0.5 + 9);
-  key.target.position.set(W * 0.5, 0, D * 0.5);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
-  const ext = Math.max(W, D) * 0.95;
-  key.shadow.camera.left = -ext;
-  key.shadow.camera.right = ext;
-  key.shadow.camera.top = ext;
-  key.shadow.camera.bottom = -ext;
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 40;
-  key.shadow.bias = -0.0006;
-  key.shadow.normalBias = 0.02;
-  key.shadow.radius = 4;
-  const fill = new THREE.DirectionalLight('#d9c8ff', 0.55);
-  fill.position.set(W + 6, 4, -2);
-  fill.target.position.set(W * 0.5, 0, D * 0.5);
-  group.add(hemi, key, key.target, fill, fill.target);
+  const lights = roomLights(W, D);
+  group.add(lights.hemi, lights.key, lights.key.target, lights.fill, lights.fill.target);
 
-  return { group, lights: { hemi, key, fill }, panes, sills };
+  return { group, lights, panes, sills };
 }
 
 function archGeometry(w: number, h: number) {

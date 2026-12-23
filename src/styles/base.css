@@ -153,26 +153,23 @@ canvas {
   z-index: 1;
   pointer-events: none;
 }
-.btn::after {
-  /* subtle sheen sweep, animated on .btn-shine */
+.btn.btn-shine {
+  overflow: hidden;
+}
+.btn.btn-shine::after {
+  /* a subtle band of light slides over it (moved, not repainted) */
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 48%, transparent 60%);
-  background-size: 250% 100%;
-  background-position: 130% 0;
+  background: linear-gradient(110deg, transparent 32%, rgba(255, 255, 255, 0.5) 50%, transparent 68%);
   z-index: 1;
   pointer-events: none;
-  opacity: 0;
-}
-.btn.btn-shine::after {
-  opacity: 1;
+  transform: translateX(-101%);
   animation: btnSheen 3.4s var(--ease-in-out) infinite;
 }
 @keyframes btnSheen {
-  0%, 55% { background-position: 130% 0; }
-  85%, 100% { background-position: -40% 0; }
+  0%, 55% { transform: translateX(-101%); }
+  85%, 100% { transform: translateX(101%); }
 }
 .btn:active,
 .btn.is-pressed {
@@ -207,6 +204,12 @@ canvas {
 .btn-gold { }
 .btn-lav {
   --b-top: #e3d9ff; --b-mid: #a891ef; --b-bot: #7f67d4; --b-lip: #4a3a8c; --b-edge: #33276a; --st: #3a2b80;
+}
+.btn-plum {
+  --b-top: #f6d2ff; --b-mid: #c566f2; --b-bot: #9336cc; --b-lip: #5b1a8c; --b-edge: #40106a; --st: #4d1480;
+}
+.btn-coral {
+  --b-top: #ffe0c8; --b-mid: #ff9a6b; --b-bot: #ee6a45; --b-lip: #a83f24; --b-edge: #7d2a16; --st: #93351c;
 }
 .btn-rose {
   --b-top: #ffd9e7; --b-mid: #f78db3; --b-bot: #e4638f; --b-lip: #a83a68; --b-edge: #7d2650; --st: #8f2c5a;
@@ -497,6 +500,12 @@ canvas {
 .bar.bar-rose > i {
   background: linear-gradient(180deg, #ffe0ec, #f78db3 50%, #e4638f);
 }
+.bar.bar-plum > i {
+  background: linear-gradient(180deg, #f9e0ff, #c566f2 50%, #9336cc);
+}
+.bar.bar-coral > i {
+  background: linear-gradient(180deg, #ffe8d6, #ff9a6b 50%, #ee6a45);
+}
 .bar.bar-lav > i {
   background: linear-gradient(180deg, #efe8ff, #b19af2 50%, #7f67d4);
 }
@@ -673,6 +682,40 @@ canvas {
   0% { transform: translate(0, 0) scale(0.2) rotate(0); opacity: 1; }
   70% { opacity: 1; }
   100% { transform: translate(var(--dx), var(--dy)) scale(var(--sc, 1)) rotate(140deg); opacity: 0; }
+}
+
+/* a phone that cannot keep up (core/power.ts): nothing drifts, glitters or glows just for show */
+.eco .btn.btn-shine::after,
+.eco .rarity-mythic,
+.eco .item-tile.rar-mythic,
+.eco .dr-sky::before,
+.eco .dr-sky::after,
+.eco .dr-tw,
+.eco .db-stars,
+.eco .db-cloud,
+.eco .jd-sky::before,
+.eco .jd-sky::after,
+.eco .jd-board::before,
+.eco .jd-board::after,
+.eco .sky-twinkle,
+.eco .sky-cloud,
+.eco .logo-twinkle,
+.eco .lm-crown svg,
+.eco .ds-swirl,
+.eco .ds-glow,
+.eco .ds-flash,
+.eco .ds-rock,
+.eco .ds-ember,
+.eco .ps-halo,
+.eco .sb-swirl,
+.eco .pe-rays,
+.eco .locker-rays,
+.eco .feat-rays,
+.eco .pl-rays {
+  animation-play-state: paused !important;
+}
+.eco .btn.btn-shine::after {
+  opacity: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

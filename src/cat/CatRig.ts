@@ -354,6 +354,8 @@ export class Cat {
   walkSpeed = 1;
   /** idle behaviours on/off (e.g. off while posing for a snapshot) */
   idle = true;
+  /** expressions somebody else holds on to while he is fed, washed or stroked; 0 (squash: 1) is nothing */
+  act = { mouth: 0, shut: 0, joy: 0, ears: 0, tail: 0, paw: 0, shiver: 0, turn: 0, pitch: 0, roll: 0, twist: 0, squash: 1 };
   private purrT = 0;
   private jump: { from: THREE.Vector3; to: THREE.Vector3; t: number; dur: number; h: number; resolve: () => void } | null = null;
   private expressionHappy = 0;
@@ -918,6 +920,20 @@ export class Cat {
       lidU = Math.max(lidU, b < 0.5 ? b * 2 : Math.max(0, 2 - b * 2));
       if (b >= 1) this.blinkT = -1;
     }
+
+    const act = this.act;
+    mouth = Math.max(mouth, act.mouth);
+    joy = Math.max(joy, act.joy);
+    lidU = Math.max(lidU, act.shut);
+    earsBack += act.ears;
+    tailUp = Math.max(tailUp, act.tail);
+    pawReach = Math.max(pawReach, act.paw);
+    shake += act.shiver;
+    headYawAdd += act.turn;
+    headPitchAdd += act.pitch;
+    headRollAdd += act.roll;
+    spin += act.twist;
+    squash *= act.squash;
 
     lidU = Math.max(lidU, joy);
 

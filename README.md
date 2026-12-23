@@ -70,9 +70,18 @@ npm run preview      # http://localhost:4173
 - Een geanimeerd zwevend eiland met de kat, met twee vlinders die eromheen fladderen. Op het eiland staat voor elk spel iets om aan te tikken: twee poorten, een rek met buisjes, een stapel quiltblokjes en een mini-koelkast. Het vliegtuigje van Duddley vliegt er rondjes omheen.
 - De banner van de gratis **Doomsday-pass**: de drie outfits, je tier, hoeveel beloningen er klaarliggen en hoe lang hij nog open is.
 - Zes spelkaarten met een geanimeerd voorbeeld, het huidige level (of je beste score), voortgang, een speelknop en een levelkaart. Met de ster op een kaart maak je een spel favoriet; favorieten staan bovenaan.
-- Onderbalk met precies drie tabs: **PLAY**, **LOCKER** en **SHOP**.
+- Onderbalk met vier tabs: **PLAY**, **HOME**, **LOCKER** en **SHOP**.
 - Een updatelog voor spelers ("What's new"). Hij opent één keer na een update en staat ook in de instellingen. Nieuwe versies komen bovenaan in `src/config/updates.ts`.
 - Voor telefoons die het niet bijhouden wordt het 3D-beeld vanzelf iets minder scherp in plaats van schokkerig. Wat achter een venster of op een andere tab staat, staat stil.
+
+**Duddley's huis (tab HOME)**
+- Vier 3D-kamers naast elkaar, elk voor één behoefte: keuken (eten), woonkamer (spelen), badkamer (wassen) en slaapkamer (slapen). Vegen of tikken op een meter brengt je naar de kamer.
+- Voeren door een snack naar zijn mond te slepen; wassen met spons, douche en handdoek; spelen met een bol wol, veer, rode stip en dozen; instoppen met de gordijnen dicht. Aaien kan altijd, en alles in huis reageert op een tik.
+- De meters zakken langzaam en nooit helemaal: Duddley kan niet ziek worden of weglopen. Zijn ze alle vier goed gevuld, dan geven alle spellen 20% extra munten.
+- Elk spel levert zijn eigen snack op. Heeft hij ergens trek in, dan zie je op welke spelkaart je die wint.
+- Zorgen geeft hartjes. Elk vriendschapslevel geeft een cadeau, ook speeltjes en meubels die niet te koop zijn. Vijf dagtaken vullen een dagcadeau, en vijf dagcadeaus een kaart met een bijzondere prijs.
+- Ongeveer honderd meubels, behangen en vloeren, eerst te passen en dan te kopen met munten uit het spel.
+- De feiten staan in `src/config/home.ts`, de regels in `src/core/care.ts`.
 
 **Doomsday-pass (gratis)**
 - 30 tiers met drie outfits (Crimson Hex op 10, Panther Princess op 20, Dr. Duddley op 30), acht accessoires, tien podiumstickers en munten.
@@ -187,7 +196,7 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 249 geslaagd.
+- **Unit- en leveltests**: 267 geslaagd.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.
   - Jewel Dreams (10): de regels, het kleurverschil binnen elk plaatje, en alle 125 levels uitgespeeld door een automatische speler binnen de opslag.
@@ -195,11 +204,12 @@ npm run preview      # http://localhost:4173
   - Fridge Dreams: de regels, alle 125 levels met een bewezen oplossing die stap voor stap is nagespeeld, een andere inhoud in elk level, en twee automatische spelers die de moeilijkheid bewaken.
   - Dream Wars: de regels, en een automatische piloot die laat zien hoe ver je komt en hoe punten en trofeeën zich verhouden.
   - Color Sort (18): de regels, en alle 125 levels uitgespeeld door de oplosser.
+  - Duddley's huis (17): de meters, het slapen, snacks, vriendschap, dagtaken, de stempelkaart en alle meubels.
   - Save-omzetting (4) en het starten van het geluid (1).
   - De ranglijstserver: het databasescript draait in een lokale Postgres en houdt onmogelijke scores, foute namen en directe schrijfacties tegen.
 - **Productie-QA** (`scripts/screenshots.mjs`):
   - Serveert `dist/` onder `/nanous-dream-world/`, zoals GitHub Pages dat doet.
-  - Doorloopt per formaat de onboarding, hub, Locker, Shop, leaderboard, levelkaarten en alle zes de spellen.
+  - Doorloopt per formaat de onboarding, hub, Duddley's huis (voeren, spelen, wassen, inrichten, slapen), Locker, Shop, leaderboard, levelkaarten en alle zes de spellen.
   - Getest op **375×667, 390×844, 393×852 en 430×932**.
   - Verzamelt console-fouten en controleert of de app offline opnieuw opent.
   - Screenshots staan in `screenshots/`, het verslag in `screenshots/report.json`.
@@ -255,7 +265,7 @@ src/
   app/          navigatie (overlays, game-sessies)
   cat/          3D-kat: rig, animaties, portretten, CatStage
   config/       spellen, werelden, cosmetica, beloningen, battle pass
-  core/         save (Zustand), audio (Web Audio), feedback, util
+  core/         save (Zustand), regels van het zorgen, audio (Web Audio), feedback, util
   games/
     dreamrooms/ engine, scène, 3D-objecten, validator
       levels/   25 handgemaakte kamers + kamergenerator (modules, 100 recepten)
@@ -263,6 +273,7 @@ src/
     dreamblocks/ regels, tekenwerk van de blokjes, engine, scherm
     fridgedreams/ regels, 125 levels, 3D-boodschappen, koelkast, engine, scherm
     shared/     HUD, pauze en resultaten
+  home/         Duddley's huis: kamers, voeren, wassen, spelen, slapen, inrichten
   screens/      hub, tabs, levelkaart, galerie, leaderboard, profiel, instellingen
   services/     leaderboard (alleen jezelf / online via Supabase)
   three/        gedeelde WebGL-stage en de modelbouwer

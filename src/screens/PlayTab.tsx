@@ -7,6 +7,9 @@ import { GAMES, GAME_IDS, NEW_GAMES, isLevelGame, levelCount, levelName, type Ga
 import { ENDLESS_MAX_TROPHIES } from '../config/rewards';
 import { Btn, burstAt } from '../ui/components';
 import { ClockIcon, FavIcon, MapIcon, PlayIcon, TrophyIcon } from '../ui/icons';
+import { FOOD_MAP } from '../config/home';
+import { cravedFrom } from '../core/care';
+import { FoodPic, HomeThought } from '../ui/home';
 import { useSeason } from '../ui/useSeason';
 import { GameLogo, MainLogo } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
@@ -64,6 +67,7 @@ export function PlayTab({ active }: { active: boolean }) {
         <div className="island-logo">
           <MainLogo width={176} />
         </div>
+        <HomeThought />
       </div>
       <SeasonBanner />
       <div className="game-cards" ref={cards}>
@@ -171,6 +175,7 @@ function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
   const push = useNav((s) => s.push);
   const toggleFav = useGame((s) => s.toggleFav);
   const look = GAME_LOOK[game];
+  const craved = useGame((s) => cravedFrom(s.home, game));
   const play = () => {
     sfx('select');
     haptic('medium');
@@ -190,6 +195,11 @@ function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
         </span>
       </button>
       {f.fresh && NEW_GAMES.includes(game) && <span className="gc-new">NEW</span>}
+      {craved && (
+        <span className="gc-wish" aria-label={`Duddley is craving ${FOOD_MAP[craved].name}`}>
+          <FoodPic id={craved} size={34} />
+        </span>
+      )}
       <button
         className={`gc-fav ${fav ? 'on' : ''}`}
         aria-pressed={fav}

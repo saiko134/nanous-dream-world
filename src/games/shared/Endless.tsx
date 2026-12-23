@@ -8,8 +8,9 @@ import { haptic, sfx } from '../../core/feedback';
 import { endlessOf, gameTrophies, useGame, type EndlessSummary } from '../../core/store';
 import { formatNumber } from '../../core/util';
 import { Btn, CountUp, burstAt, coinShower } from '../../ui/components';
-import { CheckIcon, CoinIcon, CrownIcon, RestartIcon, TrophyIcon } from '../../ui/icons';
-import { EnergyGain, HomeGlyph } from './GameUI';
+import { CheckIcon, CoinIcon, CrownIcon, RestartIcon, TabPlayIcon, TrophyIcon } from '../../ui/icons';
+import { EnergyGain, toMenu } from './GameUI';
+import { HomeGainRow } from '../../ui/home';
 
 /** Trophies are made of every point you ever score: the ring shows the way to the next one. */
 export function TrophyRing({ game, points }: { game: EndlessGameId; points?: number }) {
@@ -110,6 +111,7 @@ export function EndlessResults({ game, summary, ribbon, line, facts, onAgain, on
             <span>coins</span>
           </div>
         </div>
+        <HomeGainRow gain={summary.home} show={step >= 3} onOpen={onHome} />
         <EnergyGain gain={summary.pass} show={step >= 3} onOpen={onHome} />
         <div className="rs-facts">
           {facts.map((f, i) => (
@@ -125,8 +127,8 @@ export function EndlessResults({ game, summary, ribbon, line, facts, onAgain, on
           <Btn variant="gold" size="l" block shine icon={<RestartIcon />} onClick={onAgain} sound="open">
             PLAY AGAIN
           </Btn>
-          <Btn variant="cream" block icon={<HomeGlyph />} onClick={onHome}>
-            Home
+          <Btn variant="cream" block icon={<TabPlayIcon size={30} />} onClick={() => toMenu(onHome)}>
+            All games
           </Btn>
         </div>
       </div>

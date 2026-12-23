@@ -1,15 +1,16 @@
 /**
- * The hub: top bar, three swipeable tabs (PLAY · LOCKER · SHOP) and the
+ * The hub: top bar, four swipeable tabs (PLAY · HOME · LOCKER · SHOP) and the
  * bottom navigation. Hidden while a game is running.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
-import { isFloating, useNav, usePlayerLook } from '../app/nav';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
+import { LAST_TAB, TAB, isFloating, useNav, usePlayerLook } from '../app/nav';
 import { addJob, holdJobs } from '../core/idle';
 import { SEEN_FLAG } from '../config/updates';
 import { SEASON_FLAG, passOver } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
-import { GearIcon, PodiumIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
+import { GearIcon, PodiumIcon, TabHomeIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
+import { useHomeCalls } from '../ui/home';
 import { SkyBackdrop } from '../ui/Logo';
 import { SKIN_MAP } from '../config/cosmetics';
 import { sfx, haptic } from '../core/feedback';
@@ -19,8 +20,13 @@ import { PlayTab } from './PlayTab';
 import { LockerTab } from './LockerTab';
 import { ShopTab } from './ShopTab';
 
+/** the 3D house comes along only when somebody opens it (or in a quiet moment) */
+const loadHome = () => import('../home/HomeTab');
+const HomeTab = lazy(loadHome);
+
 const TABS: { label: string; Icon: ComponentType<{ className?: string }> }[] = [
   { label: 'PLAY', Icon: TabPlayIcon },
+  { label: 'HOME', Icon: TabHomeIcon },
   { label: 'LOCKER', Icon: TabLockerIcon },
   { label: 'SHOP', Icon: TabShopIcon },
 ];
@@ -54,7 +60,7 @@ export function TopBar() {
           value={coins}
           onClick={() => {
             sfx('tab');
-            setTab(2);
+            setTab(TAB.shop);
           }}
         />
         <Btn round size="s" variant="lav" className="tb-btn" icon={<PodiumIcon />} sound="leaderboard" ariaLabel="Leaderboard" onClick={() => push({ kind: 'leaderboard' })} />
@@ -67,7 +73,7 @@ export function TopBar() {
 export function BottomNav() {
   const tab = useNav((s) => s.tab);
   const setTab = useNav((s) => s.setTab);
-  const newItems = useGame((s) => s.newItems.length);
+  const badges: Record<number, number> = { [TAB.locker]: useGame((s) => s.newItems.length), [TAB.home]: useHomeCalls() };
   const [bounce, setBounce] = useState(-1);
   return (
     <nav className="bottomnav" role="tablist">
@@ -90,7 +96,7 @@ export function BottomNav() {
             <t.Icon />
           </span>
           <span className="bn-label">{t.label}</span>
-          {i === 1 && newItems > 0 && <span className="bn-badge">{newItems}</span>}
+          {badges[i] > 0 && <span className="bn-badge">{badges[i]}</span>}
         </button>
       ))}
     </nav>
@@ -151,7 +157,7 @@ function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number)
       const w = el.clientWidth;
       const tabNow = useNav.getState().tab;
       let d = dx;
-      if ((tabNow === 0 && d > 0) || (tabNow === 2 && d < 0)) d *= 0.28; // rubber band
+      if ((tabNow === 0 && d > 0) || (tabNow === LAST_TAB && d < 0)) d *= 0.28; // rubber band
       holdJobs(200);
       moving(true);
       place(tabNow, Math.max(-w, Math.min(w, d)));
@@ -165,7 +171,7 @@ function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number)
       const v = s.dx / Math.max(1, performance.now() - s.t);
       const tabNow = useNav.getState().tab;
       let next = tabNow;
-      if (s.dx < -w * 0.2 || v < -0.55) next = Math.min(2, tabNow + 1);
+      if (s.dx < -w * 0.2 || v < -0.55) next = Math.min(LAST_TAB, tabNow + 1);
       if (s.dx > w * 0.2 || v > 0.55) next = Math.max(0, tabNow - 1);
       moving(false);
       place(tabNow, 0);
@@ -219,18 +225,19 @@ export function Hub({ hidden }: { hidden: boolean }) {
   const covered = useNav((s) => s.overlays.some((o) => !isFloating(o)));
   const push = useNav((s) => s.push);
   // mount heavy tabs lazily, keep them alive afterwards
-  const [seen, setSeen] = useState<boolean[]>([true, false, false]);
+  const [seen, setSeen] = useState<boolean[]>(() => TABS.map((_, i) => i === TAB.play));
   useEffect(() => {
     if (!seen[tab]) setSeen((s) => s.map((v, i) => v || i === tab));
   }, [tab, seen]);
   const active = !hidden && overlays === 0;
 
-  // get LOCKER and SHOP ready in a quiet moment, so opening them is instant
+  // get the other tabs ready in a quiet moment, so opening them is instant
   useEffect(() => {
     const quiet = () => !useNav.getState().session;
     const t = setTimeout(() => {
       preparePass(quiet);
-      for (const i of [1, 2]) addJob(() => setSeen((s) => s.map((v, k) => v || k === i)), quiet);
+      for (const i of [TAB.locker, TAB.shop]) addJob(() => setSeen((s) => s.map((v, k) => v || k === i)), quiet);
+      addJob(() => void loadHome().then(() => addJob(() => setSeen((s) => s.map((v, k) => v || k === TAB.home)), quiet)), quiet);
     }, 2600);
     return () => clearTimeout(t);
   }, [hidden]);
@@ -275,9 +282,16 @@ export function Hub({ hidden }: { hidden: boolean }) {
       <TopBar />
       <Pager tab={tab} onChange={setTab}>
         {[
-          <PlayTab key="p" active={active && tab === 0} />,
-          seen[1] ? <LockerTab key="l" active={active && tab === 1} /> : <div key="l" />,
-          seen[2] ? <ShopTab key="s" active={active && tab === 2} /> : <div key="s" />,
+          <PlayTab key="p" active={active && tab === TAB.play} />,
+          seen[TAB.home] ? (
+            <Suspense key="h" fallback={<div className="home-wait" />}>
+              <HomeTab active={active && tab === TAB.home} />
+            </Suspense>
+          ) : (
+            <div key="h" />
+          ),
+          seen[TAB.locker] ? <LockerTab key="l" active={active && tab === TAB.locker} /> : <div key="l" />,
+          seen[TAB.shop] ? <ShopTab key="s" active={active && tab === TAB.shop} /> : <div key="s" />,
         ]}
       </Pager>
       <BottomNav />

@@ -9,6 +9,8 @@ import { mulberry32 } from '../util';
 
 export type MusicTheme =
   | 'hub'
+  /** Duddley's house, awake and asleep */
+  | 'home' | 'lullaby'
   | 'dr0' | 'dr1' | 'dr2' | 'dr3' | 'dr4'
   | 'jd0' | 'jd1' | 'jd2' | 'jd3' | 'jd4'
   | 'db0' | 'db1' | 'db2' | 'db3' | 'db4'
@@ -115,6 +117,8 @@ const GAME_TUNES: Record<string, { leads: Lead[]; lead2: Lead; shift: number; se
 };
 
 function themeDef(t: MusicTheme): ThemeDef {
+  if (t === 'home') return { bpm: 88, root: 65, scale: MAJOR, progression: [0, 3, 1, 4, 0, 5, 3, 4], meter: 4, lead: 'marimba', lead2: 'celesta', arp: 'pluck', perc: 'shaker', swing: 0.14, density: 0.5, padCutoff: 1500, seed: 71 };
+  if (t === 'lullaby') return { bpm: 50, root: 60, scale: MAJOR, progression: [0, 3, 0, 4], meter: 3, lead: 'musicbox', lead2: 'glass', arp: 'none', perc: 'none', swing: 0, density: 0.34, padCutoff: 850, seed: 72 };
   if (t === 'hub')
     return {
       bpm: 70,

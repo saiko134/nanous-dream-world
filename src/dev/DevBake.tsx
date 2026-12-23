@@ -1,6 +1,8 @@
 /** Dev page behind scripts/bake-pics.mjs: draws the ready-made pictures one by one. */
 import { useEffect } from 'react';
 import { ACCESSORIES, SKINS, type AccessoryId, type SkinId } from '../config/cosmetics';
+import { DECOR, FOODS } from '../config/home';
+import { homePic } from '../home/pics';
 import { catPortrait, type PortraitKind } from '../cat/portraits';
 import { cardItems } from '../games/dreamrooms/cardItems';
 import { itemThumb } from '../games/dreamrooms/itemThumbs';
@@ -12,7 +14,7 @@ import type { GoodId } from '../games/fridgedreams/goods';
 import { cardStrip } from '../games/dreamwars/card';
 import { drawPlane, drawSheet } from '../games/dreamwars/studio';
 
-type Group = 'cats' | 'rooms' | 'fridges' | 'wars';
+type Group = 'cats' | 'rooms' | 'fridges' | 'wars' | 'home';
 
 const CAT = (skin: string, acc: string, slot: string, kind: PortraitKind) => `cat|${skin}|${slot === 'head' ? acc : ''}|${slot === 'face' ? acc : ''}|${slot === 'neck' ? acc : ''}|${kind}`;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -23,6 +25,7 @@ const goodsOf = (i: number) => {
 };
 
 const list = (g: Group): string[] => {
+  if (g === 'home') return [...FOODS.map((f) => `food|${f.id}`), ...DECOR.map((d) => `decor|${d.id}`)];
   if (g === 'wars') return ['wars|sheet', 'wars|card', ...SKINS.map((s) => `wars|plane|${s.id}`)];
   if (g === 'cats')
     return [
@@ -54,6 +57,7 @@ async function make(key: string): Promise<{ name: string; data: string }> {
     const cv = p[0] === 'sheet' ? await drawSheet() : p[0] === 'card' ? cardStrip(await drawSheet()) : await drawPlane({ skin: p[1] as SkinId });
     return { name: `wars-${p.join('-')}`, data: cv.toDataURL('image/webp', 0.86) };
   }
+  if (type === 'food' || type === 'decor') return { name: `${type}-${p[0].toLowerCase()}`, data: await shrink(homePic(key, 320), 144, 144) };
   if (type === 'cat') {
     const [skin, head, face, neck, kind] = p as [SkinId, string, string, string, PortraitKind];
     const size = { loaf: 384, full: 288, bust: 192, head: 160 }[kind];

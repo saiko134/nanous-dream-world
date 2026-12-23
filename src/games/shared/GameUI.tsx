@@ -1,9 +1,9 @@
 /** HUD pieces shared by all games: top bar, pause menu and results. */
 import { useEffect, useState, type ReactNode } from 'react';
 import { Btn, CountUp, Modal, burstAt, coinShower } from '../../ui/components';
-import { CheckIcon, CoinIcon, CrownIcon, MapIcon, MusicIcon, PauseIcon, PlayIcon, RestartIcon, SoundIcon, TrophyIcon, VibrateIcon, BackIcon, CameraIcon, StarIcon } from '../../ui/icons';
+import { CheckIcon, CoinIcon, CrownIcon, MapIcon, MusicIcon, PauseIcon, PlayIcon, RestartIcon, SoundIcon, TabPlayIcon, TrophyIcon, VibrateIcon, BackIcon, CameraIcon, StarIcon } from '../../ui/icons';
 import { useGame, type PassGain, type RewardSummary } from '../../core/store';
-import { useNav } from '../../app/nav';
+import { TAB, useNav } from '../../app/nav';
 import { ENERGY, TIERS, passOver, tierProgress } from '../../config/battlepass';
 import { EnergyIcon, RewardArt } from '../../ui/pass';
 import { CHALLENGES, TROPHIES_COMPLETE, TROPHIES_CHALLENGE } from '../../config/rewards';
@@ -11,18 +11,14 @@ import { CHALLENGES, TROPHIES_COMPLETE, TROPHIES_CHALLENGE } from '../../config/
 import { PER_WORLD, levelCount, levelName, worldOf, type LevelGameId } from '../../config/games';
 import { formatTime } from '../../core/util';
 import { sfx, haptic } from '../../core/feedback';
+import { HomeGainRow } from '../../ui/home';
 import { usePortrait } from '../../cat/portraits';
 
 /** Little house glyph in the same outlined style as the icon set. */
-export function HomeGlyph({ size = 28 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden>
-      <path d="M8 23L24 9l16 14" fill="none" stroke="#2b1e3f" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M12 21v17c0 1.7 1.3 3 3 3h18c1.7 0 3-1.3 3-3V21L24 11z" fill="url(#g-cream)" stroke="#2b1e3f" strokeWidth="2.6" strokeLinejoin="round" />
-      <path d="M8 23L24 9l16 14" fill="none" stroke="url(#g-rose)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="20" y="28" width="8" height="13" rx="2" fill="url(#g-rose)" stroke="#2b1e3f" strokeWidth="2.2" />
-    </svg>
-  );
+/** out of the game and to the games, also when it was started from Duddley's house */
+export function toMenu(leave: () => void) {
+  useNav.getState().setTab(TAB.play);
+  leave();
 }
 
 export function GameTopBar({
@@ -290,6 +286,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
             <span>coins</span>
           </div>
         </div>
+        <HomeGainRow gain={summary.home} show={step >= 4} onOpen={onHome} />
         <EnergyGain gain={summary.pass} show={step >= 4} onOpen={onHome} />
         <div className="rs-facts">
           <span>
@@ -336,7 +333,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
                 View
               </Btn>
             )}
-            <Btn variant="cream" round icon={<HomeGlyph />} onClick={onHome} ariaLabel="Home" />
+            <Btn variant="cream" round icon={<TabPlayIcon size={30} />} onClick={() => toMenu(onHome)} ariaLabel="All games" />
           </div>
         </div>
       </div>

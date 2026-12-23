@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { PICS } from '../src/core/pics';
 import { ACCESSORIES, SKINS } from '../src/config/cosmetics';
 import { levelCount } from '../src/config/games';
+import { DECOR, FOODS } from '../src/config/home';
 // @ts-expect-error plain script without types
 import { SOURCES, stamp } from '../scripts/pic-stamp.mjs';
 
@@ -18,6 +19,8 @@ describe('ready-made pictures', () => {
   test('one for every outfit, accessory, room and fridge', () => {
     for (const s of SKINS) for (const kind of ['full', 'head']) expect(pics[`cat|${s.id}||||${kind}`], s.id).toBeTruthy();
     for (const a of ACCESSORIES) expect(pics[`cat|original|${a.slot === 'head' ? a.id : ''}|${a.slot === 'face' ? a.id : ''}|${a.slot === 'neck' ? a.id : ''}|bust`], a.id).toBeTruthy();
+    for (const f of FOODS) expect(pics[`food|${f.id}`], f.id).toBeTruthy();
+    for (const d of DECOR) expect(pics[`decor|${d.id}`], d.id).toBeTruthy();
     for (const k of ['sheet', 'card', ...SKINS.map((s) => `plane|${s.id}`)]) expect(pics[`wars|${k}`], k).toBeTruthy();
     for (const g of ['dreamrooms', 'fridgedreams'] as const) {
       for (const i of range(levelCount(g))) {
@@ -33,6 +36,6 @@ describe('ready-made pictures', () => {
     for (const f of Object.values(pics)) expect(existsSync(`public/pics/${f}.webp`), f).toBe(true);
     const files = readdirSync('public/pics');
     expect(new Set(files)).toEqual(new Set(Object.values(pics).map((f) => `${f}.webp`)));
-    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(5.5);
+    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(6);
   });
 });

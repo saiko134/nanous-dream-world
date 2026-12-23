@@ -792,6 +792,164 @@ export const SFX = {
     for (let i = 0; i < 6; i++) bell(a, t + 0.42 + i * 0.05, 2093 * pentaRatio(i), 0.3, 0.03, [1, 2], 0, 1);
     return 1.2;
   },
+
+  /* ---------------- at home with Duddley ---------------- */
+  homeCrunch: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    for (let i = 0; i < 3; i++) noise(a, t + i * 0.055, { dur: 0.05, gain: 0.2 - i * 0.04, type: 'bandpass', freq: (1500 + Math.random() * 900) * p, Q: 1.6, wet: 0.12 });
+    tone(a, t, { freq: 190 * p, freqEnd: 110, dur: 0.07, gain: 0.14, type: 'triangle', wet: 0.1 });
+    return 0.2;
+  },
+  homeSoft: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    noise(a, t, { dur: 0.09, gain: 0.13, type: 'lowpass', freq: 900 * p, freqEnd: 380, wet: 0.12 });
+    tone(a, t + 0.03, { freq: 250 * p, freqEnd: 150 * p, dur: 0.09, gain: 0.13, wet: 0.12 });
+    noise(a, t + 0.1, { dur: 0.05, gain: 0.07, type: 'bandpass', freq: 1200 * p, Q: 2, wet: 0.12 });
+    return 0.2;
+  },
+  homeLap: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 620 * p, freqEnd: 1150 * p, dur: 0.06, gain: 0.1, glide: 0.045, wet: 0.2 });
+    noise(a, t, { dur: 0.06, gain: 0.09, type: 'bandpass', freq: 1900 * p, Q: 3, wet: 0.2 });
+    return 0.12;
+  },
+  homeIce: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    noise(a, t, { dur: 0.07, gain: 0.15, type: 'highpass', freq: 3200, wet: 0.2 });
+    bell(a, t + 0.01, 2100 * p, 0.2, 0.05, [1, 1.6], 0, 0.6);
+    return 0.2;
+  },
+  homeYum: (a, t) => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(a, t + i * 0.07, f, 0.4, 0.09, [1, 2, 3.01], 0, 0.8));
+    return 0.6;
+  },
+  homeNope: (a, t) => {
+    tone(a, t, { freq: 420, freqEnd: 330, dur: 0.14, gain: 0.12, type: 'triangle', wet: 0.3 });
+    tone(a, t + 0.15, { freq: 340, freqEnd: 250, dur: 0.18, gain: 0.12, type: 'triangle', wet: 0.3 });
+    return 0.35;
+  },
+  homeSqueak: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 900 * p, freqEnd: 1500 * p, dur: 0.07, gain: 0.1, type: 'triangle', wet: 0.2 });
+    tone(a, t + 0.09, { freq: 1500 * p, freqEnd: 820 * p, dur: 0.12, gain: 0.09, type: 'triangle', wet: 0.2 });
+    return 0.24;
+  },
+  homeBoing: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 150 * p, freqEnd: 260 * p, dur: 0.12, gain: 0.2, wet: 0.15 });
+    noise(a, t, { dur: 0.12, gain: 0.07, type: 'lowpass', freq: 700, wet: 0.15 });
+    return 0.2;
+  },
+  homeKnock: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 420 * p, freqEnd: 260 * p, dur: 0.06, gain: 0.2, wet: 0.2 });
+    noise(a, t, { dur: 0.03, gain: 0.1, type: 'bandpass', freq: 1500 * p, Q: 1, wet: 0.15 });
+    return 0.1;
+  },
+  homeLeaf: (a, t) => {
+    for (let i = 0; i < 3; i++) noise(a, t + i * 0.06, { dur: 0.09, gain: 0.07, type: 'highpass', freq: 2600 + i * 500, attack: 0.02, wet: 0.2 });
+    return 0.3;
+  },
+  homeScratch: (a, t) => {
+    for (let i = 0; i < 3; i++) noise(a, t + i * 0.09, { dur: 0.07, gain: 0.13, type: 'bandpass', freq: 1700 + i * 260, freqEnd: 900, Q: 1.4, wet: 0.12 });
+    return 0.3;
+  },
+  homeStep: (a, t, o) => {
+    noise(a, t, { dur: 0.05, gain: 0.05, type: 'lowpass', freq: 640 * (o.pitch ?? 1), wet: 0.12 });
+    return 0.06;
+  },
+  homeSplash: (a, t, o) => {
+    const g = o.gain ?? 1;
+    noise(a, t, { dur: 0.5, gain: 0.24 * g, type: 'bandpass', freq: 700, freqEnd: 2600, Q: 0.7, attack: 0.02, wet: 0.5 });
+    for (let i = 0; i < 6; i++) tone(a, t + 0.12 + i * 0.05, { freq: 500 + Math.random() * 700, freqEnd: 1300, dur: 0.07, gain: 0.05 * g, glide: 0.06, wet: 0.4 });
+    return 0.6;
+  },
+  homeScrub: (a, t, o) => {
+    const p = (o.pitch ?? 1) * (0.92 + Math.random() * 0.16);
+    noise(a, t, { dur: 0.13, gain: 0.1, type: 'bandpass', freq: 1300 * p, freqEnd: 2300 * p, Q: 1.4, attack: 0.03, wet: 0.2 });
+    tone(a, t + 0.02, { freq: 760 * p, freqEnd: 1120 * p, dur: 0.1, gain: 0.035, glide: 0.09, attack: 0.02, wet: 0.2 });
+    return 0.14;
+  },
+  homeBubble: (a, t, o) => {
+    const p = (o.pitch ?? 1) * (0.85 + Math.random() * 0.5);
+    tone(a, t, { freq: 620 * p, freqEnd: 1750 * p, dur: 0.07, gain: 0.12, glide: 0.05, wet: 0.5 });
+    return 0.08;
+  },
+  /** played over and over while the water runs: the pieces melt together */
+  homeShower: (a, t) => {
+    noise(a, t, { dur: 0.55, gain: 0.1, type: 'bandpass', freq: 2600, freqEnd: 2300, Q: 0.5, attack: 0.16, wet: 0.25 });
+    for (let i = 0; i < 3; i++) tone(a, t + Math.random() * 0.4, { freq: 900 + Math.random() * 900, freqEnd: 1900, dur: 0.04, gain: 0.02, wet: 0.4 });
+    return 0.5;
+  },
+  homeRub: (a, t, o) => {
+    noise(a, t, { dur: 0.16, gain: 0.12, type: 'lowpass', freq: 1000 * (o.pitch ?? 1), freqEnd: 500, attack: 0.05, wet: 0.12 });
+    return 0.16;
+  },
+  homeShake: (a, t) => {
+    for (let i = 0; i < 9; i++) noise(a, t + i * 0.06, { dur: 0.055, gain: 0.13 - i * 0.009, type: 'bandpass', freq: 1100 + (i % 2) * 700, Q: 1, pan: i % 2 ? 0.4 : -0.4, wet: 0.3 });
+    return 0.6;
+  },
+  /** squeaky clean */
+  homeClean: (a, t) => {
+    a.duck(0.4, 1.4);
+    tone(a, t, { freq: 1300, freqEnd: 2100, dur: 0.12, gain: 0.07, glide: 0.1, wet: 0.4 });
+    tone(a, t + 0.14, { freq: 1500, freqEnd: 2500, dur: 0.12, gain: 0.07, glide: 0.1, wet: 0.4 });
+    [0, 2, 4, 5, 7, 9].forEach((n, i) => bell(a, t + 0.3 + i * 0.07, 783.99 * pentaRatio(n), 0.6, 0.07, [1, 2, 3.01], 0, 1));
+    return 1.2;
+  },
+  homeKick: (a, t, o) => {
+    const f = 330 * pentaRatio(o.pitch ?? 0);
+    tone(a, t, { freq: 170, freqEnd: 80, dur: 0.1, gain: 0.24, wet: 0.1 });
+    bell(a, t + 0.01, f * 2, 0.3, 0.09, [1, 2, 3.01], 0, 0.7);
+    return 0.3;
+  },
+  homeBounce: (a, t, o) => {
+    tone(a, t, { freq: 210, freqEnd: 110, dur: 0.09, gain: 0.16 * (o.gain ?? 1), wet: 0.12 });
+    return 0.1;
+  },
+  homeJingle: (a, t, o) => {
+    for (let i = 0; i < 3; i++) bell(a, t + i * 0.045, (2600 + Math.random() * 500) * (o.pitch ?? 1), 0.16, 0.03, [1, 1.51], 0, 0.6);
+    return 0.2;
+  },
+  homeBoxIn: (a, t) => {
+    noise(a, t, { dur: 0.16, gain: 0.2, type: 'lowpass', freq: 900, freqEnd: 260, wet: 0.2 });
+    tone(a, t, { freq: 140, freqEnd: 75, dur: 0.14, gain: 0.24, wet: 0.1 });
+    return 0.2;
+  },
+  homeSlide: (a, t, o) => {
+    noise(a, t, { dur: 0.24, gain: 0.1, type: 'bandpass', freq: 700 * (o.pitch ?? 1), freqEnd: 1100, Q: 0.8, attack: 0.06, wet: 0.2 });
+    return 0.24;
+  },
+  homeLampOff: (a, t) => {
+    noise(a, t, { dur: 0.02, gain: 0.2, type: 'highpass', freq: 2600, wet: 0.2 });
+    [659.25, 523.25, 392].forEach((f, i) => bell(a, t + 0.08 + i * 0.13, f, 0.7, 0.07, [1, 2], 0, 1));
+    return 0.8;
+  },
+  homeLampOn: (a, t) => {
+    noise(a, t, { dur: 0.02, gain: 0.2, type: 'highpass', freq: 3000, wet: 0.2 });
+    [523.25, 659.25, 880].forEach((f, i) => bell(a, t + 0.05 + i * 0.09, f, 0.6, 0.08, [1, 2], 0, 1));
+    return 0.6;
+  },
+  homeSnore: (a, t) => {
+    noise(a, t, { dur: 0.9, gain: 0.035, type: 'bandpass', freq: 260, freqEnd: 420, Q: 3, attack: 0.5, wet: 0.2 });
+    noise(a, t + 1.05, { dur: 0.9, gain: 0.03, type: 'bandpass', freq: 900, freqEnd: 420, Q: 2, attack: 0.2, wet: 0.2 });
+    return 2;
+  },
+  homeHeart: (a, t, o) => {
+    bell(a, t, 880 * pentaRatio(o.pitch ?? 0), 0.35, 0.05, [1, 2], 0, 0.9);
+    return 0.3;
+  },
+  homeTask: (a, t) => {
+    [659.25, 987.77].forEach((f, i) => bell(a, t + i * 0.1, f, 0.5, 0.09, [1, 2, 3.01], 0, 0.8));
+    return 0.5;
+  },
+  homeGift: (a, t) => {
+    a.duck(0.35, 2);
+    noise(a, t, { dur: 0.3, gain: 0.14, type: 'bandpass', freq: 500, freqEnd: 2600, Q: 0.8, attack: 0.2, wet: 0.4 });
+    [0, 2, 4, 5, 7, 9, 10].forEach((n, i) => bell(a, t + 0.26 + i * 0.06, 523.25 * pentaRatio(n), 0.7, 0.085, [1, 2, 3.01], 0, 1));
+    [261.63, 329.63, 392].forEach((f) => tone(a, t + 0.28, { freq: f, dur: 1.3, gain: 0.06, attack: 0.03, type: 'triangle', wet: 0.9 }));
+    return 1.5;
+  },
   pick: (a, t, o) => PICK.wood(a, t, o),
   place: (a, t, o) => PLACE.wood(a, t, o),
 } satisfies Record<string, Recipe>;

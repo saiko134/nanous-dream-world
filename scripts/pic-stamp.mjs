@@ -10,6 +10,7 @@ export const SOURCES = {
   cats: [...LIGHT, 'src/cat/CatRig.ts', 'src/cat/skins.ts', 'src/cat/parts.ts', 'src/cat/doomsday.ts', 'src/cat/portraits.ts', 'src/config/cosmetics.ts'],
   wars: [...LIGHT, 'src/cat/CatRig.ts', 'src/cat/skins.ts', 'src/cat/parts.ts', 'src/cat/doomsday.ts', ...['sheet', 'models', 'studio'].map((f) => `src/games/dreamwars/${f}.ts`)],
   rooms: [...LIGHT, `${DR}/items`, `${DR}/levels`, `${DR}/places`, `${DR}/roomShell.ts`, `${DR}/roomScene.ts`, `${DR}/textures.ts`, `${DR}/thumbs.ts`, `${DR}/itemThumbs.ts`],
+  home: [...LIGHT, 'src/config/home.ts', ...['food', 'props', 'rooms', 'pics'].map((f) => `src/home/${f}.ts`), `${DR}/items`, `${DR}/textures.ts`],
   fridges: [...LIGHT, ...['cabinets', 'fridgeScene', 'goods', 'models', 'moreModels', 'dryModels', 'parts', 'storages', 'levels', 'variants', 'thumbs'].map((f) => `${FD}/${f}.ts`)],
 };
 

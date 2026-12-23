@@ -3,7 +3,7 @@ import { ToastLayer } from './ui/toast';
 import { SvgDefs } from './ui/icons';
 import { bindAudioSettings } from './core/feedback';
 import { audio } from './core/audio/engine';
-import { useNav, type GameSession, type Overlay } from './app/nav';
+import { TAB, useNav, type GameSession, type Overlay } from './app/nav';
 import { useGame } from './core/store';
 import { leaderboard, startScoreSync } from './services/leaderboard';
 import { Splash } from './screens/Splash';
@@ -95,9 +95,9 @@ export function App() {
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
-  // hub music whenever no game is running
+  // hub music whenever no game is running (Duddley's house has its own)
   useEffect(() => {
-    if (phase !== 'splash' && !session) audio.setTheme('hub');
+    if (phase !== 'splash' && !session && useNav.getState().tab !== TAB.home) audio.setTheme('hub');
   }, [phase, session]);
   // Android back button / browser back closes the top overlay first
   useEffect(() => {

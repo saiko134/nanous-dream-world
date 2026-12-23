@@ -8,6 +8,11 @@ import type { CatLook } from '../cat/CatRig';
 import type { BoardFilter, RankedEntry } from '../services/leaderboard';
 import { useGame } from '../core/store';
 import { holdJobs, setPlaying } from '../core/idle';
+import type { RoomId } from '../config/home';
+
+/** the tabs of the hub, from left to right */
+export const TAB = { play: 0, home: 1, locker: 2, shop: 3 } as const;
+export const LAST_TAB = TAB.shop;
 
 export type Overlay =
   /** the pass, opened on one of its tiers (none: wherever you are) */
@@ -38,10 +43,13 @@ export type Phase = 'splash' | 'intro' | 'hub';
 interface NavState {
   phase: Phase;
   tab: number;
+  /** the room of Duddley's house somebody asked for (the HOME tab picks it up) */
+  visit: RoomId | null;
   overlays: Overlay[];
   session: GameSession | null;
   setPhase(p: Phase): void;
   setTab(t: number): void;
+  goHome(room?: RoomId): void;
   push(o: Overlay): void;
   pop(): void;
   closeAll(): void;
@@ -53,13 +61,18 @@ let sessionKey = 1;
 
 export const useNav = create<NavState>()((set, get) => ({
   phase: 'splash',
-  tab: 0,
+  tab: TAB.play,
+  visit: null,
   overlays: [],
   session: null,
   setPhase: (phase) => set({ phase }),
   setTab: (tab) => {
     holdJobs();
-    set({ tab: Math.max(0, Math.min(2, tab)) });
+    set({ tab: Math.max(0, Math.min(LAST_TAB, tab)) });
+  },
+  goHome: (room) => {
+    holdJobs();
+    set({ tab: TAB.home, visit: room ?? null });
   },
   push: (o) => {
     holdJobs();
@@ -87,7 +100,7 @@ export const isFloating = (o: Overlay) => o.kind === 'settings' || o.kind === 'u
 /** The PLAY tab is in full view: only then its little animations need to run. */
 export const playTabLive = () => {
   const s = useNav.getState();
-  return s.phase === 'hub' && s.tab === 0 && !s.session && !s.overlays.length;
+  return s.phase === 'hub' && s.tab === TAB.play && !s.session && !s.overlays.length;
 };
 
 /** The player's currently equipped look (skin + accessories). */

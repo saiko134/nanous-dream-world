@@ -127,6 +127,66 @@ try {
         if (name) await shot(name);
       });
     }
+    await step('home', async () => {
+      const need = (n) => page.locator(`.hm-need-${n}`).click({ force: true });
+      // rub over Duddley until the tray says something else
+      const rub = async (done, most = 500) => {
+        const b = await page.locator('.home-view').boundingBox();
+        const x = b.x + b.width * 0.5;
+        const y = b.y + b.height * 0.38;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        for (let i = 0; i < most; i++) {
+          await page.mouse.move(x + Math.sin(i * 0.9) * w * 0.2, y + Math.cos(i * 0.23) * h * 0.13);
+          await wait(16);
+          if (i % 20 === 19 && (await done())) break;
+        }
+        await page.mouse.up();
+      };
+      const at = () => page.locator('.hm-wash').count();
+      const steps = () => page.locator('.hm-tick').count();
+      await page.locator('.bn-label', { hasText: 'HOME' }).click({ force: true });
+      await page.locator('.hm-needs').waitFor({ timeout: 30000 });
+      await wait(2200);
+      await shot('32-home');
+      await need('food');
+      await wait(1800);
+      await page.locator('.hm-food').first().click({ force: true });
+      await wait(1500);
+      await shot('33-home-eat');
+      await wait(3500);
+      await need('fun');
+      await wait(1800);
+      await page.locator('.hm-tile').first().click({ force: true });
+      await wait(1500);
+      await shot('34-home-play');
+      await need('clean');
+      await wait(2200);
+      await page.locator('.hm-line .btn').click({ force: true });
+      await wait(3200);
+      await rub(async () => (await steps()) >= 1);
+      await shot('35-home-foam');
+      await rub(async () => (await steps()) >= 2);
+      await wait(1500);
+      await rub(async () => (await at()) === 0);
+      await wait(2600);
+      await shot('36-home-clean');
+      if (await at()) throw new Error('the bath did not end');
+      await page.locator('.hm-brush').click({ force: true });
+      await wait(1500);
+      await shot('37-home-decorate');
+      await page.locator('.hm-deco').getByText('Done').click({ force: true });
+      await wait(900);
+      await need('sleep');
+      await wait(2000);
+      await page.locator('.hm-line .btn').click({ force: true });
+      await wait(4500);
+      await shot('38-home-asleep');
+      await page.getByText('Wake him').click({ force: true });
+      await wait(1500);
+      await page.locator('.bn-label', { hasText: 'PLAY' }).click({ force: true });
+      await wait(1200);
+    });
     await step('leaderboard', async () => {
       await page.getByLabel('Leaderboard').click({ force: true });
       await wait(1800);

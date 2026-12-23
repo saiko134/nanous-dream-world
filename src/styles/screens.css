@@ -3166,3 +3166,142 @@
   font-size: var(--fs-s);
   letter-spacing: 0.02em;
 }
+
+/* ==========================================================================
+   Duddley's home, seen from the rest of the game
+   ========================================================================== */
+
+/* what a level brings home, on the results card */
+.rs-home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 3px 12px 3px 8px;
+  border: 2.5px solid var(--rose-300);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff6fa, #ffe2ed);
+  color: var(--ink);
+  text-align: left;
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+  transition: opacity 240ms ease, transform 420ms var(--ease-spring);
+}
+.rs-home.show {
+  opacity: 1;
+  transform: none;
+}
+.rs-home.show .rs-foodpic {
+  animation: foodHop 620ms var(--ease-spring) 240ms backwards;
+}
+@keyframes foodHop {
+  0% { transform: translateY(-34px) rotate(-24deg) scale(0.4); opacity: 0; }
+  55% { transform: translateY(4px) rotate(8deg) scale(1.16, 0.9); opacity: 1; }
+}
+.rs-htext {
+  flex: 1;
+  min-width: 0;
+}
+.rs-htext b {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.rs-htext small {
+  display: block;
+  color: var(--rose-700);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.rs-happy {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 2px 9px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #c9f7e6, #86dfc4);
+  color: #0f4a3a;
+  font-size: 14px;
+  font-weight: 800;
+}
+.rs-home > i {
+  color: var(--rose-500);
+  font-size: 24px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* on a game card: the snack he is dreaming of today can be won here */
+.gc-wish {
+  position: absolute;
+  z-index: 4;
+  right: -5px;
+  top: clamp(38px, 7.2vh, 74px);
+  width: 42px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 2.5px solid #3a2560;
+  border-radius: 20px 21px 19px 21px;
+  background: #fff;
+  pointer-events: none;
+  animation: popIn 380ms var(--ease-spring), hubFloat 3s ease-in-out 400ms infinite;
+}
+.gc-wish::after {
+  content: '';
+  position: absolute;
+  left: -5px;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #3a2560;
+  border-radius: 50%;
+  background: #fff;
+}
+
+/* a thought above the cat on the island */
+.hub-thought {
+  position: absolute;
+  z-index: 3;
+  left: calc(50% + 32px);
+  bottom: 41%;
+  width: 52px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2.5px solid #3a2560;
+  border-radius: 24px 26px 24px 26px;
+  background: #fff;
+  animation: popIn 380ms var(--ease-spring), hubFloat 3s ease-in-out 400ms infinite;
+}
+.hub-thought::before,
+.hub-thought::after {
+  content: '';
+  position: absolute;
+  border: 2px solid #3a2560;
+  border-radius: 50%;
+  background: #fff;
+}
+.hub-thought::before {
+  left: -3px;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+}
+.hub-thought::after {
+  left: -10px;
+  bottom: -13px;
+  width: 7px;
+  height: 7px;
+}
+@keyframes hubFloat {
+  50% { transform: translateY(-4px); }
+}
+.rs-foodpic + .rs-foodpic {
+  margin-left: -20px;
+}

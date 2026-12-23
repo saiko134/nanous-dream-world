@@ -90,7 +90,7 @@ export function SvgDefs() {
 
 type IconProps = { size?: number; className?: string; style?: CSSProperties };
 
-function Svg({ size = 28, className, style, children, vb = 48 }: IconProps & { children: ReactNode; vb?: number }) {
+export function Svg({ size = 28, className, style, children, vb = 48 }: IconProps & { children: ReactNode; vb?: number }) {
   return (
     <svg width={size} height={size} viewBox={`0 0 ${vb} ${vb}`} className={className} style={style} aria-hidden>
       {children}
@@ -437,6 +437,21 @@ export const TabPlayIcon = (p: IconProps) => (
     <circle cx="12" cy="18" r="2" fill="#fff6c8" />
     <circle cx="54" cy="22" r="2.4" fill="#fff6c8" />
     <rect x="9" y="53" width="46" height="6" rx="3" fill="url(#g-bord)" stroke={OUT} strokeWidth="2.2" />
+  </Svg>
+);
+
+export const TabHomeIcon = (p: IconProps) => (
+  <Svg {...p} vb={64}>
+    <ellipse cx="32" cy="58" rx="21" ry="3.5" fill="#000" opacity="0.2" />
+    <rect x="42" y="10" width="7" height="14" rx="2" fill="url(#g-bord)" stroke={OUT} strokeWidth="2.2" />
+    <path d="M12 29v24c0 2 1.5 3.4 3.4 3.4h33.2c2 0 3.4-1.5 3.4-3.4V29L32 13z" fill="url(#g-cream)" stroke={OUT} strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M7 31.5L30 11.4a3 3 0 0 1 4 0l23 20.1" fill="none" stroke={OUT} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M7 31.5L30 11.4a3 3 0 0 1 4 0l23 20.1" fill="none" stroke="url(#g-rose)" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M21 56V42a11 11 0 0 1 22 0v14z" fill="url(#g-lav)" stroke={OUT} strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="M25.2 56V41.5l.4-7.3 4.2 3.5a9 9 0 0 1 4.4 0l4.2-3.5.4 7.3V56z" fill="#241a38" />
+    <circle cx="28.9" cy="44" r="1.9" fill="#ffd873" />
+    <circle cx="35.1" cy="44" r="1.9" fill="#ffd873" />
+    <path d="M15.5 32.5l5-4.3" stroke="#fff" strokeWidth="2.2" opacity="0.8" strokeLinecap="round" />
   </Svg>
 );
 

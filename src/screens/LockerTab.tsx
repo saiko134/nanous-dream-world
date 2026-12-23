@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { useGame, totalTrophies } from '../core/store';
-import { useNav } from '../app/nav';
+import { TAB, useNav } from '../app/nav';
 import { ACCESSORIES, ACCESSORY_MAP, RARITIES, SKINS, SKIN_MAP, SKIN_OCCUPIES, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { Btn, CatAvatar, RarityChip } from '../ui/components';
 import { BrushIcon, CheckIcon, HangerIcon, LockIcon, TabShopIcon } from '../ui/icons';
@@ -175,7 +175,7 @@ function More({ children }: { children: ReactNode }) {
     <div className="lk-more">
       <p>{children}</p>
       <span>
-        <Btn variant="lav" size="s" icon={<TabShopIcon />} sound="tab" onClick={() => setTab(2)}>
+        <Btn variant="lav" size="s" icon={<TabShopIcon />} sound="tab" onClick={() => setTab(TAB.shop)}>
           Shop
         </Btn>
         {!over && (

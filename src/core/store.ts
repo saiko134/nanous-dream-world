@@ -33,6 +33,8 @@ import {
   type PassState,
 } from '../config/battlepass';
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
+import { DECOR_MAP, HAPPY_COINS, type FoodId } from '../config/home';
+import { afterGame, cleanHome, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
 
 export interface LevelRecord {
   completed: boolean;
@@ -114,8 +116,17 @@ export interface PassGain {
   tiersUp: number;
 }
 
+/** What one finished level or run did for Duddley at home. */
+export interface HomeGain {
+  /** snacks for his pantry */
+  foods: FoodId[];
+  /** extra coins because he is happy (already part of the coins) */
+  bonus: number;
+}
+
 export interface EndlessSummary<Run> {
   pass: PassGain;
+  home: HomeGain;
   run: Run;
   newBest: boolean;
   best: number;
@@ -151,6 +162,7 @@ export interface RewardSummary {
   newRecord: boolean;
   run: RunResult;
   pass: PassGain;
+  home: HomeGain;
 }
 
 export type ShopItem = { kind: 'skin'; id: SkinId } | { kind: 'accessory'; id: AccessoryId } | { kind: 'collection'; id: string };
@@ -178,6 +190,8 @@ export interface SaveState {
   podium: PlacedSticker[];
   /** favourite games, in the order they were starred: they open the front page */
   favs: GameId[];
+  /** Duddley's own rooms and how he is doing */
+  home: HomeState;
 }
 
 interface Actions {
@@ -207,6 +221,10 @@ interface Actions {
   /** the finished missions have been shown */
   clearPassNews(): void;
   grantCoins(n: number): void;
+  /** Looks after Duddley: time catches up first, then the change is made and its coins are paid. */
+  tend<T extends { home: HomeState; coins?: number } | null>(change: (h: HomeState) => T): T;
+  buyDecor(id: string): { ok: boolean; reason?: string };
+  placeDecor(id: string): void;
   resetAll(): void;
 }
 
@@ -315,6 +333,7 @@ const initialState = (): SaveState => ({
   ownedStickers: [],
   podium: [],
   favs: [],
+  home: freshHome(),
 });
 
 /* ---------------- selectors (pure) ---------------- */
@@ -363,6 +382,12 @@ function feedPass(pass: PassState, energy: number, delta: Partial<Record<Metric,
   return { pass: next, gain: { energy, before: pass.energy, after: next.energy, tiersUp: tierAt(next.energy) - tierAt(pass.energy) } };
 }
 
+
+/** brings snacks home; a happy Duddley pays a little extra */
+function bringHome(h: HomeState, coins: number, foods: FoodId[]): { home: HomeState; gain: HomeGain } {
+  const now = passTime(h);
+  return { home: afterGame(now, foods), gain: { foods, bonus: isHappy(now) ? Math.round(coins * HAPPY_COINS) : 0 } };
+}
 
 export const useGame = create<SaveState & Actions>()(
   persist(
@@ -442,7 +467,10 @@ export const useGame = create<SaveState & Actions>()(
         const firstClear = !prev?.completed;
         const prevCh = prev?.challenges ?? [false, false];
         const newChallenges = (run.challenges[0] && !prevCh[0] ? 1 : 0) + (run.challenges[1] && !prevCh[1] ? 1 : 0);
-        const coins = coinsFor(index, firstClear, newChallenges);
+        const stars = (run.challenges[0] ? 1 : 0) + (run.challenges[1] ? 1 : 0);
+        const base = coinsFor(index, firstClear, newChallenges);
+        const brought = bringHome(s.home, base, goodies(game, { firstClear, stars, index }));
+        const coins = base + brought.gain.bonus;
         const best = Math.max(before, runTrophies);
         const rec: LevelRecord = {
           completed: true,
@@ -466,10 +494,10 @@ export const useGame = create<SaveState & Actions>()(
             levelsCompleted: s.stats.levelsCompleted + (firstClear ? 1 : 0),
           },
         };
-        const stars = (run.challenges[0] ? 1 : 0) + (run.challenges[1] ? 1 : 0);
         const fed = feedPass(s.pass, energyForLevel(firstClear, newChallenges), { levels: 1, [game]: 1, stars });
         set({
           pass: fed.pass,
+          home: brought.home,
           records,
           coins: next.coins,
           stats: next.stats,
@@ -486,6 +514,7 @@ export const useGame = create<SaveState & Actions>()(
           newRecord: runTrophies > before,
           run,
           pass: fed.gain,
+          home: brought.gain,
         };
       },
 
@@ -502,7 +531,9 @@ export const useGame = create<SaveState & Actions>()(
         const s = get();
         const previousBest = s.blocks.best;
         const newBest = run.points > previousBest;
-        const coins = blocksCoins(run.points, newBest);
+        const base = blocksCoins(run.points, newBest);
+        const brought = bringHome(s.home, base, goodies('dreamblocks', { points: run.points, newBest }));
+        const coins = base + brought.gain.bonus;
         const next: SaveState = {
           ...s,
           coins: s.coins + coins,
@@ -517,11 +548,12 @@ export const useGame = create<SaveState & Actions>()(
         const fed = feedPass(s.pass, energyForBlocks(run.points), {});
         set({
           pass: fed.pass,
+          home: brought.home,
           coins: next.coins,
           blocks: next.blocks,
           stats: next.stats,
         });
-        return { run, newBest, best: next.blocks.best, previousBest, coins, pass: fed.gain };
+        return { run, newBest, best: next.blocks.best, previousBest, coins, pass: fed.gain, home: brought.gain };
       },
 
       scoreWars(points, pops, bosses) {
@@ -536,15 +568,18 @@ export const useGame = create<SaveState & Actions>()(
         const s = get();
         const previousBest = s.wars.best;
         const newBest = run.points > previousBest;
-        const coins = warsCoins(run.points, newBest);
+        const base = warsCoins(run.points, newBest);
+        const brought = bringHome(s.home, base, goodies('dreamwars', { points: run.points, newBest }));
+        const coins = base + brought.gain.bonus;
         const fed = feedPass(s.pass, energyForWars(run.points), {});
         set({
           pass: fed.pass,
+          home: brought.home,
           coins: s.coins + coins,
           wars: { ...s.wars, best: Math.max(previousBest, run.points), runs: s.wars.runs + 1, wave: Math.max(s.wars.wave, run.wave) },
           stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
         });
-        return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain };
+        return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, home: brought.gain };
       },
 
       addStats(delta) {
@@ -609,6 +644,32 @@ export const useGame = create<SaveState & Actions>()(
         set({ coins: get().coins + n });
       },
 
+      tend(change) {
+        const s = get();
+        const done = change(passTime(s.home));
+        if (!done) return done;
+        const coins = done.coins ?? 0;
+        set(coins ? { home: done.home, coins: s.coins + coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins } } : { home: done.home });
+        return done;
+      },
+
+      buyDecor(id) {
+        const s = get();
+        const x = DECOR_MAP[id];
+        if (!x || x.price === null) return { ok: false, reason: 'This one is a reward.' };
+        if (s.home.owned.includes(id)) return { ok: false, reason: 'Already yours.' };
+        if ((x.level ?? 1) > friendship(s.home.hearts).level) return { ok: false, reason: `Opens at friendship level ${x.level}.` };
+        if (s.coins < x.price) return { ok: false, reason: 'Not enough coins.' };
+        set({ coins: s.coins - x.price, home: { ...s.home, owned: [...s.home.owned, id], placed: { ...s.home.placed, [x.slot]: id } } });
+        return { ok: true };
+      },
+
+      placeDecor(id) {
+        const { home } = get();
+        const x = DECOR_MAP[id];
+        if (x && home.owned.includes(id)) set({ home: { ...home, placed: { ...home.placed, [x.slot]: id } } });
+      },
+
       resetAll() {
         set(initialState());
       },
@@ -619,7 +680,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars } = s;
-        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs } = s;
+        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs, home } = s;
         return {
           saveVersion,
           profile,
@@ -641,6 +702,7 @@ export const useGame = create<SaveState & Actions>()(
           ownedStickers,
           podium,
           favs,
+          home,
         };
       },
       migrate: (persisted, version) => {
@@ -664,6 +726,7 @@ export const useGame = create<SaveState & Actions>()(
         merged.ownedStickers = Array.from(new Set(Array.isArray(p.ownedStickers) ? p.ownedStickers : [])).filter((x) => x in STICKER_MAP);
         merged.podium = cleanPodium(p.podium, merged.ownedStickers);
         merged.favs = Array.from(new Set(Array.isArray(p.favs) ? p.favs : [])).filter((g) => GAME_IDS.includes(g));
+        merged.home = cleanHome(p.home);
         return merged;
       },
     },

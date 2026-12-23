@@ -14,6 +14,20 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '1.6.0',
+    date: 'December 23, 2026',
+    title: 'Duddley has a home',
+    items: [
+      { tag: 'new', text: 'A new tab: HOME. Duddley has his own house with a kitchen, a living room, a bathroom and a bedroom.' },
+      { tag: 'new', text: 'Take care of him: feed him, wash him from ears to tail, play with him and tuck him in. You can stroke him too.' },
+      { tag: 'new', text: 'Every game brings home its own snack. Duddley tells you what he is craving.' },
+      { tag: 'new', text: 'Become best friends: every level gives a present, like new toys, coins and furniture.' },
+      { tag: 'new', text: 'Five little tasks a day fill a present, and five presents fill a card with a special prize.' },
+      { tag: 'new', text: 'Decorate all four rooms with about a hundred things. Try them on before you buy.' },
+      { tag: 'new', text: 'A happy Duddley helps you: all games give 20% extra coins.' },
+    ],
+  },
+  {
     version: '1.5.0',
     date: 'December 23, 2026',
     title: 'Two new games',

@@ -14,6 +14,7 @@ import { drawMarks, drawThrown } from './bosses/attacks';
 import { paintBoss } from './bosses/portrait';
 import { calmPose } from './bosses/rigs';
 import { BossShow } from './bosses/show';
+import { PERK_MAP, type Perk } from './perks';
 import { SHEET, type SpriteName } from './sheet';
 import { BOSSES, BOSS_EVERY, BOSS_NAMES, CHAIN_STEP, LASTS, MAX_MULT, MAX_WEAPON, W, World, type BossKind, type DropKind, type Foe, type GameEvent, type ShotKind, type Timed } from './world';
 
@@ -29,6 +30,8 @@ export interface WarsSnapshot {
   phase: 'wait' | 'play' | 'over';
   score: number;
   hearts: number;
+  /** how many hearts fit in */
+  most: number;
   mult: number;
   /** how far to the next multiplier: 0..1 */
   chain: number;
@@ -37,7 +40,12 @@ export interface WarsSnapshot {
   weapon: number;
   meter: number;
   boss: { name: string; hp: number; id: number; kind: BossKind; face: string; mad: boolean } | null;
-  timers: { kind: Timed; left: number }[];
+  timers: { kind: Timed; left: number; plus: boolean }[];
+  /** three presents out of the wreck: the sky waits until one is picked */
+  offer: Perk[] | null;
+  perks: Partial<Record<Perk, number>>;
+  /** the showpiece of a boss is announced */
+  special: { id: number; text: string } | null;
   banner: { id: number; kind: 'wave' | 'boss' | 'down'; big: string; small: string; face?: string } | null;
   toast: { id: number; text: string } | null;
   /** back from a pause: everything waits for the finger */
@@ -49,6 +57,7 @@ export interface WarsSnapshot {
 export interface WarsHooks {
   /** points and pops since the last call (a few times a second) */
   onPoints(points: number, pops: number, bosses: number): void;
+  onBoss(kind: BossKind): void;
   onOver(r: WarsResult): void;
 }
 
@@ -115,6 +124,9 @@ const DROP_SPRITE: Record<Exclude<DropKind, 'dust'>, SpriteName> = {
   shield: 'dShield',
   magnet: 'dMagnet',
   slow: 'dSlow',
+  storm: 'dStorm',
+  orbit: 'dOrbit',
+  nip: 'dNip',
   bomb: 'dBomb',
   heart: 'dHeart',
 };
@@ -127,6 +139,9 @@ const DROP_GLOW: Record<DropKind, RGB> = {
   shield: hex('#7fc4ff'),
   magnet: hex('#ff6f7f'),
   slow: hex('#8fd0ff'),
+  storm: hex('#8fa8ff'),
+  orbit: hex('#7fffd4'),
+  nip: hex('#a8f06a'),
   bomb: hex('#a58aff'),
   heart: hex('#ff6f9c'),
 };
@@ -138,8 +153,32 @@ const DROP_WORD: Record<Exclude<DropKind, 'dust'>, string> = {
   shield: 'Bubble shield!',
   magnet: 'Stardust magnet!',
   slow: 'Snail time!',
+  storm: 'Thunder paws!',
+  orbit: 'Yarn guards!',
+  nip: 'Catnip rush!',
   bomb: 'Moon bomb!',
   heart: 'Extra heart!',
+};
+/** two of the same: a super one */
+const PLUS_WORD: Record<Timed, string> = {
+  laser: 'SUPER laser!',
+  fish: 'SUPER fish: two at a time!',
+  wing: 'SUPER patrol: four chicks!',
+  shield: 'SUPER bubble: two hits!',
+  magnet: 'SUPER magnet: double dust!',
+  slow: 'SUPER snail: almost frozen!',
+  storm: 'SUPER thunder!',
+  orbit: 'SUPER guards: five balls!',
+  nip: 'SUPER catnip!',
+};
+/** what the showpiece of every boss is called */
+const SPECIAL: Record<BossKind, string> = {
+  vacuum: 'Dust Tornadoes',
+  cucumber: 'Gherkin Grenades',
+  moon: 'Moonlight Sweep',
+  woof: 'The Mega Woof',
+  kraken: 'Eight-Arm Slam',
+  duck: 'Shower Time',
 };
 const BOSS_LINE: Record<BossKind, string> = {
   vacuum: 'It wants your fur',
@@ -198,6 +237,7 @@ const EMPTY: WarsSnapshot = {
   phase: 'wait',
   score: 0,
   hearts: 3,
+  most: 3,
   mult: 1,
   chain: 0,
   wave: 0,
@@ -206,6 +246,9 @@ const EMPTY: WarsSnapshot = {
   meter: 0,
   boss: null,
   timers: [],
+  offer: null,
+  perks: {},
+  special: null,
   banner: null,
   toast: null,
   still: false,
@@ -256,6 +299,11 @@ export class WarsGame {
   private toast: WarsSnapshot['toast'] = null;
   private toastT = 0;
   private bannerT = 0;
+  private special: WarsSnapshot['special'] = null;
+  private specialT = 0;
+  /** the three presents are on the screen */
+  private choosing = false;
+  private bolts: { pts: { x: number; y: number }[]; t: number }[] = [];
   private ids = 1;
   private hurtN = 0;
   private roarN = 0;
@@ -483,19 +531,41 @@ export class WarsGame {
     if (this.still) this.emit();
   }
 
+  /** one of the three presents of a boss */
+  choose(p: Perk) {
+    if (!this.choosing) return;
+    this.world.choose(p);
+    this.choosing = false;
+    this.still = true;
+    sfx('warsPick', { important: true });
+    haptic('success');
+    const q = this.world.pilot;
+    const tint = hex(PERK_MAP[p].tint);
+    this.flash(q.x, q.y, 4, tint, 0.5);
+    for (const k of [0.3, 0.2]) this.ring(q.x, q.y, k, 2.4, tint, 0.6);
+    this.burst(q.x, q.y, 22, 260, [tint, WHITE, GOLD], { pics: ['star', 'spark'], add: 0.5, fall: -30 });
+    this.say2(`${PERK_MAP[p].name}!`);
+  }
+
   /** the little picture of a present, for the timers on the screen */
   iconOf(kind: Timed): string {
-    let url = this.icons[kind];
+    return this.spriteOf(DROP_SPRITE[kind], 64);
+  }
+  /** any sticker of the sheet as a picture of its own */
+  spriteOf(name: SpriteName, size: number): string {
+    let url = this.icons.get(name);
     if (!url && this.art) {
-      const q = SHEET.cells[DROP_SPRITE[kind]];
+      const q = SHEET.cells[name];
       const c = document.createElement('canvas');
-      c.width = c.height = 64;
-      c.getContext('2d')!.drawImage(this.art.canvas, q.x, q.y, q.w, q.h, 0, 0, 64, 64);
-      url = this.icons[kind] = c.toDataURL();
+      c.width = c.height = size;
+      const k = Math.min(size / q.w, size / q.h);
+      c.getContext('2d')!.drawImage(this.art.canvas, q.x, q.y, q.w, q.h, (size - q.w * k) / 2, (size - q.h * k) / 2, q.w * k, q.h * k);
+      url = c.toDataURL();
+      this.icons.set(name, url);
     }
     return url ?? '';
   }
-  private icons: Partial<Record<Timed, string>> = {};
+  private icons = new Map<SpriteName, string>();
 
   /* ---------------- what the screen around it needs to know ---------------- */
 
@@ -513,6 +583,7 @@ export class WarsGame {
       phase: this.phase,
       score: w.score,
       hearts: Math.max(0, w.pilot.hearts),
+      most: w.pilot.most,
       mult: w.mult,
       chain: w.mult >= MAX_MULT ? 1 : (w.chain % CHAIN_STEP) / CHAIN_STEP,
       wave: w.wave,
@@ -520,7 +591,12 @@ export class WarsGame {
       weapon: w.pilot.weapon,
       meter: Math.round(w.meter * 50) / 50,
       boss: b ? { name: BOSS_NAMES[BOSSES[b.skin]], hp: Math.max(0, b.hp / b.max), id: b.id, kind: BOSSES[b.skin], face: this.face, mad: b.size > 0 } : null,
-      timers: (Object.keys(LASTS) as Timed[]).filter((k) => w.pilot.left[k] > 0).map((k) => ({ kind: k, left: Math.round((w.pilot.left[k] / LASTS[k]) * 40) / 40 })),
+      timers: (Object.keys(LASTS) as Timed[])
+        .filter((k) => w.pilot.left[k] > 0)
+        .map((k) => ({ kind: k, left: Math.round(Math.min(1, w.pilot.left[k] / w.lasts(k)) * 40) / 40, plus: w.pilot.plus[k] })),
+      offer: this.choosing ? w.offer : null,
+      perks: w.pilot.perks,
+      special: this.special,
       banner: this.banner,
       toast: this.toast,
       still: this.still,
@@ -598,7 +674,8 @@ export class WarsGame {
     this.kick = Math.max(0, this.kick - real * 9);
     this.zoneT = Math.min(1, this.zoneT + real / 3);
     const w = this.world;
-    if (this.phase === 'play' && this.still) {
+    if (this.phase === 'play' && (this.still || this.choosing)) {
+      this.moveBits(real);
       this.moveSky(real * 0.3);
       return;
     }
@@ -633,7 +710,17 @@ export class WarsGame {
       if (this.show.done) {
         this.show = null;
         this.invite();
-        if (this.phase === 'play') this.enter(this.zone, this.world.wave);
+        if (this.phase === 'play') {
+          this.enter(this.zone, this.world.wave);
+          if (w.offer?.length) {
+            // what he left behind: pick one
+            this.choosing = true;
+            this.fingers.clear();
+            this.flushPoints();
+            sfx('warsPick', { important: true });
+            this.emit();
+          }
+        }
       }
     }
     this.trails(dt);
@@ -641,6 +728,9 @@ export class WarsGame {
     this.moveSky(dt);
     if (this.toastT > 0 && (this.toastT -= real) <= 0) this.toast = null;
     if (this.bannerT > 0 && (this.bannerT -= real) <= 0) this.banner = null;
+    if (this.specialT > 0 && (this.specialT -= real) <= 0) this.special = null;
+    for (const o of this.bolts) o.t += dt;
+    if (this.bolts.length && this.bolts[0].t > 0.2) this.bolts.shift();
     this.emitIn -= real;
     if (this.emitIn <= 0) {
       this.emitIn = 0.1;
@@ -813,13 +903,55 @@ export class WarsGame {
         const at = (boss && this.show?.mouth) || { x: e.foe.x, y: e.foe.y + 8 };
         this.ring(at.x, at.y, boss ? 2.6 : 0.9, 0.1, boss ? hex('#ff6f8f') : GOLD, 0.55, 0.9, 'wave');
         if (boss) sfx('warsCharge', { pitch: e.act.endsWith('big') ? 1 : 1.4 });
+        if (boss && e.act.endsWith('big')) {
+          this.special = { id: this.ids++, text: SPECIAL[BOSSES[e.foe.skin]] };
+          this.specialT = 1.7;
+          this.shake(0.3);
+          this.emit();
+        }
         break;
       }
+      case 'stage':
+        sfx('warsRage', { important: true, pitch: 1.2 });
+        haptic('medium');
+        this.shake(0.5);
+        this.slowMo(0.3, 0.5);
+        this.ring(e.foe.x, e.foe.y, 0.5, 5, GOLD, 0.6, 1, 'wave');
+        this.flash(e.foe.x, e.foe.y, 6, GOLD, 0.45);
+        break;
+      case 'ping':
+        this.bit(l.spark, e.x, e.y, { s0: 0.36, s1: 0.1, dur: 0.14, add: 1, tint: GOLD });
+        sfx('warsPing', { minGap: 0.09 });
+        break;
+      case 'treat':
+        sfx('warsGold', { gain: 0.7 });
+        this.ring(e.x, e.y, 0.2, 1.7, GOLD, 0.5);
+        this.burst(e.x, e.y, 18, 260, RAINBOW, { pics: ['confetti', 'star'], dur: 0.9 });
+        break;
+      case 'bolt':
+        sfx('warsBolt', { minGap: 0.12, pitch: 0.9 + Math.random() * 0.3 });
+        this.bolts.push({ pts: [{ x: e.x, y: e.y }, ...e.to], t: 0 });
+        for (const q of e.to) {
+          this.flash(q.x, q.y, 1.2, hex('#a9c4ff'), 0.2);
+          this.sparks(q.x, q.y, 3, 220, hex('#cfe0ff'), 0.7);
+        }
+        break;
+      case 'eaten':
+        sfx('warsDust', { minGap: 0.06, pitch: 1.4 });
+        this.burst(e.x, e.y, 4, 120, [hex('#7fffd4'), WHITE], { pics: ['puff', 'dot'], dur: 0.35, fall: 0 });
+        break;
+      case 'nine':
+        sfx('warsHeart', { important: true });
+        haptic('success');
+        this.ring(e.x, e.y, 0.3, 5, hex('#c9b6ff'), 0.8, 1, 'wave');
+        this.burst(e.x, e.y, 26, 300, [hex('#c9b6ff'), hex('#ff8fc4'), WHITE], { pics: ['heart', 'star'], fall: -60 });
+        this.say2('Nine lives! Up again!');
+        break;
       case 'warn':
         sfx('warsWarn', { minGap: 0.2 });
         break;
       case 'take':
-        this.taken(e.kind, e.x, e.y);
+        this.taken(e.kind, e.x, e.y, e.plus);
         break;
       case 'ouch':
         if (e.saved) {
@@ -870,6 +1002,7 @@ export class WarsGame {
       }
       case 'bossDown':
         this.show?.defeat(e.x, e.y, e.points);
+        this.hooks.onBoss(e.kind);
         this.emit();
         break;
       case 'bang':
@@ -952,7 +1085,7 @@ export class WarsGame {
     if (points >= 10) this.say(`+${points}`, f.x, f.y - 6, clamp(0.72 + points / 160, 0.72, 1.4), points >= 40 ? GOLD : WHITE);
   }
 
-  private taken(kind: DropKind, x: number, y: number) {
+  private taken(kind: DropKind, x: number, y: number, plus: boolean) {
     const l = this.art!.l;
     if (kind === 'dust') {
       sfx('warsDust', { minGap: 0.05, pitch: 0.9 + this.world.meter * 0.5 });
@@ -967,7 +1100,13 @@ export class WarsGame {
     this.ring(p.x, p.y, 0.3, 1.5, tint, 0.45);
     this.ring(p.x, p.y, 0.2, 1, WHITE, 0.35);
     this.burst(p.x, p.y, 12, 210, [tint, WHITE], { pics: kind === 'heart' ? ['heart'] : ['star'], add: 0.4, fall: -40 });
-    this.say2(kind === 'power' && this.world.pilot.weapon >= MAX_WEAPON ? 'Full power!' : DROP_WORD[kind]);
+    if (plus) {
+      // super: everything twice
+      this.ring(p.x, p.y, 0.4, 2.6, GOLD, 0.6, 1, 'wave');
+      this.burst(p.x, p.y, 20, 320, RAINBOW, { pics: ['star', 'confetti'], add: 0.3, fall: 60, dur: 0.9 });
+      this.shake(0.25);
+    }
+    this.say2(kind === 'power' ? (p.weapon >= MAX_WEAPON ? 'FULL POWER!' : `Power ${p.weapon}!`) : plus ? PLUS_WORD[kind as Timed] : DROP_WORD[kind]);
   }
 
   private enter(zone: number, wave: number) {
@@ -985,7 +1124,7 @@ export class WarsGame {
 
   private gunTint(): RGB {
     const w = this.world.pilot.weapon;
-    return w >= 5 ? GOLD : w >= 3 ? CYAN : PINK;
+    return w >= 9 ? RAINBOW[Math.floor(this.time * 7) % 6] : w >= 7 ? hex('#ffb0f0') : w >= 5 ? GOLD : w >= 3 ? CYAN : PINK;
   }
 
   /** things that leave something behind while they fly */
@@ -1118,11 +1257,19 @@ export class WarsGame {
 
     /* what Duddley shoots */
     const gun = this.gunTint();
-    const gs = 0.95 + w.pilot.weapon * 0.045;
+    const gs = 0.95 + Math.min(6, w.pilot.weapon) * 0.045;
     for (const o of w.bullets) {
       if (o.kind === 'fish') {
         b.put(l.glow, o.x, o.y, 0.8, 0.8, ink({ a: 0.55, add: 1, tint: hex('#ff9a7a') }));
         b.put(s.salmon, o.x, o.y, 0.95, 0.95, ink({ rot: Math.atan2(o.vy, o.vx) + Math.PI / 2 }));
+        continue;
+      }
+      if (o.kind === 'giant') {
+        const g = 1 + Math.sin(o.t * 20) * 0.08;
+        b.put(l.glow, o.x, o.y, 1.5 * g, 1.7 * g, ink({ a: 0.75, add: 1, tint: gun }));
+        b.put(l.streak, o.x, o.y + 18, 1.3, 0.36, ink({ a: 0.6, add: 1, tint: gun }));
+        b.put(l.star, o.x, o.y, 1.55 * g, 1.55 * g, ink({ rot: o.t * 9, tint: mix(GOLD, WHITE, 0.35) }));
+        b.put(l.core, o.x, o.y, 0.24, 0.24, ink({ add: 0.7 }));
         continue;
       }
       const mini = o.kind === 'mini';
@@ -1133,6 +1280,7 @@ export class WarsGame {
       b.put(l.shot, o.x, o.y + 5, g, g, ink({ rot, tint: mix(tint, WHITE, 0.45), add: 0.35 }));
     }
     if (this.laserOn > 0) this.drawLaser(b, l, ink, t);
+    this.drawBolts(b, l, ink, t);
 
     this.drawPlane(b, s, l, plane, ink, t);
 
@@ -1252,11 +1400,38 @@ export class WarsGame {
     }
   }
 
+  /** lightning from one to the next, new crooks every few frames */
+  private drawBolts(b: Batch, l: Art['l'], ink: (o: Ink) => Ink, t: number) {
+    const crook = (i: number, k: number) => Math.sin(i * 12.9 + Math.floor(t * 34) * 7.3 + k * 4.1);
+    for (const bolt of this.bolts) {
+      const a = 1 - bolt.t / 0.2;
+      for (let i = 1; i < bolt.pts.length; i++) {
+        const [p, q] = [bolt.pts[i - 1], bolt.pts[i]];
+        const n = Math.max(2, Math.round(Math.hypot(q.x - p.x, q.y - p.y) / 34));
+        const dx = (q.x - p.x) / n;
+        const dy = (q.y - p.y) / n;
+        const len = Math.hypot(dx, dy) || 1;
+        let [x, y] = [p.x, p.y];
+        for (let k = 1; k <= n; k++) {
+          const off = k === n ? 0 : crook(i, k) * 9;
+          const nx = p.x + dx * k - (dy / len) * off;
+          const ny = p.y + dy * k + (dx / len) * off;
+          const d = Math.hypot(nx - x, ny - y);
+          const rot = Math.atan2(ny - y, nx - x) + Math.PI / 2;
+          b.put(l.streak, (x + nx) / 2, (y + ny) / 2, 1.1, (d * 2) / l.streak.h, ink({ a: 0.7 * a, add: 1, tint: hex('#7f9cff'), rot }));
+          b.put(l.streak, (x + nx) / 2, (y + ny) / 2, 0.42, (d * 1.8) / l.streak.h, ink({ a, add: 1, rot }));
+          x = nx;
+          y = ny;
+        }
+      }
+    }
+  }
+
   private drawLaser(b: Batch, l: Art['l'], ink: (o: Ink) => Ink, t: number) {
     const p = this.world.pilot;
     const on = this.laserOn;
     const top = p.y - 34;
-    const wide = on * (0.86 + Math.sin(t * 42) * 0.07);
+    const wide = on * (0.86 + Math.sin(t * 42) * 0.07) * (p.plus.laser ? 1.9 : 1);
     b.put(l.streak, p.x, top / 2, 6.5 * on, (top * 1.25) / l.streak.h, ink({ a: 0.5, add: 1, tint: RAINBOW[Math.floor(t * 9) % 6] }));
     b.put(l.beam, p.x, top / 2, wide, top / l.beam.h, ink({ a: 0.95, add: 0.35 }));
     b.put(l.beam, p.x, top / 2, wide * 0.34, top / l.beam.h, ink({ a: 0.7, add: 1, flash: 1 }));
@@ -1282,18 +1457,36 @@ export class WarsGame {
     b.put(l.streak, p.x, y + 46, 1.5, 0.62 * f, ink({ a: 0.85 * ghost, add: 1, tint: PINK }));
     b.put(l.streak, p.x, y + 42, 0.8, 0.42 * f, ink({ a: 0.95 * ghost, add: 1, tint: GOLD }));
     if (w.meter >= 1) b.put(l.glow, p.x, y, 2.9 + Math.sin(t * 7) * 0.2, 2.9, ink({ a: 0.55, add: 1, tint: GOLD }));
-    for (const o of w.pilot.left.wing > 0 ? [-1, 1] : []) {
-      const out = p.left.wing < 1.5 && Math.sin(t * 24) > 0 ? 0.4 : 1;
-      const wy = y + 8 + Math.sin(t * 4 + o) * 3;
-      b.put(l.streak, p.x + o * 42, wy + 21, 0.7, 0.24, ink({ a: 0.8, add: 1, tint: GOLD }));
-      b.put(s.wingman, p.x + o * 42, wy, 0.92, 0.92, ink({ a: out, rot: this.bank * 0.2 }));
+    const flock = w.chicks();
+    flock.forEach((c, i) => {
+      // the ones that stay are the last ones in the row
+      const guest = i < flock.length - w.perk('chick');
+      const out = guest && p.left.wing < 1.5 && Math.sin(t * 24) > 0 ? 0.4 : 1;
+      const wy = c.y + this.kick * 2 + Math.sin(t * 4 + i * 2) * 3;
+      b.put(l.streak, c.x, wy + 21, 0.7, 0.24, ink({ a: 0.8, add: 1, tint: GOLD }));
+      b.put(s.wingman, c.x, wy, 0.92, 0.92, ink({ a: out, rot: this.bank * 0.2 }));
+    });
+    if (p.left.nip > 0) {
+      // the whole rainbow around him, and it is getting faster
+      const out = p.left.nip < 1.3 && Math.sin(t * 26) > 0 ? 0.35 : 1;
+      b.put(l.glow, p.x, y, 3.5 + Math.sin(t * 16) * 0.3, 3.5, ink({ a: 0.8 * out, add: 1, tint: RAINBOW[Math.floor(t * 12) % 6] }));
+      for (let i = 0; i < 5; i++) b.put(l.ring, p.x, y + 16 + i * 13, 0.72 - i * 0.09, 0.3, ink({ a: (0.8 - i * 0.14) * out, add: 1, tint: RAINBOW[(i + Math.floor(t * 14)) % 6] }));
     }
+    if (p.left.storm > 0)
+      for (const k of [-1, 1])
+        b.put(l.spark, p.x + k * 24, y - 4 + Math.sin(t * 9 + k) * 4, 0.42 + Math.random() * 0.3, 0.42 + Math.random() * 0.3, ink({ a: 0.9, add: 1, tint: hex('#a9c4ff'), rot: t * 6 }));
     b.put(pic, p.x, y, side * 0.86, 0.86, ink({ rot: this.bank * 0.1, a: ghost, flash: p.safe > 2 ? (p.safe - 2) * 3 : 0 }));
     b.put(l.prop, p.x + this.bank * 3.6, y - 31, 0.62 + Math.sin(t * 47) * 0.06, 0.5, ink({ a: 0.7 * ghost }));
+    for (const o of w.orbs()) {
+      const out = p.left.orbit < 1.5 && Math.sin(t * 24) > 0 ? 0.4 : 1;
+      b.put(l.glow, o.x, o.y, 0.95, 0.95, ink({ a: 0.6 * out, add: 1, tint: hex('#7fffd4') }));
+      b.put(s.dOrbit, o.x, o.y, 0.92, 0.92, ink({ a: out, rot: Math.sin(t * 5 + o.x * 0.1) * 0.5 }));
+    }
     if (p.left.shield > 0) {
       const out = p.left.shield < 2 && Math.sin(t * 20) > 0.1 ? 0.35 : 0.95;
       const g = 1 + Math.sin(t * 3.4) * 0.03;
       b.put(l.shield, p.x, y, g, g, ink({ a: out, tint: hex('#a5e4ff'), add: 0.45, rot: t * 0.3 }));
+      if (p.plus.shield) b.put(l.shield, p.x, y, g * 1.2, g * 1.2, ink({ a: out * 0.8, tint: hex('#ffe08a'), add: 0.5, rot: -t * 0.4 }));
     }
     if (p.left.magnet > 0) {
       for (let i = 0; i < 2; i++) {

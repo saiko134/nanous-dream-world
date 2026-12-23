@@ -1,10 +1,12 @@
 /** Duddley's home as the rest of the game sees it: need icons, food pictures, what a level brings home. */
 import { useEffect, useState } from 'react';
+import { useNewPost } from '../services/houses';
 import { useNav } from '../app/nav';
 import { FOOD_MAP, ROOMS, type FoodId, type Need } from '../config/home';
 import { craving, giftReady, isHappy, lowNeeds, passTime, waitingLevel, type HomeState } from '../core/care';
 import { haptic, sfx } from '../core/feedback';
 import { checkImage, getImage, putImage } from '../core/imageCache';
+import { houseCalls } from '../core/layout';
 import { useGame, type HomeGain } from '../core/store';
 import { CoinIcon, HeartIcon, Svg } from './icons';
 
@@ -66,7 +68,11 @@ export function HomePic({ k, size = 64, className }: { k: string; size?: number;
       alive = false;
     };
   }, [k]);
-  return url ? <img src={url} width={size} height={size} className={className} alt="" draggable={false} /> : <span className={className} style={{ width: size, height: size, display: 'inline-block' }} />;
+  return url ? (
+    <img src={url} width={size} height={size} className={className} alt="" draggable={false} />
+  ) : (
+    <span className={className} style={{ width: size, height: size, display: 'inline-block' }} />
+  );
 }
 export const FoodPic = ({ id, ...p }: { id: FoodId; size?: number; className?: string }) => <HomePic k={`food|${id}`} {...p} />;
 
@@ -84,7 +90,8 @@ export function useLiveHome(every = 15_000): HomeState {
 /** how many things are waiting at home: presents, a dream, and what he would like */
 export function useHomeCalls(): number {
   const h = useLiveHome(60_000);
-  return (giftReady(h) ? 1 : 0) + (waitingLevel(h) ? 1 : 0) + (h.dream ? 1 : 0) + lowNeeds(h).length;
+  const mail = useNewPost();
+  return (mail ? 1 : 0) + (giftReady(h) ? 1 : 0) + (waitingLevel(h) ? 1 : 0) + (h.dream ? 1 : 0) + lowNeeds(h).length + houseCalls(h);
 }
 
 /** What this level or run did for Duddley: snacks, and the extra coins of a happy cat. */
@@ -101,7 +108,8 @@ export function HomeGainRow({ gain, show, onOpen }: { gain: HomeGain; show: bool
   const kinds = [...new Set(gain.foods)];
   const [first] = kinds;
   const wish = !home.craved && gain.foods.includes(craving(home.day));
-  const title = kinds.length > 1 ? kinds.map((f) => FOOD_MAP[f].name.split(' ').pop()).join(' + ') : first ? `${gain.foods.length > 1 ? `${gain.foods.length}× ` : ''}${FOOD_MAP[first].name}` : 'Happy cat bonus';
+  const title =
+    kinds.length > 1 ? kinds.map((f) => FOOD_MAP[f].name.split(' ').pop()).join(' + ') : first ? `${gain.foods.length > 1 ? `${gain.foods.length}× ` : ''}${FOOD_MAP[first].name}` : 'Happy cat bonus';
   return (
     <button
       className={`rs-home ${show ? 'show' : ''}`}

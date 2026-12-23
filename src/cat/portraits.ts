@@ -14,7 +14,7 @@ import { addJob } from '../core/idle';
 /** head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat · loaf: lying down · sleep: eyes closed */
 export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf' | 'sleep';
 /** crowns that need more air above them */
-const TALL: Partial<Record<CatLook['skin'], number>> = { moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06 };
+const TALL: Partial<Record<CatLook['skin'], number>> = { finalBoss: 0.62, moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06 };
 
 export function lookKey(look: CatLook) {
   const acc = look.accessories ?? {};
@@ -111,7 +111,7 @@ export function drawPortrait(look: CatLook, kind: PortraitKind, size: number): s
 }
 
 /** React hook: portrait URL for a look (generated after first paint). */
-export function usePortrait(look: CatLook, kind: PortraitKind = 'head', size = 256): string | null {
+export function usePortrait(look: CatLook, kind: PortraitKind = 'head', size = 256, first = false): string | null {
   const key = portraitKey(look, kind, size);
   const [url, setUrl] = useState<string | null>(() => getImage(key) ?? null);
   useEffect(() => {
@@ -121,6 +121,7 @@ export function usePortrait(look: CatLook, kind: PortraitKind = 'head', size = 2
       addJob(
         () => setUrl(catPortrait(look, kind, size)),
         () => alive,
+        first,
       );
     const hit = getImage(key);
     if (hit) {

@@ -22,7 +22,9 @@ export type UnlockRule =
   /** a reward of the pass (which tier: src/config/battlepass.ts); never for sale */
   | { type: 'pass' }
   /** the reward for a full set in the album (which set: src/config/album.ts); never for sale */
-  | { type: 'album' };
+  | { type: 'album' }
+  /** the reward for all six boss plushies in the house (src/config/furniture.ts); never for sale */
+  | { type: 'plush' };
 
 export type SkinId =
   | 'original'
@@ -42,7 +44,8 @@ export type SkinId =
   | 'sakuraShogun'
   | 'sunPharaoh'
   | 'captainBlackpaw'
-  | 'moonwing';
+  | 'moonwing'
+  | 'finalBoss';
 
 export interface SkinDef {
   id: SkinId;
@@ -199,6 +202,14 @@ export const SKINS: SkinDef[] = [
     unlock: { type: 'album' },
     theme: ['#a9f5b0', '#3a2286'],
   },
+  {
+    id: 'finalBoss',
+    name: 'The Final Boss',
+    rarity: 'mythic',
+    tagline: 'He beat them all. Now they work for him.',
+    unlock: { type: 'plush' },
+    theme: ['#ff7fbe', '#2a1454'],
+  },
 ];
 
 export const SKIN_MAP = Object.fromEntries(SKINS.map((s) => [s.id, s])) as Record<SkinId, SkinDef>;
@@ -230,7 +241,13 @@ export type AccessoryId =
   | 'roseForYou'
   | 'rainbowScarf'
   | 'goldenCatch'
-  | 'fairyLights';
+  | 'fairyLights'
+  | 'friendLocket'
+  | 'sleepMask'
+  | 'chefHat'
+  | 'builderHat'
+  | 'goldenKey'
+  | 'partyHat';
 
 export interface AccessoryDef {
   id: AccessoryId;
@@ -239,8 +256,8 @@ export interface AccessoryDef {
   rarity: Rarity;
   /** null: a reward, never for sale */
   price: number | null;
-  /** where a reward comes from: the pass, or a big chest on the Dream Road */
-  from?: 'road';
+  /** where a reward comes from: the pass (when it says nothing), a big chest on the Dream Road, Duddley's house, or New Year's Eve */
+  from?: 'road' | 'home' | 'newyear';
   tagline: string;
 }
 
@@ -271,6 +288,12 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'rainCloud', name: 'Personal Weather', slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'Light showers, with a chance of naps.' },
   { id: 'goldenCatch', name: 'The Golden Catch', slot: 'neck', rarity: 'legendary', price: null, from: 'road', tagline: 'Eighteen carats. Zero calories.' },
   { id: 'captainHat', name: "Captain's Tricorn", slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'The terror of the seven sofas.' },
+  { id: 'friendLocket', name: 'Best Friends Locket', slot: 'neck', rarity: 'epic', price: null, from: 'home', tagline: 'Wait for it… there you both are.' },
+  { id: 'sleepMask', name: 'Five More Minutes', slot: 'face', rarity: 'epic', price: null, from: 'home', tagline: 'Awake? Barely.' },
+  { id: 'chefHat', name: 'Chef Duddley', slot: 'head', rarity: 'legendary', price: null, from: 'home', tagline: 'Today on the menu: fish, with fish.' },
+  { id: 'builderHat', name: 'Master Builder', slot: 'head', rarity: 'epic', price: null, from: 'home', tagline: 'He pointed. You did the work.' },
+  { id: 'goldenKey', name: 'The Golden Key', slot: 'neck', rarity: 'legendary', price: null, from: 'home', tagline: 'Opens every door. And every tin.' },
+  { id: 'partyHat', name: 'Midnight Party Hat', slot: 'head', rarity: 'legendary', price: null, from: 'newyear', tagline: 'Three… two… one… MEOW!' },
 ];
 
 export const ACCESSORY_MAP = Object.fromEntries(ACCESSORIES.map((a) => [a.id, a])) as Record<AccessoryId, AccessoryDef>;
@@ -297,6 +320,7 @@ export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   sunPharaoh: ['head', 'face', 'neck'],
   captainBlackpaw: ['head', 'neck'],
   moonwing: ['head', 'neck'],
+  finalBoss: ['head', 'neck'],
 };
 
 export interface CollectionDef {

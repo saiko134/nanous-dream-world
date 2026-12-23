@@ -1,0 +1,340 @@
+/* ---------- the Dream Wheel ---------- */
+.wh-screen {
+  background: radial-gradient(circle at 50% 42%, #8f6bff 0%, #4a2ba8 46%, #1f0f58 100%);
+  color: #fff;
+  overflow: hidden;
+}
+.wh-screen.is-golden {
+  background: radial-gradient(circle at 50% 42%, #ffcf6b 0%, #c9602a 48%, #5a1648 100%);
+}
+.wh-rays {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 180vmax;
+  height: 180vmax;
+  margin: -90vmax 0 0 -90vmax;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.07) 0 9deg, transparent 9deg 20deg);
+  animation: spinSlow 60s linear infinite;
+  pointer-events: none;
+}
+.wh-screen .screen-head {
+  justify-content: space-between;
+}
+.wh-gap {
+  width: 48px;
+}
+.wh-days {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(7, 26px);
+  justify-content: center;
+  align-items: center;
+  gap: 5px 7px;
+  margin-top: 4px;
+}
+.wh-days i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  justify-self: center;
+  border-radius: 50%;
+  background: rgba(18, 6, 60, 0.5);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+  color: #ffe9a0;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+}
+.wh-days i.on {
+  background: linear-gradient(180deg, #9ff0cf, #3fb893);
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.wh-days i.now {
+  box-shadow:
+    inset 0 0 0 3px #ffd86b,
+    0 0 12px #ffd86b;
+}
+.wh-days i.gold {
+  width: 30px;
+  height: 30px;
+}
+.wh-days i.gold.now,
+.wh-days i.gold.on {
+  background: linear-gradient(180deg, #ffe9a0, #f0a92e);
+  color: #6a3206;
+}
+.wh-days small {
+  grid-column: 1 / -1;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+  opacity: 0.92;
+}
+.wh-stand {
+  position: relative;
+  flex: none;
+  width: min(92vw, 52vh, 460px);
+  aspect-ratio: 1;
+  margin: auto;
+}
+.wh-disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  filter: drop-shadow(0 14px 18px rgba(14, 4, 50, 0.45));
+  touch-action: none;
+  cursor: grab;
+  will-change: transform;
+}
+.wh-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.wh-num {
+  fill: #fff;
+  font-family: inherit;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: rgba(40, 14, 90, 0.75);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.wh-art .is-out {
+  opacity: 0.42;
+}
+.wh-art .is-won path:first-child {
+  animation: whWon 700ms ease-in-out infinite alternate;
+}
+@keyframes whWon {
+  to {
+    filter: brightness(1.25);
+  }
+}
+.wh-bulb {
+  fill: #fff3c4;
+}
+.wh-screen .wh-bulb {
+  animation: whBulb 900ms steps(1) infinite;
+}
+.wh-screen .wh-bulb.b1 {
+  animation-delay: -300ms;
+}
+.wh-screen .wh-bulb.b2 {
+  animation-delay: -600ms;
+}
+.wh-screen.is-turning .wh-bulb {
+  animation-duration: 300ms;
+}
+@keyframes whBulb {
+  0% {
+    fill: #ffffff;
+  }
+  34% {
+    fill: #e08a3a;
+  }
+}
+/* the arrow, a piece of pink leather on a golden nail */
+.wh-flap {
+  position: absolute;
+  left: 50%;
+  top: -15px;
+  width: 34px;
+  height: 52px;
+  margin-left: -17px;
+  transform-origin: 50% 11px;
+}
+.wh-flap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #ff9fc4, #e2397f);
+  clip-path: polygon(8% 12%, 50% 0, 92% 12%, 78% 52%, 50% 100%, 22% 52%);
+  filter: drop-shadow(0 0 0 #24104f);
+}
+.wh-flap::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff6d0, #e8a02e);
+  box-shadow: 0 0 0 2px #7a3e0c;
+}
+.wh-legs {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  top: 55%;
+  bottom: -21%;
+  background: linear-gradient(180deg, #ffb3d3, #d9558f);
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 84% 100%, 50% 34%, 16% 100%, 0 100%);
+}
+.wh-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 150px;
+  margin: 0 12px calc(12px + var(--safe-bottom, 0px));
+  padding-right: 10px;
+  border-radius: 28px;
+  background: rgba(22, 8, 70, 0.62);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.16);
+}
+.wh-cat {
+  flex: none;
+  width: 126px;
+  height: 150px;
+}
+.wh-go {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.wh-go small {
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+.wh-go .btn {
+  min-width: 150px;
+}
+.wh-hope {
+  font-size: 19px;
+  font-weight: 800;
+}
+.wh-left {
+  font-size: 27px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.wh-prize {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 0;
+  animation: popIn 460ms var(--ease-spring);
+}
+.wh-prize .btn {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+.wh-what {
+  display: flex;
+  align-items: center;
+}
+.wh-what > * + * {
+  margin-left: -16px;
+}
+.wh-text b,
+.wh-text small {
+  display: block;
+}
+.wh-text b {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.wh-text small {
+  color: #ffe3a0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+@media (max-height: 720px) {
+  .wh-stand {
+    width: min(84vw, 47vh);
+  }
+  .wh-foot {
+    min-height: 132px;
+  }
+  .wh-cat {
+    width: 110px;
+    height: 132px;
+  }
+}
+/* the little one on the front page */
+.wheel-btn {
+  position: absolute;
+  z-index: 3;
+  right: 18px;
+  top: 4px;
+  width: 66px;
+  height: 66px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.wheel-btn > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 4px 6px rgba(50, 16, 90, 0.4));
+}
+.wheel-btn .wh-num {
+  display: none;
+}
+.wheel-btn > i {
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  width: 14px;
+  height: 17px;
+  margin-left: -7px;
+  background: #ff4f95;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.wheel-btn small {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  padding: 1px 9px 2px;
+  border-radius: 10px;
+  border: 2px solid #fff;
+  background: #6f5a9c;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.15;
+  transform: translateX(-50%);
+}
+.wheel-btn:not(.is-free) > span {
+  filter: saturate(0.55) drop-shadow(0 4px 6px rgba(50, 16, 90, 0.3));
+}
+.wheel-btn.is-free > span svg {
+  animation: whLure 5s cubic-bezier(0.3, 0, 0.2, 1) infinite;
+}
+.wheel-btn.is-free small {
+  background: linear-gradient(180deg, #ff8fc0, #e2397f);
+}
+@keyframes whLure {
+  0%,
+  30% {
+    transform: rotate(0);
+  }
+  85%,
+  100% {
+    transform: rotate(720deg);
+  }
+}
+.hub.is-still .wheel-btn svg {
+  animation-play-state: paused;
+}
+@media (max-height: 760px) {
+  .wheel-btn {
+    width: 56px;
+    height: 56px;
+  }
+}

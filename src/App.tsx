@@ -22,6 +22,12 @@ import { UpdatesScreen } from './screens/Updates';
 import { SkyBackdrop, MainLogo } from './ui/Logo';
 import { RoadScreen } from './screens/Road';
 import { UpdateGate } from './screens/UpdateGate';
+import { PlushScreen } from './screens/Plushes';
+import { WheelScreen } from './screens/Wheel';
+import { ChestCall } from './screens/Chests';
+import { GuestBook, StreetScreen } from './screens/Street';
+import { startHouseSync } from './services/houses';
+import { NewYearScreen } from './screens/NewYear';
 import { BackupScreen, MovedGate, RestoreScreen } from './screens/Backup';
 import { startBackups, useBackup } from './services/backup';
 import { mustUpdate, useUpdate } from './pwa/update';
@@ -31,6 +37,7 @@ const JewelScreen = lazy(() => import('./games/jeweldreams/JewelScreen'));
 const BlocksScreen = lazy(() => import('./games/dreamblocks/BlocksScreen'));
 const WarsScreen = lazy(() => import('./games/dreamwars/WarsScreen'));
 const ColorSortScreen = lazy(() => import('./games/colorsort/ColorSortScreen'));
+const VisitScreen = lazy(() => import('./home/VisitScreen'));
 const FridgeScreen = lazy(() => import('./games/fridgedreams/FridgeScreen'));
 const DevTools = import.meta.env.DEV ? lazy(() => import('./dev/DevTools')) : null;
 // dev builds only: lets QA scripts jump straight to a level (use with ?sandbox)
@@ -41,7 +48,25 @@ function OverlayView({ o }: { o: Overlay }) {
     case 'battlepass':
       return <BattlePassScreen tier={o.tier} />;
     case 'road':
-      return <RoadScreen view={o.view} page={o.page} />;
+      return <RoadScreen view={o.view} page={o.page} open={o.open} />;
+    case 'chests':
+      return <ChestCall />;
+    case 'plushes':
+      return <PlushScreen pick={o.pick} />;
+    case 'newyear':
+      return <NewYearScreen />;
+    case 'street':
+      return <StreetScreen />;
+    case 'guestbook':
+      return <GuestBook />;
+    case 'visit':
+      return (
+        <Suspense fallback={<div className="full-screen vs-screen" />}>
+          <VisitScreen key={o.id} id={o.id} name={o.name} />
+        </Suspense>
+      );
+    case 'wheel':
+      return <WheelScreen />;
     case 'collect':
       return <CollectScreen />;
     case 'season':
@@ -106,6 +131,7 @@ export function App() {
 
   useEffect(() => bindAudioSettings(), []);
   useEffect(() => startScoreSync(), []);
+  useEffect(() => startHouseSync(), []);
   useEffect(() => startBackups(), []);
   useEffect(() => {
     const f = () => setHash(location.hash);

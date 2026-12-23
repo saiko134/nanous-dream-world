@@ -1,0 +1,284 @@
+/* ---------- chests that want to be opened ---------- */
+.cc-screen {
+  justify-content: space-between;
+  background: radial-gradient(circle at 50% 52%, #a677ff 0%, #5a34b8 40%, #1c0d4e 100%);
+  color: #fff;
+  overflow: hidden;
+}
+.cc-rays {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 180vmax;
+  height: 180vmax;
+  margin: -90vmax 0 0 -90vmax;
+  background: repeating-conic-gradient(rgba(255, 226, 150, 0.15) 0 8deg, transparent 8deg 22deg);
+  animation: spinSlow 40s linear infinite;
+  pointer-events: none;
+}
+.cc-screen > header {
+  flex: none;
+  padding: calc(var(--safe-top, 0px) + 6vh) 16px 0;
+  text-align: center;
+}
+.cc-screen h1 {
+  --st: #23104f;
+  margin: 0;
+  font-size: 39px;
+  line-height: 1.05;
+}
+.cc-screen header p {
+  margin: 8px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffe9b8;
+}
+.cc-pile {
+  position: relative;
+  flex: none;
+  width: min(100%, 420px);
+  height: 330px;
+  margin: 0 auto;
+}
+.cc-pile > button {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  animation: ccShake 2.6s ease-in-out infinite;
+  transform-origin: 50% 92%;
+}
+.cc-pile > .c0 {
+  z-index: 3;
+  left: 50%;
+  bottom: 12px;
+  margin-left: -72px;
+}
+.cc-pile.n1 > .c0 {
+  margin-left: -78px;
+}
+.cc-pile > .c1 {
+  z-index: 1;
+  right: 4px;
+  bottom: 104px;
+  animation-delay: 0.7s;
+}
+.cc-pile > .c2 {
+  z-index: 1;
+  left: 50%;
+  margin-left: -66px;
+  bottom: 176px;
+  animation-delay: 1.3s;
+}
+.cc-pile img {
+  position: relative;
+  display: block;
+  filter: drop-shadow(0 10px 12px rgba(20, 6, 60, 0.45));
+}
+.cc-light {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 150%;
+  height: 130%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--glow, #ffd86b), transparent);
+  opacity: 0.55;
+  animation: ccGlow 1.3s ease-in-out infinite alternate;
+}
+.cc-cat {
+  position: absolute;
+  z-index: 4;
+  left: 2px;
+  bottom: -6px;
+  width: 160px;
+  height: 190px;
+  pointer-events: none;
+}
+@keyframes ccGlow {
+  to {
+    opacity: 0.95;
+    scale: 1.08;
+  }
+}
+@keyframes ccShake {
+  0%,
+  38%,
+  100% {
+    transform: none;
+  }
+  42% {
+    transform: scale(1.07, 0.9);
+  }
+  50% {
+    transform: translateY(-34px) rotate(-6deg) scale(0.95, 1.07);
+  }
+  56% {
+    transform: translateY(-28px) rotate(7deg);
+  }
+  64% {
+    transform: translateY(0) scale(1.1, 0.87);
+  }
+  69% {
+    transform: rotate(-4deg);
+  }
+  74% {
+    transform: rotate(4deg);
+  }
+  79% {
+    transform: rotate(-3deg);
+  }
+  84% {
+    transform: rotate(2deg);
+  }
+}
+.cc-foot {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 16px calc(var(--safe-bottom, 0px) + 5vh);
+}
+.cc-foot .btn {
+  min-width: 230px;
+}
+.cc-later {
+  min-height: 44px;
+  padding: 0 26px;
+  border: 0;
+  background: none;
+  color: #dccbff;
+  font-size: 16px;
+  font-weight: 700;
+}
+@media (max-height: 720px) {
+  .cc-pile {
+    height: 290px;
+  }
+  .cc-pile > .c2 {
+    bottom: 158px;
+  }
+}
+/* the chest next to Duddley on the front page */
+.hub-chest {
+  position: absolute;
+  z-index: 3;
+  left: 14px;
+  top: 0;
+  width: 78px;
+  height: 78px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hub-chest > i {
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 214, 100, 0.95), rgba(255, 214, 100, 0));
+  animation: ccGlow 1.3s ease-in-out infinite alternate;
+}
+.hub-chest img {
+  position: relative;
+  display: block;
+  animation: rdHop 1.9s ease-in-out infinite;
+}
+.hub-chest em {
+  position: absolute;
+  right: 0;
+  top: 4px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  background: #f0386f;
+  color: #fff;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 19px;
+}
+.hub-chest small {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  padding: 1px 10px 2px;
+  border: 2px solid #7a5016;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffefae, #f2b43c);
+  color: #5a3a08;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.15;
+  transform: translateX(-50%);
+}
+@media (max-height: 760px) {
+  .hub-chest {
+    width: 64px;
+    height: 64px;
+  }
+}
+.hub.is-still .hub-chest :is(i, img),
+.hub.is-still .road-banner * {
+  animation-play-state: paused;
+}
+
+/* the road on the front page, with something to open */
+.road-banner.is-ready {
+  background: linear-gradient(180deg, #fff0b4, #ffcf5e 48%, #ff9fb8);
+  box-shadow:
+    0 0 0 2px #a8560c,
+    0 5px 0 2px #a8560c,
+    0 0 26px 4px rgba(255, 206, 90, 0.75);
+}
+.road-banner.is-ready .rb-sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.8) 50%, transparent 62%);
+  animation: rbShine 2.8s ease-in-out infinite;
+}
+@keyframes rbShine {
+  0%,
+  40% {
+    transform: translateX(-100%);
+  }
+  90%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+.road-banner.is-ready .rb-line b {
+  color: #7a2408;
+}
+.rb-open {
+  position: relative;
+  flex: none;
+  padding: 9px 15px 11px;
+  margin-right: 4px;
+  border: 2.5px solid #fff;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ff7fb0, #e0306f);
+  box-shadow: 0 3px 0 #8f1244;
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+  animation: psReady 1.3s ease-in-out infinite;
+}
+
+/* on the results: a chest is more than a line of text */
+.rs-road.is-up {
+  padding-block: 7px 8px;
+  box-shadow: 0 0 18px 2px rgba(255, 196, 70, 0.8);
+}
+.rs-road.is-up > em {
+  padding: 7px 13px 8px;
+  border-color: #fff;
+  background: linear-gradient(180deg, #ff7fb0, #e0306f);
+  box-shadow: 0 3px 0 #8f1244;
+  color: #fff;
+  font-size: 15px;
+}

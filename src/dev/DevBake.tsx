@@ -5,7 +5,8 @@ import { compose, painting, panel } from '../art/painting';
 import { ALBUM, ART_EDGE, PICTURES, PICTURE_MAP, SET_MAP } from '../config/album';
 import { CHESTS, type ChestKind } from '../config/road';
 import { chestPic } from '../scenes/chestPics';
-import { DECOR, FOODS } from '../config/home';
+import { FURNITURE, PAPERS } from '../config/furniture';
+import { FOODS } from '../config/home';
 import { homePic } from '../home/pics';
 import { catPortrait, type PortraitKind } from '../cat/portraits';
 import { cardItems } from '../games/dreamrooms/cardItems';
@@ -35,7 +36,7 @@ const goodsOf = (i: number) => {
 const list = (g: Group): string[] => {
   if (g === 'art') return ALBUM.map((s) => `art|${s.id}`);
   if (g === 'album') return [...PICTURES.map((p) => `album|${p.id}`), ...(Object.keys(CHESTS) as ChestKind[]).flatMap((c) => [`chest|${c}`, `chest|${c}-open`])];
-  if (g === 'home') return [...FOODS.map((f) => `food|${f.id}`), ...DECOR.map((d) => `decor|${d.id}`)];
+  if (g === 'home') return [...FOODS.map((f) => `food|${f.id}`), ...[...PAPERS, ...FURNITURE].map((d) => `decor|${d.id}`)];
   if (g === 'wars') return ['wars|sheet', 'wars|card', ...BOSSES.map((k) => `wars|boss|${k}`), ...SKINS.map((s) => `wars|plane|${s.id}`)];
   if (g === 'cats') return ['cat|original||||loaf', 'cat|original||||sleep', ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]), ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust'))];
   if (g === 'rooms')

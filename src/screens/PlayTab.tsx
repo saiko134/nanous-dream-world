@@ -10,13 +10,15 @@ import { ClockIcon, FavIcon, MapIcon, PlayIcon, TrophyIcon } from '../ui/icons';
 import { FOOD_MAP } from '../config/home';
 import { cravedFrom } from '../core/care';
 import { FoodPic, HomeThought } from '../ui/home';
+import { WheelButton } from '../ui/wheel';
 import { useSeason } from '../ui/useSeason';
 import { GameLogo, MainLogo } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
 import { HEADLINERS, LAST_TIER, PASS, tierProgress, waitingTiers } from '../config/battlepass';
 import { DoomLogo, EnergyIcon, RewardArt } from '../ui/pass';
 import { CollectBar } from '../ui/collect';
-import { RoadBanner } from '../ui/road';
+import { HubChest, RoadBanner } from '../ui/road';
+import { roadCalls } from '../core/road';
 import { sfx, haptic } from '../core/feedback';
 import { GamePreview } from './GamePreview';
 import { formatNumber } from '../core/util';
@@ -52,6 +54,7 @@ export function PlayTab({ active }: { active: boolean }) {
   const [seen, setSeen] = useState(true);
   const api = useRef<CatStageApi | null>(null);
   const startGame = useNav((s) => s.startGame);
+  const ready = useGame((s) => roadCalls(s.road) > 0);
 
   const openPortal = (name: string) => {
     const game = GAME_IDS.find((g) => name === `portal-${g}`);
@@ -70,10 +73,14 @@ export function PlayTab({ active }: { active: boolean }) {
           <MainLogo width={176} />
         </div>
         <HomeThought />
+        <HubChest />
+        <WheelButton />
       </div>
       <CollectBar />
+      {/* whatever there is to open comes first */}
+      {ready && <RoadBanner />}
       <SeasonBanner />
-      <RoadBanner />
+      {!ready && <RoadBanner />}
       <div className="game-cards" ref={cards}>
         {order.map((g) => (
           <GameCard key={g} game={g} fav={favs.includes(g)} />
@@ -162,14 +169,30 @@ function useCardFacts(game: GameId) {
   if (!isLevelGame(game)) {
     const resume = !!loadResume(game, 0);
     const { best, runs } = endlessOf(save, game);
-    return { trophies, level: 0, resume, fresh: !runs && !best, small: resume ? 'Run paused' : 'Endless', big: best ? `Best ${formatNumber(best)}` : 'Beat your best', part: trophies / ENDLESS_MAX_TROPHIES };
+    return {
+      trophies,
+      level: 0,
+      resume,
+      fresh: !runs && !best,
+      small: resume ? 'Run paused' : 'Endless',
+      big: best ? `Best ${formatNumber(best)}` : 'Beat your best',
+      part: trophies / ENDLESS_MAX_TROPHIES,
+    };
   }
   const done = completedCount(save, game);
   const total = levelCount(game);
   const level = nextLevelIndex(save, game);
   const resume = !!loadResume(game, level);
   const all = done >= total;
-  return { trophies, level, resume, fresh: !done && !resume, small: all ? 'All clear!' : `Level ${level + 1}${resume ? ' · paused' : ''}`, big: all ? GAMES[game].tagline : levelName(game, level), part: done / total };
+  return {
+    trophies,
+    level,
+    resume,
+    fresh: !done && !resume,
+    small: all ? 'All clear!' : `Level ${level + 1}${resume ? ' · paused' : ''}`,
+    big: all ? GAMES[game].tagline : levelName(game, level),
+    part: done / total,
+  };
 }
 
 function GameCard({ game, fav }: { game: GameId; fav: boolean }) {

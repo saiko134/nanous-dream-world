@@ -5,18 +5,28 @@ import { useGame } from '../core/store';
 import { SEEN_FLAG, UPDATES, type UpdateTag } from '../config/updates';
 import { Btn, CatAvatar, Modal } from '../ui/components';
 import { ChestPic } from '../ui/road';
+import { HomePic } from '../ui/home';
 import { SleepyCloud } from '../ui/Logo';
 import { usePortrait } from '../cat/portraits';
 import { HAS_BACKUP } from '../services/backup';
 
 const BossParade = lazy(() => import('../games/dreamwars/BossParade'));
 
+/** what stands in the living room of the picture: where, how high, how big */
+const HOUSE: [string, number, number, number][] = [
+  ['hTvCinema', 23, 44, 96],
+  ['cherryTree', 6, 26, 104],
+  ['hJukebox', 80, 30, 92],
+  ['plKraken', 94, 6, 70],
+  ['hTunnel', 20, -4, 70],
+];
 const TAGS: Record<UpdateTag, string> = { new: 'NEW', better: 'BETTER', fixed: 'FIXED' };
 
 export function UpdatesScreen() {
   const pop = useNav((s) => s.pop);
   const push = useNav((s) => s.push);
   const startGame = useNav((s) => s.startGame);
+  const goHome = useNav((s) => s.goHome);
   const setFlag = useGame((s) => s.setFlag);
   const latest = UPDATES[0].show;
   const to = latest?.to;
@@ -42,7 +52,8 @@ export function UpdatesScreen() {
               sound="open"
               onClick={() => {
                 pop();
-                if (typeof show.to === 'string') startGame(show.to);
+                if (show.to === 'home') goHome();
+                else if (typeof show.to === 'string') startGame(show.to);
                 else push(show.to);
               }}
             >
@@ -73,7 +84,18 @@ export function UpdatesScreen() {
               </Suspense>
             </div>
           )}
-          {i === 0 && u.show && !u.show.bosses && !u.show.skins.length && (
+          {i === 0 && u.show?.house && (
+            <div className="upd-show is-house" aria-hidden>
+              <i className="uh-floor" />
+              {HOUSE.map(([id, x, y, size], n) => (
+                <span key={id} style={{ left: `${x}%`, bottom: y, animationDelay: `${250 + n * 90}ms` }}>
+                  <HomePic k={`decor|${id}`} size={size} />
+                </span>
+              ))}
+              <CatAvatar look={{ skin: 'original' }} kind="full" size={142} ring={false} className="uh-cat" />
+            </div>
+          )}
+          {i === 0 && u.show && !u.show.bosses && !u.show.house && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />

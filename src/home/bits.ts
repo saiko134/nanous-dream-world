@@ -124,7 +124,7 @@ function bubbleTexture() {
   return bubbleTex;
 }
 
-interface Bubble {
+export interface Bubble {
   p: THREE.Vector3;
   size: number;
   t: number;
@@ -138,7 +138,10 @@ export class Bubbles {
   readonly mesh: THREE.InstancedMesh;
   private list: Bubble[] = [];
 
-  constructor(private bits: Bits, private max = 26) {
+  constructor(
+    private bits: Bits,
+    private max = 26,
+  ) {
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: bubbleTexture(), transparent: true, depthWrite: false }), max);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
@@ -148,6 +151,29 @@ export class Bubbles {
   add(at: THREE.Vector3, size = 0.08 + Math.random() * 0.13) {
     if (this.list.length >= this.max) this.list.shift();
     this.list.push({ p: at.clone(), size, t: 0, life: 2.4 + Math.random() * 2.6, ph: Math.random() * 6, rise: 0.45 + Math.random() * 0.5 });
+  }
+
+  /** one to play with: it hangs in the air for a long time */
+  blow(at: THREE.Vector3, size: number) {
+    if (this.list.length >= this.max) this.list.shift();
+    this.list.push({ p: at.clone(), size, t: 0, life: 6 + Math.random() * 3, ph: Math.random() * 6, rise: 0.1 + Math.random() * 0.2 });
+  }
+  /** the best one to go after */
+  best(score: (p: THREE.Vector3, size: number) => number): Bubble | null {
+    let b: Bubble | null = null;
+    let s = Infinity;
+    for (const o of this.list) {
+      const v = o.t < 0.35 ? Infinity : score(o.p, o.size);
+      if (v < s) [b, s] = [o, v];
+    }
+    return b;
+  }
+  /** he got it */
+  take(b: Bubble) {
+    if (!this.list.includes(b)) return false;
+    this.list = this.list.filter((o) => o !== b);
+    this.pop(b);
+    return true;
   }
 
   /** the finger at a world point (on the bubbles' depth): pops what it touches */
@@ -200,4 +226,3 @@ export class Bubbles {
     this.mesh.dispose();
   }
 }
-

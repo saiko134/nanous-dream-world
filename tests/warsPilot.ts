@@ -69,6 +69,7 @@ export function flight(seed: number, skill: PilotSkill, maxSeconds = 900, watch?
     const k = d > 0 ? Math.min(1, (skill.speed * dt) / d) : 0;
     to = { x: to.x + (goal.x - to.x) * k, y: to.y + (goal.y - to.y) * k };
     if (w.meter >= 1 && (w.boss || w.foes.length > 9)) w.roarNow();
+    if (w.offer) w.choose(w.offer[0]);
     w.step(dt, to);
     watch?.(w, dt);
     w.events.length = 0;

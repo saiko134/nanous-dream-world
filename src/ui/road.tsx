@@ -9,7 +9,7 @@ import { ROAD, WEEK_GOALS, type ChestKind, type RoadItem } from '../config/road'
 import { STICKER_MAP } from '../config/stickers';
 import { haptic, sfx } from '../core/feedback';
 import { checkImage, getImage, putImage } from '../core/imageCache';
-import { bigItem, chestAt, chestsToOpen, nextWeek, roadCalls, roadProgress, waitingPrizes, type RoadGain } from '../core/road';
+import { bigItem, chestAt, chestsToOpen, chestsWaiting, nextWeek, roadProgress, swaps, waitingPrizes, type RoadGain } from '../core/road';
 import { useGame } from '../core/store';
 import { CatAvatar, burstAt } from './components';
 import { CheckIcon } from './icons';
@@ -137,15 +137,18 @@ export function RoadBanner() {
   const p = roadProgress(road.steps);
   const open = chestsToOpen(road);
   const prize = waitingPrizes(road)[0];
+  const picks = swaps(road);
+  const pick = picks.common + picks.gold;
   const big = Math.ceil(p.next / 5) * 5;
   const item = bigItem(big);
+  const wait = chestsWaiting(road);
   return (
     <button
       className={`road-banner ${open || prize ? 'is-ready' : ''}`}
       onClick={() => {
         sfx('open');
         haptic('soft');
-        push({ kind: 'road', page: prize && !open ? prize.id : undefined });
+        push(open ? { kind: 'road', open: wait[0].from } : prize ? { kind: 'road', page: prize.id } : { kind: 'road', view: pick ? 'album' : 'road' });
       }}
       aria-label={`${ROAD.name}: ${open ? `${open} chests to open` : `${p.need - p.have} steps to chest ${p.next}`}`}
     >
@@ -154,14 +157,20 @@ export function RoadBanner() {
         <i className="rb-hill h2" />
         <i className="rb-path" />
       </span>
-      <ChestPic kind={p.next % 5 ? 'small' : 'big'} size={74} className="rb-chest" />
+      <ChestPic kind={wait[0]?.kind ?? (p.next % 5 ? 'small' : 'big')} size={74} className="rb-chest" />
       <span className="rb-text">
         <b className="t-stroke-s">{ROAD.name}</b>
         <span className="rb-line">
           <PawIcon size={17} />
-          {prize && !open ? (
+          {open ? (
+            <b>{open === 1 ? 'A chest is waiting for you!' : `${open} chests are waiting!`}</b>
+          ) : prize ? (
             <>
               Page full: <b>{prize.name}</b>
+            </>
+          ) : pick ? (
+            <>
+              You may <b>pick {pick === 1 ? 'a piece' : `${pick} pieces`}!</b>
             </>
           ) : (
             <>
@@ -173,13 +182,37 @@ export function RoadBanner() {
           <i style={{ width: `${Math.max(4, p.part * 100)}%` }} />
         </span>
       </span>
-      {item && (
+      {(open > 0 || prize) && <span className="rb-open">{open ? 'OPEN' : 'CLAIM'}</span>}
+      {item && !open && !prize && (
         <span className="rb-prize" aria-hidden>
           <Secret size={50} />
           <small>{big === p.next ? 'next!' : `in ${big - chestAt(road.steps)}`}</small>
         </span>
       )}
-      {roadCalls(road) > 0 && <span className="sb-claim rb-call">{open ? `OPEN ${open}` : 'CLAIM'}</span>}
+    </button>
+  );
+}
+
+/** Next to Duddley on the front page, for as long as there is something in it. */
+export function HubChest() {
+  const push = useNav((s) => s.push);
+  const road = useGame((s) => s.road);
+  const list = chestsWaiting(road);
+  if (!list.length) return null;
+  return (
+    <button
+      className="hub-chest"
+      onClick={() => {
+        sfx('open');
+        haptic('medium');
+        push({ kind: 'road', open: list[0].from });
+      }}
+      aria-label={list.length === 1 ? 'Open the chest that waits' : `Open the ${list.length} chests that wait`}
+    >
+      <i />
+      <ChestPic kind={list[0].kind} size="100%" />
+      {list.length > 1 && <em>{list.length}</em>}
+      <small>OPEN</small>
     </button>
   );
 }
@@ -195,6 +228,10 @@ export function RoadGainRow({ gain, show, onOpen }: { gain: RoadGain; show: bool
   const from = roadProgress(gain.before);
   const to = roadProgress(gain.after);
   const got = gain.chests > 0 || gain.gifts > 0;
+  // chests from before count as well: they are still closed
+  const wait = useGame((s) => s.road);
+  const list = chestsWaiting(wait);
+  const older = !got && list.length > 0;
   const [phase, setPhase] = useState(0);
   useEffect(() => {
     if (!show) return;
@@ -224,10 +261,10 @@ export function RoadGainRow({ gain, show, onOpen }: { gain: RoadGain; show: bool
         : 'big';
   return (
     <button
-      className={`rs-road ${show ? 'show' : ''} ${phase === 2 ? 'is-up' : ''}`}
+      className={`rs-road ${show ? 'show' : ''} ${phase === 2 || (older && phase === 1) ? 'is-up' : ''}`}
       onClick={() => {
         sfx('open');
-        push({ kind: 'road' });
+        push({ kind: 'road', open: list[0]?.from });
         onOpen();
       }}
       aria-label={`${steps} steps on the ${ROAD.name}`}
@@ -238,7 +275,17 @@ export function RoadGainRow({ gain, show, onOpen }: { gain: RoadGain; show: bool
           <b>
             +{steps} <PawIcon size={15} />
           </b>
-          <small>{phase === 2 ? (gain.chests ? 'A chest for you!' : 'Chest of the week!') : `to chest ${phase === 0 || gain.chests ? from.next : to.next}`}</small>
+          <small>
+            {list.length > 1 && phase
+              ? `${list.length} chests to open!`
+              : older && phase
+                ? 'A chest is waiting!'
+                : phase === 2
+                  ? gain.chests
+                    ? 'A chest for you!'
+                    : 'Chest of the week!'
+                  : `to chest ${phase === 0 || gain.chests ? from.next : to.next}`}
+          </small>
         </span>
         <span className="rs-pbar">
           <i key={phase === 2 && gain.chests ? 'b' : 'a'} style={{ width: `${Math.max(3, part * 100)}%` }} />
@@ -249,7 +296,7 @@ export function RoadGainRow({ gain, show, onOpen }: { gain: RoadGain; show: bool
           </span>
         ))}
       </span>
-      {phase === 2 && <em>OPEN</em>}
+      {(phase === 2 || (older && phase === 1)) && <em>OPEN</em>}
     </button>
   );
 }

@@ -76,13 +76,31 @@ npm run preview      # http://localhost:4173
 - Voor telefoons die het niet bijhouden wordt het 3D-beeld vanzelf iets minder scherp in plaats van schokkerig. Wat achter een venster of op een andere tab staat, staat stil.
 
 **Duddley's huis (tab HOME)**
-- Vier 3D-kamers naast elkaar, elk voor één behoefte: keuken (eten), woonkamer (spelen), badkamer (wassen) en slaapkamer (slapen). Vegen of tikken op een meter brengt je naar de kamer.
-- Voeren door een snack naar zijn mond te slepen; wassen met spons, douche en handdoek; spelen met een bol wol, veer, rode stip en dozen; instoppen met de gordijnen dicht. Aaien kan altijd, en alles in huis reageert op een tik.
+- Zes 3D-kamers naast elkaar: keuken (eten), woonkamer (spelen), badkamer (wassen), slaapkamer (slapen), en later een tuin en een boomhut. Vegen of tikken op een meter brengt je naar de kamer.
+- Voeren door een snack naar zijn mond te slepen; wassen met spons, douche en handdoek; spelen met een bol wol, veer, rode stip, dozen, bellen, een muis en je boss-knuffels; instoppen met de gordijnen dicht. Aaien kan altijd, en alles in huis reageert op een tik.
 - De meters zakken langzaam en nooit helemaal: Duddley kan niet ziek worden of weglopen. Zijn ze alle vier goed gevuld, dan geven alle spellen 20% extra munten.
 - Elk spel levert zijn eigen snack op. Heeft hij ergens trek in, dan zie je op welke spelkaart je die wint.
-- Zorgen geeft hartjes. Elk vriendschapslevel geeft een cadeau, ook speeltjes en meubels die niet te koop zijn. Vijf dagtaken vullen een dagcadeau, en vijf dagcadeaus een kaart met een bijzondere prijs.
-- Ongeveer honderd meubels, behangen en vloeren, eerst te passen en dan te kopen met munten uit het spel.
+- Zorgen geeft hartjes. Alle 60 vriendschapslevels geven een cadeau. Vijf dagtaken vullen een dagcadeau, en vijf dagcadeaus een kaart met een bijzondere prijs.
 - De feiten staan in `src/config/home.ts`, de regels in `src/core/care.ts`.
+
+**Zelf inrichten (DECORATE)**
+- Alles in huis is te verslepen, draaien, vergroten, verkleuren, stapelen en opbergen. Een rondleiding legt het de eerste keer uit.
+- Een meubelwinkel met honderden spullen, elke dag drie aanbiedingen, en televisies en lampen die echt aan en uit gaan. Duddley gebruikt wat er staat: hij zit op stoelen, rent in het wiel en kijkt televisie.
+- Hoe gezelliger het huis, hoe hoger het huislevel (tot 40), met meubels die nergens te koop zijn. Duddley heeft ook wensen: laat je er een uitkomen, dan krijg je munten.
+- De spullen staan in `src/config/furniture.ts`, de regels in `src/core/layout.ts`, het slepen in `src/home/arrange.ts`.
+
+**Bij elkaar op bezoek**
+- In Dream Street staan de huizen van andere spelers. Je loopt er door alle kamers, aait hun Duddley en laat een cadeautje achter, elk één keer per dag. In je gastenboek zie je wie er bij jou is geweest.
+- Je kunt niets typen: cadeautjes en kaartjes komen uit een vast lijstje. In de straat kun je je eigen deur dichtdoen.
+- Zonder server (`?sandbox`) staan er twee voorbeeldhuizen, duidelijk zo genoemd. De regels staan in `src/core/visits.ts` en `supabase/setup.sql`.
+
+**Oud en nieuw**
+- Van 15 december tot 10 januari sneeuwt het buiten het raam, van 26 december tot 3 januari is het huis versierd, en op 31 december steek je zelf vuurwerk af. Wie die avond van 2026 speelt, krijgt een feesthoedje dat nooit meer terugkomt.
+- Uitproberen: `?sandbox&eve` doet alsof het oudejaarsavond is, `?sandbox&eve=23:59:30` vlak voor middernacht. Alles staat in `src/config/newyear.ts`.
+
+**Gelukswiel en boss-knuffels**
+- Eén keer per dag gratis draaien voor munten, snacks of een puzzelstukje. Elk vak is precies zo breed als de kans erop, en elke zevende draai is dubbel (`src/core/wheel.ts`).
+- Een verslagen boss in Dream Wars laat soms zijn knuffel achter; hoe vaker je hem verslaat, hoe groter de kans, en de zesde keer zeker. Alle zes samen geven de outfit The Final Boss (`src/core/plush.ts`).
 
 **Doomsday-pass (gratis)**
 - 30 tiers met drie outfits (Crimson Hex op 10, Panther Princess op 20, Dr. Duddley op 30), acht accessoires, tien podiumstickers en munten.

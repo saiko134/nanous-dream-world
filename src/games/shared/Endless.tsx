@@ -54,7 +54,7 @@ export function TrophyRing({ game, points }: { game: EndlessGameId; points?: num
   );
 }
 
-export function EndlessResults({ game, summary, ribbon, line, facts, onAgain, onHome }: { game: EndlessGameId; summary: EndlessSummary<{ points: number }>; ribbon: string; line: string; facts: ReactNode[]; onAgain: () => void; onHome: () => void }) {
+export function EndlessResults({ game, summary, ribbon, line, facts, extra, onAgain, onHome }: { game: EndlessGameId; summary: EndlessSummary<{ points: number }>; ribbon: string; line: string; facts: ReactNode[]; /** what else came out of this run */ extra?: (show: boolean) => ReactNode; onAgain: () => void; onHome: () => void }) {
   const [step, setStep] = useState(0);
   const look = usePlayerLook();
   const portrait = usePortrait(look, 'full', 256);
@@ -112,6 +112,7 @@ export function EndlessResults({ game, summary, ribbon, line, facts, onAgain, on
             <span>coins</span>
           </div>
         </div>
+        {extra?.(step >= 3)}
         <HomeGainRow gain={summary.home} show={step >= 3} onOpen={onHome} />
         <EnergyGain gain={summary.pass} show={step >= 3} onOpen={onHome} />
         <RoadGainRow gain={summary.road} show={step >= 3} onOpen={onHome} />

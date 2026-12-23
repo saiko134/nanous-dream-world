@@ -895,3 +895,321 @@
     transform: rotate(1turn);
   }
 }
+
+/* two of the same */
+.dw-timer.is-super {
+  background: radial-gradient(circle, #ffe08a, #e0851c);
+  box-shadow: 0 0 12px 3px rgba(255, 210, 90, 0.75);
+}
+.dw-timer.is-super circle.on {
+  stroke: #fff;
+}
+.dw-timer b {
+  position: absolute;
+  right: -7px;
+  bottom: -4px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 4px #8a3d08;
+  paint-order: stroke fill;
+}
+
+/* the showpiece of a boss has a name */
+.dw-special {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  top: 47%;
+  z-index: 6;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 7px 0 9px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(120, 10, 50, 0.82) 22% 78%, transparent);
+  box-shadow: none;
+  animation: dwSpecial 1700ms var(--ease-out) both;
+}
+.dw-special::before,
+.dw-special::after {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #ffd45c 25% 75%, transparent);
+}
+.dw-special::before { top: 0; }
+.dw-special::after { bottom: 0; }
+.dw-special small {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffdf8f;
+}
+.dw-special b {
+  font-size: 29px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+  -webkit-text-stroke: 6px #6a0f36;
+  paint-order: stroke fill;
+}
+@keyframes dwSpecial {
+  0% { transform: translateX(-70%) rotate(-3deg); opacity: 0; }
+  14% { transform: translateX(3%) rotate(-3deg); opacity: 1; }
+  78% { transform: translateX(-1%) rotate(-3deg); opacity: 1; }
+  100% { transform: translateX(70%) rotate(-3deg); opacity: 0; }
+}
+
+/* three presents out of the wreck */
+.dw-presents {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 0 12px;
+  background: radial-gradient(circle at 50% 46%, rgba(70, 30, 140, 0.72), rgba(20, 6, 60, 0.9));
+  text-align: center;
+  color: #fff;
+  animation: dwpIn 260ms ease-out both;
+  touch-action: none;
+}
+.dw-presents.is-done {
+  opacity: 0;
+  transition: opacity 240ms 200ms ease-in;
+}
+@keyframes dwpIn {
+  0% { opacity: 0; }
+}
+.dw-presents h2 {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+  -webkit-text-stroke: 9px #5a2bb0;
+  paint-order: stroke fill;
+}
+.dw-presents h2 small {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 17px;
+  color: #ffe08a;
+  -webkit-text-stroke: 5px #35177a;
+}
+.dw-presents p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #e4d6ff;
+}
+.dwp-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  width: 100%;
+  max-width: 440px;
+}
+.dwp-row button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-height: 224px;
+  padding: 12px 7px 11px;
+  border: 3px solid #fff;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fffaf0, #fff 34%, color-mix(in srgb, var(--tint) 46%, #fff));
+  box-shadow: 0 0 0 3px var(--tint), 0 7px 0 3px color-mix(in srgb, var(--tint) 62%, #3a1a6a), 0 16px 26px rgba(10, 0, 40, 0.5);
+  color: var(--ink);
+  animation: dwpCard 620ms var(--ease-spring) both;
+}
+.dwp-row button:active {
+  transform: translateY(4px) scale(0.98);
+}
+@keyframes dwpCard {
+  0% { transform: translateY(90px) rotateY(80deg) scale(0.6); opacity: 0; }
+}
+.dwp-row button.is-taken {
+  z-index: 2;
+  animation: dwpTaken 420ms var(--ease-out) both;
+}
+@keyframes dwpTaken {
+  40% { transform: scale(1.14); filter: brightness(1.15); }
+  100% { transform: scale(1.06); filter: brightness(1.35); }
+}
+.dwp-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+}
+.dwp-pic i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff, color-mix(in srgb, var(--tint) 70%, #fff) 60%, transparent 72%);
+}
+.dwp-pic img {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 3px rgba(60, 20, 90, 0.35));
+  animation: dwpBob 1.7s ease-in-out infinite;
+}
+@keyframes dwpBob {
+  50% { transform: translateY(-5px) rotate(5deg); }
+}
+.dwp-row b {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.02;
+}
+.dwp-text {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.16;
+}
+.dwp-dots {
+  display: flex;
+  gap: 4px;
+}
+.dwp-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(60, 30, 90, 0.2);
+}
+.dwp-dots i.on {
+  background: #6a3fae;
+}
+.dwp-dots i.next {
+  background: #ffb02e;
+  animation: dwpNext 900ms ease-in-out infinite alternate;
+}
+@keyframes dwpNext {
+  to { transform: scale(1.35); }
+}
+
+/* during a boss fight his face hangs where the first power-up was */
+.dw-boss ~ .dw-timers {
+  top: calc(var(--safe-top) + 142px);
+}
+
+/* ---------- a plush out of the wreck ---------- */
+.dwp-plush {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 400px;
+  padding: 2px 18px 2px 4px;
+  border-radius: 26px;
+  border: 3px solid #ffe08a;
+  background: linear-gradient(180deg, #ffffff, #ffe3f1);
+  box-shadow: 0 0 0 4px rgba(90, 43, 176, 0.75), 0 10px 26px rgba(20, 6, 60, 0.5);
+  color: #35177a;
+  text-align: left;
+  animation: dwpPlush 720ms var(--ease-spring) 380ms both;
+}
+.dwp-plush > i {
+  position: absolute;
+  z-index: -1;
+  left: 66px;
+  top: 50%;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  background: repeating-conic-gradient(rgba(255, 224, 138, 0.5) 0 12deg, transparent 12deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent);
+  mask: radial-gradient(closest-side, #000 30%, transparent);
+  animation: dwaSpin 14s linear infinite;
+}
+.dwp-plush img {
+  flex: none;
+  margin: -16px 0 -8px;
+  filter: drop-shadow(0 6px 6px rgba(60, 20, 110, 0.35));
+}
+.dwp-plush small,
+.dwp-plush b {
+  display: block;
+}
+.dwp-plush small {
+  color: #d0307a;
+  font-size: 14px;
+  font-weight: 800;
+}
+.dwp-plush b {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+@keyframes dwpPlush {
+  0% {
+    transform: translateY(-120px) rotate(-8deg) scale(0.3);
+    opacity: 0;
+  }
+}
+.dw-shelf {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 12px);
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.dw-shelf span {
+  display: flex;
+  gap: 2px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.9);
+}
+.dw-shelf i {
+  display: block;
+  height: 40px;
+  filter: brightness(0) opacity(0.2);
+}
+.dw-shelf i.on {
+  filter: none;
+}
+.dw-shelf small {
+  padding: 1px 11px 2px;
+  border-radius: 999px;
+  background: rgba(40, 16, 90, 0.72);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* the row in the results */
+.rs-plush {
+  border-color: #b48cff;
+  background: linear-gradient(180deg, #fbf6ff, #e6d6ff);
+}
+.rs-plush .rs-foodpic {
+  margin: -6px -4px -6px 0;
+}
+.rs-plush .rs-htext small,
+.rs-plush > i {
+  color: #6a3ad0;
+}
+@media (max-height: 720px) {
+  .dw-shelf {
+    top: calc(100% + 5px);
+  }
+  .dw-shelf small {
+    display: none;
+  }
+}

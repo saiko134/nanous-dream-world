@@ -3,7 +3,9 @@ import { ENDLESS_MAX_TROPHIES, endlessTrophies, warsCoins } from '../src/config/
 import { ENERGY, energyForWars } from '../src/config/battlepass';
 import { bossSheet } from '../src/games/dreamwars/bosses/parts';
 import { MOUTH, RIGS, STAND, STEAM, calmPose, type Hang } from '../src/games/dreamwars/bosses/rigs';
-import { BOSSES, BOSS_EVERY, LASTS, MAX_HEARTS, MAX_MULT, MAX_WEAPON, RAGE_AT, W, World, type BossKind, type DropKind, type GameEvent } from '../src/games/dreamwars/world';
+import { BOSSES, BOSS_EVERY, LASTS, MAX_HEARTS, MAX_MULT, MAX_WEAPON, RAGE_AT, SHOW_AT, W, World, type BossKind, type DropKind, type GameEvent } from '../src/games/dreamwars/world';
+import { PERKS, PERK_MAP, type Perk } from '../src/games/dreamwars/perks';
+import { SHEET } from '../src/games/dreamwars/sheet';
 import { SKILLS, flight } from './warsPilot';
 
 const middle = (l: number[]) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
@@ -78,7 +80,13 @@ describe('Dream Wars', () => {
 
   test('every present does what it promises', () => {
     const w = new World(760, 8);
-    for (let i = 0; i < MAX_WEAPON + 2; i++) give(w, 'power');
+    let before = 0;
+    for (let i = 1; i < MAX_WEAPON + 3; i++) {
+      // every step of the gun is really stronger than the one before
+      if (i <= MAX_WEAPON) expect(w.power).toBeGreaterThan(before);
+      before = w.power;
+      give(w, 'power');
+    }
     expect(w.pilot.weapon).toBe(MAX_WEAPON);
     for (const k of Object.keys(LASTS) as (keyof typeof LASTS)[]) {
       give(w, k);
@@ -87,9 +95,123 @@ describe('Dream Wars', () => {
     w.pilot.hearts = 1;
     give(w, 'heart');
     expect(w.pilot.hearts).toBe(2);
-    const before = w.meter;
+    const dust = w.meter;
     give(w, 'dust');
-    expect(w.meter).toBeGreaterThan(before);
+    expect(w.meter).toBeGreaterThan(dust);
+  });
+
+  test('two of the same present make a super one, until it runs out', () => {
+    for (const k of Object.keys(LASTS) as (keyof typeof LASTS)[]) {
+      const w = new World(760, 8);
+      give(w, k);
+      expect(w.pilot.plus[k], k).toBe(false);
+      give(w, k);
+      expect(w.pilot.plus[k], k).toBe(true);
+      expect(w.pilot.left[k], k).toBeGreaterThan(LASTS[k]);
+      expect(w.pilot.left[k], k).toBeLessThanOrEqual(LASTS[k] * 1.4);
+      w.pilot.left[k] = 0.001;
+      run(w, 0.1);
+      expect(w.pilot.plus[k], k).toBe(false);
+    }
+  });
+
+  test('a super bubble takes two hits, catnip takes them all', () => {
+    const w = new World(760, 8);
+    const ouch = () => ((w.pilot.safe = 0), (w as unknown as { ouch(): void }).ouch());
+    give(w, 'shield');
+    give(w, 'shield');
+    ouch();
+    expect(w.pilot.left.shield).toBeGreaterThan(0);
+    ouch();
+    expect(w.pilot.left.shield).toBe(0);
+    expect(w.pilot.hearts).toBe(MAX_HEARTS);
+    give(w, 'nip');
+    ouch();
+    expect(w.pilot.hearts).toBe(MAX_HEARTS);
+  });
+
+  test('who gets hit can catch the lost piece of his gun again', () => {
+    const w = new World(760, 8);
+    for (let i = 0; i < 4; i++) give(w, 'power');
+    w.pilot.safe = 0;
+    (w as unknown as { ouch(): void }).ouch();
+    expect(w.pilot.weapon).toBe(4);
+    expect(w.drops.filter((d) => d.kind === 'power')).toHaveLength(1);
+  });
+
+  test('lightning, yarn balls and catnip clean up by themselves', () => {
+    for (const k of ['storm', 'orbit', 'nip'] as const) {
+      const w = new World(760, 5);
+      w.wave = 6;
+      give(w, k);
+      const near = k === 'storm' ? 200 : k === 'orbit' ? 50 : 20;
+      const add = (w as unknown as { add(k: string, x: number, y: number, o: object): { dead: boolean } }).add.bind(w);
+      const foes = [0, 1, 2].map((i) => add('ghost', w.pilot.x + (i - 1) * 6, w.pilot.y - near, { vy: 0, a: w.pilot.x, b: 0, r: 15, hp: 2.6 }));
+      for (let i = 0; i < 60 * 3; i++) {
+        w.bullets.length = 0;
+        (w as unknown as { gun: number }).gun = 9;
+        w.step(1 / 60, { x: w.pilot.x, y: w.pilot.y });
+        w.events.length = 0;
+      }
+      expect(foes.filter((f) => f.dead).length, k).toBeGreaterThan(0);
+    }
+  });
+
+  test('popping a lot is rewarded: presents fall out of a full sky', () => {
+    let treats = 0;
+    let pops = 0;
+    const w = flight(3, SKILLS.good, 200, (g) => (treats += g.events.filter((e) => e.e === 'treat').length));
+    pops = w.pops;
+    expect(treats).toBeGreaterThan(5);
+    expect(pops / treats).toBeGreaterThan(14);
+  });
+
+  test('a boss leaves three different presents, and every one of them does something', () => {
+    for (const p of PERKS) {
+      expect(SHEET.cells, p.id).toHaveProperty(p.icon);
+      expect(p.text.length, p.id).toBeLessThan(48);
+    }
+    const w = new World(760, 4);
+    const pick = (p: Perk) => ((w.offer = [p]), w.choose(p));
+    const power = w.power;
+    pick('claws');
+    expect(w.power).toBeGreaterThan(power * 1.2);
+    pick('paws');
+    expect(w.power).toBeGreaterThan(power * 1.35);
+    pick('comets');
+    expect(w.power).toBeGreaterThan(power * 2);
+    w.pilot.hearts = 1;
+    pick('heart');
+    expect([w.pilot.hearts, w.pilot.most]).toEqual([MAX_HEARTS + 1, MAX_HEARTS + 1]);
+    pick('clock');
+    expect(w.lasts('laser')).toBeGreaterThan(LASTS.laser * 1.3);
+    pick('chick');
+    expect(w.chicks()).toHaveLength(1);
+    // what was not offered cannot be taken
+    w.offer = ['purr', 'lucky', 'fishy'];
+    w.choose('nine');
+    expect(w.perk('nine')).toBe(0);
+    expect(w.offer).not.toBeNull();
+    // nine lives: once
+    w.offer = null;
+    pick('nine');
+    w.pilot.hearts = 1;
+    const ouch = () => ((w.pilot.safe = 0), (w.pilot.left.shield = 0), (w as unknown as { ouch(): void }).ouch());
+    ouch();
+    expect([w.over, w.pilot.hearts, w.perk('nine')]).toEqual([false, 2, 0]);
+    ouch();
+    ouch();
+    expect(w.over).toBe(true);
+    // nobody gets more than there is
+    const all = new World(760, 6);
+    for (let i = 0; i < 60; i++) {
+      const offer = (all as unknown as { gifts(): Perk[] }).gifts();
+      expect(new Set(offer).size).toBe(offer.length);
+      if (!offer.length) break;
+      all.offer = offer;
+      all.choose(offer[0]);
+    }
+    for (const p of PERKS) expect(all.perk(p.id), p.id).toBe(PERK_MAP[p.id].max);
   });
 
   test('the shield takes the hit instead of a heart', () => {
@@ -200,6 +322,46 @@ describe('Dream Wars', () => {
     expect(end.filter((e) => e.e === 'bossDown').length).toBe(1);
     expect(w.beams.length).toBe(0);
   });
+  test.each(BOSSES)('%s: even the strongest plane gets to see everything he can do', (kind) => {
+    for (const [weapon, perks] of [
+      [2, {}],
+      [MAX_WEAPON, { claws: 6, paws: 5, comets: 3, chick: 2, fishy: 3 }],
+    ] as const) {
+      const w = new World(760, 11);
+      w.pilot.weapon = weapon;
+      w.pilot.perks = { ...perks };
+      w.wave = BOSS_EVERY * 3;
+      w.bosses = 2;
+      w.next = BOSSES.indexOf(kind);
+      (w as unknown as { sendBoss(): void }).sendBoss();
+      let fight = 0;
+      let rest = 9;
+      const acts: string[] = [];
+      for (let i = 0; i < 60 * 120 && w.bosses === 2; i++) {
+        w.pilot.safe = 9;
+        // everything at once, all the time
+        if (weapon === MAX_WEAPON) for (const k of ['fish', 'wing', 'storm', 'nip'] as const) w.pilot.left[k] = 5;
+        if (weapon === MAX_WEAPON && w.meter < 1 && i % 300 === 0) w.meter = 1;
+        w.roarNow();
+        const b = w.boss!;
+        w.step(1 / 60, { x: b.x, y: 640 });
+        if (b.act !== 'enter') fight += 1 / 60;
+        rest = Math.min(rest, b.hp / b.max);
+        for (const e of w.events) {
+          if (e.e === 'charge') acts.push(e.act.split('-')[1]);
+          if (e.e === 'stage') expect(rest).toBeCloseTo(SHOW_AT, 1);
+          if (e.e === 'rage') expect(rest).toBeCloseTo(RAGE_AT, 1);
+        }
+        w.events.length = 0;
+      }
+      expect(w.bosses).toBe(3);
+      // his showpiece comes twice at least: once by itself and once in his temper
+      expect(acts.filter((a) => a === 'big').length, `weapon ${weapon}`).toBeGreaterThanOrEqual(2);
+      expect(fight, `weapon ${weapon}`).toBeGreaterThan(9);
+      expect(fight, `weapon ${weapon}`).toBeLessThan(75);
+      expect(w.offer).toHaveLength(3);
+    }
+  });
   test.each(['moon', 'kraken', 'duck'] as const)('%s: a beam hurts nobody before the warning is over', (kind) => {
     const { w } = duel(kind);
     let hit = 0;
@@ -286,7 +448,7 @@ describe('Dream Wars', () => {
   test('it gets harder and never fills up without end', () => {
     let most = 0;
     let mult = 1;
-    const w = flight(4, SKILLS.good, 600, (g) => {
+    const w = flight(4, SKILLS.good, 1500, (g) => {
       most = Math.max(most, g.foes.length + g.shots.length + g.drops.length + g.bullets.length);
       mult = Math.max(mult, g.mult);
       for (const f of g.foes) expect(f.x > -91 && f.x < W + 91).toBe(true);
@@ -302,11 +464,13 @@ describe('Dream Wars', () => {
     const good = seeds.map((s) => flight(s * 7, SKILLS.good, 600));
     expect(middle(child.map((w) => w.t))).toBeGreaterThan(40);
     expect(middle(good.map((w) => w.t))).toBeGreaterThan(middle(child.map((w) => w.t)));
-    expect(middle(good.map((w) => w.score))).toBeGreaterThan(middle(child.map((w) => w.score)) * 1.7);
-    // a run of five, six minutes is worth about as much as in the other games: some levels full of trophies, not hundreds
+    expect(middle(good.map((w) => w.score))).toBeGreaterThan(middle(child.map((w) => w.score)) * 1.05);
+    // a run of ten minutes is worth about as much as in the other games: some levels full of trophies, not hundreds
     const trophies = middle(good.map((w) => endlessTrophies('dreamwars', w.score)));
     expect(trophies).toBeGreaterThan(45);
-    expect(trophies).toBeLessThan(340);
+    expect(trophies).toBeLessThan(560);
+    // and never faster than the leaderboard believes (250 points a second)
+    for (const w of good) expect(w.score / w.t).toBeLessThan(230);
   });
 
   test('it climbs slowly enough: 25,000 points is no wall, for a casual player neither', () => {

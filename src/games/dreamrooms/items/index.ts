@@ -16,15 +16,42 @@ import { BEACH, DESERT, ORIENT, SAFARI, SNOW } from './coast';
 import { CATLAND, CLOUDS, DINO, FAIRY, LOVE, PIRATE, REEF, SPACE, SPOOKY, SWEETS } from './wonder';
 import { GROCERIES } from './groceries';
 import { KEEPSAKES } from './keepsakes';
+import { gild, splitKind } from './editions';
 
 /** everything that lives indoors */
 export const INDOOR: Record<string, ItemDef> = { ...FURNITURE, ...DECOR, ...SMALL, ...THINGS, ...WALL_DECOR, ...FLOOR_EXTRAS, ...RUG_EXTRAS };
 /** the second half: gardens, streets, beaches and dream worlds */
-export const OUTDOOR: Record<string, ItemDef> = { ...NATURE, ...ANIMALS, ...CAMP, ...CITY, ...SHOPS, ...TRAIN, ...FAIR, ...PARTY, ...PARIS, ...BEACH, ...SNOW, ...SAFARI, ...ORIENT, ...DESERT, ...LOVE, ...SWEETS, ...PIRATE, ...SPACE, ...REEF, ...FAIRY, ...SPOOKY, ...DINO, ...CLOUDS, ...CATLAND, ...GROCERIES };
+export const OUTDOOR: Record<string, ItemDef> = {
+  ...NATURE,
+  ...ANIMALS,
+  ...CAMP,
+  ...CITY,
+  ...SHOPS,
+  ...TRAIN,
+  ...FAIR,
+  ...PARTY,
+  ...PARIS,
+  ...BEACH,
+  ...SNOW,
+  ...SAFARI,
+  ...ORIENT,
+  ...DESERT,
+  ...LOVE,
+  ...SWEETS,
+  ...PIRATE,
+  ...SPACE,
+  ...REEF,
+  ...FAIRY,
+  ...SPOOKY,
+  ...DINO,
+  ...CLOUDS,
+  ...CATLAND,
+  ...GROCERIES,
+};
 export const ITEMS: Record<string, ItemDef> = { ...INDOOR, ...OUTDOOR, ...KEEPSAKES };
 
 export function itemDef(kind: string): ItemDef {
-  const d = ITEMS[kind];
+  const d = ITEMS[splitKind(kind)[0]];
   if (!d) throw new Error(`Unknown item kind "${kind}"`);
   return d;
 }
@@ -69,7 +96,9 @@ export class ItemFactory {
     const b = new ModelBuilder(true);
     d.build(b, c, a);
     const proto = b.build(kind);
-    if (kind in OUTDOOR) centre(proto);
+    const [base, edition] = splitKind(kind);
+    if (base in OUTDOOR) centre(proto);
+    if (edition) gild(proto, edition);
     d.post?.(proto, { ...this.ctx, color: c });
     proto.userData.kind = kind;
     this.protos.set(key, proto);

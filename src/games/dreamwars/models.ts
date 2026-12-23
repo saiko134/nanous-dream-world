@@ -579,6 +579,43 @@ export const MODELS: Record<SpriteName, Make> = {
       b.sphere(0.065, { x: -0.74 + k * 0.18, y: 0.32, z: k * 0.05 + 0.14, color: '#2a1a3c', finish: 'gloss' });
     }
   },
+  dStorm: (b) => {
+    // a paw full of lightning
+    b.sphere(0.56, { y: -0.3, sy: 0.86, sz: 0.5, color: '#4a63d8', top: '#a9c4ff', finish: 'gloss', seg: 32 });
+    for (const [x, y] of [
+      [-0.62, 0.2],
+      [-0.23, 0.52],
+      [0.23, 0.52],
+      [0.62, 0.2],
+    ] as const)
+      b.sphere(0.25, { x, y, sy: 1.15, sz: 0.55, rz: -x * 0.5, color: '#4a63d8', top: '#a9c4ff', finish: 'gloss' });
+    b.shape(boltShape(), 0.22, { y: -0.22, x: 0.02, z: 0.3, sx: 0.62, sy: 0.62, color: '#ffb21e', top: '#fffbc0', finish: 'glow', bevel: 0.06 });
+  },
+  dOrbit: (b) => {
+    b.within(0.88, [0, 0, 0], (q) => wool(q as ModelBuilder, '#a8ffe0', '#1fae93', true), 0);
+    face(b, { y: 0.04, z: 0.86, s: 1.05, gap: 0.3, mood: 'happy', cheek: '#ff9fc4' });
+  },
+  dNip: (b) => {
+    // catnip: two leaves and a sprig he cannot say no to
+    const leaf = new THREE.Shape();
+    leaf.moveTo(0, -0.62);
+    leaf.quadraticCurveTo(0.62, -0.3, 0.34, 0.26);
+    leaf.quadraticCurveTo(0.2, 0.62, 0, 0.84);
+    leaf.quadraticCurveTo(-0.2, 0.62, -0.34, 0.26);
+    leaf.quadraticCurveTo(-0.62, -0.3, 0, -0.62);
+    for (const k of [-1, 1]) {
+      b.shape(leaf, 0.16, { x: k * 0.36, y: -0.06, z: -0.02, rz: -k * 0.62, sx: 0.86, sy: 0.92, color: '#3fae4a', top: '#c6f58a', finish: 'gloss', bevel: 0.07 });
+      b.capsule(0.035, 0.7, { x: k * 0.36, y: -0.02, z: 0.2, rz: -k * 0.62, color: '#eaffd0', finish: 'satin' });
+    }
+    b.capsule(0.08, 0.62, { y: -0.6, color: '#2f8f3f', finish: 'satin' });
+    for (const [x, y, s] of [
+      [0, 0.66, 0.2],
+      [-0.15, 0.46, 0.17],
+      [0.15, 0.46, 0.17],
+      [0, 0.28, 0.17],
+    ] as const)
+      b.sphere(s, { x, y, z: 0.22, color: '#a24fe0', top: '#f0c4ff', finish: 'gloss' });
+  },
   dBomb: (b) => {
     b.sphere(0.76, { y: -0.18, color: '#33265c', top: '#7a66c2', finish: 'gloss', seg: 36 });
     b.cyl(0.24, 0.24, 0.22, { x: 0.32, y: 0.5, rz: -0.52, color: '#5a4a96', finish: 'gloss' });

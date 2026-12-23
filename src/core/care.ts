@@ -11,7 +11,6 @@ import {
   CRAVINGS,
   CRAVING_COINS,
   DAY_GIFT,
-  DECOR_MAP,
   DREAMING,
   DREAMS_A_DAY,
   DREAM_COINS,
@@ -25,7 +24,6 @@ import {
   NEEDS,
   PLAY_GOAL,
   RUN_WORTH,
-  SLOTS,
   STAMPS,
   STAMP_COINS,
   STAMP_PRIZES,
@@ -36,11 +34,16 @@ import {
   type FriendReward,
   type Need,
 } from '../config/home';
+import { BOSSES, type BossKind } from '../config/bosses';
+import { cleanPost, freshPost, type PostState } from './visits';
+import type { AccessoryId } from '../config/cosmetics';
 import type { EndlessGameId, GameId, LevelGameId } from '../config/games';
+import { HOUSE_MAP } from '../config/furniture';
+import { FIRST_PAPERS, cleanHouse, cosyOf, fromSlots, type Stuff } from './layout';
 
 const HOUR = 3600_000;
 
-export interface HomeState {
+export interface HomeState extends Stuff {
   needs: Record<Need, number>;
   /** the moment the needs above were worked out */
   at: number;
@@ -53,8 +56,6 @@ export interface HomeState {
   hearts: number;
   /** the friendship level whose presents have been given */
   level: number;
-  owned: string[];
-  placed: Record<string, string>;
   /** the calendar day of everything below */
   day: string;
   done: CareTask[];
@@ -71,6 +72,10 @@ export interface HomeState {
   stamps: number;
   /** full cards so far */
   cards: number;
+  /** how often a boss was beaten without leaving his plush behind */
+  tries: Partial<Record<BossKind, number>>;
+  /** the guest book: what you have opened, and thank-yous for presents you left elsewhere */
+  post: PostState;
 }
 
 export const dayOf = (t: number) => {
@@ -90,9 +95,16 @@ export const freshHome = (now = Date.now()): HomeState => ({
   hearts: 0,
   level: 1,
   owned: [...FIRST_DECOR],
-  placed: Object.fromEntries(SLOTS.map((s) => [s.id, FIRST_DECOR.find((id) => id.startsWith(`${s.id}-`))!])),
+  extra: {},
+  stuff: fromSlots(),
+  placed: { ...FIRST_PAPERS },
+  cosy: cosyOf({ stuff: fromSlots(), placed: FIRST_PAPERS }),
+  house: 1,
+  wishes: [],
   stamps: 0,
   cards: 0,
+  tries: {},
+  post: freshPost(),
   ...newDay(now),
 });
 
@@ -103,12 +115,7 @@ export function cleanHome(raw: unknown, now = Date.now()): HomeState {
   const f = freshHome(now);
   if (!raw || typeof raw !== 'object') return f;
   const h = raw as Partial<HomeState>;
-  const owned = Array.from(new Set([...FIRST_DECOR, ...(Array.isArray(h.owned) ? h.owned : [])])).filter((id) => id in DECOR_MAP);
-  const placed = { ...f.placed };
-  for (const s of SLOTS) {
-    const id = h.placed?.[s.id];
-    if (id && owned.includes(id) && DECOR_MAP[id].slot === s.id) placed[s.id] = id;
-  }
+  const owned = Array.from(new Set([...FIRST_DECOR, ...(Array.isArray(h.owned) ? h.owned : [])])).filter((id) => typeof id === 'string' && Object.keys(HOUSE_MAP).includes(id));
   const pantry: HomeState['pantry'] = {};
   for (const [k, v] of Object.entries(h.pantry ?? {})) if (k in FOOD_MAP && k !== 'kibble') pantry[k as FoodId] = Math.floor(num(v, 0, 99));
   return {
@@ -120,8 +127,7 @@ export function cleanHome(raw: unknown, now = Date.now()): HomeState {
     pantry,
     hearts: Math.floor(num(h.hearts, 0)),
     level: Math.max(1, Math.floor(num(h.level, 1, 999))),
-    owned,
-    placed,
+    ...cleanHouse(h, owned),
     day: typeof h.day === 'string' ? h.day : f.day,
     done: CARE_TASKS.map((t) => t.id).filter((id) => Array.isArray(h.done) && h.done.includes(id)),
     gift: !!h.gift,
@@ -131,6 +137,8 @@ export function cleanHome(raw: unknown, now = Date.now()): HomeState {
     petted: num(h.petted, 0),
     stamps: Math.floor(num(h.stamps, 0, STAMPS)),
     cards: Math.floor(num(h.cards, 0)),
+    tries: Object.fromEntries(BOSSES.map((b) => [b, Math.floor(num(h.tries?.[b], 0, 99))]).filter(([, n]) => n)),
+    post: cleanPost(h.post),
   };
 }
 
@@ -189,18 +197,22 @@ export function friendship(hearts: number): { level: number; into: number; need:
 /** the next present that is waiting: one level at a time */
 export const waitingLevel = (h: HomeState) => (friendship(h.hearts).level > h.level ? h.level + 1 : 0);
 
-/** Things a present puts in the house. Coins are for the caller. */
+/** Things a present puts in the house. Coins and things to wear are for the caller. */
 export function receive(h: HomeState, r: FriendReward): HomeState {
   if (r.kind === 'decor') return h.owned.includes(r.id) ? h : { ...h, owned: [...h.owned, r.id] };
   if (r.kind === 'food') return stock(h, r.id, r.n);
   return h;
 }
 
-export function openLevel(h: HomeState): { home: HomeState; level: number; reward: FriendReward } | null {
+/** what a list of presents adds outside the house */
+export const coinsIn = (list: FriendReward[]) => list.reduce((n, r) => n + (r.kind === 'coins' ? r.amount : 0), 0);
+export const wearIn = (list: FriendReward[]) => list.flatMap((r) => (r.kind === 'wear' ? [r.id] : []));
+
+export function openLevel(h: HomeState): { home: HomeState; level: number; prizes: FriendReward[]; coins: number; wear: AccessoryId[] } | null {
   const level = waitingLevel(h);
   if (!level) return null;
-  const reward = friendReward(level);
-  return { home: receive({ ...h, level }, reward), level, reward };
+  const prizes = friendReward(level);
+  return { home: prizes.reduce(receive, { ...h, level }), level, prizes, coins: coinsIn(prizes), wear: wearIn(prizes) };
 }
 
 /* ---------------- care ---------------- */

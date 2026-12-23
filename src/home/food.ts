@@ -62,7 +62,18 @@ const MAKE: Record<FoodId, (b: B) => void> = {
       const layer = i < 24 ? 0 : i < 42 ? 1 : 2;
       const a = rand() * TAU;
       const r = Math.sqrt(rand()) * [0.27, 0.22, 0.13][layer];
-      b.sphere(0.05, { x: Math.cos(a) * r, y: 0.13 + layer * 0.055 + rand() * 0.03, z: Math.sin(a) * r, sy: 0.6, ry: rand() * 3, rz: rand(), color: colors[i % 4], finish: 'satin', seg: 9, tag: `c${2 - layer}` });
+      b.sphere(0.05, {
+        x: Math.cos(a) * r,
+        y: 0.13 + layer * 0.055 + rand() * 0.03,
+        z: Math.sin(a) * r,
+        sy: 0.6,
+        ry: rand() * 3,
+        rz: rand(),
+        color: colors[i % 4],
+        finish: 'satin',
+        seg: 9,
+        tag: `c${2 - layer}`,
+      });
     }
   },
   milk(b) {
@@ -95,7 +106,8 @@ const MAKE: Record<FoodId, (b: B) => void> = {
     for (let i = 0; i < 4; i++) slice(b, 0.58, r, cuts[i], cuts[i + 1], { x: 0.08, color: ['#e39a4f', '#d98a40', '#e09347', '#d4823a'][i], finish: 'gloss', tag: `c${i + (i ? 1 : 0)}` });
     // crispy skin and herbs
     const rand = mulberry32(9);
-    for (let i = 0; i < 14; i++) b.sphere(0.014, { x: -0.02 + rand() * 0.32, y: 0.1 + rand() * 0.06, z: 0.06 + rand() * 0.08, color: i % 3 ? '#8a4f22' : '#6fae5c', seg: 6, tag: `c${1 + Math.floor(rand() * 4)}` });
+    for (let i = 0; i < 14; i++)
+      b.sphere(0.014, { x: -0.02 + rand() * 0.32, y: 0.1 + rand() * 0.06, z: 0.06 + rand() * 0.08, color: i % 3 ? '#8a4f22' : '#6fae5c', seg: 6, tag: `c${1 + Math.floor(rand() * 4)}` });
     b.torus(0.06, 0.022, { x: -0.24, ry: Math.PI / 2, color: '#ffffff', seg: 14 });
   },
   sushi(b) {

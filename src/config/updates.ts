@@ -14,11 +14,28 @@ export interface UpdateEntry {
   date: string;
   title: string;
   /** big news: outfits in the window (none: Duddley with his dream code), or the bosses, and a button to the new place */
-  show?: { skins: SkinId[]; bosses?: boolean; button: string; to: Overlay | GameId };
+  show?: { skins: SkinId[]; bosses?: boolean; /** Duddley's living room, with furniture out of the shop */ house?: boolean; button: string; to: Overlay | GameId | 'home' };
   items: { tag: UpdateTag; text: string }[];
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '2.0.0',
+    date: 'December 23, 2026',
+    title: 'Your own little world',
+    show: { skins: [], house: true, button: 'To my house', to: 'home' },
+    items: [
+      { tag: 'new', text: "Duddley's house is all yours now! Drag, turn, resize, recolour and stack everything, in six rooms: there is a garden and a tree house too." },
+      { tag: 'new', text: 'A furniture shop with hundreds of things: televisions that really work, trees, pianos, rockets, animals. Duddley uses them all in his own way.' },
+      { tag: 'new', text: '60 friendship levels and 40 house levels, every one with a present. The best things cannot be bought anywhere.' },
+      { tag: 'new', text: 'Visit each other! Walk down Dream Street, look inside, stroke their Duddley and leave a present. Your guest book tells you who came by.' },
+      { tag: 'new', text: "It snows! Duddley's house is ready for the New Year. Light the fireworks yourself on December 31. Who plays that day gets a party hat that never comes back." },
+      { tag: 'new', text: 'Beat a boss in Dream Wars and you may win his plushie. Six different ones for the house, and all six together are worth a legendary outfit.' },
+      { tag: 'new', text: 'The Dream Wheel: one free spin every day. Every seventh spin is a golden one, and pays double.' },
+      { tag: 'better', text: 'Bosses in Dream Wars last longer and show you everything they can do. New and stronger powerups help you through the full skies.' },
+      { tag: 'better', text: 'A chest on the Dream Road no longer sits there quietly: Duddley brings it to you, and you open it with one tap.' },
+    ],
+  },
   {
     version: '1.9.0',
     date: 'December 23, 2026',

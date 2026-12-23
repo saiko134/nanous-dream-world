@@ -4,21 +4,24 @@
  * rules live in core/care.ts and the 3D house in src/home.
  */
 import type { GameId } from './games';
+import type { AccessoryId } from './cosmetics';
 import type { FloorStyle, WallStyle } from '../games/dreamrooms/textures';
 
 /* ---------------- what he needs ---------------- */
 
 export type Need = 'food' | 'fun' | 'clean' | 'sleep';
-export type RoomId = 'kitchen' | 'living' | 'bath' | 'bedroom';
+export type RoomId = 'kitchen' | 'living' | 'bath' | 'bedroom' | 'garden' | 'tree';
 
-/** the rooms from left to right, each with the need it takes care of */
-export const ROOMS: { id: RoomId; need: Need; name: string; label: string }[] = [
+/** the rooms from left to right, each with the need it takes care of; the last two are only for fun, and open with a house level */
+export const ROOMS: { id: RoomId; need: Need | null; name: string; label: string; level?: number }[] = [
   { id: 'kitchen', need: 'food', name: 'Kitchen', label: 'Food' },
   { id: 'living', need: 'fun', name: 'Living room', label: 'Play' },
   { id: 'bath', need: 'clean', name: 'Bathroom', label: 'Wash' },
   { id: 'bedroom', need: 'sleep', name: 'Bedroom', label: 'Sleep' },
+  { id: 'garden', need: null, name: 'Garden', label: 'Garden', level: 3 },
+  { id: 'tree', need: null, name: 'Tree house', label: 'Tree', level: 6 },
 ];
-export const NEEDS = ROOMS.map((r) => r.need);
+export const NEEDS = ROOMS.flatMap((r) => (r.need ? [r.need] : []));
 
 /** points that disappear in an hour (a full bar is 100) */
 export const DROPS: Record<Need, number> = { food: 10, fun: 7, clean: 3, sleep: 6 };
@@ -78,8 +81,9 @@ export const RUN_WORTH: Record<'dreamblocks' | 'dreamwars', number> = { dreamblo
 
 /* ---------------- friendship ---------------- */
 
-/** hearts to get from one friendship level to the next */
-export const heartsFor = (level: number) => 30 + 14 * level;
+/** hearts to get from one friendship level to the next; it stops growing, so that the last ones are as far apart as the ones in the middle */
+export const heartsFor = (level: number) => Math.min(170, 30 + 10 * level);
+export const FRIEND_TOP = 60;
 export const FRIEND_TITLES: [number, string][] = [
   [1, 'New friends'],
   [3, 'Buddies'],
@@ -87,33 +91,108 @@ export const FRIEND_TITLES: [number, string][] = [
   [10, 'Best friends'],
   [15, 'Family'],
   [20, 'Soulmates'],
+  [25, 'Two peas in a pod'],
+  [30, 'Partners in crime'],
+  [35, 'Paw in hand'],
+  [40, 'One heart, four paws'],
+  [45, 'Together forever'],
+  [50, 'A friendship of gold'],
+  [55, 'Written in the stars'],
+  [60, 'Dream friends'],
 ];
 export const friendTitle = (level: number) => FRIEND_TITLES.filter(([l]) => level >= l).pop()![1];
 
-export type ToyId = 'ball' | 'feather' | 'laser' | 'box';
+export type ToyId = 'ball' | 'feather' | 'laser' | 'box' | 'bubbles' | 'mouse' | 'boss';
 export const TOYS: { id: ToyId; name: string; level: number; hint: string }[] = [
   { id: 'ball', name: 'Yarn ball', level: 1, hint: 'Flick the ball. Duddley kicks it back!' },
   { id: 'feather', name: 'Feather', level: 2, hint: 'Wave the feather and let him catch it.' },
   { id: 'laser', name: 'Red dot', level: 4, hint: 'Move the red dot over the floor.' },
   { id: 'box', name: 'Boxes', level: 7, hint: 'Tap the box. Where is he?' },
+  { id: 'bubbles', name: 'Bubbles', level: 12, hint: 'Hold and move to blow bubbles. He pops them!' },
+  { id: 'mouse', name: 'Toy mouse', level: 18, hint: 'Tap the mouse to wind it up. Run, little mouse!' },
+  /** not from a level: it needs a plush of a boss (src/core/plush.ts) */
+  { id: 'boss', name: 'Boss battle', level: 0, hint: 'Hold: the boss comes to you. Tap him to make him jump!' },
 ];
 
-export type FriendReward = { kind: 'coins'; amount: number } | { kind: 'toy'; id: ToyId } | { kind: 'decor'; id: string } | { kind: 'food'; id: FoodId; n: number };
-const LEVEL_REWARDS: Record<number, FriendReward> = {
-  2: { kind: 'toy', id: 'feather' },
-  3: { kind: 'coins', amount: 100 },
-  4: { kind: 'toy', id: 'laser' },
-  5: { kind: 'decor', id: 'nBed-sardine' },
-  6: { kind: 'food', id: 'cake', n: 3 },
-  7: { kind: 'toy', id: 'box' },
-  8: { kind: 'decor', id: 'lSeat-yarn' },
-  9: { kind: 'coins', amount: 200 },
-  10: { kind: 'decor', id: 'bTub-gold' },
-  12: { kind: 'decor', id: 'nArt-wish' },
-  15: { kind: 'decor', id: 'lArt-gold' },
-  20: { kind: 'decor', id: 'lTree-statue' },
+/** what a level can bring: of friendship, and of the house */
+export type FriendReward =
+  | { kind: 'coins'; amount: number }
+  | { kind: 'toy'; id: ToyId }
+  | { kind: 'decor'; id: string }
+  | { kind: 'food'; id: FoodId; n: number }
+  | { kind: 'room'; id: RoomId }
+  /** something to wear: it goes to the Locker */
+  | { kind: 'wear'; id: AccessoryId };
+const coins = (amount: number): FriendReward => ({ kind: 'coins', amount });
+const toy = (id: ToyId): FriendReward => ({ kind: 'toy', id });
+const decor = (id: string): FriendReward => ({ kind: 'decor', id });
+const food = (id: FoodId, n: number): FriendReward => ({ kind: 'food', id, n });
+const wear = (id: AccessoryId): FriendReward => ({ kind: 'wear', id });
+
+/** every level has a present of its own; the great ones are on the tens */
+const LEVEL_REWARDS: Record<number, FriendReward[]> = {
+  2: [toy('feather')],
+  3: [coins(100)],
+  4: [toy('laser')],
+  5: [decor('nBed-sardine')],
+  6: [food('cake', 3)],
+  7: [toy('box')],
+  8: [decor('lSeat-yarn')],
+  9: [coins(200)],
+  10: [decor('bTub-gold')],
+  11: [decor('lWall-paws')],
+  12: [toy('bubbles')],
+  13: [decor('bunny~sakura')],
+  14: [coins(250), food('cake', 2)],
+  15: [decor('lArt-gold'), coins(150)],
+  16: [decor('nArt-wish')],
+  17: [food('sushi', 6)],
+  18: [toy('mouse')],
+  19: [decor('luckyCat~gold')],
+  20: [decor('lTree-statue'), coins(250)],
+  21: [decor('kWall-fish')],
+  22: [wear('friendLocket')],
+  23: [decor('teddy~rainbow')],
+  24: [coins(300), food('cake', 3)],
+  25: [decor('hSnackBar'), coins(200)],
+  26: [decor('hRugPaw~night')],
+  27: [decor('whale~crystal')],
+  28: [food('chicken', 10), food('milk', 10)],
+  29: [decor('catHouse~choco')],
+  30: [decor('hThrone'), coins(400)],
+  31: [decor('nWall-rainbow')],
+  32: [decor('swan~crystal')],
+  33: [coins(350), food('cake', 3)],
+  34: [decor('hEgg~night')],
+  35: [decor('robin~gold'), coins(200)],
+  36: [wear('sleepMask')],
+  37: [decor('dino~jade')],
+  38: [decor('hRugMoon~sakura')],
+  39: [food('fish', 15), food('cake', 5)],
+  40: [decor('hCarousel'), coins(500)],
+  41: [decor('hedgehog~choco')],
+  42: [decor('rockingHorse~rainbow')],
+  43: [coins(400)],
+  44: [decor('catTree~sakura')],
+  45: [decor('penguin~gold'), coins(250)],
+  46: [decor('nFloor-rainbow')],
+  47: [decor('octopus~crystal')],
+  48: [wear('chefHat')],
+  49: [food('sushi', 12), food('cake', 6)],
+  50: [decor('hCloudBed'), coins(600)],
+  51: [decor('fox~rose')],
+  52: [decor('giantYarn~rainbow')],
+  53: [coins(450)],
+  54: [decor('seaTurtle~jade')],
+  55: [decor('unicorn~rainbow'), coins(300)],
+  56: [decor('catStatue~crystal')],
+  57: [food('cake', 12)],
+  58: [decor('lion~gold')],
+  59: [decor('musicBox~rose')],
+  60: [decor('catStatue~rainbow'), coins(1500)],
 };
-export const friendReward = (level: number): FriendReward => LEVEL_REWARDS[level] ?? (level % 3 === 0 ? { kind: 'food', id: 'cake', n: 2 } : { kind: 'coins', amount: Math.min(300, 60 + level * 10) });
+export const friendReward = (level: number): FriendReward[] =>
+  LEVEL_REWARDS[level] ?? (level % 5 === 0 ? [coins(500), food('cake', 5)] : level % 3 === 0 ? [food('cake', 4), food('sushi', 4)] : [coins(300)]);
 
 /* ---------------- every day ---------------- */
 
@@ -150,7 +229,12 @@ export interface Slot {
   ry?: number;
 }
 
-/** first letter: k(itchen), l(iving room), b(athroom), n (bedroom, at night) */
+/**
+ * Where things stood in the first version of the house. New players still
+ * start with this arrangement; after that everything can go anywhere. Only
+ * walls and floors are still a slot. First letter: k(itchen), l(iving room),
+ * b(athroom), n (bedroom, at night), g(arden), t(ree house).
+ */
 export const SLOTS: Slot[] = [
   { id: 'kSide', room: 'kitchen', label: 'Kitchen', at: [-1.75, 0, -1.75] },
   { id: 'kDeco', room: 'kitchen', label: 'Corner', at: [1.9, 0, -1.6] },
@@ -168,7 +252,7 @@ export const SLOTS: Slot[] = [
 
   { id: 'bTub', room: 'bath', label: 'Bathtub', at: [0.55, 0, -0.1] },
   { id: 'bSide', room: 'bath', label: 'Corner', at: [-1.85, 0, -1.75] },
-  { id: 'bFriend', room: 'bath', label: 'Bath friend', at: [1.75, 0, -1.2] },
+  { id: 'bFriend', room: 'bath', label: 'Bath friend', at: [2.35, 0, -1.3] },
   { id: 'bMat', room: 'bath', label: 'Bath mat', at: [-1.1, 0.012, 1.5] },
   { id: 'bWall', room: 'bath', label: 'Wallpaper', at: [0, 0, 0] },
   { id: 'bFloor', room: 'bath', label: 'Floor', at: [0, 0, 0] },
@@ -179,10 +263,17 @@ export const SLOTS: Slot[] = [
   { id: 'nArt', room: 'bedroom', label: 'Wall art', at: [0.95, 3.35, -2.56] },
   { id: 'nWall', room: 'bedroom', label: 'Wallpaper', at: [0, 0, 0] },
   { id: 'nFloor', room: 'bedroom', label: 'Floor', at: [0, 0, 0] },
+
+  { id: 'gWall', room: 'garden', label: 'Fence', at: [0, 0, 0] },
+  { id: 'gFloor', room: 'garden', label: 'Ground', at: [0, 0, 0] },
+  { id: 'tWall', room: 'tree', label: 'Wallpaper', at: [0, 0, 0] },
+  { id: 'tFloor', room: 'tree', label: 'Floor', at: [0, 0, 0] },
 ];
+export const isPaperSlot = (slot: string) => /(Wall|Floor)$/.test(slot);
 export const SLOT_MAP = Object.fromEntries(SLOTS.map((s) => [s.id, s])) as Record<string, Slot>;
 
-/** one or more models from the big furniture library: kind, colour, size, and a little shift */
+export type FenceStyle = 'pickets' | 'hedge' | 'bricks' | 'bamboo' | 'planks';
+/** one or more models from the big furniture library: kind, colour, size (0: the usual size), and a little shift */
 export type Piece = [kind: string, v: number, scale: number, shift?: [number, number, number], ry?: number];
 export interface Decor {
   /** slot + '-' + name */
@@ -196,13 +287,24 @@ export interface Decor {
   pieces?: Piece[];
   wall?: [WallStyle, string, string];
   floor?: [FloorStyle, string, string];
+  /** what stands around the garden */
+  fence?: [FenceStyle, string, string];
   /** the colours of a tub (made for the house itself) */
   tub?: [string, string];
   /** shining bowls on a velvet mat */
   bowls?: string;
+  /** a window: square, or round */
+  view?: 'square' | 'round';
 }
 
-const d = (id: string, name: string, price: number | null, look: Partial<Decor>, level?: number): Decor => ({ id, slot: id.slice(0, id.indexOf('-')), name, price, level, ...look });
+const d = (id: string, name: string, price: number | null, look: Partial<Decor>, level?: number): Decor => ({
+  id,
+  slot: id.includes('-') ? id.slice(0, id.indexOf('-')) : '',
+  name,
+  price,
+  level,
+  ...look,
+});
 const p = (...pieces: Piece[]) => ({ pieces });
 
 export const DECOR: Decor[] = [
@@ -316,6 +418,47 @@ export const DECOR: Decor[] = [
   d('nWall-forest', 'Fairy Forest', 180, { wall: ['leaves', '#bfe3cf', '#8cc9a6'] }),
   d('nFloor-wood', 'Dark Wood', 90, { floor: ['wood', '#a77b6b', '#94695a'] }),
   d('nFloor-moss', 'Forest Moss', 180, { floor: ['grass', '#8fcf9a', '#74b884'] }),
+
+  /* more walls and floors: they go in any room */
+  d('nWall-clouds', 'Lavender Tiles', 130, { wall: ['tiles', '#e3d9fb', '#ffffff'] }),
+  d('lWall-peach', 'Peach Panels', 160, { wall: ['panel', '#ffe1cf', '#f6c3a6'] }),
+  d('lWall-mint', 'Peppermint Stripes', 110, { wall: ['stripes', '#dff6ec', '#bfe8d6'] }),
+  d('lWall-loft', 'Loft Bricks', 200, { wall: ['brick', '#d98f78', '#f1cdbd'] }),
+  d('lWall-shoji', 'Paper Screens', 220, { wall: ['shoji', '#fff8ea', '#b98a5e'] }),
+  d('lWall-gold', 'Golden Damask', 280, { wall: ['damask', '#fbe6b8', '#efcb85'] }),
+  d('nWall-space', 'Deep Space', 220, { wall: ['stars', '#2f2a63', '#ffe9a8'] }),
+  d('nWall-love', 'All My Hearts', 140, { wall: ['hearts', '#f9c3d4', '#ee8fae'] }),
+  d('lFloor-tatami', 'Tatami', 160, { floor: ['tatami', '#dfe0a8', '#8a9a5b'] }),
+  d('lFloor-stone', 'Castle Stone', 160, { floor: ['stone', '#d5cfe0', '#b8b0c9'] }),
+  d('lFloor-sky', 'Sky Carpet', 100, { floor: ['carpet', '#bcdcf7', '#a5cdf0'] }),
+  d('kFloor-choco', 'Chocolate Checks', 140, { floor: ['checker', '#f7e3cf', '#b07a55'] }),
+  d('nFloor-night', 'Midnight Marble', 260, { floor: ['marble', '#5a5298', '#8f86cf'] }),
+
+  /* only with friendship levels */
+  d('lWall-paws', 'Paw Print Paper', null, { wall: ['paws', '#fff0e6', '#f7c3b4'] }),
+  d('kWall-fish', 'Fish Paper', null, { wall: ['fish', '#dff3fb', '#92cfea'] }),
+  d('nWall-rainbow', 'Rainbows & Clouds', null, { wall: ['rainbow', '#e4f2ff', '#ffffff'] }),
+  d('nFloor-rainbow', 'Unicorn Marble', null, { floor: ['marble', '#fff0f8', '#c9b6f5'] }),
+
+  /* windows: you can hang them where you like */
+  d('window', 'Window', 0, { view: 'square' }),
+  d('windowRound', 'Round Window', 160, { view: 'round' }),
+
+  /* garden */
+  d('gWall-pickets', 'White Pickets', 0, { fence: ['pickets', '#fffaf2', '#f1e3d3'] }),
+  d('gWall-rose', 'Rose Pickets', 90, { fence: ['pickets', '#ffc4d5', '#f7a8bf'] }),
+  d('gWall-hedge', 'Green Hedge', 160, { fence: ['hedge', '#6fbf73', '#4fa35d'] }),
+  d('gWall-planks', 'Honey Planks', 160, { fence: ['planks', '#dca46c', '#c0874f'] }),
+  d('gWall-bamboo', 'Bamboo Screen', 200, { fence: ['bamboo', '#b9cf72', '#8fae4c'] }),
+  d('gWall-bricks', 'Old Garden Wall', 260, { fence: ['bricks', '#e2a18b', '#f5d5c5'] }),
+  d('gFloor-lawn', 'Soft Lawn', 0, { floor: ['grass', '#a6dc95', '#88c97f'] }),
+  d('gFloor-meadow', 'Summer Meadow', 120, { floor: ['grass', '#c9e58d', '#a9cf6d'] }),
+  d('gFloor-sand', 'Beach Sand', 160, { floor: ['sand', '#fbe5b8', '#eccb8f'] }),
+  d('gFloor-terrace', 'Stone Terrace', 200, { floor: ['stone', '#efe3d6', '#cfbfb2'] }),
+
+  /* tree house */
+  d('tWall-planks', 'Tree House Planks', 0, { wall: ['wood', '#e2b483', '#cc9763'] }),
+  d('tFloor-planks', 'Tree House Floor', 0, { floor: ['wood', '#c99463', '#b27c4c'] }),
 ];
 export const DECOR_MAP = Object.fromEntries(DECOR.map((x) => [x.id, x])) as Record<string, Decor>;
 export const decorOf = (slot: string) => DECOR.filter((x) => x.slot === slot);

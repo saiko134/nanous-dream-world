@@ -25,7 +25,7 @@ export function make(key: string, size: number, draw: (g: CanvasRenderingContext
   return t;
 }
 
-export type Iris = 'amber' | 'celestial' | 'crimson' | 'violet' | 'emerald' | 'blossom' | 'frost' | 'nova' | 'lagoon' | 'berry' | 'sun' | 'tide' | 'glade';
+export type Iris = 'amber' | 'celestial' | 'crimson' | 'violet' | 'emerald' | 'blossom' | 'frost' | 'nova' | 'lagoon' | 'berry' | 'sun' | 'tide' | 'glade' | 'boss';
 /** glowing eyes: dark centre, colour, bright ring, colour, dark edge */
 const GLOW_IRIS: Record<Exclude<Iris, 'amber'>, [string, string, string, string, string, string]> = {
   celestial: ['#120a2c', '#4a37a8', '#8f7cf2', '#e4c8ff', '#6f4bc4', '#1a0f3c'],
@@ -40,6 +40,7 @@ const GLOW_IRIS: Record<Exclude<Iris, 'amber'>, [string, string, string, string,
   sun: ['#1f0f02', '#94560a', '#f7b32b', '#fff6c8', '#d98a10', '#2d1803'],
   tide: ['#031417', '#0a5a66', '#1fc2b0', '#fff0a8', '#e39a2a', '#2a1404'],
   glade: ['#0c0a26', '#4a2fb0', '#5fd38a', '#f4ffc8', '#8f6bff', '#170c3a'],
+  boss: ['#1c0212', '#a00f5e', '#ff3f98', '#ffeeb0', '#e8247f', '#2c041e'],
 };
 
 /** Amber-gold iris with fine radial striations (pupil is drawn in the shader). */

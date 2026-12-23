@@ -10,7 +10,7 @@ import { TIERS, passOver, rewardName, rewardRarity, tierAt, waitingTiers, type P
 import { COLLECTABLE, collected, collectorProgress, waitingMilestones } from '../config/collector';
 import { RARITIES } from '../config/cosmetics';
 import { haptic, sfx } from '../core/feedback';
-import { chestsToOpen } from '../core/road';
+import { chestsToOpen, chestsWaiting } from '../core/road';
 import { useGame } from '../core/store';
 import { Btn, CountUp, burstAt, coinShower } from './components';
 import { confetti } from './confetti';
@@ -256,7 +256,7 @@ export function CollectSheet({ onClose, onLeave }: { onClose: () => void; onLeav
               NICE!
             </Btn>
             {chests > 0 && (
-              <Btn variant="lav" icon={<ChestPic kind="small" size={34} />} sound="open" onClick={() => leave(() => (onClose(), push({ kind: 'road' })))}>
+              <Btn variant="lav" icon={<ChestPic kind="small" size={34} />} sound="open" onClick={() => leave(() => (onClose(), push({ kind: 'road', open: chestsWaiting(useGame.getState().road)[0]?.from })))}>
                 {chests} {chests === 1 ? 'chest' : 'chests'} too
               </Btn>
             )}

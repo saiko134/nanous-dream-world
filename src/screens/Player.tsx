@@ -12,9 +12,12 @@ import { PodiumBlock } from '../ui/PodiumBlock';
 import { CollectionSection, GameCards, StatSection, joinedText } from '../ui/ProfileParts';
 import { GAME_LOOK } from '../ui/gameLook';
 import { formatNumber } from '../core/util';
+import { HAS_VISITS } from '../services/houses';
+import { DoorIcon } from './Street';
 
 export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilter }) {
   const pop = useNav((s) => s.pop);
+  const push = useNav((s) => s.push);
   const save = useGame();
   const mine = Object.fromEntries(GAME_IDS.map((g) => [g, gameTrophies(save, g)])) as Record<GameId, number>;
   const skin = SKIN_MAP[e.skin] ?? SKIN_MAP.original;
@@ -90,15 +93,18 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
           </div>
         </section>
 
+        {HAS_VISITS && !e.isYou && (
+          <Btn variant="gold" shine icon={<DoorIcon size={32} />} sound="open" className="pl-visit" onClick={() => push({ kind: 'visit', id: e.id, name: e.name })}>
+            VISIT THEIR HOUSE
+          </Btn>
+        )}
         <GameCards e={e} mine={mine} />
         {e.card ? (
           <CollectionSection card={e.card} />
         ) : (
           <div className="lb-note pl-wait">
             <InfoIcon />
-            <span>
-              {e.name} has not played the newest version yet. Their collection and the rest of their stats show up here as soon as they do.
-            </span>
+            <span>{e.name} has not played the newest version yet. Their collection and the rest of their stats show up here as soon as they do.</span>
           </div>
         )}
         <StatSection e={e} card={e.card} />

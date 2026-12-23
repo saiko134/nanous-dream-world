@@ -5,8 +5,11 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { LAST_TAB, TAB, isFloating, useNav, usePlayerLook } from '../app/nav';
 import { addJob, holdJobs } from '../core/idle';
+import { eveFlag, newYear } from '../config/newyear';
+import { canTurn } from '../core/wheel';
+import { fetchPost } from '../services/houses';
 import { SEEN_FLAG } from '../config/updates';
-import { PASS_ENDS, SEASON_FLAG, passOver, waitingTiers } from '../config/battlepass';
+import { PASS_ENDS, SEASON_FLAG, dayKey, passOver, waitingTiers } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
 import { GearIcon, PodiumIcon, TabHomeIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
@@ -16,7 +19,7 @@ import { SKIN_MAP } from '../config/cosmetics';
 import { sfx, haptic } from '../core/feedback';
 import { preparePass } from '../ui/pass';
 import { useParcels } from '../ui/collect';
-import { roadCalls } from '../core/road';
+import { chestsToOpen, roadCalls } from '../core/road';
 import { fetchPictures } from '../pwa/register';
 import { mustUpdate } from '../pwa/update';
 import { CODE_SEEN, HAS_BACKUP } from '../services/backup';
@@ -82,7 +85,7 @@ export function TopBar() {
 export function BottomNav() {
   const tab = useNav((s) => s.tab);
   const setTab = useNav((s) => s.setTab);
-  const badges: Record<number, number> = { [TAB.play]: useParcels().length + useGame((s) => roadCalls(s.road)), [TAB.locker]: useGame((s) => s.newItems.length), [TAB.home]: useHomeCalls() };
+  const badges: Record<number, number> = { [TAB.play]: useParcels().length + useGame((s) => roadCalls(s.road) + (canTurn(s.wheel) ? 1 : 0)), [TAB.locker]: useGame((s) => s.newItems.length), [TAB.home]: useHomeCalls() };
   const [bounce, setBounce] = useState(-1);
   return (
     <nav className="bottomnav" role="tablist">
@@ -226,6 +229,10 @@ function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number)
 
 /** one announcement per visit to the hub, never two on top of each other */
 let announced = false;
+/** so many chests waited when Duddley last brought them */
+let told = 0;
+/** the day the wheel came to the front by itself */
+let offered = '';
 /** so many rewards of the pass waited when we last said so */
 let reminded = 0;
 
@@ -260,6 +267,20 @@ export function Hub({ hidden }: { hidden: boolean }) {
     return () => clearTimeout(t);
   }, [hidden]);
 
+  // did anybody come by at Duddley's house?
+  useEffect(() => {
+    if (hidden) return;
+    const t = setTimeout(() => void fetchPost().catch(() => undefined), 6000);
+    return () => clearTimeout(t);
+  }, [hidden]);
+
+  // whoever plays on New Year's Eve has the hat, whatever they do
+  useEffect(() => {
+    useGame.getState().claimHat();
+    const t = setInterval(() => useGame.getState().claimHat(), 60_000);
+    return () => clearInterval(t);
+  }, [hidden]);
+
   // the new season first (after a first finished game), the update log at the next visit
   useEffect(() => {
     if (hidden) {
@@ -267,17 +288,23 @@ export function Hub({ hidden }: { hidden: boolean }) {
       return;
     }
     const s = useGame.getState();
+    const ny = newYear();
     const played = Object.keys(s.records).length > 0 || s.blocks.best > 0 || s.wars.best > 0;
     // rewards nobody picks up are lost when the pass closes: bring them along when there are two, or time is running out
     const waiting = passOver() ? 0 : waitingTiers(s.pass).length;
     const pile = waiting > reminded && (waiting > 1 || PASS_ENDS - Date.now() < 2 * 86400_000);
-    const what = !s.flags[SEASON_FLAG] && played && !passOver() ? 'season' : !s.flags[SEEN_FLAG] ? 'updates' : pile ? 'collect' : null;
+    const chests = chestsToOpen(s.road);
+    const what = ny.eve && !s.flags[eveFlag(ny.year)] ? 'newyear' : !s.flags[SEASON_FLAG] && played && !passOver() ? 'season' : !s.flags[SEEN_FLAG] ? 'updates' : pile ? 'collect' : played && chests > told ? 'chests' : played && offered !== dayKey() && canTurn(s.wheel) ? 'wheel' : null;
+    // opened chests make room for a new reminder
+    told = Math.min(told, chests);
     if (!what || announced) return;
     const t = setTimeout(() => {
       const n = useNav.getState();
       if (n.session || n.overlays.length || mustUpdate()) return;
       announced = true;
       if (what === 'collect') reminded = waiting;
+      if (what === 'chests') told = chests;
+      if (what === 'wheel') offered = dayKey();
       push({ kind: what });
     }, 900);
     return () => clearTimeout(t);

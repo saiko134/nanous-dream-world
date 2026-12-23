@@ -69,7 +69,23 @@ export class Coat {
 
   constructor(private cat: Cat) {
     const rand = mulberry32(12);
-    const add = (on: Point['on'], at: THREE.Vector3, out: THREE.Vector3, size = 1) => this.points.push({ on, at, out: out.normalize(), dirt: 0, foam: 0, wet: 0, show: 0, dirtShow: 0, size, low: on === 'body' && at.y < 0.35, leg: on === 'body' && (at.y < 0.35 || Math.abs(at.x) < 0.3), done: false, sx: 0, sy: 0 });
+    const add = (on: Point['on'], at: THREE.Vector3, out: THREE.Vector3, size = 1) =>
+      this.points.push({
+        on,
+        at,
+        out: out.normalize(),
+        dirt: 0,
+        foam: 0,
+        wet: 0,
+        show: 0,
+        dirtShow: 0,
+        size,
+        low: on === 'body' && at.y < 0.35,
+        leg: on === 'body' && (at.y < 0.35 || Math.abs(at.x) < 0.3),
+        done: false,
+        sx: 0,
+        sy: 0,
+      });
     // the head: all around the face, never over the eyes, the nose or the mouth
     for (const [el, n, from, to] of [
       [82, 1, 0, 0],

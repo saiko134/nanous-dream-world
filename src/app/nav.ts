@@ -19,7 +19,20 @@ export type Overlay =
   /** the pass, opened on one of its tiers (none: wherever you are) */
   | { kind: 'battlepass'; tier?: number }
   /** the Dream Road, or straight to one page of its album */
-  | { kind: 'road'; view?: 'road' | 'album' | 'missions'; page?: string }
+  /** `open`: straight to the chest that waits, from the road or of the week */
+  | { kind: 'road'; view?: 'road' | 'album' | 'missions'; page?: string; open?: 'road' | 'week' }
+  /** chests that nobody opened yet */
+  | { kind: 'chests' }
+  /** the shelf with the boss plushies */
+  | { kind: 'plushes'; pick?: string }
+  /** the fireworks of New Year's Eve */
+  | { kind: 'newyear' }
+  /** the houses of other players, one of them from the inside, and who came to see you */
+  | { kind: 'street' }
+  | { kind: 'visit'; id: string; name: string }
+  | { kind: 'guestbook' }
+  /** one free turn a day */
+  | { kind: 'wheel' }
   /** presents that wait to be opened */
   | { kind: 'collect' }
   /** the season's big announcement */
@@ -54,11 +67,15 @@ interface NavState {
   tab: number;
   /** the room of Duddley's house somebody asked for (the HOME tab picks it up) */
   visit: RoomId | null;
+  /** something from the cupboard that he may put down there */
+  carry: string | null;
+  /** something seen in another house: the furniture shop opens at it */
+  wantShop: string | null;
   overlays: Overlay[];
   session: GameSession | null;
   setPhase(p: Phase): void;
   setTab(t: number): void;
-  goHome(room?: RoomId): void;
+  goHome(room?: RoomId, carry?: string): void;
   push(o: Overlay): void;
   pop(): void;
   closeAll(): void;
@@ -72,6 +89,8 @@ export const useNav = create<NavState>()((set, get) => ({
   phase: 'splash',
   tab: TAB.play,
   visit: null,
+  carry: null,
+  wantShop: null,
   overlays: [],
   session: null,
   setPhase: (phase) => set({ phase }),
@@ -79,9 +98,9 @@ export const useNav = create<NavState>()((set, get) => ({
     holdJobs();
     set({ tab: Math.max(0, Math.min(LAST_TAB, tab)) });
   },
-  goHome: (room) => {
+  goHome: (room, carry) => {
     holdJobs();
-    set({ tab: TAB.home, visit: room ?? null });
+    set({ tab: TAB.home, visit: room ?? null, carry: carry ?? null });
   },
   push: (o) => {
     holdJobs();

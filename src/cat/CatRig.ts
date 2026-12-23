@@ -55,6 +55,7 @@ const EYES: Partial<Record<CatLook['skin'], [Iris, number]>> = {
   sunPharaoh: ['sun', 0.75],
   captainBlackpaw: ['tide', 0.7],
   moonwing: ['glade', 0.85],
+  finalBoss: ['boss', 1],
 };
 
 type V3 = [number, number, number];

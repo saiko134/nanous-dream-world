@@ -1527,6 +1527,30 @@
     radial-gradient(60% 70% at 50% 104%, rgba(255, 236, 170, 0.95), rgba(255, 214, 120, 0) 72%),
     linear-gradient(180deg, #4c3a94 0%, #8a6ad8 52%, #ffb7cf 100%);
 }
+.upd-show.is-house {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.55) 2.5px, transparent 3px) 0 0 / 26px 26px,
+    linear-gradient(180deg, #d9c9ff, #f3dcff);
+}
+.uh-floor {
+  position: absolute;
+  inset: auto 0 0;
+  height: 52px;
+  border-top: 5px solid #fff;
+  background: repeating-linear-gradient(90deg, #f1b889 0 46px, #e9ab79 46px 48px);
+}
+.is-house > span {
+  position: absolute;
+  translate: -50% 0;
+  animation: popIn 460ms var(--ease-spring) backwards;
+}
+.is-house > .uh-cat {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  translate: -50% 0;
+  background: none;
+}
 .upd-row span {
   position: absolute;
   left: calc(50% + (var(--n) - var(--mid)) * 15.4%);

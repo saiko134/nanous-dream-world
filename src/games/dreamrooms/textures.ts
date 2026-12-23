@@ -4,7 +4,7 @@ import { mulberry32 } from '../../core/util';
 import { tint } from './items/kit';
 
 export type FloorStyle = 'wood' | 'tile' | 'checker' | 'carpet' | 'marble' | 'sand' | 'cloud' | 'grass' | 'tatami' | 'stone' | 'water';
-export type WallStyle = 'plain' | 'stripes' | 'dots' | 'hearts' | 'stars' | 'panel' | 'brick' | 'tiles' | 'wood' | 'damask' | 'waves' | 'leaves' | 'shoji';
+export type WallStyle = 'plain' | 'stripes' | 'dots' | 'hearts' | 'stars' | 'panel' | 'brick' | 'tiles' | 'wood' | 'damask' | 'waves' | 'leaves' | 'shoji' | 'paws' | 'fish' | 'rainbow';
 export type SkyStyle = 'day' | 'sunset' | 'night' | 'underwater' | 'dawn';
 
 const cache = new Map<string, THREE.CanvasTexture>();
@@ -34,6 +34,24 @@ function heart(g: CanvasRenderingContext2D, x: number, y: number, s: number) {
   g.bezierCurveTo(x - s * 0.6, y - s * 0.1, x - s * 0.3, y - s * 0.6, x, y - s * 0.25);
   g.bezierCurveTo(x + s * 0.3, y - s * 0.6, x + s * 0.6, y - s * 0.1, x, y + s * 0.35);
   g.fill();
+}
+
+function paw(g: CanvasRenderingContext2D, x: number, y: number, s: number, turn: number) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  for (const [px, py, rx, ry] of [
+    [0, 0.2, 0.42, 0.34],
+    [-0.5, -0.12, 0.17, 0.23],
+    [-0.19, -0.42, 0.18, 0.25],
+    [0.19, -0.42, 0.18, 0.25],
+    [0.5, -0.12, 0.17, 0.23],
+  ]) {
+    g.beginPath();
+    g.ellipse(px * s, py * s, rx * s, ry * s, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
 }
 
 function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
@@ -257,6 +275,61 @@ export function wallTexture(style: WallStyle, c1: string, c2?: string): THREE.Ca
       case 'hearts':
         g.fillStyle = b;
         for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) heart(g, i * 64 + (j % 2) * 32 + 16, j * 64 + 32, 20);
+        break;
+      case 'paws':
+        g.fillStyle = b;
+        for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) paw(g, i * 64 + (j % 2) * 32 + 16, j * 64 + 32, 21, ((i + j) % 2 ? 0.4 : -0.35) + j * 0.1);
+        break;
+      case 'fish':
+        for (let j = 0; j < 4; j++)
+          for (let i = 0; i < 4; i++) {
+            const x = i * 64 + (j % 2) * 32 + 16;
+            const y = j * 64 + 32;
+            const s = j % 2 ? -1 : 1;
+            g.fillStyle = b;
+            g.beginPath();
+            g.ellipse(x, y, 17, 9.5, 0, 0, Math.PI * 2);
+            g.fill();
+            g.beginPath();
+            g.moveTo(x - s * 13, y);
+            g.lineTo(x - s * 26, y - 9);
+            g.quadraticCurveTo(x - s * 21, y, x - s * 26, y + 9);
+            g.fill();
+            g.fillStyle = c1;
+            g.beginPath();
+            g.arc(x + s * 9, y - 2, 2.4, 0, Math.PI * 2);
+            g.fill();
+            g.strokeStyle = c1;
+            g.lineWidth = 1.8;
+            g.beginPath();
+            g.arc(x + s * 1, y, 7, s > 0 ? -1 : Math.PI - 1, s > 0 ? 1 : Math.PI + 1);
+            g.stroke();
+          }
+        break;
+      case 'rainbow':
+        for (let j = -1; j < 3; j++)
+          for (let i = -1; i < 3; i++) {
+            const x = i * 128 + (j % 2 ? 64 : 0) + 64;
+            const y = j * 85.33 + 85;
+            ['#ff9db0', '#ffc78f', '#ffeb9c', '#aee8bd', '#a5d5ff', '#ceb8ff'].forEach((c, k) => {
+              g.strokeStyle = c;
+              g.lineWidth = 6.4;
+              g.beginPath();
+              g.arc(x, y, 47 - k * 6, Math.PI, Math.PI * 2);
+              g.stroke();
+            });
+            g.fillStyle = b;
+            for (const s of [-1, 1])
+              for (const [dx, dy, q] of [
+                [22, 1, 9],
+                [33, -4, 11],
+                [44, 1, 9],
+              ]) {
+                g.beginPath();
+                g.arc(x + s * dx, y + dy, q, 0, Math.PI * 2);
+                g.fill();
+              }
+          }
         break;
       case 'stars':
         for (let i = 0; i < 40; i++) {

@@ -1,7 +1,8 @@
 /** Studio pictures of food and furniture (scripts/bake-pics.mjs makes them once; here when one is missing). */
 import * as THREE from 'three';
-import { DECOR_MAP, type FoodId } from '../config/home';
-import { ItemFactory } from '../games/dreamrooms/items';
+import { HOUSE_MAP } from '../config/furniture';
+import type { FoodId } from '../config/home';
+import { ItemFactory, itemDef } from '../games/dreamrooms/items';
 import { floorTexture, paintingTexture, wallTexture } from '../games/dreamrooms/textures';
 import { disposeObject } from '../three/builder';
 import { useEnv } from '../three/env';
@@ -36,10 +37,10 @@ function sample(tex: THREE.Texture, floor: boolean): THREE.Group {
   return out;
 }
 
-/** keys: food|fish · decor|kSide-stove */
+/** keys: food|fish · decor|kSide-stove · decor|chair|2 (in its third colour) */
 export function homePic(key: string, size = 192): string {
   const { scene, cam, factory } = getStudio();
-  const [type, id] = key.split('|');
+  const [type, id, v] = key.split('|');
   let obj: THREE.Object3D;
   let dir = new THREE.Vector3(1, 0.75, 1.15);
   let throwAway = true;
@@ -49,7 +50,7 @@ export function homePic(key: string, size = 192): string {
     dir = new THREE.Vector3(0.05, 0.12, 1);
     tight = 0.86;
   } else {
-    const d = DECOR_MAP[id];
+    const d = HOUSE_MAP[id];
     if (d.wall) {
       obj = sample(wallTexture(...d.wall), false);
       dir = new THREE.Vector3(0.35, 0.15, 1);
@@ -59,12 +60,16 @@ export function homePic(key: string, size = 192): string {
       dir = new THREE.Vector3(0.4, 1.1, 1);
       tight = 0.82;
     } else {
-      obj = decorModel(factory, d);
+      obj = decorModel(factory, d, v === undefined ? undefined : Number(v));
       obj.traverse((o) => {
         if (o.name === 'contactShadow') o.visible = false;
       });
-      throwAway = !!(d.tub ?? d.bowls);
-      if (/^.Art/.test(id)) dir = new THREE.Vector3(0.45, 0.2, 1);
+      throwAway = !!(d.tub ?? d.bowls ?? d.fence ?? d.view);
+      const mount = d.pieces ? itemDef(d.pieces[0][0]).mount : undefined;
+      // what hangs on a wall is seen from the front, a rug from above
+      if (mount === 'wall' || d.view) dir = new THREE.Vector3(0.45, 0.2, 1);
+      else if (mount === 'flat') dir = new THREE.Vector3(0.3, 1.25, 1);
+      else if (d.fence) dir = new THREE.Vector3(0.4, 0.3, 1);
     }
   }
   scene.add(obj);

@@ -4,38 +4,24 @@
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import {
-  ACCESSORY_MAP,
-  COLLECTIONS,
-  SKIN_MAP,
-  skinPrice,
-  type AccessoryId,
-  type AccessorySlot,
-  type SkinId,
-} from '../config/cosmetics';
+import { ACCESSORY_MAP, COLLECTIONS, SKIN_MAP, skinPrice, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, trophiesFor, warsCoins } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
 import { milestoneFlag, waitingMilestones } from '../config/collector';
 import { SEEN_FLAG } from '../config/updates';
-import {
-  cleanPass,
-  countTowards,
-  energyForBlocks,
-  energyForWars,
-  energyForLevel,
-  freshPass,
-  passOver,
-  tierAt,
-  waitingTiers,
-  type Metric,
-  type PassReward,
-  type PassState,
-} from '../config/battlepass';
+import { cleanPass, countTowards, energyForBlocks, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
-import { DECOR_MAP, HAPPY_COINS, type FoodId } from '../config/home';
-import { afterGame, cleanHome, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
+import { HAPPY_COINS, type FoodId } from '../config/home';
+import type { BossKind } from '../config/bosses';
+import { BOSS_SUIT, HOUSE_MAP, FURN_MAP, MOST, offerPrice, offersOf, priceOf } from '../config/furniture';
+import { allPlushes, beatBoss } from './plush';
+import { openLines, thank, type GuestLine, type Haul } from './visits';
+import { cleanWheel, freshWheel, turnWheel, type Turn, type WheelState } from './wheel';
+import { FINALE_COINS, HAT, HAT_FLAG, HAT_YEAR, finaleFlag, newYear } from '../config/newyear';
+import { cleanStuff, cosyOf, fitsSlot, have, isOpen, levelOf, type Thing } from './layout';
+import { afterGame, cleanHome, dayOf, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
 import { SET_MAP, type AlbumSet } from '../config/album';
 import type { ChestKind } from '../config/road';
 import { cleanRoad, countOnRoad, feedRoad, freshRoad, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
@@ -200,6 +186,8 @@ export interface SaveState {
   home: HomeState;
   /** the Dream Road, its chests and the picture album */
   road: RoadState;
+  /** the free turn of every day */
+  wheel: WheelState;
 }
 
 /** what came out of a chest */
@@ -243,6 +231,20 @@ interface Actions {
   /** hands in doubles for a missing picture */
   swapPicture(id: string): boolean;
   /** collects the outfit or the furniture of a full page */
+  /** a boss of Dream Wars is beaten: the plush he leaves behind, or null */
+  beatBoss(kind: BossKind): string | null;
+  /** opens lines of the guest book; `all` is everything in it */
+  openPost(lines: GuestLine[], all: GuestLine[]): Haul;
+  /** you left a present at somebody's house: the coins it brings you */
+  leftPresent(day: string): number;
+  /** today's free turn of the wheel; null when you have had it */
+  turnWheel(): Turn | null;
+  /** coins for the first grand finale of the evening */
+  claimFinale(year: number): number;
+  /** the hat for who plays on New Year's Eve */
+  claimHat(): boolean;
+  /** the outfit for all six plushies */
+  claimBossSuit(): boolean;
   claimPage(set: string): AlbumSet | null;
   followPage(set: string | null): void;
   clearRoadNews(): void;
@@ -250,9 +252,13 @@ interface Actions {
   buyHint(price: number): boolean;
   grantCoins(n: number): void;
   /** Looks after Duddley: time catches up first, then the change is made and its coins are paid. */
-  tend<T extends { home: HomeState; coins?: number } | null>(change: (h: HomeState) => T): T;
-  buyDecor(id: string): { ok: boolean; reason?: string };
-  placeDecor(id: string): void;
+  tend<T extends { home: HomeState; coins?: number; wear?: AccessoryId[] } | null>(change: (h: HomeState) => T): T;
+  /** furniture (as many as you like), wallpaper or a floor */
+  buyDecor(id: string): { ok: boolean; reason?: string; paid?: number };
+  /** wallpaper, a floor or a fence in one of the rooms */
+  placePaper(slot: string, id: string): void;
+  /** the whole house as it stands after moving, adding or putting away something */
+  arrange(stuff: Thing[]): void;
   resetAll(): void;
 }
 
@@ -363,6 +369,7 @@ const initialState = (): SaveState => ({
   favs: [],
   home: freshHome(),
   road: freshRoad(),
+  wheel: freshWheel(),
 });
 
 /* ---------------- selectors (pure) ---------------- */
@@ -410,7 +417,6 @@ function feedPass(pass: PassState, energy: number, delta: Partial<Record<Metric,
   const next = countTowards({ ...pass, energy: pass.energy + energy }, delta);
   return { pass: next, gain: { energy, before: pass.energy, after: next.energy, tiersUp: tierAt(next.energy) - tierAt(pass.energy) } };
 }
-
 
 /** brings snacks home; a happy Duddley pays a little extra */
 function bringHome(h: HomeState, coins: number, foods: FoodId[]): { home: HomeState; gain: HomeGain } {
@@ -463,8 +469,7 @@ export const useGame = create<SaveState & Actions>()(
         if (item.kind === 'skin' && skinPrice(SKIN_MAP[item.id]) === null) return { ok: false, reason: 'This outfit is not for sale.' };
         // duplicate-purchase protection
         if (item.kind === 'skin' && s.ownedSkins.includes(item.id)) return { ok: false, reason: 'Already in your Locker.' };
-        if (item.kind === 'accessory' && s.ownedAccessories.includes(item.id))
-          return { ok: false, reason: 'Already in your Locker.' };
+        if (item.kind === 'accessory' && s.ownedAccessories.includes(item.id)) return { ok: false, reason: 'Already in your Locker.' };
         let skins: SkinId[] = [];
         let accs: AccessoryId[] = [];
         if (item.kind === 'skin') skins = [item.id];
@@ -506,8 +511,7 @@ export const useGame = create<SaveState & Actions>()(
           trophies: best,
           challenges: runTrophies >= before ? run.challenges : prevCh,
           bestTimeMs: prev?.bestTimeMs ? Math.min(prev.bestTimeMs, run.timeMs) : run.timeMs,
-          bestMoves:
-            run.moves === undefined ? prev?.bestMoves : prev?.bestMoves ? Math.min(prev.bestMoves, run.moves) : run.moves,
+          bestMoves: run.moves === undefined ? prev?.bestMoves : prev?.bestMoves ? Math.min(prev.bestMoves, run.moves) : run.moves,
           plays: (prev?.plays ?? 0) + 1,
           completedAt: prev?.completedAt ?? Date.now(),
         };
@@ -704,10 +708,70 @@ export const useGame = create<SaveState & Actions>()(
         return { chest, number, loot };
       },
 
+      openPost(lines, all) {
+        const s = get();
+        const { post, haul } = openLines(s.home.post, lines, all);
+        const pantry = { ...s.home.pantry };
+        for (const f of haul.foods) pantry[f] = Math.min(99, (pantry[f] ?? 0) + 1);
+        set({
+          home: { ...s.home, post, pantry, hearts: s.home.hearts + haul.hearts },
+          coins: s.coins + haul.coins,
+          stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + haul.coins },
+        });
+        return haul;
+      },
+
+      leftPresent(day) {
+        const s = get();
+        const { post, coins } = thank(s.home.post, day);
+        if (coins) set({ home: { ...s.home, post }, coins: s.coins + coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins } });
+        return coins;
+      },
+
+      turnWheel() {
+        const s = get();
+        const done = turnWheel(s.wheel, s.road);
+        if (!done) return null;
+        const { wheel, road, turn } = done;
+        const pantry = { ...s.home.pantry };
+        for (const f of turn.foods) pantry[f] = Math.min(99, (pantry[f] ?? 0) + 1);
+        set({ wheel, road, home: { ...s.home, pantry }, coins: s.coins + turn.coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + turn.coins } });
+        return turn;
+      },
+
       swapPicture(id) {
         const road = swapFor(get().road, id);
         if (road) set({ road });
         return !!road;
+      },
+
+      beatBoss(kind) {
+        const s = get();
+        const r = beatBoss(s.home, kind);
+        if (r.home !== s.home) set({ home: r.home });
+        return r.won;
+      },
+
+      claimFinale(year) {
+        const s = get();
+        if (s.flags[finaleFlag(year)]) return 0;
+        set({ flags: { ...s.flags, [finaleFlag(year)]: true }, coins: s.coins + FINALE_COINS });
+        return FINALE_COINS;
+      },
+
+      claimHat() {
+        const s = get();
+        const ny = newYear();
+        if (!ny.eve || ny.year !== HAT_YEAR || s.flags[HAT_FLAG]) return false;
+        set({ flags: { ...s.flags, [HAT_FLAG]: true }, ownedAccessories: add(s.ownedAccessories, HAT), newItems: add(s.newItems, HAT) });
+        return true;
+      },
+
+      claimBossSuit() {
+        const s = get();
+        if (!allPlushes(s.home) || s.ownedSkins.includes(BOSS_SUIT)) return false;
+        set({ ownedSkins: add(s.ownedSkins, BOSS_SUIT), newItems: add(s.newItems, BOSS_SUIT) });
+        return true;
       },
 
       claimPage(id) {
@@ -744,24 +808,47 @@ export const useGame = create<SaveState & Actions>()(
         if (!done) return done;
         const coins = done.coins ?? 0;
         set(coins ? { home: done.home, coins: s.coins + coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins } } : { home: done.home });
+        // things to wear go to the Locker
+        const fresh = (done.wear ?? []).filter((id) => !s.ownedAccessories.includes(id));
+        if (fresh.length) set({ ownedAccessories: [...s.ownedAccessories, ...fresh], newItems: [...s.newItems, ...fresh] });
         return done;
       },
 
       buyDecor(id) {
         const s = get();
-        const x = DECOR_MAP[id];
-        if (!x || x.price === null) return { ok: false, reason: 'This one is a reward.' };
-        if (s.home.owned.includes(id)) return { ok: false, reason: 'Already yours.' };
-        if ((x.level ?? 1) > friendship(s.home.hearts).level) return { ok: false, reason: `Opens at friendship level ${x.level}.` };
-        if (s.coins < x.price) return { ok: false, reason: 'Not enough coins.' };
-        set({ coins: s.coins - x.price, home: { ...s.home, owned: [...s.home.owned, id], placed: { ...s.home.placed, [x.slot]: id } } });
-        return { ok: true };
+        const x = HOUSE_MAP[id];
+        const n = x ? have(s.home, id) : 0;
+        const full = x && priceOf(x, n);
+        if (!x || full === null) return { ok: false, reason: 'This one is a prize.' };
+        if (!FURN_MAP[id] && n) return { ok: false, reason: 'Already yours.' };
+        if (n >= MOST) return { ok: false, reason: 'You have plenty of these.' };
+        const level = levelOf(s.home);
+        if ((x.level ?? 1) > level) return { ok: false, reason: `Opens at house level ${x.level}.` };
+        const price = offersOf(dayOf(Date.now()), level).includes(id) ? offerPrice(full) : full;
+        if (s.coins < price) return { ok: false, reason: 'Not enough coins.' };
+        const home = n ? { ...s.home, extra: { ...s.home.extra, [id]: (s.home.extra[id] ?? 0) + 1 } } : { ...s.home, owned: [...s.home.owned, id] };
+        set({ coins: s.coins - price, home });
+        return { ok: true, paid: price };
       },
 
-      placeDecor(id) {
+      placePaper(slot, id) {
         const { home } = get();
-        const x = DECOR_MAP[id];
-        if (x && home.owned.includes(id)) set({ home: { ...home, placed: { ...home.placed, [x.slot]: id } } });
+        if (!home.owned.includes(id) || !fitsSlot(id, slot)) return;
+        const next = { ...home, placed: { ...home.placed, [slot]: id } };
+        set({ home: { ...next, cosy: Math.max(home.cosy, cosyOf(next)) } });
+      },
+
+      arrange(stuff) {
+        const { home } = get();
+        const next = {
+          ...home,
+          // behind a closed door only what was there already
+          stuff: cleanStuff(
+            stuff.filter((t) => isOpen(home, t.r) || home.stuff.some((o) => o.n === t.n && o.r === t.r)),
+            home,
+          ),
+        };
+        set({ home: { ...next, cosy: Math.max(home.cosy, cosyOf(next)) } });
       },
 
       resetAll() {
@@ -774,7 +861,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars } = s;
-        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs, home, road } = s;
+        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs, home, road, wheel } = s;
         return {
           saveVersion,
           profile,
@@ -798,6 +885,7 @@ export const useGame = create<SaveState & Actions>()(
           favs,
           home,
           road,
+          wheel,
         };
       },
       migrate: (persisted, version) => {
@@ -829,6 +917,7 @@ export const useGame = create<SaveState & Actions>()(
         merged.favs = Array.from(new Set(Array.isArray(p.favs) ? p.favs : [])).filter((g) => GAME_IDS.includes(g));
         merged.home = cleanHome(merged.home);
         merged.road = p.road ? cleanRoad(p.road) : startRoad(merged.pass);
+        merged.wheel = cleanWheel(p.wheel);
         // a prize that has been collected is never lost
         for (const id of merged.road.prizes) merged.ownedSkins = add(merged.ownedSkins, SET_MAP[id].prize);
         return merged;

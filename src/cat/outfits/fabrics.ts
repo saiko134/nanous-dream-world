@@ -1220,3 +1220,328 @@ export const leafDot = () =>
     g.fill();
     line(g, [[0, -4], [0, -46]], 3, 'rgba(60,60,120,0.35)');
   });
+
+/* ---------------- the final boss ---------------- */
+
+/** cracks that branch, always the same ones */
+function cracks(g: G, s: number, n: number, draw: (pts: [number, number][], w: number) => void) {
+  const r = dice(41);
+  const walk = (x: number, y: number, a: number, len: number, w: number) => {
+    const pts: [number, number][] = [[x, y]];
+    for (let i = 0; i < len; i++) {
+      a += (r() - 0.5) * 1.5;
+      x += Math.cos(a) * s * 0.034;
+      y += Math.sin(a) * s * 0.034;
+      pts.push([x, y]);
+      if (w > 1.4 && r() < 0.2) walk(x, y, a + (r() < 0.5 ? 1 : -1) * 0.9, 4, w * 0.55);
+    }
+    draw(pts, w);
+  };
+  for (let i = 0; i < n; i++) walk(r() * s, r() * s, r() * TAU, 9, 3.4);
+  void g;
+}
+/** hide of a boss: big dark scales, and between them something burns */
+export const bossSkin = () =>
+  tile('bossSkin', 512, (g, s) => {
+    g.fillStyle = '#120a26';
+    g.fillRect(0, 0, s, s);
+    const N = 8;
+    const c = s / N;
+    const r = dice(3);
+    for (let j = -1; j <= N; j++)
+      for (let i = -1; i <= N; i++) {
+        const x = (i + (((j % 2) + 2) % 2) * 0.5 + 0.5) * c;
+        const y = (j + 0.5) * c;
+        const k = r();
+        g.save();
+        g.translate(x, y);
+        g.beginPath();
+        g.moveTo(-c * 0.47, -c * 0.4);
+        g.quadraticCurveTo(0, -c * 0.62, c * 0.47, -c * 0.4);
+        g.quadraticCurveTo(c * 0.44, c * 0.24, 0, c * 0.6);
+        g.quadraticCurveTo(-c * 0.44, c * 0.24, -c * 0.47, -c * 0.4);
+        const d = g.createLinearGradient(-c * 0.2, -c * 0.5, c * 0.15, c * 0.55);
+        d.addColorStop(0, k > 0.5 ? '#3c2c72' : '#352667');
+        d.addColorStop(1, '#1a1038');
+        g.fillStyle = d;
+        g.fill();
+        g.strokeStyle = 'rgba(190,150,255,0.34)';
+        g.lineWidth = 1.8;
+        g.stroke();
+        line(g, [[-c * 0.25, -c * 0.3], [0, -c * 0.4], [c * 0.2, -c * 0.32]], 2.2, 'rgba(230,205,255,0.2)');
+        line(g, [[0, -c * 0.22], [0, c * 0.36]], 1.6, 'rgba(8,3,22,0.55)');
+        g.restore();
+      }
+    around(g, s, 0, 0, s, () => cracks(g, s, 5, (p, w) => line(g, p, w * 1.6, '#0a0418')));
+  });
+export const bossCracks = () =>
+  tile('bossCracks', 512, (g, s) => {
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, s, s);
+    around(g, s, 0, 0, s, () =>
+      cracks(g, s, 5, (p, w) => {
+        g.shadowColor = '#ff1f86';
+        g.shadowBlur = 12;
+        line(g, p, w, '#ff2f8f');
+        g.shadowBlur = 0;
+        line(g, p, w * 0.42, '#ffd0e4');
+      }),
+    );
+  });
+
+/** the crowned, horned cat that he puts on everything he owns; about 2 wide */
+function bossCrest(g: G, c: string, dark: string) {
+  g.fillStyle = c;
+  g.beginPath();
+  g.moveTo(-0.62, -0.34);
+  g.lineTo(-0.56, -0.86);
+  g.lineTo(-0.24, -0.56);
+  g.quadraticCurveTo(0, -0.64, 0.24, -0.56);
+  g.lineTo(0.56, -0.86);
+  g.lineTo(0.62, -0.34);
+  g.quadraticCurveTo(0.74, 0.12, 0.4, 0.36);
+  g.lineTo(0.3, 0.62);
+  g.lineTo(-0.3, 0.62);
+  g.lineTo(-0.4, 0.36);
+  g.quadraticCurveTo(-0.74, 0.12, -0.62, -0.34);
+  g.fill();
+  for (const s of [1, -1]) {
+    // horns
+    g.beginPath();
+    g.moveTo(0.66 * s, -0.3);
+    g.bezierCurveTo(1.3 * s, -0.4, 1.32 * s, -1.0, 0.94 * s, -1.42);
+    g.bezierCurveTo(1.06 * s, -0.98, 0.98 * s, -0.68, 0.64 * s, -0.62);
+    g.fill();
+    // eyes
+    g.fillStyle = dark;
+    g.beginPath();
+    g.moveTo(0.12 * s, 0.02);
+    g.quadraticCurveTo(0.24 * s, -0.24, 0.52 * s, -0.26);
+    g.quadraticCurveTo(0.5 * s, 0.1, 0.12 * s, 0.02);
+    g.fill();
+    g.fillStyle = c;
+  }
+  g.fillStyle = dark;
+  g.beginPath();
+  g.moveTo(-0.09, 0.16);
+  g.lineTo(0.09, 0.16);
+  g.lineTo(0, 0.27);
+  g.fill();
+  for (const x of [-0.2, -0.07, 0.07, 0.2]) g.fillRect(x - 0.012, 0.4, 0.024, 0.24);
+  // the crown
+  g.fillStyle = c;
+  g.beginPath();
+  g.moveTo(-0.3, -0.74);
+  g.lineTo(-0.36, -1.12);
+  g.lineTo(-0.16, -0.94);
+  g.lineTo(0, -1.24);
+  g.lineTo(0.16, -0.94);
+  g.lineTo(0.36, -1.12);
+  g.lineTo(0.3, -0.74);
+  g.fill();
+}
+/** his cape: night above, fire below, and he himself in the middle */
+export const bossCape = () =>
+  make('bossCape', 1024, (g, s) => {
+    const bg = g.createLinearGradient(0, 0, 0, s);
+    bg.addColorStop(0, '#1b1040');
+    bg.addColorStop(0.45, '#3a1560');
+    bg.addColorStop(0.75, '#8f1560');
+    bg.addColorStop(1, '#ff3f7f');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, s, s);
+    const r = dice(17);
+    // a damask of paws and stars, only just there
+    for (let j = 0; j < 9; j++)
+      for (let i = 0; i < 14; i++) {
+        const x = ((i + (j % 2) * 0.5 + 0.25) / 14) * s;
+        const y = (j + 0.6) * s * 0.078;
+        g.fillStyle = 'rgba(255,170,235,0.13)';
+        if ((i + j) % 2) {
+          g.beginPath();
+          g.ellipse(x, y + 6, 11, 9, 0, 0, TAU);
+          g.fill();
+          for (const [a, b] of [[-13, -4], [-5, -12], [5, -12], [13, -4]]) dot(g, x + a, y + b, 4.4, 'rgba(255,170,235,0.13)');
+        } else drawStar(g, x, y, 14, 6, 'rgba(255,170,235,0.13)');
+      }
+    // three rows of flames, licking up
+    for (const [h, c0, c1, n] of [
+      [0.46, 'rgba(190,24,110,0.85)', 'rgba(120,16,96,0)', 13],
+      [0.33, 'rgba(255,70,130,0.95)', 'rgba(230,30,110,0.1)', 17],
+      [0.21, 'rgba(255,196,90,0.95)', 'rgba(255,90,110,0.15)', 23],
+    ] as const) {
+      const f = g.createLinearGradient(0, s, 0, s * (1 - h));
+      f.addColorStop(0, c0);
+      f.addColorStop(1, c1);
+      g.fillStyle = f;
+      for (let i = -1; i <= n; i++) {
+        const x = ((i + 0.5) / n) * s;
+        const w = (s / n) * 0.78;
+        const k = h * s * (0.7 + r() * 0.42);
+        const b = (r() - 0.5) * w * 1.3;
+        g.beginPath();
+        g.moveTo(x - w, s);
+        g.bezierCurveTo(x - w * 0.95, s - k * 0.45, x - w * 0.1 + b, s - k * 0.5, x + b, s - k);
+        g.bezierCurveTo(x + w * 0.35 + b, s - k * 0.62, x + w * 1.0, s - k * 0.4, x + w, s);
+        g.fill();
+      }
+    }
+    // gold thread along the edges
+    const gold = '#ffce62';
+    for (const [m, w] of [[20, 7], [36, 2.5]]) {
+      g.strokeStyle = gold;
+      g.lineWidth = w;
+      g.strokeRect(m, -40, s - m * 2, s + 40 - m);
+    }
+    for (let i = 0; i < 30; i++) {
+      const x = 54 + (i / 29) * (s - 108);
+      g.save();
+      g.translate(x, s - 58);
+      g.fillStyle = gold;
+      g.beginPath();
+      g.moveTo(0, -13);
+      g.quadraticCurveTo(9, 0, 0, 13);
+      g.quadraticCurveTo(-9, 0, 0, -13);
+      g.fill();
+      g.restore();
+      if (i < 29) dot(g, x + (s - 108) / 58, s - 58, 3, '#fff0c0');
+    }
+    // the crest in the middle of his back, embroidered
+    g.save();
+    g.translate(s / 2, s * 0.44);
+    g.scale(178, 178);
+    g.shadowColor = 'rgba(255,60,150,0.9)';
+    g.shadowBlur = 40;
+    bossCrest(g, gold, '#4a1248');
+    g.shadowBlur = 0;
+    g.restore();
+    g.globalCompositeOperation = 'source-atop';
+    for (let i = 0; i < 260; i++) {
+      const a = r() * TAU;
+      const q = Math.sqrt(r()) * 230;
+      g.strokeStyle = r() < 0.5 ? 'rgba(255,248,214,0.16)' : 'rgba(140,60,10,0.13)';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(s / 2 + Math.cos(a) * q, s * 0.4 + Math.sin(a) * q);
+      g.lineTo(s / 2 + Math.cos(a) * q + 9, s * 0.4 + Math.sin(a) * q - 14);
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+    for (const x of [0.17, 0.83]) {
+      g.save();
+      g.translate(s * x, s * 0.5);
+      g.scale(74, 74);
+      bossCrest(g, '#ffb35a', '#4a1248');
+      g.restore();
+    }
+    speckle(g, s, 2600, 'rgba(255,255,255,0.05)', 'rgba(20,0,30,0.09)', 2);
+  });
+
+/** the circle a boss appears in: six fields for six beaten ones */
+export const bossFloor = () =>
+  make('bossFloor', 1024, (g, s) => {
+    g.translate(s / 2, s / 2);
+    g.scale(2, 2);
+    g.shadowColor = '#ffffff';
+    g.shadowBlur = 12;
+    ring(g, 240, 5);
+    ring(g, 229, 1.5);
+    ring(g, 192, 3);
+    ring(g, 118, 2.5);
+    ring(g, 110, 1);
+    // runes between the outer rings
+    const r = dice(77);
+    for (let i = 0; i < 48; i++) {
+      g.save();
+      g.rotate((i / 48) * TAU);
+      g.translate(0, -210.5);
+      const p = () => [(r() - 0.5) * 12, (r() - 0.5) * 20] as [number, number];
+      if (i % 4 === 0) dot(g, 0, 0, 3.4);
+      else {
+        line(g, [[0, -10], [0, 10]], 2, '#fff');
+        line(g, [p(), p(), p()], 2, '#fff');
+      }
+      g.restore();
+    }
+    // the star with six points
+    for (const k of [0, 1]) {
+      g.strokeStyle = 'rgba(255,255,255,0.9)';
+      g.lineWidth = 3;
+      g.beginPath();
+      for (let i = 0; i <= 3; i++) {
+        const a = (i / 3) * TAU + k * (TAU / 2) - TAU / 4;
+        if (i) g.lineTo(Math.cos(a) * 191, Math.sin(a) * 191);
+        else g.moveTo(Math.cos(a) * 191, Math.sin(a) * 191);
+      }
+      g.stroke();
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU - TAU / 4;
+      g.save();
+      g.translate(Math.cos(a) * 191, Math.sin(a) * 191);
+      g.globalCompositeOperation = 'destination-out';
+      dot(g, 0, 0, 27);
+      g.globalCompositeOperation = 'source-over';
+      ring(g, 27, 3);
+      ring(g, 21, 1.2);
+      g.rotate(a + TAU / 4);
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.ellipse(0, 4, 8, 6.4, 0, 0, TAU);
+      g.fill();
+      for (const [x, y] of [[-9.5, -3], [-3.6, -9], [3.6, -9], [9.5, -3]]) dot(g, x, y, 3);
+      g.restore();
+    }
+    g.save();
+    g.scale(56, 56);
+    g.translate(0, 0.2);
+    g.shadowBlur = 6;
+    bossCrest(g, 'rgba(255,255,255,0.55)', 'rgba(0,0,0,0)');
+    g.restore();
+  });
+/** the ring that runs over the floor when he stamps */
+export const bossRing = () =>
+  make('bossRing', 256, (g, s) => {
+    const c = s / 2;
+    const d = g.createRadialGradient(c, c, c * 0.62, c, c, c);
+    d.addColorStop(0, 'rgba(255,255,255,0)');
+    d.addColorStop(0.72, 'rgba(255,255,255,0.4)');
+    d.addColorStop(0.88, 'rgba(255,255,255,1)');
+    d.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = d;
+    g.fillRect(0, 0, s, s);
+  });
+/** the bar over his head: full, of course */
+export const bossBar = () =>
+  make('bossBar', 512, (g, s) => {
+    // drawn in the space of a wide sign, squeezed into a square
+    g.scale(s / 1024, s / 160);
+    const round = (x: number, y: number, w: number, h: number, r: number, c: string | CanvasGradient) => {
+      g.fillStyle = c;
+      g.beginPath();
+      g.roundRect(x, y, w, h, r);
+      g.fill();
+    };
+    round(6, 6, 1012, 148, 34, '#1a0f38');
+    round(6, 6, 1012, 74, 34, 'rgba(140,100,230,0.24)');
+    g.font = '800 60px "Baloo 2", "Trebuchet MS", sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.strokeStyle = '#4a0a3a';
+    g.lineWidth = 12;
+    g.strokeText('THE FINAL BOSS', 512, 49);
+    const t = g.createLinearGradient(0, 20, 0, 78);
+    t.addColorStop(0, '#fff8d8');
+    t.addColorStop(1, '#ffc23a');
+    g.fillStyle = t;
+    g.fillText('THE FINAL BOSS', 512, 49);
+    round(48, 90, 928, 46, 23, '#0b0520');
+    const f = g.createLinearGradient(0, 94, 0, 132);
+    f.addColorStop(0, '#ff9ac0');
+    f.addColorStop(0.45, '#ff2f7f');
+    f.addColorStop(1, '#b30a52');
+    round(54, 95, 916, 36, 18, f);
+    round(68, 100, 888, 9, 5, 'rgba(255,255,255,0.5)');
+    for (let i = 1; i < 6; i++) round(54 + (916 / 6) * i - 3, 95, 6, 36, 0, 'rgba(30,4,30,0.55)');
+  });

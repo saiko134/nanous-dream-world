@@ -5,12 +5,13 @@
  */
 import * as THREE from 'three';
 import { finishMaterial } from '../three/builder';
-import { SLOT_MAP } from '../config/home';
+import { FURN_MAP } from '../config/furniture';
 import { haptic, sfx } from '../core/feedback';
 import { clamp, damp, mulberry32 } from '../core/util';
 import type { Wipe } from './coat';
 import type { Activity, Finger, House } from './house';
 import { TUB, makeShower, makeSponge, makeTowel, makeWater } from './props';
+import { footOf, growth, reach, sitSpot } from './body';
 import { STEP } from './rooms';
 
 const V = new THREE.Vector3();
@@ -40,7 +41,9 @@ export class Washing implements Activity {
   private shake = 0;
   private puff = 0;
   private kiss = 0;
-  private center = new THREE.Vector3(2 * STEP + SLOT_MAP.bTub.at[0], 0, SLOT_MAP.bTub.at[2]);
+  /** where the bathtub stands, and how big it is */
+  private center = new THREE.Vector3(2 * STEP, 0, 0);
+  private g = 1;
 
   constructor(private house: House) {
     this.tools = [makeSponge(), makeShower(), makeTowel()];
@@ -50,7 +53,6 @@ export class Washing implements Activity {
       house.scene.add(t);
     }
     this.water.mesh.visible = false;
-    this.water.mesh.position.set(this.center.x, 0, this.center.z);
     house.scene.add(this.water.mesh);
     // floating islands of foam
     this.isles = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), finishMaterial('satin').clone(), ISLES);
@@ -71,7 +73,21 @@ export class Washing implements Activity {
   start() {
     const h = this.house;
     if (this.active) return;
+    const tub = h.rooms.find(2, (t) => !!FURN_MAP[t.id].tub);
+    if (!tub) return;
     h.begin('wash');
+    this.center.set(2 * STEP + tub.t.x, 0, tub.t.z);
+    this.g = growth(tub.t.s);
+    this.water.mesh.position.set(this.center.x, 0, this.center.z);
+    this.water.mesh.scale.setScalar(this.g);
+    // nothing in front of the tub: there will be a lot of splashing
+    const { t } = tub;
+    h.rooms.aside((o) => {
+      if (o.r !== 2 || o.n === t.n || o.y > 0.02) return false;
+      const f = footOf(o);
+      const [rx, rz] = reach(f);
+      return f.z + rz > t.z + 0.35 && Math.abs(f.x - t.x) - rx < 1.9;
+    });
     this.step = 0;
     this.part = 0;
     this.ready = false;
@@ -87,10 +103,11 @@ export class Washing implements Activity {
       cat.fx.burst('sparkle', 12);
       sfx('equip');
     }
-    h.walk(this.center.x - 1.25, 1.62, () => {
+    const [px, pz] = sitSpot(2, [tub.t.x - 1.25, tub.t.z + 1.35 * this.g], h.rooms.standing);
+    h.walk(2 * STEP + px, pz, () => {
       if (!this.active) return;
       h.face(0);
-      void cat.jumpTo(new THREE.Vector3(this.center.x, TUB.floor + 0.06, this.center.z - 0.02), 0.85, 0.5).then(() => {
+      void cat.jumpTo(new THREE.Vector3(this.center.x, (TUB.floor + 0.06) * this.g, this.center.z - 0.02), 0.85, 0.5).then(() => {
         if (!this.active) return;
         cat.play('surprised');
         this.splash(1);
@@ -110,7 +127,12 @@ export class Washing implements Activity {
     haptic('medium');
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
-      h.bits.burst(V.set(this.center.x + Math.cos(a) * 0.7, TUB.h + 0.1, this.center.z + Math.sin(a) * 0.5 + 0.3), Math.round(9 * k), ['#bfe9ff', '#e6f7ff', '#8fd0f2'], { size: 0.045, speed: 1.6, up: 3.2, max: 0.9 });
+      h.bits.burst(V.set(this.center.x + Math.cos(a) * 0.7, TUB.h * this.g + 0.1, this.center.z + Math.sin(a) * 0.5 + 0.3), Math.round(9 * k), ['#bfe9ff', '#e6f7ff', '#8fd0f2'], {
+        size: 0.045,
+        speed: 1.6,
+        up: 3.2,
+        max: 0.9,
+      });
     }
   }
 
@@ -175,7 +197,7 @@ export class Washing implements Activity {
     const fill = this.active ? 1 : 0;
     this.level = damp(this.level, fill, this.active ? 1.8 : 3, dt);
     this.water.update(t);
-    this.water.mesh.position.y = 0.2 + (this.water.mesh.position.y - 0.2) * this.level;
+    this.water.mesh.position.y = (0.2 + (this.water.mesh.position.y - 0.2) * this.level) * this.g;
     if (!this.active) return;
 
     // the tool follows the hand, or bobs beside the tub until there is one
@@ -208,7 +230,12 @@ export class Washing implements Activity {
       for (let i = 0; i < 3; i++) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.random() * 0.27;
-        h.bits.add(V.set(this.pos.x + Math.cos(a) * r, this.pos.y - 0.08, this.pos.z - 0.35 + Math.sin(a) * r), new THREE.Vector3((Math.random() - 0.5) * 0.25, -5.2, -0.5), i % 2 ? '#bfe9ff' : '#e9f8ff', { size: 0.019, long: 5, max: 0.36, g: 5, floor: TUB.water });
+        h.bits.add(
+          V.set(this.pos.x + Math.cos(a) * r, this.pos.y - 0.08, this.pos.z - 0.35 + Math.sin(a) * r),
+          new THREE.Vector3((Math.random() - 0.5) * 0.25, -5.2, -0.5),
+          i % 2 ? '#bfe9ff' : '#e9f8ff',
+          { size: 0.019, long: 5, max: 0.36, g: 5, floor: TUB.water },
+        );
       }
     } else if (this.shake <= 0) {
       act.shut = damp(act.shut, 0, 9, dt);
@@ -220,9 +247,16 @@ export class Washing implements Activity {
     this.isles.visible = this.suds > 0.03;
     if (this.isles.visible) {
       this.isle.forEach((p, i) => {
-        const k = clamp(this.suds * 1.5 - (i / ISLES) * 0.5, 0, 1) * p.s;
+        const k = clamp(this.suds * 1.5 - (i / ISLES) * 0.5, 0, 1) * p.s * this.g;
         const a = p.a + Math.sin(t * 0.25 + i) * 0.12;
-        this.isles.setMatrixAt(i, M.makeScale(k, k * 0.7, k).setPosition(this.center.x + Math.cos(a) * p.r, this.water.mesh.position.y + 0.02 + Math.sin(t * 1.7 + i) * 0.01, this.center.z + Math.sin(a) * p.r));
+        this.isles.setMatrixAt(
+          i,
+          M.makeScale(k, k * 0.7, k).setPosition(
+            this.center.x + Math.cos(a) * p.r * this.g,
+            this.water.mesh.position.y + 0.02 + Math.sin(t * 1.7 + i) * 0.01,
+            this.center.z + Math.sin(a) * p.r * this.g,
+          ),
+        );
       });
       this.isles.instanceMatrix.needsUpdate = true;
     }
@@ -279,7 +313,12 @@ export class Washing implements Activity {
     cat.act.ears = 0.6;
     for (let i = 0; i < 3; i++) {
       const a = Math.random() * Math.PI * 2;
-      bits.add(V.set(this.center.x + Math.cos(a) * 0.55, 1 + Math.random() * 1.1, this.center.z + 0.4), new THREE.Vector3(Math.cos(a) * 3.4, 1 + Math.random() * 2, 0.6 + Math.random() * 1.4), i % 2 ? '#c9ecff' : '#8fd0f2', { size: 0.04, max: 0.7 });
+      bits.add(
+        V.set(this.center.x + Math.cos(a) * 0.55, 1 + Math.random() * 1.1, this.center.z + 0.4),
+        new THREE.Vector3(Math.cos(a) * 3.4, 1 + Math.random() * 2, 0.6 + Math.random() * 1.4),
+        i % 2 ? '#c9ecff' : '#8fd0f2',
+        { size: 0.04, max: 0.7 },
+      );
     }
     if (this.shake > 0) return;
     cat.act.twist = cat.act.roll = cat.act.shut = cat.act.ears = 0;

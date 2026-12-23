@@ -1033,6 +1033,75 @@ export const SFX = {
     [523.25, 783.99, 1046.5, 1568].forEach((f, i) => bell(a, t + 0.35 + i * 0.07, f, 1, 0.06, [1, 2, 3.01], 0, 1));
     return 1.6;
   },
+  /** a balloon goes: one dry smack, and the rubber after it */
+  balloon: (a, t, o) => {
+    const p = (o.pitch as number) ?? 1;
+    noise(a, t, { dur: 0.07, gain: 0.55, type: 'highpass', freq: 900 * p, attack: 0.001 });
+    tone(a, t, { type: 'triangle', freq: 520 * p, freqEnd: 90, dur: 0.09, gain: 0.34, attack: 0.001 });
+    noise(a, t + 0.05, { dur: 0.16, gain: 0.08, freq: 3200 * p, freqEnd: 1500, Q: 5 });
+    return 0.25;
+  },
+  /** the flap of the wheel against a peg */
+  wheelTick: (a, t, o) => {
+    const p = (o.pitch as number) ?? 1;
+    const k = o.gain ?? 1;
+    tone(a, t, { type: 'square', freq: 1250 * p, freqEnd: 520 * p, dur: 0.028, gain: 0.07 * k, attack: 0.001, wet: 0.4 });
+    noise(a, t, { dur: 0.022, gain: 0.16 * k, type: 'bandpass', freq: 2600 * p, Q: 2, attack: 0.001, wet: 0.4 });
+    return 0.04;
+  },
+  /** the fuse is lit */
+  fuse: (a, t, o) => {
+    const p = (o.pitch as number) ?? 1;
+    noise(a, t, { dur: 0.1, gain: 0.16, type: 'highpass', freq: 2400 * p, attack: 0.004 });
+    noise(a, t + 0.05, { dur: 0.72, gain: 0.09, type: 'bandpass', freq: 5200 * p, freqEnd: 7400 * p, Q: 1.2, attack: 0.05 });
+    return 0.8;
+  },
+  /** up it goes, whistling */
+  rocketUp: (a, t, o) => {
+    const p = (o.pitch as number) ?? 1;
+    const k = o.gain ?? 1;
+    noise(a, t, { dur: 0.7, gain: 0.13 * k, type: 'bandpass', freq: 900 * p, freqEnd: 3600 * p, Q: 0.8, attack: 0.03 });
+    tone(a, t + 0.05, { freq: 980 * p, freqEnd: 2350 * p, dur: 0.72, gain: 0.032 * k, attack: 0.12, wet: 1.4 });
+    tone(a, t + 0.05, { type: 'triangle', freq: 985 * p, freqEnd: 2390 * p, dur: 0.72, gain: 0.02 * k, attack: 0.12, detune: 9 });
+    return 0.8;
+  },
+  /** right above your head: you feel it in your tummy */
+  fireBang: (a, t, o) => {
+    const p = (o.pitch as number) ?? 1;
+    const k = o.gain ?? 1;
+    const pan = o.pan ?? 0;
+    tone(a, t, { freq: 138 * p, freqEnd: 34, dur: 0.62, gain: 0.5 * k, attack: 0.003, pan });
+    noise(a, t, { dur: 0.13, gain: 0.34 * k, type: 'highpass', freq: 700 * p, attack: 0.001, pan });
+    noise(a, t + 0.01, { dur: 0.95, gain: 0.26 * k, type: 'lowpass', freq: 1500 * p, freqEnd: 160, attack: 0.004, pan, wet: 1.5 });
+    for (let i = 0; i < 9; i++) noise(a, t + 0.28 + Math.random() * 0.8, { dur: 0.025, gain: 0.07 * k, type: 'highpass', freq: 3200, pan: pan + (Math.random() - 0.5) * 0.6 });
+    return 1.3;
+  },
+  /** popcorn in the sky */
+  crackle: (a, t) => {
+    for (let i = 0; i < 26; i++) noise(a, t + Math.pow(Math.random(), 0.8) * 0.85, { dur: 0.022, gain: 0.05 + Math.random() * 0.1, type: 'highpass', freq: 2400 + Math.random() * 2600, attack: 0.001, pan: (Math.random() - 0.5) * 1.4 });
+    return 1;
+  },
+  /** the last seconds of the year */
+  lastTick: (a, t, o) => {
+    const p = (o.pitch as number) ?? 1;
+    tone(a, t, { type: 'triangle', freq: 190 * p, freqEnd: 120 * p, dur: 0.22, gain: 0.4, attack: 0.002 });
+    bell(a, t, 660 * p, 0.5, 0.12);
+    return 0.5;
+  },
+  /** twelve o'clock */
+  midnight: (a, t) => {
+    for (let i = 0; i < 4; i++) bell(a, t + i * 0.62, 196, 2.6, 0.34, [1, 2, 2.4, 3.01, 4.5]);
+    return 4;
+  },
+  /** fireworks behind the hills */
+  farBang: (a, t, o) => {
+    const p = (o.pitch as number) ?? 1;
+    const k = o.gain ?? 0.4;
+    tone(a, t, { freq: 96 * p, freqEnd: 38, dur: 0.5, gain: 0.26 * k, attack: 0.012 });
+    noise(a, t, { dur: 0.6, gain: 0.16 * k, type: 'lowpass', freq: 620 * p, freqEnd: 140, attack: 0.012 });
+    for (let i = 0; i < 5; i++) noise(a, t + 0.3 + i * 0.07 + Math.random() * 0.05, { dur: 0.03, gain: 0.05 * k, type: 'highpass', freq: 2600 });
+    return 0.9;
+  },
   warsWave: (a, t, o) => {
     const s = o.pitch ?? 0;
     [0, 2, 4].forEach((n, i) => bell(a, t + i * 0.09, 587.33 * pentaRatio(n + (s % 5)), 0.6, 0.075, [1, 2, 3.01], 0, 0.9));
@@ -1046,6 +1115,24 @@ export const SFX = {
   warsGold: (a, t) => {
     for (let i = 0; i < 9; i++) bell(a, t + i * 0.05, 1046.5 * pentaRatio(i), 0.4, 0.05, [1, 2.01], 0, 1);
     return 0.9;
+  },
+  /** a little lightning from the paws */
+  warsBolt: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    noise(a, t, { dur: 0.09, gain: 0.1, type: 'highpass', freq: 3200 * p, wet: 0.3 });
+    tone(a, t, { freq: 2100 * p, freqEnd: 320, dur: 0.1, gain: 0.06, glide: 0.08, type: 'sawtooth', wet: 0.3 });
+    return 0.14;
+  },
+  /** stars bounce off a boss who is busy with something bigger */
+  warsPing: (a, t) => {
+    bell(a, t, 1760 * (0.96 + Math.random() * 0.1), 0.18, 0.035, [1, 2.7], 0, 0.7);
+    return 0.2;
+  },
+  /** three presents out of the wreck */
+  warsPick: (a, t) => {
+    [523.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => bell(a, t + i * 0.055, f, 0.9, 0.075, [1, 2, 3.01], 0, 1));
+    noise(a, t, { dur: 0.6, gain: 0.07, type: 'bandpass', freq: 900, freqEnd: 5200, Q: 0.7, attack: 0.15, wet: 0.6 });
+    return 1.1;
   },
   /** the propeller starts and off he goes */
   warsGo: (a, t) => {

@@ -155,6 +155,22 @@ export class Batcher {
     return !e.loose;
   }
 
+  /** The object is drawn by itself again (or is about to leave). */
+  remove(obj: THREE.Object3D) {
+    const e = this.entries.get(obj);
+    if (!e) return;
+    this.entries.delete(obj);
+    for (const p of e.parts) {
+      p.page.mesh.deleteInstance(p.id);
+      p.page.places++;
+      p.mesh.visible = true;
+    }
+    if (e.shadow) {
+      this.shadows!.deleteInstance(e.shadow.id);
+      e.shadow.mesh.visible = true;
+    }
+  }
+
   private place(e: Entry) {
     e.links[0].updateMatrixWorld(true);
     for (const p of e.parts) p.page.mesh.setMatrixAt(p.id, p.mesh.matrixWorld);

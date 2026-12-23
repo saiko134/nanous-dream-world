@@ -16,6 +16,7 @@ import {
   chestAt,
   chestTotal,
   chestsToOpen,
+  chestsWaiting,
   cleanRoad,
   countIn,
   countOnRoad,
@@ -439,5 +440,17 @@ describe('older and damaged saves', () => {
     expect(r).toMatchObject({ steps: 1000, opened: chestAt(1000), pics: ['sea-1'], prizes: [], focus: null, gifts: ['week1', 'week3'], doubles: 2 });
     const good = feedRoad({ ...freshRoad(), pics: ['sea-1'] }, 900, { levels: 2 }).road;
     expect(cleanRoad(JSON.parse(JSON.stringify(good)))).toEqual(good);
+  });
+});
+
+describe('chests that wait', () => {
+  test('one line for every chest that can be opened, each from its own place', () => {
+    // the very first one is a present
+    expect(chestsWaiting(freshRoad())).toEqual([{ kind: 'small', from: 'road' }]);
+    const r = { ...freshRoad(), steps: chestTotal(BIG_EVERY), gifts: ['week1' as const] };
+    const w = chestsWaiting(r);
+    expect(w).toHaveLength(chestsToOpen(r));
+    expect(w.map((x) => x.from)).toEqual([...Array(BIG_EVERY).fill('road'), 'week']);
+    expect(w.map((x) => x.kind)).toEqual([...Array(BIG_EVERY - 1).fill('small'), 'big', 'week1']);
   });
 });

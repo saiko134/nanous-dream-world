@@ -96,3 +96,10 @@ filters ask for the new columns.
 Players on 1.7.1 keep working with the new script.
 
 To switch the online board off, set `VITE_LEADERBOARD_MODE=offline` and rebuild.
+
+**Version 2.0.0 (visiting each other)** adds the tables `houses` and
+`house_visits` and the functions `save_house()`, `open_doors()`,
+`visit_house()`, `be_nice()` and `guest_book()`, and teaches
+`submit_score()` the new outfit and accessories. Run `setup.sql` once more
+**before** 2.0.0 goes online; the previous version of the game keeps working
+with it.

@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import { ModelBuilder, heartShape } from '../three/builder';
 import { tint } from '../games/dreamrooms/items/kit';
 import { SoftMaterial } from '../three/softMaterial';
-import { skyTexture } from '../games/dreamrooms/textures';
+import { gardenView, type Sky } from './outside';
 import { mulberry32 } from '../core/util';
+import { partyHour } from '../config/newyear';
+import { FarFire, SnowPane } from './snow';
 
 const TAU = Math.PI * 2;
 
@@ -18,13 +20,30 @@ export function makeBowls(metal: string): THREE.Group {
   b.box(1.18, 0.035, 0.64, { y: 0.018, color: '#b04a6c', r: 0.015, finish: 'fabric' });
   b.box(1.06, 0.012, 0.52, { y: 0.038, color: '#c9607f', r: 0.01, finish: 'fabric' });
   for (const x of [-0.28, 0.28]) {
-    b.lathe([[0.235, 0.04], [0.225, 0.075], [0.185, 0.17], [0.2, 0.205], [0.185, 0.215], [0.165, 0.195]], { x, color: metal, finish: 'metal', seg: 30 });
+    b.lathe(
+      [
+        [0.235, 0.04],
+        [0.225, 0.075],
+        [0.185, 0.17],
+        [0.2, 0.205],
+        [0.185, 0.215],
+        [0.165, 0.195],
+      ],
+      { x, color: metal, finish: 'metal', seg: 30 },
+    );
     b.cyl(0.17, 0.17, 0.015, { x, y: 0.188, color: x < 0 ? '#b5794a' : '#8fd8ff', finish: x < 0 ? 'fabric' : 'gloss', seg: 22 });
     // a paw on both of them
     b.sphere(0.034, { x, y: 0.105, z: 0.212, sz: 0.4, sy: 0.85, color: '#fff3cd', finish: 'gloss', seg: 10 });
-    for (const [dx, dy] of [[-0.04, 0.135], [-0.014, 0.153], [0.014, 0.153], [0.04, 0.135]] as const) b.sphere(0.013, { x: x + dx, y: dy, z: 0.203, sz: 0.5, color: '#fff3cd', finish: 'gloss', seg: 8 });
+    for (const [dx, dy] of [
+      [-0.04, 0.135],
+      [-0.014, 0.153],
+      [0.014, 0.153],
+      [0.04, 0.135],
+    ] as const)
+      b.sphere(0.013, { x: x + dx, y: dy, z: 0.203, sz: 0.5, color: '#fff3cd', finish: 'gloss', seg: 8 });
   }
-  for (let i = 0; i < 9; i++) b.sphere(0.036, { x: -0.28 + Math.cos(i * 2.4) * (i ? 0.09 : 0), y: 0.212 + (i % 3) * 0.008, z: Math.sin(i * 2.4) * (i ? 0.09 : 0), sy: 0.65, color: i % 2 ? '#c98a58' : '#a8683c', seg: 8 });
+  for (let i = 0; i < 9; i++)
+    b.sphere(0.036, { x: -0.28 + Math.cos(i * 2.4) * (i ? 0.09 : 0), y: 0.212 + (i % 3) * 0.008, z: Math.sin(i * 2.4) * (i ? 0.09 : 0), sy: 0.65, color: i % 2 ? '#c98a58' : '#a8683c', seg: 8 });
   return b.build('bowls');
 }
 
@@ -66,9 +85,25 @@ export function makeTub(outer: string, inner: string): THREE.Group {
     for (const s of [-1, 0, 1]) b.sphere(0.05, { x: x + Math.cos(a + s * 0.5) * 0.12, y: 0.045, z: z + Math.sin(a + s * 0.5) * 0.12, color: gold, finish: 'metal', seg: 10 });
   }
   b.sphere(0.075, { y: 0.26, z: r * 0.95, sz: 0.3, sy: 0.85, rx: -0.4, color: '#ffffff', finish: 'gloss', seg: 14 });
-  for (const [x, y] of [[-0.085, 0.33], [-0.03, 0.37], [0.03, 0.37], [0.085, 0.33]] as const) b.sphere(0.029, { x, y, z: r * 0.985, sz: 0.4, color: '#ffffff', finish: 'gloss', seg: 10 });
+  for (const [x, y] of [
+    [-0.085, 0.33],
+    [-0.03, 0.37],
+    [0.03, 0.37],
+    [0.085, 0.33],
+  ] as const)
+    b.sphere(0.029, { x, y, z: r * 0.985, sz: 0.4, color: '#ffffff', finish: 'gloss', seg: 10 });
   // tap at the back
-  b.tube([new THREE.Vector3(0.62, 0.1, -r * 1.05), new THREE.Vector3(0.62, 1.05, -r * 1.05), new THREE.Vector3(0.62, 1.22, -r * 0.95), new THREE.Vector3(0.62, 1.2, -r * 0.78), new THREE.Vector3(0.62, 1.08, -r * 0.74)], 0.045, { color: gold, finish: 'metal' });
+  b.tube(
+    [
+      new THREE.Vector3(0.62, 0.1, -r * 1.05),
+      new THREE.Vector3(0.62, 1.05, -r * 1.05),
+      new THREE.Vector3(0.62, 1.22, -r * 0.95),
+      new THREE.Vector3(0.62, 1.2, -r * 0.78),
+      new THREE.Vector3(0.62, 1.08, -r * 0.74),
+    ],
+    0.045,
+    { color: gold, finish: 'metal' },
+  );
   for (const s of [-1, 1]) {
     b.cyl(0.03, 0.03, 0.18, { x: 0.62 + s * 0.13, y: 1.0, z: -r * 1.05, rz: Math.PI / 2, color: gold, finish: 'metal', seg: 10 });
     b.sphere(0.06, { x: 0.62 + s * 0.23, y: 1.0, z: -r * 1.05, color: s < 0 ? '#ff9fb8' : '#9fd3ff', finish: 'gloss', seg: 12 });
@@ -116,7 +151,11 @@ export function makeShower(): THREE.Group {
   }
   // the handle goes up and out of sight, with its hose
   b.capsule(0.07, 0.5, { x: 0.22, y: 0.36, rz: -0.7, color: '#ffb0ca', finish: 'gloss' });
-  b.tube([new THREE.Vector3(0.4, 0.56, 0), new THREE.Vector3(0.62, 0.86, 0), new THREE.Vector3(0.66, 1.6, -0.1), new THREE.Vector3(0.5, 3.6, -0.3)], 0.04, { color: '#dfe5f0', finish: 'metal', seg: 26 });
+  b.tube([new THREE.Vector3(0.4, 0.56, 0), new THREE.Vector3(0.62, 0.86, 0), new THREE.Vector3(0.66, 1.6, -0.1), new THREE.Vector3(0.5, 3.6, -0.3)], 0.04, {
+    color: '#dfe5f0',
+    finish: 'metal',
+    seg: 26,
+  });
   return b.build('shower');
 }
 
@@ -175,7 +214,13 @@ export function makeBox(): { group: THREE.Group; lid: THREE.Object3D } {
   // tape and a paw stamp
   b.box(0.2, h * 0.34, 0.012, { y: h * 0.83, z: w / 2 + 0.028, color: '#f0d3a4', r: 0.004 });
   b.sphere(0.11, { y: 0.34, z: w / 2 + 0.02, sz: 0.12, sy: 0.85, color: '#8a5a34', seg: 14 });
-  for (const [x, y] of [[-0.13, 0.46], [-0.05, 0.53], [0.05, 0.53], [0.13, 0.46]] as const) b.sphere(0.042, { x, y, z: w / 2 + 0.022, sz: 0.2, color: '#8a5a34', seg: 9 });
+  for (const [x, y] of [
+    [-0.13, 0.46],
+    [-0.05, 0.53],
+    [0.05, 0.53],
+    [0.13, 0.46],
+  ] as const)
+    b.sphere(0.042, { x, y, z: w / 2 + 0.022, sz: 0.2, color: '#8a5a34', seg: 9 });
   const group = b.build('box');
   const l = new ModelBuilder();
   l.box(w + 0.08, 0.09, w + 0.08, { y: 0.045, color: '#e2b582', top: '#ecc597', r: 0.02 });
@@ -222,12 +267,81 @@ export function makeBlanket(): THREE.Mesh {
 /* ---------------- the house itself ---------------- */
 
 /** what it looks like outside, by the player's own clock */
-export const skyNow = (hour = new Date().getHours()): 'dawn' | 'day' | 'sunset' | 'night' => (hour < 6 || hour >= 21 ? 'night' : hour < 9 ? 'dawn' : hour < 17 ? 'day' : hour < 20 ? 'sunset' : 'night');
+export const skyNow = (hour = partyHour()): 'dawn' | 'day' | 'sunset' | 'night' =>
+  hour < 6 || hour >= 21 ? 'night' : hour < 9 ? 'dawn' : hour < 17 ? 'day' : hour < 20 ? 'sunset' : 'night';
 
-export function makeWindow(w: number, h: number, frame: string, curtain: string): { group: THREE.Group; setSky(k: 'dawn' | 'day' | 'sunset' | 'night'): void; close(k: number): void } {
+/** the window looks out over the garden: the same painting, only the part you see from here */
+function lookOut(geo: THREE.BufferGeometry) {
+  const uv = geo.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.3 + uv.getX(i) * 0.56, 0.3 + uv.getY(i) * 0.5);
+  return geo;
+}
+
+/** A round one for the attic feeling: no curtains, but a box full of flowers. */
+function roundWindow(r: number, frame: string, bloom: string): THREE.Group {
+  const b = new ModelBuilder();
+  b.torus(r, 0.1, { y: r, z: 0.05, color: frame, finish: 'satin', seg: 48 });
+  b.torus(r + 0.1, 0.035, { y: r, z: 0.03, color: tint(frame, -0.08), finish: 'satin', seg: 48 });
+  b.box(0.06, r * 2, 0.05, { y: r, z: 0.05, color: frame, r: 0.015, finish: 'satin' });
+  b.box(r * 2, 0.06, 0.05, { y: r, z: 0.05, color: frame, r: 0.015, finish: 'satin' });
+  b.box(1.36, 0.26, 0.3, { y: -0.12, z: 0.18, color: tint(frame, -0.04), r: 0.04, finish: 'satin' });
+  const rand = mulberry32(6);
+  for (let i = 0; i < 26; i++)
+    b.sphere(0.07 + rand() * 0.04, { x: (rand() - 0.5) * 1.24, y: 0.03 + rand() * 0.1, z: 0.12 + rand() * 0.18, sy: 0.8, color: tint('#7fc77a', (rand() - 0.5) * 0.12), finish: 'fabric', seg: 8 });
+  for (let i = 0; i < 11; i++) b.sphere(0.055, { x: -0.56 + i * 0.112, y: 0.13 + (i % 3) * 0.05, z: 0.26 + (i % 2) * 0.05, sy: 0.75, color: i % 3 ? bloom : '#ffffff', finish: 'fabric', seg: 9 });
+  return b.build('window');
+}
+
+export function makeWindow(w: number, h: number, frame: string, curtain: string, round = false): { group: THREE.Group; setSky(k: Sky, snow: boolean, eve?: boolean): void; close(k: number): void; tick(dt: number, t: number): void } {
   const group = new THREE.Group();
+  /** what moves outside: only there in the holidays */
+  let fall: SnowPane | null = null;
+  let fire: FarFire | null = null;
+  const outside = (snow: boolean, eve: boolean) => {
+    const r = round ? h * 0.44 : 0;
+    const y = round ? r + 0.16 : h / 2;
+    if (snow && !fall) {
+      fall = new SnowPane(round ? new THREE.CircleGeometry(r, 30) : new THREE.PlaneGeometry(w, h), 1.3);
+      fall.mesh.position.set(0, y, 0.022);
+      group.add(fall.mesh);
+    }
+    if (eve && !fire) {
+      fire = round ? new FarFire(r * 1.3, r * 1.3) : new FarFire(w, h);
+      const box = new THREE.Group();
+      box.position.set(0, y, 0.021);
+      box.add(fire.mesh);
+      group.add(box);
+    }
+    if (fall) fall.mesh.visible = snow;
+    if (!eve && fire) {
+      fire.mesh.parent?.removeFromParent();
+      fire.dispose();
+      fire = null;
+    }
+  };
+  const tick = (dt: number, t: number) => {
+    fall?.update(t);
+    fire?.update(dt);
+  };
   const mat = new SoftMaterial({ emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.4 });
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  const setSky = (k: Sky, snow: boolean, eve = false) => {
+    outside(snow, eve);
+    const t = gardenView(k, snow);
+    mat.map = t;
+    mat.emissiveMap = t;
+    mat.needsUpdate = true;
+  };
+  if (round) {
+    const r = h * 0.44;
+    const pane = new THREE.Mesh(lookOut(new THREE.CircleGeometry(r, 40)), mat);
+    pane.position.set(0, r + 0.16, 0.02);
+    const parts = roundWindow(r, frame, curtain);
+    parts.position.y = 0.16;
+    parts.traverse((x) => ((x as THREE.Mesh).castShadow = false));
+    group.add(pane, parts);
+    return { group, setSky, tick, close: (k) => void (mat.emissiveIntensity = 0.4 - k * 0.3) };
+  }
+  const pane = new THREE.Mesh(lookOut(new THREE.PlaneGeometry(w, h)), mat);
   pane.position.set(0, h / 2, 0.02);
   group.add(pane);
   const b = new ModelBuilder();
@@ -245,7 +359,16 @@ export function makeWindow(w: number, h: number, frame: string, curtain: string)
     for (let i = 0; i < 4; i++) {
       const x = s * (w / 2 + 0.24 - i * 0.12);
       const pull = i * 0.115;
-      c.tube([new THREE.Vector3(x, h + 0.27, 0.2), new THREE.Vector3(x + s * pull * 0.25, h * 0.75, 0.21), new THREE.Vector3(x + s * pull, h * 0.36, 0.2), new THREE.Vector3(x + s * pull * 0.75, -0.3, 0.2)], 0.082, { color: curtain, finish: 'fabric', seg: 14 });
+      c.tube(
+        [
+          new THREE.Vector3(x, h + 0.27, 0.2),
+          new THREE.Vector3(x + s * pull * 0.25, h * 0.75, 0.21),
+          new THREE.Vector3(x + s * pull, h * 0.36, 0.2),
+          new THREE.Vector3(x + s * pull * 0.75, -0.3, 0.2),
+        ],
+        0.082,
+        { color: curtain, finish: 'fabric', seg: 14 },
+      );
     }
     c.torus(0.15, 0.025, { x: s * (w / 2 + 0.25), y: h * 0.36, z: 0.2, rx: Math.PI / 2, sy: 0.8, color: '#e8b04e', finish: 'metal', seg: 16 });
   }
@@ -279,12 +402,8 @@ export function makeWindow(w: number, h: number, frame: string, curtain: string)
       }
       mat.emissiveIntensity = 0.4 - k * 0.3;
     },
-    setSky(k) {
-      const t = skyTexture(k);
-      mat.map = t;
-      mat.emissiveMap = t;
-      mat.needsUpdate = true;
-    },
+    setSky,
+    tick,
   };
 }
 
@@ -310,4 +429,3 @@ export function makePendant(color: string): THREE.Group {
   g.traverse((o) => ((o as THREE.Mesh).castShadow = false));
   return g;
 }
-

@@ -1,8 +1,11 @@
-/** Four ways to play: a ball of yarn, a feather, a red dot, and hide-and-seek in cardboard boxes. */
+/** Seven ways to play: a ball of yarn, a feather, a red dot, hide-and-seek in cardboard boxes, soap bubbles, a wind-up mouse and a battle with a boss. */
 import * as THREE from 'three';
+import { PLUSHES } from '../config/furniture';
 import type { ToyId } from '../config/home';
+import { usualScale } from './body';
 import { haptic, sfx } from '../core/feedback';
 import { clamp, damp, lerp } from '../core/util';
+import type { Bubble } from './bits';
 import type { Activity, Finger, House } from './house';
 import { makeBox, makeFeather, makeYarn } from './props';
 
@@ -42,6 +45,24 @@ export class Playing implements Activity {
   private dot: THREE.Mesh;
   private boxes = [makeBox(), makeBox(), makeBox()];
 
+  private wind: THREE.Group;
+  /** how long the mouse still runs */
+  private spring = 0;
+  private heading = 0;
+  private turn = 0;
+  /** the plushies he can fight with, and the one that is in the ring now */
+  plushes: string[] = [];
+  private ring = new Map<string, THREE.Group>();
+  private foe: THREE.Group | null = null;
+  private foeId = '';
+  private lives = 0;
+  private down4 = 0;
+  private flat = 1;
+  private whirl = 0;
+  private prey: Bubble | null = null;
+  private blown = 0;
+  private breath = 0;
+
   private held = false;
   private pos = new THREE.Vector3();
   private vel = new THREE.Vector3();
@@ -77,8 +98,10 @@ export class Playing implements Activity {
     this.dot = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: dotTexture(), transparent: true, depthWrite: false, toneMapped: false }));
     this.dot.rotation.x = -Math.PI / 2;
     this.dot.renderOrder = 4;
+    this.wind = house.rooms.factory.make('mouseToy', 1);
+    this.wind.scale.setScalar(1.75);
     this.feather.scale.setScalar(1.15);
-    for (const o of [this.yarn, this.feather, this.string, this.dot, ...this.boxes.map((b) => b.group)]) {
+    for (const o of [this.yarn, this.feather, this.string, this.dot, this.wind, ...this.boxes.map((b) => b.group)]) {
       o.visible = false;
       house.scene.add(o);
     }
@@ -94,7 +117,17 @@ export class Playing implements Activity {
     this.bored = this.high = this.wiggle = 0;
     this.vel.set(0, 0, 0);
     const x = h.roomX;
-    h.frame(toy === 'box' ? { y: 1.0, w: 4.4 } : toy === 'laser' ? { y: 1.0, w: 4.5 } : toy === 'ball' ? { y: 1.05, w: 4.5 } : { y: 1.35, w: 4.2 });
+    h.frame(
+      toy === 'box'
+        ? { y: 1.0, w: 4.4 }
+        : toy === 'laser'
+          ? { y: 1.0, w: 4.5 }
+          : toy === 'ball' || toy === 'mouse' || toy === 'boss'
+            ? { y: 1.05, w: 4.5 }
+            : toy === 'bubbles'
+              ? { y: 1.5, w: 4.4 }
+              : { y: 1.35, w: 4.2 },
+    );
     if (toy === 'ball') {
       this.yarn.visible = true;
       this.pos.set(x + 1.15, 2.6, 1.9);
@@ -110,6 +143,24 @@ export class Playing implements Activity {
       this.aim.copy(this.pos);
       this.dot.visible = true;
       h.home();
+    } else if (toy === 'bubbles') {
+      this.prey = null;
+      this.blown = this.breath = 0;
+      h.home();
+      // a few to begin with
+      for (let i = 0; i < 5; i++) h.bubbles.blow(V.set(x - 1.2 + i * 0.6, 1.9 + Math.random() * 0.7, 1.1), 0.12 + Math.random() * 0.1);
+    } else if (toy === 'mouse') {
+      this.wind.visible = true;
+      this.spring = 5;
+      this.turn = 0;
+      this.heading = -0.4;
+      this.pos.set(x + 1.2, 0, 1.6);
+      this.aim.copy(this.pos);
+      h.home();
+      sfx('homeSqueak');
+    } else if (toy === 'boss') {
+      h.home();
+      this.challenger();
     } else {
       this.round = 0;
       this.boxes.forEach((b) => (b.group.visible = true));
@@ -121,7 +172,11 @@ export class Playing implements Activity {
   }
 
   private hide() {
-    for (const o of [this.yarn, this.feather, this.string, this.dot, ...this.boxes.map((b) => b.group)]) o.visible = false;
+    if (this.toy === 'bubbles') this.house.bubbles.clear();
+    this.prey = null;
+    if (this.foe) this.foe.visible = false;
+    this.foe = null;
+    for (const o of [this.yarn, this.feather, this.string, this.dot, this.wind, ...this.boxes.map((b) => b.group)]) o.visible = false;
     const { cat } = this.house;
     cat.root.visible = cat.tailGroup.visible = true;
     cat.root.scale.setScalar(1);
@@ -173,6 +228,41 @@ export class Playing implements Activity {
       sfx('tick', { pitch: 1.6 });
       return true;
     }
+    if (this.toy === 'bubbles') {
+      this.held = true;
+      this.breath = 0;
+      this.move(f, true);
+      return true;
+    }
+    if (this.toy === 'mouse') {
+      const p = h.toScreen(V.copy(this.pos).setY(0.2));
+      if (Math.hypot(p.x - f.x, p.y - f.y) < h.ppu * 0.7) {
+        // three turns of the key
+        this.spring = Math.min(14, this.spring + 6);
+        this.wiggle = 0;
+        sfx('homeSqueak', { pitch: 1.3 });
+        haptic('light');
+        h.bits.burst(W.copy(this.pos).setY(0.4), 6, ['#ffe39a', '#ffffff'], { size: 0.04, speed: 1.4, up: 1.6, max: 0.5 });
+      }
+      this.held = true;
+      this.move(f, true);
+      return true;
+    }
+    if (this.toy === 'boss') {
+      const p = h.toScreen(V.copy(this.pos).setY(this.pos.y + 0.5));
+      if (Math.hypot(p.x - f.x, p.y - f.y) < h.ppu * 0.75 && this.pos.y < 0.05 && this.down4 <= 0) {
+        // a great leap, once around
+        this.vel.set((Math.random() - 0.5) * 1.2, 6.2, 0);
+        this.whirl = Math.PI * 2;
+        this.turn = 1.2;
+        this.wiggle = 0;
+        this.growl(1.25);
+        haptic('light');
+      }
+      this.held = true;
+      this.move(f, true);
+      return true;
+    }
     if (this.toy === 'box') {
       if (this.state !== 'pick') return false;
       const hit = this.order.findIndex((_, i) => {
@@ -199,7 +289,11 @@ export class Playing implements Activity {
       h.at(f, 1.6, this.aim);
       this.aim.x = h.inside(this.aim.x, 0.8);
       this.aim.y = clamp(this.aim.y + 0.25, 0.6, 4);
-    } else if (this.toy === 'laser') {
+    } else if (this.toy === 'bubbles') {
+      h.at(f, 1.15, this.aim);
+      this.aim.x = h.inside(this.aim.x, 0.5);
+      this.aim.y = clamp(this.aim.y, 0.5, 3.8);
+    } else if (this.toy === 'laser' || this.toy === 'mouse' || this.toy === 'boss') {
       h.onFloor(f, this.aim);
       this.aim.x = h.inside(this.aim.x, 0.9);
       this.aim.z = clamp(this.aim.z, -1.2, 2.7);
@@ -229,7 +323,321 @@ export class Playing implements Activity {
     if (this.toy === 'ball') this.ball(dt, t);
     else if (this.toy === 'feather') this.wand(dt, t);
     else if (this.toy === 'laser') this.laser(dt, t);
+    else if (this.toy === 'bubbles') this.soap(dt, t);
+    else if (this.toy === 'mouse') this.mouse(dt, t);
+    else if (this.toy === 'boss') this.battle(dt, t);
     else if (this.toy === 'box') this.box(dt);
+  }
+
+  /** Bubbles come from the finger; he goes after the one that is easiest to get. */
+  private soap(dt: number, t: number) {
+    const h = this.house;
+    const { cat } = h;
+    const root = cat.root.position;
+    if (this.held) {
+      this.breath -= dt;
+      if (this.breath <= 0) {
+        this.breath = 0.17;
+        const size = 0.1 + Math.random() * 0.13;
+        h.bubbles.blow(V.set(this.aim.x + (Math.random() - 0.5) * 0.24, this.aim.y + (Math.random() - 0.5) * 0.2, 1.05 + Math.random() * 0.2), size);
+        sfx('homeBubble', { pitch: 0.7 + (this.blown++ % 7) * 0.06, gain: 0.55, minGap: 90 });
+      }
+    }
+    if (this.busyJump) return;
+    const easy = (p: THREE.Vector3) => Math.abs(p.x - root.x) + Math.max(0, p.y - 1.7) * 0.5 + (p.y > 3.25 ? 40 : 0);
+    if (!this.prey || this.cool <= 0) this.prey = h.bubbles.best(easy);
+    const b = this.prey;
+    if (!b) {
+      this.bored += dt;
+      if (this.bored > 5) this.row = 0;
+      cat.lookAt(null);
+      cat.act.squash = damp(cat.act.squash, 1, 8, dt);
+      return;
+    }
+    cat.lookAt(b.p);
+    if (this.cool > 0) return;
+    const dx = b.p.x - root.x;
+    if (Math.abs(dx) > 0.62 && h.walking) return;
+    if (Math.abs(dx) > 0.62) {
+      h.walk(clamp(b.p.x - Math.sign(dx) * 0.2, h.roomX - 1.6, h.roomX + 1.6), clamp(root.z, 0, 0.7));
+      return;
+    }
+    if (h.walking) h.walk(root.x, root.z);
+    const got = () => {
+      if (this.toy !== 'bubbles') return;
+      const at = b.p.clone();
+      if (h.bubbles.take(b)) this.caught(at);
+      this.prey = null;
+    };
+    if (b.p.y < 1.85) {
+      this.cool = 0.62;
+      cat.play('pawReach');
+      setTimeout(got, 240);
+      return;
+    }
+    // up he goes
+    cat.act.squash = damp(cat.act.squash, 0.86, 14, dt);
+    cat.act.twist = Math.sin(t * 24) * 0.05;
+    this.wiggle += dt;
+    if (this.wiggle < 0.22) return;
+    this.wiggle = 0;
+    this.busyJump = true;
+    cat.act.squash = 1;
+    cat.act.twist = 0;
+    sfx('blockPick', { pitch: 1.2 });
+    const to = new THREE.Vector3(clamp(b.p.x, h.roomX - 1.6, h.roomX + 1.6), 0, root.z);
+    void cat.jumpTo(to, clamp(b.p.y - 1.55, 0.35, 1.75), 0.58).then(() => {
+      this.busyJump = false;
+      this.cool = 0.16;
+      sfx('homeBounce', { gain: 0.7 });
+    });
+    setTimeout(got, 270);
+  }
+
+  private growl(pitch = 1) {
+    sfx('homeSqueak', { pitch: pitch * (0.62 + PLUSHES.findIndex((p) => p.id === this.foeId) * 0.07) });
+  }
+
+  /** the next boss falls out of the sky */
+  private challenger() {
+    const h = this.house;
+    const all = this.plushes.length ? this.plushes : [PLUSHES[0].id];
+    const next = all.filter((id) => id !== this.foeId);
+    this.foeId = next.length ? next[Math.floor(Math.random() * next.length)] : all[0];
+    if (this.foe) this.foe.visible = false;
+    let o = this.ring.get(this.foeId);
+    if (!o) {
+      o = new THREE.Group();
+      const m = h.rooms.factory.make(this.foeId, 0);
+      m.scale.setScalar(usualScale(this.foeId) * 1.12);
+      o.add(m);
+      h.scene.add(o);
+      this.ring.set(this.foeId, o);
+    }
+    this.foe = o;
+    o.visible = true;
+    o.rotation.set(0, -0.5, 0);
+    this.lives = 5;
+    this.down4 = this.whirl = 0;
+    this.flat = 1;
+    this.turn = 0.9;
+    this.pos.set(h.roomX + (h.cat.root.position.x > h.roomX + 0.3 ? -1.25 : 1.25), 4.2, 1.35);
+    this.vel.set(0, 0, 0);
+    this.aim.copy(this.pos);
+    this.growl(0.8);
+  }
+
+  /** The boss hops around the ring, Duddley pounces. After five hits he gives up. */
+  private battle(dt: number, t: number) {
+    const { house: h, pos, vel, aim, foe } = this;
+    if (!foe) return;
+    const { cat } = h;
+    const root = cat.root.position;
+    const beaten = this.down4 > 0;
+    if (beaten) {
+      this.down4 -= dt;
+      if (Math.random() < dt * 5) h.bits.burst(W.set(pos.x + Math.sin(t * 5) * 0.4, 0.95, pos.z + Math.cos(t * 5) * 0.3), 1, ['#ffe39a', '#ffffff'], { size: 0.06, speed: 0.4, up: 0.5, max: 0.6 });
+      if (this.down4 <= 0) {
+        h.bits.burst(W.copy(pos).setY(0.5), 16, ['#ffffff', '#ffd0e2', '#e4d6ff'], { size: 0.08, speed: 2, up: 1.6, max: 0.7 });
+        return this.challenger();
+      }
+    } else if (pos.y <= 0.001) {
+      this.turn -= dt;
+      // he sinks through his knees before every hop
+      if (this.turn < 0.16) this.flat = damp(this.flat, 0.78, 22, dt);
+      if (this.turn <= 0) {
+        let x = aim.x;
+        let z = aim.z;
+        if (!this.held) {
+          // never where the cat is
+          for (let i = 0; i < 6; i++) {
+            x = h.roomX + (Math.random() - 0.5) * 3.2;
+            z = 0.5 + Math.random() * 1.6;
+            if (Math.hypot(x - root.x, z - root.z) > 1.15) break;
+          }
+        }
+        const far = Math.min(1, 1.5 / Math.max(0.01, Math.hypot(x - pos.x, z - pos.z)));
+        vel.set(((x - pos.x) * far) / 0.5, 4, ((z - pos.z) * far) / 0.5);
+        this.turn = this.held ? 0.3 : 0.55 + Math.random() * 0.6;
+        this.flat = 1.16;
+        sfx('homeKick', { pitch: 0.6, gain: 0.5, minGap: 120 });
+      }
+    }
+    vel.y -= 16 * dt;
+    const falling = pos.y > 0.05;
+    pos.addScaledVector(vel, dt);
+    if (pos.y <= 0) {
+      pos.y = 0;
+      vel.set(0, 0, 0);
+      if (falling) {
+        this.flat = 0.62;
+        sfx('homeBounce', { gain: 0.8 });
+        h.bits.burst(W.copy(pos).setY(0.06), 7, ['#ffffff', '#f3e3d0'], { size: 0.06, speed: 1.5, up: 0.7, max: 0.45 });
+      }
+    }
+    pos.x = clamp(pos.x, h.roomX - 1.75, h.roomX + 1.75);
+    pos.z = clamp(pos.z, 0, 2.3);
+    this.flat = damp(this.flat, 1, 9, dt);
+    foe.position.copy(pos);
+    foe.scale.set(1 / Math.sqrt(this.flat), this.flat, 1 / Math.sqrt(this.flat));
+    if (this.whirl > 0) this.whirl = Math.max(0, this.whirl - dt * 8.5);
+    const look = clamp(Math.atan2(root.x - pos.x, root.z + 1.4 - pos.z), -1.1, 1.1);
+    foe.rotation.y = damp(foe.rotation.y, beaten ? 0.3 : look, 7, dt);
+    foe.children[0].rotation.y = this.whirl;
+    foe.rotation.x = damp(foe.rotation.x, beaten ? -1.35 : 0, beaten ? 7 : 12, dt);
+    if (beaten) foe.position.y = Math.max(0, -foe.rotation.x) * 0.2;
+    foe.rotation.z = beaten ? 0 : Math.sin(t * 6) * 0.05;
+
+    cat.lookAt(V.copy(pos).setY(pos.y + 0.55));
+    if (this.busyJump || this.cool > 0 || beaten) return;
+    const d = Math.hypot(pos.x - root.x, pos.z - 0.35 - root.z);
+    if (d > 1.7) {
+      this.wiggle = 0;
+      cat.act.squash = damp(cat.act.squash, 1, 12, dt);
+      cat.act.twist = 0;
+      h.walk(clamp(pos.x - Math.sign(pos.x - root.x) * 0.9, h.roomX - 1.4, h.roomX + 1.4), clamp(pos.z - 0.4, -0.9, 1.7));
+      return;
+    }
+    if (h.walking) h.walk(root.x, root.z);
+    this.wiggle += dt;
+    cat.act.squash = damp(cat.act.squash, 0.84, 14, dt);
+    cat.act.twist = Math.sin(t * 27) * 0.08;
+    if (this.wiggle < 0.42 || pos.y > 0.7) return;
+    this.wiggle = 0;
+    this.busyJump = true;
+    cat.act.squash = 1;
+    cat.act.twist = 0;
+    const side = pos.x > root.x ? -1 : 1;
+    const to = new THREE.Vector3(clamp(pos.x + vel.x * 0.3 + side * 0.42, h.roomX - 1.5, h.roomX + 1.5), 0, clamp(pos.z + vel.z * 0.3 - 0.35, -0.9, 1.7));
+    sfx('pawSwipe');
+    void cat.jumpTo(to, 0.75, 0.36).then(() => {
+      this.busyJump = false;
+      if (this.toy !== 'boss') return;
+      this.cool = 0.7;
+      sfx('homeBounce');
+      if (Math.hypot(this.pos.x - to.x, this.pos.z - 0.35 - to.z) > 1.05 || this.down4 > 0) return this.miss();
+      this.lives--;
+      this.caught(this.pos.clone().setY(0.7));
+      this.growl(this.lives ? 1.4 : 0.6);
+      this.flat = 0.55;
+      // he flies backwards
+      this.vel.set(-side * 2.6, 3.6, 0.5);
+      this.turn = 0.35;
+      if (this.lives > 0) return;
+      this.down4 = 2.6;
+      h.bits.burst(W.copy(this.pos).setY(0.8), 26, ['#ffe39a', '#ff8fc4', '#ffffff', '#b9a2ff'], { size: 0.07, speed: 3, up: 3, max: 1 });
+      cat.fx.burst('heart', 5);
+      cat.play('victory');
+      sfx('chime', { pitch: 5 });
+      haptic('success');
+      h.hooks.says(`${PLUSHES.find((p) => p.id === this.foeId)!.name.replace(' Plush', '')} gives up! Who is the boss now?`);
+    });
+  }
+
+  /** The mouse runs by itself, away from the cat, or to where the finger is. */
+  private mouse(dt: number, t: number) {
+    const { house: h, pos, vel, aim } = this;
+    const { cat } = h;
+    const root = cat.root.position;
+    const runs = this.spring > 0;
+    if (runs) {
+      this.spring -= dt;
+      if (this.spring <= 0) {
+        this.spring = 0;
+        sfx('homeSqueak', { pitch: 0.7 });
+      }
+      this.turn -= dt;
+      const away = Math.hypot(pos.x - root.x, pos.z - root.z);
+      if (this.held) this.heading = Math.atan2(aim.x - pos.x, aim.z - pos.z);
+      else if (away < 1.1) this.heading = Math.atan2(pos.x - root.x, pos.z - root.z) + Math.sin(t * 3) * 0.6;
+      else if (this.turn <= 0) {
+        this.turn = 0.5 + Math.random() * 0.8;
+        this.heading += (Math.random() - 0.5) * 2.4;
+      }
+      const near = this.held ? Math.min(1, Math.hypot(aim.x - pos.x, aim.z - pos.z) * 2.2) : 1;
+      const v = (2.1 + (away < 1.1 ? 0.7 : 0)) * near * Math.min(1, this.spring);
+      vel.x = damp(vel.x, Math.sin(this.heading) * v, 6, dt);
+      vel.z = damp(vel.z, Math.cos(this.heading) * v, 6, dt);
+      const walk = Math.hypot(vel.x, vel.z);
+      if (walk > 0.6) sfx('tick', { pitch: 1.5 + Math.sin(t * 9) * 0.2, gain: 0.5, minGap: 110 });
+    } else {
+      vel.x = damp(vel.x, 0, 7, dt);
+      vel.z = damp(vel.z, 0, 7, dt);
+    }
+    vel.y -= 16 * dt;
+    pos.addScaledVector(vel, dt);
+    if (pos.y < 0) {
+      pos.y = 0;
+      vel.y = vel.y < -2 ? -vel.y * 0.35 : 0;
+    }
+    const x = clamp(pos.x, h.roomX - 1.8, h.roomX + 1.8);
+    const z = clamp(pos.z, -1, 2.5);
+    if (x !== pos.x || z !== pos.z) {
+      pos.x = x;
+      pos.z = z;
+      this.heading = Math.atan2(h.roomX - x, 0.9 - z) + (Math.random() - 0.5) * 0.8;
+      this.turn = 0.6;
+    }
+    this.wind.position.copy(pos);
+    if (Math.hypot(vel.x, vel.z) > 0.15) {
+      const to = Math.atan2(vel.x, vel.z);
+      this.wind.rotation.y += Math.atan2(Math.sin(to - this.wind.rotation.y), Math.cos(to - this.wind.rotation.y)) * (1 - Math.exp(-14 * dt));
+    }
+    this.wind.rotation.x = pos.y > 0.02 ? this.wind.rotation.x + dt * 13 : damp(this.wind.rotation.x % (Math.PI * 2), 0, 14, dt);
+    this.wind.rotation.z = runs && pos.y < 0.02 ? Math.sin(t * 34) * 0.045 : 0;
+    cat.lookAt(V.copy(pos).setY(0.25));
+    if (this.busyJump || this.cool > 0) return;
+    const d = Math.hypot(pos.x - root.x, pos.z - 0.45 - root.z);
+    if (!runs) {
+      // broken? he gives it a careful push
+      this.bored += dt;
+      if (this.bored > 6) this.row = 0;
+      cat.act.squash = damp(cat.act.squash, 1, 8, dt);
+      cat.act.twist = 0;
+      if (d > 1 && !h.walking) h.walk(h.inside(pos.x - 0.3, 1), clamp(pos.z - 0.6, -0.9, 1.7));
+      else if (d < 1.1 && this.bored > 2.4) {
+        this.bored = 0.6;
+        this.cool = 1.6;
+        cat.play('pawReach');
+        vel.x += (Math.random() - 0.5) * 1.6;
+        sfx('homeSqueak', { pitch: 0.85 });
+      }
+      return;
+    }
+    this.bored = 0;
+    if (d > 1.25) {
+      this.wiggle = 0;
+      cat.act.squash = damp(cat.act.squash, 1, 12, dt);
+      cat.act.twist = 0;
+      h.walk(clamp(pos.x, h.roomX - 1.4, h.roomX + 1.4), clamp(pos.z - 0.5, -0.9, 1.8));
+      return;
+    }
+    if (h.walking) h.walk(root.x, root.z);
+    this.wiggle += dt;
+    cat.act.squash = damp(cat.act.squash, 0.84, 14, dt);
+    cat.act.twist = Math.sin(t * 27) * 0.08;
+    if (this.wiggle < 0.3) return;
+    this.wiggle = 0;
+    this.busyJump = true;
+    cat.act.squash = 1;
+    cat.act.twist = 0;
+    // he jumps to where it will be
+    const to = new THREE.Vector3(clamp(pos.x + vel.x * 0.24, h.roomX - 1.5, h.roomX + 1.5), 0, clamp(pos.z + vel.z * 0.24 - 0.45, -0.9, 1.8));
+    sfx('pawSwipe');
+    void cat.jumpTo(to, 0.6, 0.34).then(() => {
+      this.busyJump = false;
+      if (this.toy !== 'mouse') return;
+      this.cool = 0.75;
+      sfx('homeBounce');
+      if (Math.hypot(this.pos.x - to.x, this.pos.z - 0.45 - to.z) < 0.72) {
+        this.caught(this.pos.clone().setY(0.3));
+        sfx('homeSqueak', { pitch: 1.5 });
+        // it flies through the air and runs on
+        this.heading = Math.random() * 6.28;
+        this.vel.set(Math.sin(this.heading) * 1.6, 4.6, Math.cos(this.heading) * 1.2);
+        this.spring = Math.max(this.spring, 2.5);
+      } else this.miss();
+    });
   }
 
   private ball(dt: number, t: number) {

@@ -97,6 +97,11 @@ export const weekOf = (r: RoadState, key = weekKey()) => (r.week.key === key ? r
 export const waitingChests = (r: RoadState) => Math.max(0, chestAt(r.steps) - r.opened);
 /** everything there is to open */
 export const chestsToOpen = (r: RoadState) => waitingChests(r) + r.gifts.length;
+/** which ones they are: the road first, and behind which door they are opened */
+export const chestsWaiting = (r: RoadState): { kind: ChestKind; from: 'road' | 'week' }[] => [
+  ...Array.from({ length: waitingChests(r) }, (_, i) => ({ kind: (isBig(r.opened + 1 + i) ? 'big' : 'small') as ChestKind, from: 'road' as const })),
+  ...r.gifts.map((kind) => ({ kind, from: 'week' as const })),
+];
 /** full pages whose prize still waits */
 export const waitingPrizes = (r: RoadState): AlbumSet[] => ALBUM.filter((s) => !r.prizes.includes(s.id) && isFull(r, s));
 export const isFull = (r: RoadState, s: AlbumSet) => s.pictures.every((p) => r.pics.includes(p.id));

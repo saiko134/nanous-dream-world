@@ -167,8 +167,8 @@ export function Modal({ title, onClose, children, footer, className, wide }: { t
 
 /* ---------------- Cat avatar ---------------- */
 
-export function CatAvatar({ look, size = 52, rarity = 'common', kind = 'head', ring = true, className }: { look: CatLook; size?: number; rarity?: Rarity; kind?: PortraitKind; ring?: boolean; className?: string }) {
-  const url = usePortrait(look, kind, size > 96 ? 256 : 128);
+export function CatAvatar({ look, size = 52, rarity = 'common', kind = 'head', ring = true, first, className }: { look: CatLook; size?: number; rarity?: Rarity; kind?: PortraitKind; ring?: boolean; /** drawn before all the others */ first?: boolean; className?: string }) {
+  const url = usePortrait(look, kind, size > 96 ? 256 : 128, first);
   const r = RARITIES[rarity];
   return (
     <div

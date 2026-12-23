@@ -91,7 +91,7 @@ export function markOf(s: SaveState): number {
   const { profile, coins, records, blocks, wars, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, podium, favs, pass, road, home, featuredArt, profileBackground } = s;
   const parts = [profile, coins, records, blocks, wars, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, podium, favs, featuredArt, profileBackground];
   // (not what changes by itself when a new day begins)
-  return hashString(JSON.stringify([...parts, pass.energy, pass.claimed, road.steps, road.opened, road.pics, road.prizes, home.owned, home.placed, home.hearts, home.pantry, home.stamps]));
+  return hashString(JSON.stringify([...parts, pass.energy, pass.claimed, road.steps, road.opened, road.pics, road.prizes, home.owned, home.extra, home.stuff, home.placed, home.house, home.wishes, home.hearts, home.pantry, home.stamps]));
 }
 
 /** What is in this save? null when it is not one we can use. */

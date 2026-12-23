@@ -95,6 +95,27 @@ create table if not exists public.code_misses (
   since      timestamptz not null
 );
 
+-- Visiting each other (added in 2.0.0): the houses whose door is open, and who came by.
+-- Nobody can read or write these tables; see the functions further down.
+create table if not exists public.houses (
+  player_id   uuid primary key references public.players (id) on delete cascade,
+  home        jsonb not null,
+  pets        bigint not null default 0,
+  updated_at  timestamptz not null default now()
+);
+create table if not exists public.house_visits (
+  n      bigint generated always as identity primary key,
+  host   uuid not null references public.players (id) on delete cascade,
+  guest  uuid not null references public.players (id) on delete cascade,
+  day    date not null,
+  kind   text not null check (kind in ('pet', 'gift')),
+  gift   text,
+  note   smallint,
+  at     timestamptz not null default now(),
+  unique (host, guest, day, kind)
+);
+create index if not exists house_visits_guest on public.house_visits (guest, day);
+
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
 create or replace view public.leaderboard
@@ -148,10 +169,12 @@ alter table public.level_facts    enable row level security;
 alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
 alter table public.wars_results   enable row level security;
--- no rules at all for these three: closed to everybody
+-- no rules at all for these five: closed to everybody
 alter table public.dream_backups  enable row level security;
 alter table public.player_devices enable row level security;
 alter table public.code_misses    enable row level security;
+alter table public.houses         enable row level security;
+alter table public.house_visits   enable row level security;
 
 drop policy if exists "players are public" on public.players;
 create policy "players are public" on public.players for select to anon, authenticated using (true);
@@ -163,7 +186,7 @@ drop policy if exists "wars are public" on public.wars_results;
 create policy "wars are public" on public.wars_results for select to anon, authenticated using (true);
 
 revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.leaderboard from anon, authenticated;
-revoke all on public.dream_backups, public.player_devices, public.code_misses from anon, authenticated;
+revoke all on public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
 grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.leaderboard to anon, authenticated;
 
 -- which player a device plays as: itself, unless it woke up a dream from another device
@@ -191,11 +214,12 @@ as $$
 declare
   -- everything there is to wear and to stick (tests/server-facts checks these)
   all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'crimsonHex', 'pantherPrincess', 'drDuddley',
-                                        'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh', 'captainBlackpaw', 'moonwing'];
+                                        'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh', 'captainBlackpaw', 'moonwing', 'finalBoss'];
   all_wear     constant text[] := array['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace',
                                         'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles', 'stormHelm', 'moonclaw', 'starVisor', 'ironCrown',
                                         'propellerCap', 'rubberDuck', 'butterflies', 'captainHat', 'toadstool', 'rainCloud', 'pixelShades', 'snorkel',
-                                        'roseForYou', 'rainbowScarf', 'goldenCatch', 'fairyLights'];
+                                        'roseForYou', 'rainbowScarf', 'goldenCatch', 'fairyLights', 'partyHat',
+                                        'friendLocket', 'goldenKey', 'sleepMask', 'chefHat', 'builderHat'];
   all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish', 'ironMask',
                                         'blossom', 'bigWave', 'donut', 'rocketCat', 'snowGlobe', 'goldenAnkh', 'rainbow', 'sushiCat', 'ufo', 'treasure',
                                         'ghostCat', 'zoomies'];
@@ -544,6 +568,215 @@ $$;
 
 revoke all on function public.save_backup(jsonb), public.open_backup(text, text), public.leave_board() from public, anon;
 grant execute on function public.save_backup(jsonb), public.open_backup(text, text), public.leave_board() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Visiting each other. Everybody may look inside a house whose door is open,
+-- stroke its cat and leave a present, once a day each. No free text: a present
+-- is one of a list, and so is what is written on it.
+-- ---------------------------------------------------------------------------
+
+-- the day of a visit, by the clock of most players
+create or replace function public.visit_day()
+returns date
+language sql
+stable
+set search_path = ''
+as $$
+  select (now() at time zone 'Europe/Amsterdam')::date;
+$$;
+revoke all on function public.visit_day() from public, anon, authenticated;
+
+-- Shows the house of the caller to others; without a house the door closes again.
+create or replace function public.save_house(house jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid     uuid := auth.uid();
+  before  timestamptz;
+begin
+  if uid is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  uid := public.player_of(uid);
+  -- when the dream has moved on to another device, this one is behind: it changes nothing
+  if exists (select 1 from public.dream_backups b where b.player_id = uid)
+    and not exists (select 1 from public.dream_backups b where b.player_id = uid and b.device_id = auth.uid()) then
+    return jsonb_build_object('ok', false, 'reason', 'moved', 'player', uid);
+  end if;
+  if house is null or jsonb_typeof(house) = 'null' then
+    delete from public.houses h where h.player_id = uid;
+    return jsonb_build_object('ok', true, 'player', uid);
+  end if;
+  if jsonb_typeof(house) <> 'object' or length(house::text) > 60000
+    or jsonb_typeof(house -> 'stuff') is distinct from 'array' or jsonb_array_length(house -> 'stuff') > 400
+    or jsonb_typeof(house -> 'placed') is distinct from 'object'
+    or jsonb_typeof(house -> 'cosy') is distinct from 'number'
+    or jsonb_typeof(house -> 'house') is distinct from 'number'
+    or jsonb_typeof(house -> 'hearts') is distinct from 'number' then
+    raise exception 'bad payload' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.players p where p.id = uid) then
+    -- not on the board yet: that comes first
+    return jsonb_build_object('ok', false, 'reason', 'first', 'player', uid);
+  end if;
+  select h.updated_at into before from public.houses h where h.player_id = uid for update;
+  if before is not null and now() - before < interval '3 seconds' then
+    raise exception 'slow down' using errcode = '54000';
+  end if;
+  insert into public.houses as cur (player_id, home)
+  values (uid, jsonb_build_object('stuff', house -> 'stuff', 'placed', house -> 'placed', 'cosy', house -> 'cosy', 'house', house -> 'house', 'hearts', house -> 'hearts'))
+  on conflict (player_id) do update set home = excluded.home, updated_at = now();
+  return jsonb_build_object('ok', true, 'player', uid);
+end;
+$$;
+
+-- The street: whose door is open, the ones that were busy last first.
+create or replace function public.open_doors()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  me  uuid := auth.uid();
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  me := public.player_of(me);
+  return jsonb_build_object('ok', true, 'doors', coalesce((
+    select jsonb_agg(d.door order by d.updated_at desc)
+    from (
+      select h.updated_at, jsonb_build_object(
+        'id', p.id, 'name', p.name, 'skin', p.skin, 'accessories', p.accessories,
+        'cosy', h.home -> 'cosy', 'hearts', h.home -> 'hearts', 'pets', h.pets,
+        'petted', exists (select 1 from public.house_visits v where v.host = p.id and v.guest = me and v.day = public.visit_day() and v.kind = 'pet'),
+        'gifted', exists (select 1 from public.house_visits v where v.host = p.id and v.guest = me and v.day = public.visit_day() and v.kind = 'gift')) as door
+      from public.houses h
+      join public.players p on p.id = h.player_id
+      where p.id <> me
+      order by h.updated_at desc
+      limit 60
+    ) d), '[]'::jsonb));
+end;
+$$;
+
+-- Inside somebody's house.
+create or replace function public.visit_house(host uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  me   uuid := auth.uid();
+  out  jsonb;
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  me := public.player_of(me);
+  select jsonb_build_object(
+    'ok', true, 'id', p.id, 'name', p.name, 'skin', p.skin, 'accessories', p.accessories, 'home', h.home, 'pets', h.pets,
+    'petted', exists (select 1 from public.house_visits v where v.host = p.id and v.guest = me and v.day = public.visit_day() and v.kind = 'pet'),
+    'gifted', exists (select 1 from public.house_visits v where v.host = p.id and v.guest = me and v.day = public.visit_day() and v.kind = 'gift'))
+  into out
+  from public.houses h
+  join public.players p on p.id = h.player_id
+  where p.id = visit_house.host;
+  return coalesce(out, jsonb_build_object('ok', false, 'reason', 'closed'));
+end;
+$$;
+
+-- A stroke or a present, once a day each. what: 'pet' or 'gift'
+create or replace function public.be_nice(host uuid, what text, gift text default null, note integer default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  -- (tests/visits checks these against the game)
+  all_gifts  constant text[] := array['fish', 'cookie', 'popsicle', 'cake', 'coins'];
+  all_notes  constant integer := 6;
+  me    uuid := auth.uid();
+  made  bigint;
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  if what is null or what not in ('pet', 'gift')
+    or (what = 'gift' and (gift is null or gift <> all (all_gifts) or note is null or note not between 0 and all_notes - 1)) then
+    raise exception 'bad request' using errcode = '22023';
+  end if;
+  me := public.player_of(me);
+  if host = me then
+    return jsonb_build_object('ok', false, 'reason', 'own');
+  end if;
+  if not exists (select 1 from public.players p where p.id = me) then
+    return jsonb_build_object('ok', false, 'reason', 'first');
+  end if;
+  perform 1 from public.houses h where h.player_id = be_nice.host for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'closed');
+  end if;
+  -- enough is enough: nobody buries a house, and nobody runs through all of them
+  if (select count(*) from public.house_visits v where v.guest = me and v.day = public.visit_day() and v.kind = what) >= 60
+    or (select count(*) from public.house_visits v where v.host = be_nice.host and v.day = public.visit_day() and v.kind = what) >= 40 then
+    return jsonb_build_object('ok', false, 'reason', 'enough');
+  end if;
+  insert into public.house_visits (host, guest, day, kind, gift, note)
+  values (be_nice.host, me, public.visit_day(), what, case when what = 'gift' then be_nice.gift end, case when what = 'gift' then be_nice.note end)
+  on conflict do nothing
+  returning n into made;
+  if made is null then
+    return jsonb_build_object('ok', false, 'reason', 'today');
+  end if;
+  if what = 'pet' then
+    update public.houses h set pets = h.pets + 1 where h.player_id = be_nice.host;
+  end if;
+  -- the guest book goes back three months
+  delete from public.house_visits v where v.host = be_nice.host and v.at < now() - interval '90 days';
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+-- The guest book of the caller, the newest first.
+create or replace function public.guest_book()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  me  uuid := auth.uid();
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  me := public.player_of(me);
+  return jsonb_build_object('ok', true, 'lines', coalesce((
+    select jsonb_agg(l.line order by l.n desc)
+    from (
+      select v.n, jsonb_build_object('n', v.n, 'kind', v.kind, 'gift', v.gift, 'note', v.note, 'at', v.at,
+        'id', p.id, 'name', p.name, 'skin', p.skin, 'accessories', p.accessories) as line
+      from public.house_visits v
+      join public.players p on p.id = v.guest
+      where v.host = me
+      order by v.n desc
+      limit 120
+    ) l), '[]'::jsonb));
+end;
+$$;
+
+revoke all on function public.save_house(jsonb), public.open_doors(), public.visit_house(uuid), public.be_nice(uuid, text, text, integer), public.guest_book() from public, anon;
+grant execute on function public.save_house(jsonb), public.open_doors(), public.visit_house(uuid), public.be_nice(uuid, text, text, integer), public.guest_book() to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- What is possible in each level: made from the game's own levels.

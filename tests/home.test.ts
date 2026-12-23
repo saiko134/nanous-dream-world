@@ -1,7 +1,54 @@
 /** Looking after Duddley: time, care, friendship and everything it gives. */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { CARE_TASKS, CRAVINGS, DECOR, DECOR_MAP, DREAMS_A_DAY, FIRST_DECOR, FOODS, FOOD_MAP, HAPPY, LOWEST, NEEDS, PLAY_GOAL, SLOTS, STAMPS, STAMP_PRIZES, friendReward, heartsFor } from '../src/config/home';
-import { afterGame, cleanHome, collectDream, craving, dayOf, eat, freshHome, friendship, giftReady, goodies, isHappy, lowNeeds, napLeft, openGift, openLevel, passTime, pet, playRound, toBed, waitingLevel, wake, wash, type HomeState } from '../src/core/care';
+import {
+  CARE_TASKS,
+  CRAVINGS,
+  DECOR,
+  DECOR_MAP,
+  DREAMS_A_DAY,
+  FIRST_DECOR,
+  FOODS,
+  FOOD_MAP,
+  FRIEND_TOP,
+  HAPPY,
+  LOWEST,
+  NEEDS,
+  PLAY_GOAL,
+  SLOTS,
+  STAMPS,
+  STAMP_PRIZES,
+  TOYS,
+  friendReward,
+  heartsFor,
+} from '../src/config/home';
+import { ACCESSORY_MAP } from '../src/config/cosmetics';
+import { HOUSE_MAP } from '../src/config/furniture';
+import {
+  afterGame,
+  cleanHome,
+  collectDream,
+  craving,
+  dayOf,
+  eat,
+  freshHome,
+  friendship,
+  giftReady,
+  goodies,
+  isHappy,
+  lowNeeds,
+  napLeft,
+  openGift,
+  openLevel,
+  passTime,
+  pet,
+  playRound,
+  toBed,
+  waitingLevel,
+  wake,
+  wash,
+  type HomeState,
+} from '../src/core/care';
+import { inUse, spare } from '../src/core/layout';
 import { useGame } from '../src/core/store';
 import { GAME_IDS } from '../src/config/games';
 import { ITEMS } from '../src/games/dreamrooms/items';
@@ -128,15 +175,60 @@ describe('friendship and presents', () => {
     let h = { ...freshHome(T0), hearts: heartsFor(1) + heartsFor(2) + 3 };
     expect(waitingLevel(h)).toBe(2);
     const a = openLevel(h)!;
-    expect(a).toMatchObject({ level: 2, reward: { kind: 'toy', id: 'feather' } });
+    expect(a).toMatchObject({ level: 2, prizes: [{ kind: 'toy', id: 'feather' }], coins: 0, wear: [] });
     h = openLevel(a.home)!.home;
     expect(h.level).toBe(3);
     expect(openLevel(h)).toBeNull();
     // presents that are furniture exist, and are not for sale
-    for (let l = 2; l <= 30; l++) {
-      const r = friendReward(l);
-      if (r.kind === 'decor') expect(DECOR_MAP[r.id]?.price, r.id).toBeNull();
+    const seen = new Set<string>();
+    for (let l = 2; l <= FRIEND_TOP + 12; l++) {
+      const list = friendReward(l);
+      expect(list.length, `level ${l}`).toBeGreaterThan(0);
+      for (const r of list) {
+        if (r.kind === 'decor') expect(HOUSE_MAP[r.id]?.price, r.id).toBeNull();
+        if (r.kind === 'toy') expect(TOYS.find((t) => t.id === r.id)?.level).toBe(l);
+        if (r.kind === 'wear') expect(ACCESSORY_MAP[r.id]).toMatchObject({ price: null, from: 'home' });
+        if (r.kind === 'food') expect(FOOD_MAP[r.id]).toBeDefined();
+        // nothing is given twice
+        if (r.kind !== 'coins' && r.kind !== 'food') {
+          expect(seen, r.id).not.toContain(r.id);
+          seen.add(r.id);
+        }
+      }
     }
+    // no two levels in a row with only coins or food
+    for (let l = 11; l < FRIEND_TOP; l++)
+      expect(
+        [l, l + 1].some((x) => friendReward(x).some((r) => r.kind !== 'coins' && r.kind !== 'food')),
+        `level ${l}`,
+      ).toBe(true);
+  });
+
+  test('sixty levels are a long way, but every step can be done in a few days', () => {
+    let all = 0;
+    for (let l = 1; l < FRIEND_TOP; l++) {
+      expect(heartsFor(l)).toBeGreaterThanOrEqual(heartsFor(Math.max(1, l - 1)));
+      expect(heartsFor(l)).toBeLessThanOrEqual(200);
+      all += heartsFor(l);
+    }
+    expect(all).toBeGreaterThan(6000);
+    expect(friendship(all).level).toBe(FRIEND_TOP);
+    // the levels go on after that, with coins and snacks
+    expect(friendship(all + 5000).level).toBeGreaterThan(FRIEND_TOP + 20);
+  });
+
+  test('things to wear go to the Locker, coins to the purse', () => {
+    const s = useGame.getState();
+    useGame.setState({
+      coins: 0,
+      ownedAccessories: [],
+      newItems: [],
+      home: { ...freshHome(Date.now()), level: 21, hearts: Array.from({ length: 21 }, (_, i) => heartsFor(i + 1)).reduce((a, b) => a + b, 0) },
+    });
+    const got = s.tend((h) => openLevel(h))!;
+    expect(got.level).toBe(22);
+    expect(useGame.getState()).toMatchObject({ ownedAccessories: ['friendLocket'], newItems: ['friendLocket'] });
+    expect(useGame.getState().home.level).toBe(22);
   });
 
   test('all five tasks open the present of the day, five days fill the card', () => {
@@ -196,28 +288,51 @@ describe('in the save', () => {
     expect(g().coins).toBe(coins + 25);
   });
 
-  test('furniture: buy once, place at once, rewards are not for sale', () => {
+  test('furniture: buy it, put it where you like, buy another one', () => {
     const g = () => useGame.getState();
     expect(g().buyDecor('bTub-gold').ok).toBe(false);
-    expect(g().buyDecor('lTree-arcade').reason).toMatch(/level 8/);
+    expect(g().buyDecor('hGamer').reason).toMatch(/house level/);
     const before = g().coins;
+    const cost = g().buyDecor('kBowl-mint');
+    expect(cost.ok).toBe(true);
+    expect(g().coins).toBe(before - cost.paid!);
+    // it waits in the cupboard until it gets a place
+    expect(spare(g().home, 'kBowl-mint')).toBe(1);
+    const put = (id: string, n: number) => g().arrange([...g().home.stuff, { n, id, r: 0, x: 1, y: 0, z: 1, t: 0 }]);
+    put('kBowl-mint', 90);
+    expect(spare(g().home, 'kBowl-mint')).toBe(0);
+    // one is one: a second one has to be bought
+    put('kBowl-mint', 91);
+    expect(inUse(g().home.stuff, 'kBowl-mint')).toBe(1);
     expect(g().buyDecor('kBowl-mint').ok).toBe(true);
-    expect(g().coins).toBe(before - 60);
-    expect(g().home.placed.kBowl).toBe('kBowl-mint');
-    expect(g().buyDecor('kBowl-mint').ok).toBe(false);
-    g().placeDecor('kBowl-duo');
-    expect(g().home.placed.kBowl).toBe('kBowl-duo');
-    g().placeDecor('kBowl-gold');
-    expect(g().home.placed.kBowl).toBe('kBowl-duo');
+    put('kBowl-mint', 91);
+    expect(inUse(g().home.stuff, 'kBowl-mint')).toBe(2);
+    // and what is not yours cannot stand there at all
+    put('kBowl-gold', 92);
+    expect(inUse(g().home.stuff, 'kBowl-gold')).toBe(0);
   });
 
   test('a damaged or older save becomes a house that works', () => {
     expect(cleanHome(undefined, T0)).toEqual(freshHome(T0));
-    const h = cleanHome({ needs: { food: 'x', fun: 900 }, owned: ['nope', 'kBowl-mint'], placed: { kBowl: 'kBowl-mint', lSeat: 'lSeat-yarn', kWall: 'kBowl-mint' }, pantry: { fish: 3.7, rock: 4 }, stamps: 99, at: T0 + HOUR, level: -2 }, T0);
+    const h = cleanHome(
+      {
+        needs: { food: 'x', fun: 900 },
+        owned: ['nope', 'kBowl-mint'],
+        placed: { kBowl: 'kBowl-mint', lSeat: 'nope', kWall: 'kBowl-mint' },
+        pantry: { fish: 3.7, rock: 4 },
+        stamps: 99,
+        at: T0 + HOUR,
+        level: -2,
+      },
+      T0,
+    );
     expect(h.needs.food).toBe(freshHome(T0).needs.food);
     expect(h.needs.fun).toBe(100);
     expect(h.at).toBe(T0);
-    expect(h.placed).toMatchObject({ kBowl: 'kBowl-mint', lSeat: 'lSeat-sofa', kWall: 'kWall-stripes' });
+    expect(h.placed.kWall).toBe('kWall-stripes');
+    // a save from before you could move things: everything stands where it stood
+    expect(h.stuff.map((t) => t.id)).toEqual(expect.arrayContaining(['kBowl-mint', 'lSeat-sofa', 'window']));
+    expect(h.stuff.map((t) => t.id)).not.toContain('kBowl-duo');
     expect(h.pantry).toEqual({ fish: 3 });
     expect(h.stamps).toBe(STAMPS);
     expect(h.level).toBe(1);
@@ -227,10 +342,14 @@ describe('in the save', () => {
 describe('the furniture list', () => {
   test('every place has a free first thing, and everything can be built', () => {
     expect(new Set(DECOR.map((x) => x.id)).size).toBe(DECOR.length);
-    for (const s of SLOTS) expect(FIRST_DECOR.filter((id) => DECOR_MAP[id].slot === s.id), s.id).toHaveLength(1);
+    for (const s of SLOTS)
+      expect(
+        FIRST_DECOR.filter((id) => DECOR_MAP[id].slot === s.id),
+        s.id,
+      ).toHaveLength(1);
     for (const x of DECOR) {
-      expect(SLOTS.some((s) => s.id === x.slot), x.id).toBe(true);
-      expect(!!(x.pieces || x.wall || x.floor || x.tub || x.bowls), x.id).toBe(true);
+      expect(!x.slot || SLOTS.some((s) => s.id === x.slot), x.id).toBe(true);
+      expect(!!(x.pieces || x.wall || x.floor || x.tub || x.bowls || x.fence || x.view), x.id).toBe(true);
       for (const [kind] of x.pieces ?? []) expect(ITEMS[kind], `${x.id}: ${kind}`).toBeTruthy();
     }
     for (const id of STAMP_PRIZES) expect(DECOR_MAP[id]?.price, id).toBeNull();

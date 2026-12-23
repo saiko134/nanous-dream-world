@@ -12,6 +12,7 @@ import { heartShape, starShape } from '../three/builder';
 import { bodyShell, cape, cloth, gem, glowGold, gold, mesh, plain, satin, sleeves } from './parts';
 import { DOOMSDAY_ACCESSORIES, DOOMSDAY_SKINS } from './doomsday';
 import { ALBUM_SKINS } from './outfits';
+import { HOME_ACCESSORIES } from './outfits/homewear';
 import { ROAD_ACCESSORIES } from './outfits/trinkets';
 
 export interface LookBuild {
@@ -454,7 +455,7 @@ export function buildLook(cat: Cat, look: CatLook): LookBuild {
   const updates = update ? [update] : [];
   for (const [slot, id] of Object.entries(look.accessories ?? {}) as [AccessorySlot, AccessoryId][]) {
     if (!id || occupied.includes(slot)) continue;
-    const seasonal = DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id];
+    const seasonal = DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id];
     if (!seasonal) accessory(cat, id, parts);
     else {
       const u = seasonal(cat, parts);

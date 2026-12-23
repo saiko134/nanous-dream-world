@@ -559,6 +559,13 @@ export class BossShow {
     this.front.length = 0;
     RIGS[this.kind](this.hang, this.p);
     for (const q of this.front) b.put(q.p, q.x, q.y, q.sx, q.sy, ink(q.o));
+    // nothing gets through while he winds himself up
+    if (this.foe.guard > 0 && this.wreckT < 0) {
+      const a = min(1, this.foe.guard * 4);
+      const g = 1.72 + sin(t * 12) * 0.04;
+      b.put(this.l.shield, this.x, this.y, g, g, ink({ a: 0.85 * a, add: 0.6, tint: [1, 0.86, 0.46], rot: t * 0.8 }));
+      b.put(this.l.ring, this.x, this.y, g * 0.98, g * 0.98, ink({ a: 0.7 * a, add: 1, tint: [1, 0.7, 0.35] }));
+    }
     this.x -= busy;
   }
 

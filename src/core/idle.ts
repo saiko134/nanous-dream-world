@@ -37,8 +37,10 @@ export function setPlaying(on: boolean) {
   }
 }
 
-export function addJob(run: () => void, alive: () => boolean = () => true) {
-  queue.push({ run, alive });
+/** `first`: somebody is looking at the empty place already */
+export function addJob(run: () => void, alive: () => boolean = () => true, first = false) {
+  if (first) queue.unshift({ run, alive });
+  else queue.push({ run, alive });
   schedule();
 }
 

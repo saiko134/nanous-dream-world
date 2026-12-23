@@ -1,7 +1,25 @@
 /** The sheets of Duddley's house: today's list, friendship, presents, and decorating. */
 import { useEffect, useState } from 'react';
 
-import { CARE_TASKS, DAY_GIFT, DECOR_MAP, FOOD_MAP, ROOMS, SLOTS, STAMPS, STAMP_COINS, STAMP_PRIZES, TOYS, craveGame, decorOf, friendReward, friendTitle, heartsFor, type FoodId, type FriendReward, type RoomId } from '../config/home';
+import { ACCESSORY_MAP } from '../config/cosmetics';
+import { HOUSE_MAP, fromOf, type HousePrize } from '../config/furniture';
+import {
+  CARE_TASKS,
+  DAY_GIFT,
+  FOOD_MAP,
+  FRIEND_TOP,
+  STAMPS,
+  STAMP_COINS,
+  STAMP_PRIZES,
+  TOYS,
+  craveGame,
+  friendReward,
+  friendTitle,
+  heartsFor,
+  type FoodId,
+  type FriendReward,
+  type RoomId,
+} from '../config/home';
 import { GAMES, type GameId } from '../config/games';
 import { friendship, openGift, openLevel, waitingLevel, type HomeState } from '../core/care';
 import { haptic, sfx } from '../core/feedback';
@@ -9,34 +27,50 @@ import { useGame } from '../core/store';
 import { formatNumber } from '../core/util';
 import { Btn, Modal, burstAt } from '../ui/components';
 import { confetti } from '../ui/confetti';
-import { BackIcon, CheckIcon, CoinIcon, HeartIcon, LockIcon, PlayIcon } from '../ui/icons';
+import { CheckIcon, CoinIcon, HeartIcon, PlayIcon } from '../ui/icons';
 import { FoodPic, HomePic } from '../ui/home';
 import { GameLogo } from '../ui/Logo';
-import type { House } from './house';
-import { BallIcon, CartonIcon, DotIcon, FeatherIcon, GiftIcon, PawIcon } from './icons';
+import { ItemArt } from '../ui/road';
+import { BallIcon, BossIcon, BubblesIcon, CartonIcon, DotIcon, FeatherIcon, FlowerIcon, GiftIcon, MouseIcon, PawIcon, TreeHouseIcon } from './icons';
 
+export type Won = FriendReward | HousePrize;
 export interface Prize {
   title: string;
   sub: string;
-  list: FriendReward[];
+  list: Won[];
 }
 
-const TOY_ART = { ball: BallIcon, feather: FeatherIcon, laser: DotIcon, box: CartonIcon };
+const TOY_ART = { ball: BallIcon, feather: FeatherIcon, laser: DotIcon, box: CartonIcon, bubbles: BubblesIcon, mouse: MouseIcon, boss: BossIcon };
 
-export function RewardPic({ r, size }: { r: FriendReward; size: number }) {
+export function RewardPic({ r, size }: { r: Won; size: number }) {
+  if (r.kind === 'room') return r.id === 'tree' ? <TreeHouseIcon size={size} /> : <FlowerIcon size={size} />;
   if (r.kind === 'coins') return <CoinIcon size={size} />;
   if (r.kind === 'food') return <FoodPic id={r.id} size={size} />;
+  if (r.kind === 'wear') return <ItemArt item={{ kind: 'accessory', id: r.id }} size={size} />;
   if (r.kind === 'decor') return <HomePic k={`decor|${r.id}`} size={size} />;
   const Toy = TOY_ART[r.id];
   return <Toy size={size} />;
 }
-export const rewardName = (r: FriendReward) =>
-  r.kind === 'coins' ? `${formatNumber(r.amount)} coins` : r.kind === 'food' ? `${r.n > 1 ? `${r.n}× ` : ''}${FOOD_MAP[r.id].name}` : r.kind === 'decor' ? DECOR_MAP[r.id].name : TOYS.find((t) => t.id === r.id)!.name;
+export const rewardName = (r: Won) =>
+  r.kind === 'room'
+    ? r.id === 'tree'
+      ? 'The tree house'
+      : 'The garden'
+    : r.kind === 'coins'
+      ? `${formatNumber(r.amount)} coins`
+      : r.kind === 'food'
+        ? `${r.n > 1 ? `${r.n}× ` : ''}${FOOD_MAP[r.id].name}`
+        : r.kind === 'wear'
+          ? ACCESSORY_MAP[r.id].name
+          : r.kind === 'decor'
+            ? HOUSE_MAP[r.id].name
+            : TOYS.find((t) => t.id === r.id)!.name;
 
 /* ---------------- something won ---------------- */
 
-export function Reward({ prize, onClose, onPlace }: { prize: Prize; onClose: () => void; onPlace: (id: string, room: RoomId) => void }) {
+export function Reward({ prize, onClose, onPlace }: { prize: Prize; onClose: () => void; onPlace: (id: string, room: RoomId | null) => void }) {
   const decor = prize.list.find((r) => r.kind === 'decor');
+  const room = prize.list.find((r) => r.kind === 'room');
   useEffect(() => {
     sfx('homeGift');
     haptic('success');
@@ -57,12 +91,17 @@ export function Reward({ prize, onClose, onPlace }: { prize: Prize; onClose: () 
       </div>
       <div className="hm-ractions">
         {decor && (
-          <Btn variant="gold" size="l" shine sound={null} onClick={() => onPlace(decor.id, SLOTS.find((s) => s.id === DECOR_MAP[decor.id].slot)!.room)}>
+          <Btn variant="gold" size="l" shine sound={null} onClick={() => onPlace(decor.id, null)}>
             PUT IT IN PLACE
           </Btn>
         )}
-        <Btn variant={decor ? 'cream' : 'gold'} size={decor ? 'm' : 'l'} shine={!decor} sound="close" onClick={onClose}>
-          {decor ? 'Later' : 'LOVELY!'}
+        {room && (
+          <Btn variant="gold" size="l" shine sound={null} onClick={() => onPlace('', room.id)}>
+            GO AND LOOK
+          </Btn>
+        )}
+        <Btn variant={decor || room ? 'cream' : 'gold'} size={decor || room ? 'm' : 'l'} shine={!decor && !room} sound="close" onClick={onClose}>
+          {decor || room ? 'Later' : 'LOVELY!'}
         </Btn>
       </div>
     </div>
@@ -86,7 +125,7 @@ export function StampCard({ home }: { home: HomeState }) {
         {next ? <HomePic k={`decor|${next}`} size={64} /> : <CoinIcon size={44} />}
         <span>
           <small>Full card</small>
-          <b>{next ? DECOR_MAP[next].name : `${STAMP_COINS} coins`}</b>
+          <b>{next ? HOUSE_MAP[next].name : `${STAMP_COINS} coins`}</b>
         </span>
       </div>
       <p>One paw print for every daily present. Missed a day? Your card just waits for you.</p>
@@ -151,7 +190,10 @@ export function GiftSheet({ onClose, onOpened }: { onClose: () => void; onOpened
     });
     if (!got) return onClose();
     const { gift } = got;
-    const list: FriendReward[] = [{ kind: 'coins', amount: gift.coins }, { kind: 'food', id: gift.food, n: 1 }];
+    const list: Won[] = [
+      { kind: 'coins', amount: gift.coins },
+      { kind: 'food', id: gift.food, n: 1 },
+    ];
     if (gift.prize?.kind === 'decor') list.unshift({ kind: 'decor', id: gift.prize.id });
     setTimeout(() => onOpened({ title: gift.prize ? 'Your card is full!' : 'For a day of good care', sub: 'From Duddley, with love', list }), 380);
   };
@@ -168,7 +210,73 @@ export function GiftSheet({ onClose, onOpened }: { onClose: () => void; onOpened
   );
 }
 
+/* ---------------- the ladder of presents ---------------- */
+
+/** great presents: on every tenth level, and everything that is really something */
+const isGreat = (l: number, list: Won[]) => l % 10 === 0 || list.some((r) => r.kind === 'room' || r.kind === 'wear' || r.kind === 'toy');
+const wordFor = (r: Won) =>
+  r.kind === 'toy' ? 'A new toy' : r.kind === 'wear' ? 'To wear' : r.kind === 'room' ? 'A new room' : r.kind === 'decor' && /~/.test(r.id) ? 'Special edition' : r.kind === 'decor' ? 'Only here' : '';
+
+/** All levels that are still to come, each with its present. */
+export function Ladder({ from, top, open, waiting, list, need }: { from: number; top: number; open: number; waiting: number; list: (l: number) => Won[]; need: (l: number) => string }) {
+  const [n, setN] = useState(12);
+  const all = Math.max(0, top - from + 1);
+  const next = Array.from({ length: Math.min(n, all) }, (_, i) => from + i);
+  // what everybody wants to see: the next great one, when it is not in the list yet
+  const great = Array.from({ length: all }, (_, i) => from + i).find((l) => l % 10 === 0 && l >= from + 3);
+  const row = (l: number, key: string) => {
+    const prizes = list(l);
+    const main = prizes.find((r) => r.kind !== 'coins') ?? prizes[0];
+    const more = prizes.filter((r) => r !== main);
+    const word = wordFor(main);
+    return (
+      <li key={key} className={`${l === waiting ? 'on' : ''} ${isGreat(l, prizes) ? 'is-great' : ''} ${l <= open ? 'is-open' : ''}`}>
+        <b>{l}</b>
+        <RewardPic r={main} size={isGreat(l, prizes) ? 62 : 48} />
+        <span>
+          {rewardName(main)}
+          <small>
+            {word && <em>{word}</em>}
+            {more.map((r) => `+ ${rewardName(r)}`).join(' ')}
+          </small>
+          <small>{l <= open ? 'Ready to open!' : need(l)}</small>
+        </span>
+      </li>
+    );
+  };
+  return (
+    <>
+      {great && (
+        <ol className="hm-levels hm-goal" aria-label="The next great present">
+          <h3>Look what is coming</h3>
+          {row(great, 'great')}
+        </ol>
+      )}
+      <ol className="hm-levels">{next.map((l) => row(l, String(l)))}</ol>
+      {n < all && (
+        <button
+          className="hm-morelevels"
+          onClick={() => {
+            sfx('tap');
+            setN(n + 12);
+          }}
+        >
+          Show more levels
+        </button>
+      )}
+      {all === 0 && <p className="hm-alldone">You opened every present on this ladder. What a friend you are!</p>}
+    </>
+  );
+}
+
 /* ---------------- friendship ---------------- */
+
+/** hearts between now and a level */
+function heartsLeft(hearts: number, level: number) {
+  let n = -hearts;
+  for (let l = 1; l < level; l++) n += heartsFor(l);
+  return Math.max(0, n);
+}
 
 export function FriendSheet({ home, onClose, onOpened }: { home: HomeState; onClose: () => void; onOpened: (p: Prize) => void }) {
   const tend = useGame((s) => s.tend);
@@ -176,11 +284,8 @@ export function FriendSheet({ home, onClose, onOpened }: { home: HomeState; onCl
   const waiting = waitingLevel(home);
   const first = waiting || f.level + 1;
   const open = () => {
-    const got = tend((h) => {
-      const r = openLevel(h);
-      return r && { ...r, coins: r.reward.kind === 'coins' ? r.reward.amount : 0 };
-    });
-    if (got) onOpened({ title: `Friendship level ${got.level}`, sub: friendTitle(got.level), list: [got.reward] });
+    const got = tend((h) => openLevel(h));
+    if (got) onOpened({ title: `Friendship level ${got.level}`, sub: friendTitle(got.level), list: got.prizes });
   };
   return (
     <Modal title={friendTitle(f.level)} onClose={onClose} className="hm-sheet hm-fsheet">
@@ -204,21 +309,7 @@ export function FriendSheet({ home, onClose, onOpened }: { home: HomeState; onCl
           OPEN LEVEL {waiting}
         </Btn>
       )}
-      <ol className="hm-levels">
-        {Array.from({ length: 7 }, (_, i) => first + i).map((l) => {
-          const r = friendReward(l);
-          return (
-            <li key={l} className={l === waiting ? 'on' : ''}>
-              <b>{l}</b>
-              <RewardPic r={r} size={46} />
-              <span>
-                {rewardName(r)}
-                <small>{l <= f.level ? 'Ready to open' : `${formatNumber(heartsFor(l - 1))} hearts from level ${l - 1}`}</small>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      <Ladder from={first} top={FRIEND_TOP} open={f.level} waiting={waiting} list={friendReward} need={(l) => `${formatNumber(heartsLeft(home.hearts, l))} hearts to go`} />
     </Modal>
   );
 }
@@ -235,7 +326,9 @@ export function WinSheet({ id, home, onClose, onPlay }: { id: FoodId; home: Home
         <>
           <p>
             {(home.pantry[id] ?? 0) === 0 && 'All gone! '}
-            {game === 'dreamblocks' || game === 'dreamwars' ? `Bring it home from a good run in ${GAMES[game].name}.` : `Every level you finish in ${GAMES[game].name} brings a snack home. A new or perfect level brings two.`}
+            {game === 'dreamblocks' || game === 'dreamwars'
+              ? `Bring it home from a good run in ${GAMES[game].name}.`
+              : `Every level you finish in ${GAMES[game].name} brings a snack home. A new or perfect level brings two.`}
           </p>
           <GameLogo game={game} width={150} />
           <Btn variant="gold" size="l" block shine sound={null} icon={<PlayIcon />} onClick={() => onPlay(game)}>
@@ -249,130 +342,10 @@ export function WinSheet({ id, home, onClose, onPlay }: { id: FoodId; home: Home
   );
 }
 
-/* ---------------- decorating ---------------- */
-
-export function Decorate({ house, home, room, onRoom, onClose }: { house: House; home: HomeState; room: number; onRoom: (i: number) => void; onClose: () => void }) {
-  const r = ROOMS[room];
-  const slots = SLOTS.filter((s) => s.room === r.id);
-  const [slot, setSlot] = useState(slots[0].id);
-  const now = slots.some((s) => s.id === slot) ? slot : slots[0].id;
-  const placed = home.placed[now];
-  const [pick, setPick] = useState(placed);
-  const coins = useGame((s) => s.coins);
-  const buy = useGame((s) => s.buyDecor);
-  const place = useGame((s) => s.placeDecor);
-  const level = friendship(home.hearts).level;
-  const sel = DECOR_MAP[pick]?.slot === now ? pick : placed;
-  const d = DECOR_MAP[sel];
-  const mine = home.owned.includes(sel);
-
-  // the camera steps back, so walls and corners are in view as well
-  useEffect(() => {
-    house.frame({ y: 2.05, w: 5.1, tall: 4.7 });
-    return () => house.frame();
-  }, [house, room]);
-  // trying on is free: whatever was not bought goes back when you look elsewhere
-  useEffect(() => {
-    return () => {
-      const { placed: real } = useGame.getState().home;
-      house.rooms.place(now, real[now]);
-    };
-  }, [house, now]);
-  useEffect(() => {
-    house.rooms.place(now, sel, true);
-  }, [house, now, sel]);
-
-  const choose = (id: string) => {
-    setPick(id);
-    if (home.owned.includes(id)) {
-      place(id);
-      sfx('itemPop');
-      haptic('light');
-    } else sfx('tap', { pitch: 1.1 });
-  };
-  const pay = (el: Element) => {
-    const res = buy(sel);
-    if (!res.ok) {
-      sfx('error');
-      return;
-    }
-    sfx('purchase');
-    haptic('success');
-    burstAt(el, 18, 100);
-    house.cat.play('happy');
-  };
-
-  return (
-    <div className="hm-deco">
-      <div className="hm-dhead">
-        <button onClick={() => onRoom(room - 1)} disabled={room === 0} aria-label="Room to the left">
-          <BackIcon size={22} />
-        </button>
-        <b>{r.name}</b>
-        <button className="flip" onClick={() => onRoom(room + 1)} disabled={room === ROOMS.length - 1} aria-label="Room to the right">
-          <BackIcon size={22} />
-        </button>
-        <Btn variant="mint" size="s" icon={<CheckIcon />} sound="close" onClick={onClose}>
-          Done
-        </Btn>
-      </div>
-      <div className="hm-slots h-scroll">
-        {slots.map((s) => (
-          <button
-            key={s.id}
-            className={s.id === now ? 'on' : ''}
-            onClick={() => {
-              sfx('tap');
-              setSlot(s.id);
-              setPick(home.placed[s.id]);
-            }}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-      <div className="hm-options h-scroll" key={now}>
-        {decorOf(now).map((x) => {
-          const own = home.owned.includes(x.id);
-          const locked = !own && (x.price === null || (x.level ?? 1) > level);
-          return (
-            <button key={x.id} className={`${x.id === sel ? 'on' : ''} ${own ? 'own' : ''} ${locked ? 'locked' : ''}`} onClick={() => choose(x.id)}>
-              <HomePic k={`decor|${x.id}`} size={66} />
-              {own ? (
-                home.placed[now] === x.id && <CheckIcon size={20} className="hm-tick" />
-              ) : (
-                <em>
-                  {locked ? <LockIcon size={14} /> : <CoinIcon size={16} />}
-                  {x.price === null ? 'Prize' : locked ? `Level ${x.level}` : x.price}
-                </em>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      <div className="hm-dfoot">
-        <span className="hm-grow">
-          <b>{d.name}</b>
-          <small>{mine ? (sel === placed ? 'In its place' : 'Yours') : d.price === null ? whereFrom(sel) : (d.level ?? 1) > level ? `Opens at friendship level ${d.level}` : coins < d.price ? `${formatNumber(d.price - coins)} coins to go` : 'You see it in the room already'}</small>
-        </span>
-        {!mine && d.price !== null && (d.level ?? 1) <= level && (
-          <Btn variant="gold" shine={coins >= d.price} disabled={coins < d.price} sound={null} icon={<CoinIcon />} onClick={() => pay(document.querySelector('.hm-options .on')!)}>
-            {d.price}
-          </Btn>
-        )}
-
-      </div>
-    </div>
-  );
-}
+/* ---------------- prizes ---------------- */
 
 /** how to get something that is not for sale */
-function whereFrom(id: string) {
-
+export function whereFrom(id: string) {
   if (STAMP_PRIZES.includes(id)) return 'On a full card of paw prints';
-  for (let l = 2; l <= 30; l++) {
-    const r = friendReward(l);
-    if (r.kind === 'decor' && r.id === id) return `Present of friendship level ${l}`;
-  }
-  return 'A prize';
+  return fromOf(id) ?? 'A prize';
 }

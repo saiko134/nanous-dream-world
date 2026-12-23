@@ -2,50 +2,68 @@
  * Dream Wars, the rules: Duddley flies, his plane never stops shooting, and the
  * nightmares keep coming, faster and with more of them every wave. Every third
  * wave ends with a boss: nobody knows which one, only that all of them get
- * their turn before one comes back.
+ * their turn before one comes back. A boss fight has three acts: his everyday
+ * tricks, his showpiece, and then his temper with the showpiece once more.
+ *
+ * What gets stronger along with the nightmares is Duddley: his gun grows to ten
+ * steps, whoever pops a lot is showered with presents, two of the same present
+ * make a super one, and every boss leaves something that stays all flight long.
  *
  * Nothing in here draws or makes a sound. Whatever happens is written down in
  * `events`; the engine turns those into sparks, noise and shaking.
  */
 import { mulberry32 } from '../../core/util';
+import { BOSSES, type BossKind } from '../../config/bosses';
+import { PERKS, PERK_MAP, type Perk } from './perks';
+
+export { BOSSES, BOSS_NAMES, type BossKind } from '../../config/bosses';
 
 /** The sky is always this wide; how high it is depends on the phone. */
 export const W = 360;
 
 export type FoeKind = 'rock' | 'comet' | 'bat' | 'ghost' | 'cloud' | 'ufo' | 'yarn' | 'clock' | 'crate' | 'gold' | 'boss';
-export type BossKind = 'vacuum' | 'cucumber' | 'moon' | 'woof' | 'kraken' | 'duck';
-export type DropKind = 'dust' | 'power' | 'laser' | 'fish' | 'wing' | 'shield' | 'magnet' | 'slow' | 'bomb' | 'heart';
+export type DropKind = 'dust' | 'power' | 'bomb' | 'heart' | Timed;
 export type ShotKind = 'bubble' | 'zap' | 'slice' | 'bone' | 'bunny' | 'shard' | 'ball' | 'twister' | 'pickle' | 'bark' | 'wool' | 'duckling' | 'soap';
 /** what comes down in a straight column: moonlight, an arm of the kraken, the shower */
 export type BeamKind = 'moon' | 'arm' | 'water';
 /** the ones that run out */
-export type Timed = 'laser' | 'fish' | 'wing' | 'shield' | 'magnet' | 'slow';
+export type Timed = 'laser' | 'fish' | 'wing' | 'shield' | 'magnet' | 'slow' | 'storm' | 'orbit' | 'nip';
 
-export const BOSSES: BossKind[] = ['vacuum', 'cucumber', 'moon', 'woof', 'kraken', 'duck'];
-export const BOSS_NAMES: Record<BossKind, string> = {
-  vacuum: 'The Vacuumizer',
-  cucumber: 'Cucumber Commander',
-  moon: 'Grumpy Moon',
-  woof: 'Captain Woof',
-  kraken: 'The Knit Kraken',
-  duck: 'Admiral Quack',
-};
 /** what a boss can do: two everyday tricks and his showpiece */
 export type Trick = 'one' | 'two' | 'big';
 const TRICKS: Trick[] = ['one', 'two', 'big'];
 /** below this part of his strength a boss loses his temper */
-export const RAGE_AT = 0.45;
+export const RAGE_AT = 0.42;
+/** and here he brings out his showpiece, whatever else he was doing */
+export const SHOW_AT = 0.74;
 /** a boss closes every third wave */
 export const BOSS_EVERY = 3;
-export const LASTS: Record<Timed, number> = { laser: 6.5, fish: 12, wing: 18, shield: 14, magnet: 14, slow: 6 };
-export const MAX_WEAPON = 6;
+export const LASTS: Record<Timed, number> = { laser: 7, fish: 13, wing: 20, shield: 16, magnet: 16, slow: 7, storm: 11, orbit: 15, nip: 6.5 };
+/** seconds between two shots, how hard a star hits, how many next to each other, how many giant ones in every third shot */
+const GUNS: [gap: number, dmg: number, stars: number, giants: number][] = [
+  [1, 0, 0, 0],
+  [0.115, 0.85, 1, 0],
+  [0.12, 0.76, 2, 0],
+  [0.12, 0.78, 3, 0],
+  [0.11, 0.82, 3, 0],
+  [0.115, 0.85, 5, 0],
+  [0.1, 0.87, 5, 0],
+  [0.1, 0.9, 5, 1],
+  [0.1, 0.92, 7, 1],
+  [0.096, 0.95, 7, 2],
+  [0.09, 1, 7, 3],
+];
+export const MAX_WEAPON = GUNS.length - 1;
+const GIANT = 4.6;
 export const MAX_HEARTS = 3;
 export const CHAIN_STEP = 25;
 export const MAX_MULT = 4;
 /** how much harder every wave after the second one gets (1 = a full step) */
 const CLIMB = 0.5;
 /** seconds of flying before the next wave is announced */
-const WAVE_TIME = 27;
+const WAVE_TIME = 24;
+/** pops until the first present falls out of the sky; every next one takes a few more */
+const TREAT = { first: 24, more: 5, most: 95 };
 
 export interface Foe {
   id: number;
@@ -74,6 +92,9 @@ export interface Foe {
   act: string;
   actT: number;
   shots: number;
+  /** bosses: nothing can hurt him for this long, and how far the fight is (1: he has shown his showpiece) */
+  guard: number;
+  stage: number;
   dead: boolean;
 }
 
@@ -109,7 +130,8 @@ export interface Beam {
   dead: boolean;
 }
 export interface Bullet {
-  kind: 'star' | 'mini' | 'fish';
+  /** a giant star flies on through whatever it hits */
+  kind: 'star' | 'mini' | 'fish' | 'giant';
   x: number;
   y: number;
   vx: number;
@@ -134,7 +156,15 @@ export type GameEvent =
   | { e: 'hit'; x: number; y: number; foe: Foe }
   | { e: 'shoot'; x: number; y: number; n: number }
   | { e: 'fish'; x: number; y: number }
-  | { e: 'take'; kind: DropKind; x: number; y: number }
+  | { e: 'take'; kind: DropKind; x: number; y: number; plus: boolean }
+  /** enough of them popped: a present */
+  | { e: 'treat'; x: number; y: number }
+  | { e: 'bolt'; x: number; y: number; to: { x: number; y: number }[] }
+  | { e: 'eaten'; x: number; y: number }
+  | { e: 'nine'; x: number; y: number }
+  /** his showpiece comes: everything he threw is swept away first */
+  | { e: 'stage'; foe: Foe; kind: BossKind }
+  | { e: 'ping'; x: number; y: number }
   | { e: 'ouch'; x: number; y: number; saved: boolean }
   | { e: 'over'; x: number; y: number }
   | { e: 'wave'; n: number }
@@ -161,18 +191,25 @@ export interface Pilot {
   vx: number;
   vy: number;
   hearts: number;
+  /** how many hearts fit in */
+  most: number;
   /** cannot be hurt for this long */
   safe: number;
   weapon: number;
   left: Record<Timed, number>;
+  /** two of the same make a super one */
+  plus: Record<Timed, boolean>;
+  /** what the bosses left behind: how many of each */
+  perks: Partial<Record<Perk, number>>;
 }
 
-const POINTS: Record<FoeKind, number> = { rock: 5, comet: 15, bat: 10, ghost: 12, cloud: 30, ufo: 40, yarn: 45, clock: 15, crate: 10, gold: 80, boss: 400 };
+const POINTS: Record<FoeKind, number> = { rock: 5, comet: 15, bat: 10, ghost: 12, cloud: 30, ufo: 40, yarn: 45, clock: 15, crate: 10, gold: 80, boss: 1000 };
 const ROCK_R = [0, 13, 22, 35];
 const ROCK_HP = [0, 1.6, 5, 13];
 export const ROCK_LOOKS = 4;
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const timers = <T>(v: T) => Object.fromEntries(Object.keys(LASTS).map((k) => [k, v])) as Record<Timed, T>;
 
 export class World {
   h: number;
@@ -212,12 +249,22 @@ export class World {
   private bag: number[] = [];
   private ids = 1;
   private gun = 0;
+  private shotN = 0;
   private miniGun = 0;
   private fishGun = 0;
+  private pet = 1.5;
+  private bolt = 0;
+  private treat = TREAT.first;
+  private treats = 0;
+  /** seconds since the last group: an empty sky is a reward, not a reason to hurry */
+  private groupT = 9;
+  /** three presents out of the wreck of a boss: pick one */
+  offer: Perk[] | null = null;
   private queue: { at: number; make: () => void }[] = [];
   private rest = 1.2;
   private crateIn = 7;
   private sinceHeart = 0;
+  private healed = 0;
   private lastPattern = '';
   private bossDue = false;
   private calm = 0;
@@ -225,7 +272,7 @@ export class World {
   constructor(height: number, seed = Math.floor(Math.random() * 1e9)) {
     this.h = height;
     this.r = mulberry32(seed);
-    this.pilot = { x: W / 2, y: height - 120, vx: 0, vy: 0, hearts: 3, safe: 1.5, weapon: 1, left: { laser: 0, fish: 0, wing: 0, shield: 0, magnet: 0, slow: 0 } };
+    this.pilot = { x: W / 2, y: height - 120, vx: 0, vy: 0, hearts: MAX_HEARTS, most: MAX_HEARTS, safe: 1.5, weapon: 1, left: timers(0), plus: timers(false), perks: {} };
     this.next = this.draw(-1);
   }
 
@@ -261,10 +308,48 @@ export class World {
   /** how strong the nightmares are by now */
   private get tough() {
     const w = Math.max(0, this.heat - 1);
-    return 1 + w * 0.24 + w * w * 0.03;
+    // from wave ten or so they start to outgrow even the finest gun
+    return (1 + w * 0.24 + w * w * 0.05) * 1.17 ** Math.max(0, w - 4);
   }
   private get haste() {
-    return Math.min(2.2, 1 + Math.max(0, this.heat - 1) * 0.1);
+    return Math.min(2.8, 1 + Math.max(0, this.heat - 1) * 0.1 + Math.max(0, this.heat - 6) * 0.08);
+  }
+  perk(p: Perk) {
+    return this.pilot.perks[p] ?? 0;
+  }
+  /** how long a present works */
+  lasts(k: Timed) {
+    return LASTS[k] * (1 + this.perk('clock') * 0.33);
+  }
+  /** what the gun does in a second when everything hits */
+  get power() {
+    const [gap, dmg, stars, giants] = GUNS[this.pilot.weapon];
+    const more = giants + this.perk('comets');
+    return ((dmg * stars + (GIANT * more) / 3) * (1 + this.perk('claws') * 0.22) * (1 + this.perk('paws') * 0.15)) / gap;
+  }
+  /** helpers grow along with what they are up against */
+  private help(f: Foe) {
+    return f.kind === 'boss' ? clamp(this.power / 38, 1, 5) : 1 + (Math.min(9, this.tough) - 1) * 0.6;
+  }
+  /** the yarn balls that circle around the plane */
+  orbs(): { x: number; y: number }[] {
+    const p = this.pilot;
+    if (p.left.orbit <= 0) return [];
+    const n = p.plus.orbit ? 5 : 3;
+    const far = 50 + (p.plus.orbit ? 12 : 0) + Math.sin(this.t * 3) * 5;
+    return Array.from({ length: n }, (_, i) => {
+      const a = this.t * 4.4 + (i / n) * Math.PI * 2;
+      return { x: p.x + Math.cos(a) * far, y: p.y + Math.sin(a) * far };
+    });
+  }
+  /** one of the three presents of a boss */
+  choose(p: Perk) {
+    if (!this.offer?.includes(p)) return;
+    this.offer = null;
+    const q = this.pilot;
+    q.perks[p] = this.perk(p) + 1;
+    if (p === 'heart') q.hearts = ++q.most;
+    if (p === 'bubble') q.left.shield = this.lasts('shield');
   }
   private rnd(a: number, b: number) {
     return a + this.r() * (b - a);
@@ -283,12 +368,13 @@ export class World {
     this.director(dt);
     this.shoot(dt);
     // slow dreams: everything but Duddley wades through honey
-    const slow = this.pilot.left.slow > 0 ? 0.42 : 1;
+    const slow = this.pilot.left.slow > 0 ? (this.pilot.plus.slow ? 0.24 : 0.42) : 1;
     this.moveFoes(dt * slow);
     this.moveShots(dt * slow);
     this.moveBeams(dt * slow);
     this.moveBullets(dt);
     this.moveDrops(dt);
+    this.friends(dt);
     this.collide();
     this.roar(dt);
     this.sweep();
@@ -333,7 +419,7 @@ export class World {
     p.x = clamp(nx, 14, W - 14);
     p.y = clamp(ny, 40, this.h - 40);
     p.safe = Math.max(0, p.safe - dt);
-    for (const k2 of Object.keys(p.left) as Timed[]) p.left[k2] = Math.max(0, p.left[k2] - dt);
+    for (const k2 of Object.keys(p.left) as Timed[]) if ((p.left[k2] = Math.max(0, p.left[k2] - dt)) <= 0) p.plus[k2] = false;
   }
 
   /* ---------------- the plane's guns ---------------- */
@@ -344,33 +430,100 @@ export class World {
     this.gun -= dt;
     if (p.left.laser > 0) {
       // the rainbow goes through everything above the nose
-      for (const f of this.foes) if (f.y < p.y && f.y > -f.r && Math.abs(f.x - p.x) < f.r + 11) this.hurt(f, 46 * dt, f.x, f.y + f.r * 0.6, true);
+      const wide = p.plus.laser ? 30 : 11;
+      const hard = Math.max(46, this.power * 1.35) * (p.plus.laser ? 1.6 : 1);
+      for (const f of this.foes)
+        if (f.y < p.y && f.y > -f.r && Math.abs(f.x - p.x) < f.r + wide) this.hurt(f, (f.kind === 'boss' ? hard : Math.max(hard, 46 * this.help(f))) * dt, f.x, f.y + f.r * 0.6, true);
     } else if (this.gun <= 0) {
       const w = p.weapon;
-      this.gun = [0, 0.115, 0.12, 0.12, 0.11, 0.115, 0.1][w];
-      const dmg = [0, 0.85, 0.76, 0.78, 0.82, 0.85, 0.87][w];
-      if (w === 1) add(p.x, 0, dmg);
-      else if (w === 2) [-7, 7].forEach((o) => add(p.x + o, 0, dmg));
-      else if (w <= 4) [-1, 0, 1].forEach((o) => add(p.x + o * 9, o * 62, dmg, p.y - 26 + Math.abs(o) * 7));
-      else [-2, -1, 0, 1, 2].forEach((o) => add(p.x + o * 8, o * 66, dmg, p.y - 26 + Math.abs(o) * 6));
+      const [gap, base, stars, giants] = GUNS[w];
+      this.gun = gap / (1 + this.perk('paws') * 0.15) / (p.left.nip > 0 ? 1.8 : 1);
+      const dmg = base * (1 + this.perk('claws') * 0.22);
+      if (stars === 2) [-7, 7].forEach((o) => add(p.x + o, 0, dmg));
+      else
+        for (let i = 0; i < stars; i++) {
+          const o = i - (stars - 1) / 2;
+          add(p.x + o * (stars > 3 ? 8 : 9), o * (stars > 5 ? 54 : 64), dmg, p.y - 26 + Math.abs(o) * 6);
+        }
+      const big = giants + this.perk('comets');
+      if (big && this.shotN++ % 3 === 0)
+        for (let i = 0; i < big; i++) {
+          const o = i - (big - 1) / 2;
+          this.bullets.push({ kind: 'giant', x: p.x + o * 24, y: p.y - 34 + Math.abs(o) * 8, vx: o * 46, vy: -560, dmg: GIANT * (1 + this.perk('claws') * 0.22), t: 0, target: 0, dead: false });
+        }
       this.events.push({ e: 'shoot', x: p.x, y: p.y - 28, n: w });
     }
-    if (p.left.wing > 0) {
-      this.miniGun -= dt;
-      if (this.miniGun <= 0) {
-        this.miniGun = 0.24;
-        for (const o of [-1, 1]) this.bullets.push({ kind: 'mini', x: p.x + o * 42, y: p.y - 4, vx: 0, vy: -640, dmg: 1, t: 0, target: 0, dead: false });
-      }
+    this.miniGun -= dt;
+    if (this.miniGun <= 0) {
+      this.miniGun = 0.22;
+      for (const c of this.chicks()) this.bullets.push({ kind: 'mini', x: c.x, y: c.y - 12, vx: 0, vy: -640, dmg: 1.05, t: 0, target: 0, dead: false });
+    }
+    const rocket = (side: number) => {
+      this.bullets.push({ kind: 'fish', x: p.x + side * 16, y: p.y, vx: side * 170, vy: -90, dmg: 4.5, t: 0, target: 0, dead: false });
+      this.events.push({ e: 'fish', x: p.x + side * 16, y: p.y });
+    };
+    if (this.perk('fishy') && (this.pet -= dt) <= 0) {
+      this.pet = 1.3 / this.perk('fishy');
+      rocket(this.r() < 0.5 ? -1 : 1);
     }
     if (p.left.fish > 0) {
       this.fishGun -= dt;
       if (this.fishGun <= 0) {
-        this.fishGun = 0.34;
+        this.fishGun = 0.32;
         const side = this.r() < 0.5 ? -1 : 1;
-        this.bullets.push({ kind: 'fish', x: p.x + side * 16, y: p.y, vx: side * 170, vy: -90, dmg: 4.5, t: 0, target: 0, dead: false });
-        this.events.push({ e: 'fish', x: p.x + side * 16, y: p.y });
+        rocket(side);
+        if (p.plus.fish) rocket(-side);
       }
     }
+  }
+
+  /** the chicks beside the plane: those of a present, and the ones that stay for ever */
+  chicks(): { x: number; y: number }[] {
+    const p = this.pilot;
+    const n = (p.left.wing > 0 ? (p.plus.wing ? 4 : 2) : 0) + this.perk('chick');
+    return Array.from({ length: n }, (_, i) => ({ x: p.x + (i % 2 ? 1 : -1) * (42 + Math.floor(i / 2) * 25), y: p.y + 8 + Math.floor(i / 2) * 9 }));
+  }
+
+  /** lightning that jumps from one nightmare to the next, and yarn balls that keep them away */
+  private friends(dt: number) {
+    const p = this.pilot;
+    if (p.left.storm > 0 && (this.bolt -= dt) <= 0) {
+      this.bolt = p.plus.storm ? 0.3 : 0.46;
+      const to: { x: number; y: number }[] = [];
+      const hit = new Set<Foe>();
+      let at = { x: p.x, y: p.y };
+      for (let i = 0; i < (p.plus.storm ? 6 : 4); i++) {
+        let near: Foe | null = null;
+        let best = i ? 170 : 520;
+        for (const f of this.foes) {
+          if (f.dead || hit.has(f) || f.y < 0 || f.kind === 'crate') continue;
+          const d = Math.hypot(f.x - at.x, f.y - at.y);
+          if (d < best) {
+            best = d;
+            near = f;
+          }
+        }
+        if (!near) break;
+        hit.add(near);
+        at = { x: near.x, y: near.y };
+        to.push(at);
+      }
+      if (to.length) {
+        this.events.push({ e: 'bolt', x: p.x, y: p.y - 24, to });
+        for (const f of hit) this.hurt(f, 5.2 * this.help(f), f.x, f.y);
+      }
+    }
+    const balls = this.orbs();
+    for (const o of balls) {
+      for (const f of this.foes) if (!f.dead && f.kind !== 'crate' && Math.hypot(f.x - o.x, f.y - o.y) < f.r + 13) this.hurt(f, 34 * this.help(f) * dt, o.x, o.y, true);
+      for (const s of this.shots)
+        if (!s.dead && s.kind !== 'pickle' && Math.hypot(s.x - o.x, s.y - o.y) < s.r + 13) {
+          s.dead = true;
+          this.events.push({ e: 'eaten', x: s.x, y: s.y });
+        }
+    }
+    // catnip: he flies right through them
+    if (p.left.nip > 0) for (const f of this.foes) if (!f.dead && f.kind !== 'boss' && Math.hypot(f.x - p.x, f.y - p.y) < f.r + (p.plus.nip ? 52 : 26)) this.hurt(f, 240 * this.help(f) * dt, f.x, f.y);
   }
 
   private moveBullets(dt: number) {
@@ -437,7 +590,10 @@ export class World {
     // later on one group does not wait for the other
     if (this.queue.length > (this.heat >= 7 ? 4 : this.heat >= 4 ? 2 : 0)) return;
     this.rest -= dt;
+    this.groupT += dt;
+    if (this.groupT < Math.max(0.6, 3 - this.heat * 0.2)) return;
     if (this.rest > 0 && this.foes.length > 1) return;
+    this.groupT = 0;
     this.pattern();
     this.rest = Math.max(0.15, 1.35 - this.heat * 0.14) * this.rnd(0.8, 1.2);
   }
@@ -446,6 +602,7 @@ export class World {
     this.wave++;
     this.waveT = 0;
     this.rest = 1.1;
+    if (this.perk('bubble')) this.pilot.left.shield = Math.max(this.pilot.left.shield, this.lasts('shield'));
     this.events.push({ e: 'wave', n: this.wave });
   }
 
@@ -574,6 +731,8 @@ export class World {
       act: '',
       actT: 0,
       shots: 0,
+      guard: 0,
+      stage: 0,
       dead: false,
       ...o,
       hp,
@@ -589,7 +748,7 @@ export class World {
 
   /** a present on a balloon */
   private crate() {
-    this.crateIn = this.rnd(10, 14);
+    this.crateIn = this.boss ? this.rnd(7, 9) : this.rnd(10, 14);
     const side = this.r() < 0.5 ? -1 : 1;
     this.add('crate', side > 0 ? -24 : W + 24, this.rnd(0.18, 0.33) * this.h, { vx: side * 52, vy: 10, r: 21, hp: 3 });
   }
@@ -598,7 +757,10 @@ export class World {
     this.bossDue = false;
     const n = this.bosses;
     const kind = BOSSES[this.next];
-    const f = this.add('boss', W / 2, -150, { skin: this.next, r: 66, vy: 0, hp: 104 + n * 32 });
+    const f = this.add('boss', W / 2, -150, { skin: this.next, r: 66, vy: 0 });
+    // long enough for everything he can do, whatever Duddley carries by now; a better gun still makes it shorter
+    f.hp = f.max = Math.min(27, 17 + n * 2) * (0.4 * Math.min(170, 26 + n * 17) + 0.42 * this.power);
+    this.crateIn = Math.min(this.crateIn, 6);
     f.act = 'enter';
     f.actT = 2.6;
     this.boss = f;
@@ -699,11 +861,19 @@ export class World {
     const kind = BOSSES[f.skin];
     // from the fifth boss on they have a little more of everything
     const round = Math.min(3, Math.floor(this.bosses / 4));
-    const angry = f.hp < f.max * RAGE_AT;
+    const angry = f.size > 0;
     const rest = Math.max(0.75, (angry ? 1.15 : 1.7) - this.bosses * 0.08);
     const home = this.bossY;
     f.actT -= dt;
     f.b += dt;
+    f.guard = Math.max(0, f.guard - dt);
+    const showpiece = () => {
+      f.shots = 0;
+      f.a = TRICKS.indexOf('big') + 1;
+      f.act = 'big';
+      f.actT = 0.95;
+      this.events.push({ e: 'charge', foe: f, act: `${kind}-big` });
+    };
     if (f.act === 'enter') {
       // he drops in, a little too far, and swings back up
       const u = clamp(1 - f.actT / 2.6, 0, 1);
@@ -721,17 +891,30 @@ export class World {
     if (f.act === 'rage') {
       // he stamps and steams, and for a moment throws nothing at all
       f.x += Math.sin(f.t * 46) * 2.2;
-      if (f.actT <= 0) {
-        f.act = 'move';
-        f.actT = 0.35;
-      }
+      // and then the showpiece once more, bigger
+      if (f.actT <= 0) showpiece();
       return;
     }
-    if (angry && !f.size && f.act === 'move') {
+    const clean = () => {
+      this.shots.forEach((s) => (s.dead = true));
+      this.beams.forEach((q) => (q.dead = true));
+    };
+    if (f.hp <= f.max * RAGE_AT && !f.size) {
       f.size = 1;
+      f.stage = 2;
       f.act = 'rage';
       f.actT = 1.35;
+      f.guard = 1.8;
+      clean();
       this.events.push({ e: 'rage', foe: f, kind });
+      return;
+    }
+    if (f.hp <= f.max * SHOW_AT && !f.stage) {
+      f.stage = 1;
+      f.guard = 1.2;
+      clean();
+      this.events.push({ e: 'stage', foe: f, kind });
+      showpiece();
       return;
     }
     if (f.act === 'move') {
@@ -987,11 +1170,17 @@ export class World {
   /** what is in a present: what helps most right now */
   private present(): DropKind {
     const p = this.pilot;
-    if (p.hearts <= 1 && this.sinceHeart > 26) return 'heart';
-    if (p.weapon < 3) return 'power';
-    const bag: DropKind[] = ['laser', 'fish', 'wing', 'shield', 'magnet', 'slow', 'bomb'];
-    if (p.weapon < MAX_WEAPON) bag.push('power', 'power', 'power');
-    if (p.hearts < 3 && this.sinceHeart > 50) bag.push('heart', 'heart');
+    // every heart makes the next one wait a little longer: so a flight comes to an end some day
+    const wait = this.healed * 14;
+    if (p.hearts <= 1 && this.sinceHeart > 24 + wait) return 'heart';
+    // the gun has to keep up with the nightmares
+    if (p.weapon < 3 || (p.weapon < Math.min(MAX_WEAPON, 2 + this.heat * 0.8) && this.r() < 0.55)) return 'power';
+    const bag: DropKind[] = ['laser', 'fish', 'wing', 'shield', 'storm', 'orbit', 'nip', 'slow', 'bomb', 'magnet'];
+    if (p.weapon < MAX_WEAPON) bag.push('power');
+    if (p.hearts < p.most && this.sinceHeart > 45 + wait) bag.push('heart', 'heart');
+    // now and then one he already has: two of the same make a super one
+    const again = (Object.keys(LASTS) as Timed[]).filter((k) => p.left[k] > 2 && !p.plus[k]);
+    if (again.length && this.r() < 0.3) return this.pick(again);
     const fresh = bag.filter((k) => !(k in p.left) || p.left[k as Timed] <= 0);
     return this.pick(fresh.length ? fresh : bag);
   }
@@ -1024,11 +1213,13 @@ export class World {
   private take(d: Drop) {
     const p = this.pilot;
     d.dead = true;
-    this.events.push({ e: 'take', kind: d.kind, x: d.x, y: d.y });
+    const again = d.kind in p.left && p.left[d.kind as Timed] > 0;
+    this.events.push({ e: 'take', kind: d.kind, x: d.x, y: d.y, plus: again });
     switch (d.kind) {
       case 'dust':
         this.score += this.mult;
-        this.charge(0.008);
+        // the sky gets fuller of stardust as the waves go by: it takes more of it
+        this.charge((0.008 / (1 + Math.max(0, this.heat - 2) * 0.3)) * (p.plus.magnet ? 2 : 1) * (1 + this.perk('purr') * 0.4));
         return;
       case 'power':
         if (p.weapon < MAX_WEAPON) p.weapon++;
@@ -1036,7 +1227,8 @@ export class World {
         return;
       case 'heart':
         this.sinceHeart = 0;
-        if (p.hearts < MAX_HEARTS) p.hearts++;
+        this.healed++;
+        if (p.hearts < p.most) p.hearts++;
         else this.score += 50;
         return;
       case 'bomb':
@@ -1044,8 +1236,11 @@ export class World {
         this.shots.forEach((s) => (s.dead = true));
         this.beams.forEach((q) => (q.dead = true));
         return;
-      default:
-        p.left[d.kind] = LASTS[d.kind];
+      default: {
+        const full = this.lasts(d.kind);
+        p.left[d.kind] = again ? Math.min(full * 1.4, p.left[d.kind] + full * 0.8) : full;
+        p.plus[d.kind] = again;
+      }
     }
   }
 
@@ -1074,7 +1269,7 @@ export class World {
     for (const f of this.foes) {
       if (m.hit.has(f.id) || Math.hypot(f.x - m.x, f.y - m.y) > m.r + f.r) continue;
       m.hit.add(f.id);
-      this.hurt(f, f.kind === 'boss' ? 42 + f.max * 0.08 : 60 * this.tough, f.x, f.y);
+      this.hurt(f, f.kind === 'boss' ? 30 + f.max * 0.09 : 60 * this.tough, f.x, f.y);
     }
     if (m.r > this.h * 1.25) this.meow = null;
   }
@@ -1082,13 +1277,23 @@ export class World {
   /** an explosion that hurts nightmares, not Duddley */
   private bang(x: number, y: number, r: number, dmg: number) {
     this.events.push({ e: 'bang', x, y, r });
-    for (const f of [...this.foes]) if (!f.dead && Math.hypot(f.x - x, f.y - y) < r + f.r) this.hurt(f, dmg * this.tough, f.x, f.y);
+    for (const f of [...this.foes]) if (!f.dead && Math.hypot(f.x - x, f.y - y) < r + f.r) this.hurt(f, f.kind === 'boss' ? dmg * this.help(f) : dmg * this.tough, f.x, f.y);
   }
 
   /* ---------------- hits ---------------- */
 
   private hurt(f: Foe, dmg: number, x: number, y: number, beam = false) {
-    if (f.dead || (f.kind === 'boss' && f.act === 'enter')) return;
+    if (f.dead) return;
+    if (f.kind === 'boss') {
+      if (f.act === 'enter') return;
+      if (f.guard > 0) {
+        if (!beam) this.events.push({ e: 'ping', x, y });
+        return;
+      }
+      // no act of the fight can be skipped, however strong the plane is
+      const gate = f.size ? 0 : f.max * (f.stage ? RAGE_AT : SHOW_AT);
+      if (f.hp - dmg < gate) dmg = Math.max(0, f.hp - gate);
+    }
     f.hp -= dmg;
     if (!beam || f.hit <= 0.2) this.events.push({ e: 'hit', x, y, foe: f });
     f.hit = 1;
@@ -1105,7 +1310,7 @@ export class World {
       this.bestMult = Math.max(this.bestMult, m);
       this.events.push({ e: 'mult', n: m });
     }
-    const base = f.kind === 'rock' ? POINTS.rock * f.size : f.kind === 'boss' ? POINTS.boss + this.bosses * 100 : POINTS[f.kind];
+    const base = f.kind === 'rock' ? POINTS.rock * f.size : f.kind === 'boss' ? POINTS.boss + Math.min(8, this.bosses) * 250 : POINTS[f.kind];
     const points = base * (f.kind === 'boss' ? 1 : m);
     this.score += points;
     const dust = (n: number) => {
@@ -1124,17 +1329,25 @@ export class World {
       dust(26);
       // a boss always leaves something good behind
       this.drop('power', f.x - 44, f.y, -40, -60);
-      this.drop(this.pilot.hearts < MAX_HEARTS ? 'heart' : 'bomb', f.x + 44, f.y, 40, -60);
-      this.drop(this.pick<DropKind>(['laser', 'fish', 'wing', 'shield']), f.x, f.y, 0, -110);
+      this.drop(this.pilot.hearts < this.pilot.most ? 'heart' : 'bomb', f.x + 44, f.y, 40, -60);
+      this.drop(this.pick<DropKind>(['laser', 'fish', 'wing', 'shield', 'storm', 'orbit']), f.x, f.y, 0, -110);
       this.boss = null;
       this.wind = 0;
       this.queue = [];
       // a moment to watch him go and to pick everything up, then on to the next wave
       this.calm = 3.6;
+      this.offer = this.gifts();
       this.nextWave();
       return;
     }
     this.events.push({ e: 'pop', foe: f, points });
+    // a full sky is a sky full of presents
+    if (f.kind !== 'crate') this.treat -= f.kind === 'rock' && f.size === 1 ? 0.6 : 1;
+    if (this.treat <= 0 && f.y > 0) {
+      this.treat = Math.min(TREAT.most, TREAT.first + ++this.treats * TREAT.more) * (1 - this.perk('lucky') * 0.2);
+      this.events.push({ e: 'treat', x: f.x, y: f.y });
+      this.drop(this.present(), f.x, f.y, 0, -90);
+    }
     if (f.kind === 'rock') {
       if (f.size > 1) for (const s of [-1, 1]) this.rock(f.size - 1, f.x + s * f.r * 0.5, f.y, f.vy * 0.9 + this.rnd(-10, 24), s * this.rnd(34, 78), f.skin);
       dust(f.size);
@@ -1149,11 +1362,21 @@ export class World {
     else dust(f.kind === 'cloud' || f.kind === 'ufo' ? 4 : 2);
   }
 
+  /** three different presents out of the wreck */
+  private gifts(): Perk[] {
+    const free = PERKS.filter((q) => this.perk(q.id) < q.max).map((q) => q.id);
+    const out: Perk[] = [];
+    while (out.length < 3 && free.length) out.push(free.splice(Math.floor(this.r() * free.length), 1)[0]);
+    return out;
+  }
+
   private ouch() {
     const p = this.pilot;
-    if (p.safe > 0 || this.over) return;
+    if (p.safe > 0 || p.left.nip > 0 || this.over) return;
     if (p.left.shield > 0) {
-      p.left.shield = 0;
+      // a super bubble takes two
+      if (p.plus.shield) p.plus.shield = false;
+      else p.left.shield = 0;
       p.safe = 1.1;
       this.events.push({ e: 'ouch', x: p.x, y: p.y, saved: true });
       return;
@@ -1161,10 +1384,23 @@ export class World {
     p.hearts--;
     this.chain = 0;
     p.safe = 2.3;
-    p.weapon = Math.max(1, p.weapon - 1);
+    if (p.weapon > 1) {
+      // a piece of his gun flies off: catch it and nothing is lost
+      p.weapon--;
+      this.drop('power', p.x + (p.x < W / 2 ? 1 : -1) * 34, p.y - 70, (p.x < W / 2 ? 1 : -1) * 70, -260);
+    }
     this.events.push({ e: 'ouch', x: p.x, y: p.y, saved: false });
     // some room to breathe
     for (const s of this.shots) if (Math.hypot(s.x - p.x, s.y - p.y) < 130) s.dead = true;
+    if (p.hearts <= 0 && this.perk('nine')) {
+      p.perks.nine = 0;
+      p.hearts = 2;
+      this.events.push({ e: 'nine', x: p.x, y: p.y });
+      this.meter = 1;
+      this.roarNow();
+      p.safe = 3;
+      return;
+    }
     if (p.hearts <= 0) {
       this.over = true;
       this.events.push({ e: 'over', x: p.x, y: p.y });
@@ -1174,15 +1410,22 @@ export class World {
   private collide() {
     for (const b of this.bullets) {
       if (b.dead) continue;
-      const reach = b.kind === 'fish' ? 9 : 6;
+      const reach = b.kind === 'giant' ? 15 : b.kind === 'fish' ? 9 : 6;
       for (const f of this.foes) {
         if (f.dead || f.y < -f.r) continue;
         const dx = f.x - b.x;
         const dy = f.y - b.y;
         const rr = f.r + reach;
         if (dx * dx + dy * dy > rr * rr) continue;
+        if (b.kind === 'giant') {
+          if (b.target === f.id) continue;
+          b.target = f.id;
+          this.hurt(f, b.dmg, b.x, b.y);
+          if ((b.dmg *= 0.82) < 1.4 || f.kind === 'boss') b.dead = true;
+          break;
+        }
         b.dead = true;
-        this.hurt(f, b.dmg, b.x, b.y);
+        this.hurt(f, b.kind === 'star' ? b.dmg : b.dmg * this.help(f), b.x, b.y);
         break;
       }
     }

@@ -24,14 +24,14 @@ import { ChestOpening } from './ChestOpening';
 
 type View = 'road' | 'album' | 'missions';
 
-export function RoadScreen({ view: start = 'road', page: first }: { view?: View; page?: string }) {
+export function RoadScreen({ view: start = 'road', page: first, open }: { view?: View; page?: string; open?: 'road' | 'week' }) {
   const pop = useNav((s) => s.pop);
   const onTop = useNav((s) => s.overlays[s.overlays.length - 1]?.kind === 'road');
   const road = useGame((s) => s.road);
   const coins = useGame((s) => s.coins);
   const [view, setView] = useState<View>(first ? 'album' : start);
   const [page, setPage] = useState<string | null>(first ?? null);
-  const [opening, setOpening] = useState<'road' | 'week' | null>(null);
+  const [opening, setOpening] = useState<'road' | 'week' | null>(open ?? null);
   const prizes = waitingPrizes(road).length;
   const free = swaps(road);
   const done = road.day.date === dayKey() ? road.day.done.length : 0;

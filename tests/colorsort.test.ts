@@ -3,7 +3,11 @@ import { describe, expect, test } from 'vitest';
 import { levelCount, levelName } from '../src/config/games';
 import { Sort, isDone, topRun, type TubeDef } from '../src/games/colorsort/logic';
 import { SORT_COUNT, recipe, sortLevel } from '../src/games/colorsort/levels';
-import { canGoOn, solve } from '../src/games/colorsort/solver';
+import { canGoOn, firstFull, solve } from '../src/games/colorsort/solver';
+import { PAINTINGS } from '../src/games/colorsort/paintings';
+import { colorsOf } from '../src/games/colorsort/paintArt';
+import { SPOTS } from '../src/games/colorsort/spots';
+import { ART_AT, ART_COUNT, ART_WORLDS, artFlag, artOf, levelOfArt, painted, roomFlag, roomsReady, wishCoins } from '../src/games/colorsort/special';
 import { COLORS, SETS } from '../src/games/colorsort/palette';
 import { PREVIEW_FILMS } from '../src/games/colorsort/SortPreview';
 import { mulberry32 } from '../src/core/util';
@@ -82,6 +86,21 @@ describe('pouring', () => {
     expect(g.solved).toBe(true);
   });
 
+  test('the mixing cup takes every colour, and never counts as a finished tube', () => {
+    const g = new Sort([tube([1, 1, 2, 2]), tube([2, 2, 1, 1]), tube([], { cup: true })]);
+    expect(g.pour(0, 2)).toMatchObject({ n: 2, color: 2 });
+    expect(g.pour(1, 2)).toMatchObject({ n: 2, color: 1 }); // on top of another colour
+    expect(g.tubes[2].units).toEqual([2, 2, 1, 1]);
+    expect(isDone(g.tubes[2])).toBe(false);
+    g.pour(2, 0);
+    g.pour(2, 1);
+    expect(g.solved).toBe(true);
+    // even with one colour it stays open
+    const h = new Sort([tube([1, 1, 1, 1], { cup: true }), tube([])]);
+    expect(isDone(h.tubes[0])).toBe(false);
+    expect(h.fits(0, 1)).toBe(4);
+  });
+
   test('one extra tube per level', () => {
     const g = new Sort([tube([1, 2, 1, 2]), tube([2, 1, 2, 1])]);
     expect(g.useful()).toHaveLength(0);
@@ -138,21 +157,54 @@ describe('the 250 mixes', () => {
     120_000,
   );
 
-  test('it starts friendly and grows harder', () => {
+  test('it grows harder for three worlds, and then stays as it is', () => {
     const wins = (from: number, to: number) => {
       let n = 0;
       let won = 0;
       for (let i = from; i < to; i++) for (let k = 0; k < 24; k++, n++) if (careless(sortLevel(i).tubes, mulberry32(i * 31 + k)).won) won++;
       return won / n;
     };
-    const w = Array.from({ length: 10 }, (_, k) => wins(k * 25, k * 25 + 25));
-    expect(w[0]).toBeGreaterThan(0.65);
-    expect(w[4]).toBeLessThan(0.35);
-    for (let k = 1; k < 5; k++) expect(w[k]).toBeLessThan(w[k - 1]);
-    // the second half: every world starts a bit gentler, but it never gets easy again
-    for (let k = 5; k < 10; k++) expect(w[k], `world ${k + 1}`).toBeLessThan(0.3);
-    expect(w[9]).toBeLessThan(w[5]);
+    const [a, b, c] = [wins(0, 20), wins(20, 40), wins(40, 60)];
+    expect(a).toBeGreaterThan(0.65);
+    expect(b).toBeLessThan(a);
+    expect(c).toBeLessThan(b);
+    // from level 61 on: never as hard as level 80 used to be (0.3), never a walkover
+    for (let k = 60; k < 250; k += 10) {
+      const w = wins(k, k + 10);
+      expect(w, `levels ${k + 1} to ${k + 10}`).toBeGreaterThan(0.5);
+      expect(w, `levels ${k + 1} to ${k + 10}`).toBeLessThan(0.88);
+    }
   }, 60_000);
+
+  test('no level after 60 is a wall', () => {
+    for (let i = 60; i < 250; i++) {
+      let won = 0;
+      for (let k = 0; k < 40; k++) if (careless(sortLevel(i).tubes, mulberry32(i * 77 + k)).won) won++;
+      expect(won / 40, `level ${i + 1}`).toBeGreaterThan(0.25);
+    }
+  }, 60_000);
+
+  test('from the fourth world on, something else is going on nearly every time', () => {
+    for (let w = 3; w < 10; w++) {
+      const levels = all.slice(w * 25, w * 25 + 25).map(sortLevel);
+      const kind = (l: (typeof levels)[number]) => (l.art >= 0 ? 'art' : [l.wishes && 'wish', l.tubes.some((t) => t.cup) && 'cup', l.cap !== 4 && `cap ${l.cap}`].filter(Boolean).join(' ') || 'plain');
+      const kinds = levels.map(kind);
+      expect(new Set(kinds).size, `world ${w + 1}`).toBeGreaterThanOrEqual(5);
+      // never the same idea twice in a row
+      kinds.forEach((k, i) => i && k !== 'plain' && expect(`${i}: ${k}`).not.toBe(`${i}: ${kinds[i - 1]}`));
+      expect(kinds.filter((k) => k === 'art')).toHaveLength(ART_AT.length);
+    }
+    // every world brings a filling the ones before did not have
+    const seen = new Set<string>();
+    for (let w = 0; w < 10; w++) {
+      const fresh = all
+        .slice(w * 25, w * 25 + 25)
+        .map((i) => sortLevel(i).material)
+        .filter((m) => !seen.has(m));
+      if (w === 0 || w > 2) expect(fresh.length, `world ${w + 1}`).toBeGreaterThan(0);
+      fresh.forEach((m) => seen.add(m));
+    }
+  });
 
   test('all three materials and every idea turn up early', () => {
     const first = all.slice(0, 25).map(recipe);
@@ -171,7 +223,77 @@ describe('the 250 mixes', () => {
   });
 });
 
+describe('paintings', () => {
+  test('every painting has a level of its own, and that level has its colours', () => {
+    expect(PAINTINGS).toHaveLength(ART_COUNT);
+    expect(new Set(PAINTINGS.map((p) => p.name)).size).toBe(ART_COUNT);
+    PAINTINGS.forEach((p, n) => {
+      expect(artOf(levelOfArt(n)), p.name).toBe(n);
+      const l = sortLevel(levelOfArt(n));
+      expect(l.art).toBe(n);
+      expect([...l.set].sort(), p.name).toEqual([...colorsOf(p)].sort());
+      expect([...new Set(l.tubes.flatMap((t) => t.units))].sort(), p.name).toEqual([...colorsOf(p)].sort());
+    });
+    expect(all.filter((i) => artOf(i) >= 0)).toHaveLength(ART_COUNT);
+    // and the paint of each lands somewhere on the canvas
+    expect(SPOTS.map((s) => s.map((q) => q[0]))).toEqual(PAINTINGS.map(colorsOf));
+    for (const [, x, y] of SPOTS.flat()) expect(Math.min(x, y, 100 - x, 100 - y)).toBeGreaterThan(1);
+  });
+
+  test('a room of the gallery pays once, when all four hang there', () => {
+    const flags: Record<string, boolean> = {};
+    for (let n = 0; n < 3; n++) flags[artFlag(n)] = true;
+    expect(roomsReady(flags)).toEqual([]);
+    flags[artFlag(3)] = true;
+    expect(painted(flags)).toBe(4);
+    expect(roomsReady(flags)).toEqual([0]);
+    flags[roomFlag(0)] = true;
+    expect(roomsReady(flags)).toEqual([]);
+    for (let n = 0; n < ART_COUNT; n++) flags[artFlag(n)] = true;
+    expect(roomsReady(flags)).toHaveLength(ART_WORLDS - 1);
+  });
+});
+
+describe('wishes', () => {
+  test('he asks for a colour that really can be the next to be full', () => {
+    for (const i of all.filter((k) => sortLevel(k).wishes)) {
+      const l = sortLevel(i);
+      const g = new Sort(l.tubes);
+      const way = solve(g.tubes, 60_000, 1.6).moves!;
+      const c = firstFull(g.tubes, way);
+      expect(l.set, `level ${i + 1}`).toContain(c);
+      for (const [a, b] of way) {
+        g.pour(a, b);
+        const full = g.tubes.filter(isDone);
+        if (!full.length) continue;
+        expect(
+          full.map((t) => t.units[0]),
+          `level ${i + 1}`,
+        ).toEqual([c]);
+        break;
+      }
+    }
+  }, 60_000);
+
+  test('a wish pays most the first time', () => {
+    expect(wishCoins(0, true)).toBe(0);
+    expect(wishCoins(3, true)).toBe(45);
+    expect(wishCoins(3, false)).toBeGreaterThan(0);
+    expect(wishCoins(3, false)).toBeLessThan(wishCoins(1, true));
+  });
+});
+
 describe('storing', () => {
+  test('the wish that was asked comes back too', () => {
+    const l = sortLevel(76);
+    const g = new Sort(l.tubes);
+    const [a, b] = solve(g.tubes, 60_000, 1.6).moves![0];
+    g.pour(a, b);
+    const saved = JSON.parse(JSON.stringify({ ...g.save(10), wish: [2, 1, 1] }));
+    expect(saved.wish).toEqual([2, 1, 1]);
+    expect(Sort.load(l.tubes, saved)!.tubes).toEqual(g.tubes);
+  });
+
   test('a game goes on where it stopped', () => {
     const l = sortLevel(30);
     const g = new Sort(l.tubes);

@@ -1,13 +1,13 @@
 /**
  * Draws the glass tubes of Color Sort and what is in them: sand, pearls or
- * syrup. Everything that does not change is painted once into a little picture;
+ * syrup, or something that behaves like one of those (materials.ts). Everything that does not change is painted once into a little picture;
  * only a tube that is being poured is drawn anew for every frame.
  *
  * All sizes hang on one number: w, how wide a tube is on the screen.
  * A tube stands on 0,0 and goes up (so y is negative).
  */
 import { COLORS, signPath } from './palette';
-import type { Material } from './levels';
+import { KIND, type Material } from './materials';
 import { mulberry32 } from '../../core/util';
 
 export interface Seg {
@@ -24,6 +24,8 @@ export interface Seg {
 export interface TubeState {
   cap: number;
   only: number;
+  /** Dudley's mixing cup: a tube with ears and a handle */
+  cup?: boolean;
   segs: Seg[];
   /** how much the surface leans (tan), inside the tube */
   slope: number;
@@ -68,14 +70,17 @@ export class TubeArt {
     this.ri = w * 0.4;
     this.ro = w * 0.5;
     this.floor = w * 0.1;
-    this.cell = w * (material === 'pearl' ? 0.8 : 0.74);
-    this.neck = w * (material === 'pearl' ? 0.3 : 0.38);
+    this.cell = w * (this.kind === 'pearl' ? 0.8 : 0.74);
+    this.neck = w * (this.kind === 'pearl' ? 0.3 : 0.38);
   }
 
+  get kind() {
+    return KIND[this.material];
+  }
   /** from the floor inside to the edge */
   depth = (cap: number) => cap * this.cell + this.neck;
   height = (cap: number) => this.floor + this.depth(cap);
-  static heightOf = (material: Material, cap: number) => (material === 'pearl' ? 0.8 * cap + 0.4 : 0.74 * cap + 0.48);
+  static heightOf = (material: Material, cap: number) => (KIND[material] === 'pearl' ? 0.8 * cap + 0.4 : 0.74 * cap + 0.48);
 
   /* ---------------- how a leaning tube is filled ---------------- */
 
@@ -466,6 +471,82 @@ export class TubeArt {
     });
   }
 
+  /** the handle of the mixing cup, behind the glass */
+  private handle(cap: number) {
+    const { w } = this;
+    const H = this.height(cap);
+    return this.pic(`handle${cap}`, w * 0.3, -H - w * 0.1, w * 0.62, H + w * 0.1, (c) => {
+      const p = new Path2D();
+      p.ellipse(w * 0.46, -H * 0.5, w * 0.27, H * 0.27, 0, 0, TAU);
+      c.lineWidth = w * 0.2;
+      c.strokeStyle = INK;
+      c.stroke(p);
+      c.lineWidth = w * 0.13;
+      const g = c.createLinearGradient(0, -H * 0.8, 0, -H * 0.2);
+      g.addColorStop(0, '#6b5c8c');
+      g.addColorStop(1, '#2b2140');
+      c.strokeStyle = g;
+      c.stroke(p);
+      c.lineWidth = w * 0.03;
+      c.strokeStyle = 'rgba(255,255,255,.4)';
+      c.beginPath();
+      c.ellipse(w * 0.48, -H * 0.5, w * 0.27, H * 0.27, 0, -1.1, 0.2);
+      c.stroke();
+    });
+  }
+  /** its rim with two ears, and a paw on the glass */
+  private mug(cap: number) {
+    const { w } = this;
+    const H = this.height(cap);
+    return this.pic(`mug${cap}`, -w * 0.7, -H - w * 0.62, w * 1.4, H + w * 0.7, (c) => {
+      c.lineJoin = c.lineCap = 'round';
+      const g = c.createLinearGradient(0, -H - w * 0.5, 0, -H + w * 0.1);
+      g.addColorStop(0, '#6b5c8c');
+      g.addColorStop(1, '#2b2140');
+      for (const s of [-1, 1]) {
+        c.fillStyle = g;
+        c.strokeStyle = INK;
+        c.lineWidth = Math.max(1, w * 0.045);
+        c.beginPath();
+        c.moveTo(s * w * 0.6, -H);
+        c.quadraticCurveTo(s * w * 0.62, -H - w * 0.42, s * w * 0.5, -H - w * 0.48);
+        c.quadraticCurveTo(s * w * 0.28, -H - w * 0.36, s * w * 0.18, -H);
+        c.closePath();
+        c.fill();
+        c.stroke();
+        c.fillStyle = '#ff9fc0';
+        c.beginPath();
+        c.moveTo(s * w * 0.52, -H - w * 0.06);
+        c.quadraticCurveTo(s * w * 0.54, -H - w * 0.3, s * w * 0.48, -H - w * 0.35);
+        c.quadraticCurveTo(s * w * 0.36, -H - w * 0.26, s * w * 0.29, -H - w * 0.06);
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = g;
+      c.beginPath();
+      c.roundRect(-w * 0.6, -H - w * 0.1, w * 1.2, w * 0.22, w * 0.11);
+      c.fill();
+      c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.4)';
+      c.beginPath();
+      c.roundRect(-w * 0.46, -H - w * 0.055, w * 0.4, w * 0.05, w * 0.03);
+      c.fill();
+      // the paw
+      const y = -this.floor - w * 0.34;
+      c.fillStyle = 'rgba(255,255,255,.88)';
+      c.strokeStyle = 'rgba(58,38,89,.55)';
+      c.lineWidth = Math.max(0.8, w * 0.025);
+      const paw = new Path2D();
+      paw.ellipse(0, y + w * 0.06, w * 0.13, w * 0.1, 0, 0, TAU);
+      for (const [dx, dy] of [[-0.15, -0.05], [-0.055, -0.13], [0.055, -0.13], [0.15, -0.05]]) {
+        paw.moveTo((dx + 0.045) * w, y + dy * w);
+        paw.arc(dx * w, y + dy * w, w * 0.045, 0, TAU);
+      }
+      c.stroke(paw);
+      c.fill(paw);
+    });
+  }
+
   /** a black paw that shows where to tap */
   paw() {
     const { w } = this;
@@ -526,6 +607,12 @@ export class TubeArt {
     const m = r * 1.08;
     return this.pic(`pearl${k}`, -m, -m, m * 2, m * 2, (c) => {
       const col = k < 0 ? { hi: '#a292cc', base: '#6d5b9c', lo: '#3f3168' } : COLORS[k];
+      if (this.material !== 'pearl') {
+        BEADS[this.material as keyof typeof BEADS]?.(c, r, col, k);
+        if (k < 0) this.question(c, 0, r * 0.06, r * 1.25);
+        else if (this.signs) this.sign(c, k, 0, r * 0.05, r * 0.42);
+        return;
+      }
       const g = c.createRadialGradient(-r * 0.32, -r * 0.4, r * 0.06, 0, 0, r * 1.04);
       g.addColorStop(0, col.hi);
       g.addColorStop(0.42, col.base);
@@ -599,7 +686,7 @@ export class TubeArt {
     const g = img.getContext('2d')!;
     g.scale(this.dpr, this.dpr);
     const shade = g.createLinearGradient(0, 0, w, 0);
-    if (this.material === 'sand') {
+    if (this.kind === 'sand') {
       g.fillStyle = col.base;
       g.fillRect(0, 0, w, h);
       g.drawImage(grains(), 0, 0, w * 1.05, h, 0, 0, w, h);
@@ -622,6 +709,24 @@ export class TubeArt {
         }
       }
       g.globalAlpha = 1;
+      if (this.material === 'glitter') {
+        // flakes that catch the light, each in its own direction
+        for (let i = 0; i < 64; i++) {
+          const x = r() * w;
+          const q = this.w * (i % 9 === 0 ? 0.085 : 0.02 + r() * 0.03);
+          const y = q + r() * (h - q * 2);
+          g.fillStyle = i % 9 === 0 ? '#fff' : ['#ffffff', '#fff3b8', col.hi, '#ffd9f4', '#d9f4ff'][i % 5];
+          g.globalAlpha = i % 9 === 0 ? 0.95 : 0.6 + r() * 0.4;
+          g.beginPath();
+          for (let n = 0; n < 8; n++) {
+            const a = (n * Math.PI) / 4 + i;
+            const e = n % 2 ? q * (i % 9 === 0 ? 0.2 : 0.55) : q;
+            g.lineTo(x + Math.cos(a) * e, y + Math.sin(a) * e);
+          }
+          g.fill();
+        }
+        g.globalAlpha = 1;
+      }
       shade.addColorStop(0, 'rgba(40,10,60,.3)');
       shade.addColorStop(0.24, 'rgba(255,255,255,.1)');
       shade.addColorStop(0.5, 'rgba(255,255,255,0)');
@@ -629,23 +734,31 @@ export class TubeArt {
       g.fillStyle = shade;
       g.fillRect(0, 0, w, h);
     } else {
-      shade.addColorStop(0, col.lo);
+      const glow = this.material === 'glow';
+      shade.addColorStop(0, glow ? col.base : col.lo);
       shade.addColorStop(0.2, col.base);
       shade.addColorStop(0.36, col.hi);
-      shade.addColorStop(0.56, col.base);
+      if (glow) shade.addColorStop(0.5, '#fffdf0');
+      shade.addColorStop(glow ? 0.66 : 0.56, glow ? col.hi : col.base);
       shade.addColorStop(0.8, col.base);
-      shade.addColorStop(1, col.lo);
+      shade.addColorStop(1, glow ? col.base : col.lo);
       g.fillStyle = shade;
       g.fillRect(0, 0, w, h);
       const r = mulberry32(k * 61 + 11);
-      for (let i = 0; i < 13; i++) {
-        const q = this.w * (0.018 + r() * 0.035);
+      const fizz = this.material === 'fizz';
+      for (let i = 0; i < (glow ? 7 : fizz ? 46 : 13); i++) {
+        const q = this.w * (fizz ? 0.014 + r() ** 2 * 0.06 : 0.018 + r() * 0.035);
         const x = w * (0.16 + r() * 0.68);
         const y = q + r() * (h - q * 2);
-        g.fillStyle = 'rgba(255,255,255,.28)';
+        g.fillStyle = glow ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.28)';
         g.beginPath();
         g.arc(x, y, q, 0, TAU);
         g.fill();
+        if (fizz) {
+          g.strokeStyle = 'rgba(255,255,255,.75)';
+          g.lineWidth = Math.max(0.5, this.w * 0.012);
+          g.stroke();
+        }
         g.fillStyle = 'rgba(255,255,255,.7)';
         g.beginPath();
         g.arc(x - q * 0.3, y - q * 0.3, q * 0.35, 0, TAU);
@@ -662,7 +775,7 @@ export class TubeArt {
   private edge(t: TubeState, f: number, top: boolean, add: (x: number, y: number) => void) {
     const { ri, w } = this;
     const mid = this.level(f, t.slope);
-    const sand = this.material === 'sand';
+    const sand = this.kind === 'sand';
     const n = 10;
     const p = t.seed * 1.7 + Math.round(f / this.cell) * 2.3;
     // near the top edge of the tube there is no room for a bump
@@ -711,13 +824,25 @@ export class TubeArt {
       c.beginPath();
       c.moveTo(pts[0], pts[1]);
       for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
-      if (this.material === 'syrup') {
+      if (this.kind === 'syrup') {
         // you look a little down on it: a lens of lighter colour
         for (let i = pts.length - 2; i >= 0; i -= 2) c.lineTo(pts[i], pts[i + 1] - (last ? 0.13 : 0.06) * w * Math.sqrt(Math.max(0, 1 - (pts[i] / ri) ** 2)));
         c.closePath();
         c.fillStyle = s.hid > 0.5 ? '#9f8fd0' : COLORS[s.c].hi;
         c.globalAlpha = last ? 1 : 0.55;
         c.fill();
+        // a head of foam
+        if (last && this.material === 'fizz' && s.hid < 0.5) {
+          c.globalAlpha = 0.9;
+          c.fillStyle = '#fff';
+          c.beginPath();
+          for (let i = 0; i < pts.length; i += 2) {
+            const q = w * (0.055 + 0.03 * Math.abs(Math.sin(i * 1.9 + t.seed)));
+            c.moveTo(pts[i] + q, pts[i + 1]);
+            c.arc(pts[i], pts[i + 1] - q * 0.2, q, 0, TAU);
+          }
+          c.fill();
+        }
       } else {
         c.strokeStyle = s.hid > 0.5 ? '#a596d4' : COLORS[s.c].hi;
         c.globalAlpha = last ? 0.9 : 0.5;
@@ -762,11 +887,13 @@ export class TubeArt {
 
   /** the whole tube, standing on 0,0; `inside` draws what is just falling into it */
   paint(c: CanvasRenderingContext2D, t: TubeState, inside?: (c: CanvasRenderingContext2D) => void) {
+    if (t.cup) this.stamp(c, this.handle(t.cap));
     this.stamp(c, this.back(t.cap, t.only));
     inside?.(c);
-    if (this.material === 'pearl') this.beads(c, t);
+    if (this.kind === 'pearl') this.beads(c, t);
     else if (t.segs.length) this.layers(c, t);
     this.stamp(c, this.front(t.cap));
+    if (t.cup) this.stamp(c, this.mug(t.cap));
     if (t.only >= 0) this.stamp(c, this.bow(t.only), 0, -this.height(t.cap) + this.w * 0.34);
   }
 
@@ -790,6 +917,181 @@ export class TubeArt {
     c.restore();
   }
 }
+
+type Tone = { hi: string; base: string; lo: string };
+/** light from the upper left on a round thing, and its outline */
+function roundOff(c: CanvasRenderingContext2D, r: number, shine = 1) {
+  const g = c.createRadialGradient(-r * 0.3, -r * 0.4, r * 0.1, 0, 0, r * 1.05);
+  g.addColorStop(0, `rgba(255,255,255,${0.4 * shine})`);
+  g.addColorStop(0.4, 'rgba(255,255,255,0)');
+  g.addColorStop(0.72, 'rgba(50,10,80,0)');
+  g.addColorStop(1, 'rgba(50,10,80,.36)');
+  c.fillStyle = g;
+  c.beginPath();
+  c.arc(0, 0, r, 0, TAU);
+  c.fill();
+  c.strokeStyle = 'rgba(48,24,78,.5)';
+  c.lineWidth = Math.max(0.8, r * 0.06);
+  c.beginPath();
+  c.arc(0, 0, r - c.lineWidth / 2, 0, TAU);
+  c.stroke();
+}
+/** what hops from tube to tube when it is not a pearl; all of them fit in a circle of r */
+const BEADS = {
+  candy(c: CanvasRenderingContext2D, r: number, t: Tone, k: number) {
+    c.fillStyle = k === 11 ? t.base : '#fffaf3';
+    c.beginPath();
+    c.arc(0, 0, r, 0, TAU);
+    c.fill();
+    // a swirl of six arms
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, t.hi);
+    g.addColorStop(0.5, t.base);
+    g.addColorStop(1, t.lo);
+    c.fillStyle = k === 11 ? t.lo : g;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * TAU) / 6;
+      const at = (u: number, q: number): [number, number] => [Math.cos(a + u) * q * r, Math.sin(a + u) * q * r];
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(...at(-0.55, 0.6), ...at(0, 1));
+      c.arc(0, 0, r, a, a + 0.72);
+      c.quadraticCurveTo(...at(0.2, 0.62), 0, 0);
+      c.fill();
+    }
+    roundOff(c, r);
+    c.fillStyle = 'rgba(255,255,255,.9)';
+    c.beginPath();
+    c.ellipse(-r * 0.36, -r * 0.55, r * 0.22, r * 0.11, -0.6, 0, TAU);
+    c.fill();
+  },
+  donut(c: CanvasRenderingContext2D, r: number, t: Tone, k: number) {
+    const ring = (outer: (a: number) => number, hole: number, color: string | CanvasGradient) => {
+      c.fillStyle = color;
+      c.beginPath();
+      for (let i = 0; i <= 40; i++) c.lineTo(Math.cos((i / 40) * TAU) * outer((i / 40) * TAU), Math.sin((i / 40) * TAU) * outer((i / 40) * TAU));
+      c.closePath();
+      c.moveTo(hole, 0);
+      c.arc(0, 0, hole, 0, TAU, true);
+      c.fill();
+    };
+    ring(() => r, r * 0.2, '#e2a860');
+    const g = c.createLinearGradient(0, -r, 0, r);
+    g.addColorStop(0, t.hi);
+    g.addColorStop(0.4, t.base);
+    g.addColorStop(1, t.lo);
+    ring((a) => r * (0.87 + 0.05 * Math.sin(a * 7 + k)), r * 0.27, g);
+    c.fillStyle = 'rgba(70,30,20,.45)';
+    c.beginPath();
+    c.arc(0, 0, r * 0.2, 0, TAU);
+    c.fill();
+    // sprinkles
+    const colors = k === 11 ? ['#ff7fae', '#4bb0ff', '#ffd92e'] : ['#ffffff', '#fff29a', k === 9 ? '#c2417f' : '#ffd0ef'];
+    c.lineCap = 'round';
+    c.lineWidth = r * 0.1;
+    if (k >= 0)
+      for (let i = 0; i < 11; i++) {
+        const a = i * 2.4;
+        const q = r * (0.42 + ((i * 0.37) % 1) * 0.32);
+        c.strokeStyle = colors[i % 3];
+        c.beginPath();
+        c.moveTo(Math.cos(a) * q, Math.sin(a) * q);
+        c.lineTo(Math.cos(a) * q + Math.cos(i * 1.7) * r * 0.12, Math.sin(a) * q + Math.sin(i * 1.7) * r * 0.12);
+        c.stroke();
+      }
+    c.strokeStyle = 'rgba(255,255,255,.7)';
+    c.lineWidth = r * 0.09;
+    c.beginPath();
+    c.arc(0, 0, r * 0.68, Math.PI * 1.12, Math.PI * 1.42);
+    c.stroke();
+    c.strokeStyle = 'rgba(90,40,20,.6)';
+    c.lineWidth = Math.max(0.8, r * 0.055);
+    c.beginPath();
+    c.arc(0, 0, r - c.lineWidth / 2, 0, TAU);
+    c.stroke();
+  },
+  wool(c: CanvasRenderingContext2D, r: number, t: Tone, k: number) {
+    c.fillStyle = t.base;
+    c.beginPath();
+    c.arc(0, 0, r * 0.96, 0, TAU);
+    c.fill();
+    c.save();
+    c.beginPath();
+    c.arc(0, 0, r * 0.97, 0, TAU);
+    c.clip();
+    c.lineCap = 'round';
+    // three bundles of thread, wound over each other
+    for (const [turn, from, to] of [[0.5 + k, -1, 1], [2.2 + k, -1, 0.35], [-0.7 + k, -0.35, 1]] as const) {
+      c.save();
+      c.rotate(turn);
+      for (let u = from; u <= to; u += 0.17) {
+        for (const [color, dx, width] of [[t.lo, 0.05, 0.17], [u * 7 - Math.floor(u * 7) > 0.5 ? t.hi : t.base, 0, 0.11]] as const) {
+          c.strokeStyle = color;
+          c.lineWidth = r * width;
+          c.beginPath();
+          c.moveTo((u + dx) * r, -r * 1.05);
+          c.quadraticCurveTo((u * 1.5 + dx) * r, 0, (u + dx) * r, r * 1.05);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+    c.restore();
+    roundOff(c, r * 0.99, 0.8);
+  },
+  jewel(c: CanvasRenderingContext2D, r: number, t: Tone, k: number) {
+    const at = (i: number, q: number): [number, number] => [Math.cos(((i + 0.5) * TAU) / 8) * r * q, Math.sin(((i + 0.5) * TAU) / 8) * r * q];
+    const tones = [t.lo, t.lo, t.base, t.base, t.hi, t.hi, t.base, t.lo];
+    c.lineJoin = 'round';
+    for (let i = 0; i < 8; i++) {
+      // the girdle, then the slanted side
+      c.fillStyle = tones[i];
+      c.beginPath();
+      c.moveTo(...at(i, 1));
+      c.lineTo(...at(i + 1, 1));
+      c.lineTo(...at(i + 1, 0.56));
+      c.lineTo(...at(i, 0.56));
+      c.closePath();
+      c.fill();
+      c.globalAlpha = 0.35;
+      c.fillStyle = i % 2 ? '#fff' : t.lo;
+      c.beginPath();
+      c.moveTo(...at(i, 1));
+      c.lineTo(...at(i + 1, 1));
+      c.lineTo((at(i, 0.56)[0] + at(i + 1, 0.56)[0]) / 2, (at(i, 0.56)[1] + at(i + 1, 0.56)[1]) / 2);
+      c.closePath();
+      c.fill();
+      c.globalAlpha = 1;
+    }
+    const g = c.createLinearGradient(-r * 0.4, -r * 0.5, r * 0.4, r * 0.5);
+    g.addColorStop(0, k === 11 ? '#fff' : t.hi);
+    g.addColorStop(0.55, t.base);
+    g.addColorStop(1, t.hi);
+    c.fillStyle = g;
+    c.beginPath();
+    for (let i = 0; i < 8; i++) c.lineTo(...at(i, 0.56));
+    c.closePath();
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.55)';
+    c.lineWidth = Math.max(0.6, r * 0.04);
+    c.stroke();
+    c.strokeStyle = 'rgba(48,24,78,.6)';
+    c.lineWidth = Math.max(0.8, r * 0.07);
+    c.beginPath();
+    for (let i = 0; i < 8; i++) c.lineTo(...at(i, 0.97));
+    c.closePath();
+    c.stroke();
+    // a glint
+    c.fillStyle = '#fff';
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const q = i % 2 ? r * 0.06 : r * 0.28;
+      c.lineTo(-r * 0.42 + Math.cos(a) * q, -r * 0.46 + Math.sin(a) * q);
+    }
+    c.fill();
+  },
+};
 
 /** fine light and dark grains, shared by all colours of sand */
 let grainTile: HTMLCanvasElement | null = null;

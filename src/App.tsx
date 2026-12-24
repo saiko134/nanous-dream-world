@@ -38,6 +38,7 @@ const BlocksScreen = lazy(() => import('./games/dreamblocks/BlocksScreen'));
 const WarsScreen = lazy(() => import('./games/dreamwars/WarsScreen'));
 const ColorSortScreen = lazy(() => import('./games/colorsort/ColorSortScreen'));
 const VisitScreen = lazy(() => import('./home/VisitScreen'));
+const PaintingsScreen = lazy(() => import('./screens/Paintings'));
 const FridgeScreen = lazy(() => import('./games/fridgedreams/FridgeScreen'));
 const DevTools = import.meta.env.DEV ? lazy(() => import('./dev/DevTools')) : null;
 // dev builds only: lets QA scripts jump straight to a level (use with ?sandbox)
@@ -89,6 +90,12 @@ function OverlayView({ o }: { o: Overlay }) {
       return <RestoreScreen onClose={useNav.getState().pop} />;
     case 'levels':
       return <LevelMapScreen game={o.game} focus={o.focus} />;
+    case 'paintings':
+      return (
+        <Suspense fallback={<GameLoading />}>
+          <PaintingsScreen focus={o.focus} />
+        </Suspense>
+      );
   }
 }
 

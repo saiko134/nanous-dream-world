@@ -1,9 +1,10 @@
 /** A sorted shelf as a picture, for the collection and the level map. */
 import { Sort } from './logic';
 import { sortLevel } from './levels';
-import { SETS } from './palette';
 import { SortView } from './view';
 import { paintScene } from './scene';
+import { PH, PW, paint } from './paintArt';
+import { PAINTINGS } from './paintings';
 import { worldIndex } from '../../config/games';
 
 export function sortCanvas(index: number, size = 256): HTMLCanvasElement {
@@ -15,8 +16,14 @@ export function sortCanvas(index: number, size = 256): HTMLCanvasElement {
   // drawn as if it were a small phone, so planks and wallpaper keep their size
   const W = 220;
   const k = size / W;
-  const set = SETS[index % SETS.length].slice(0, l.colors);
-  const view = new SortView(new Sort(set.map((color) => ({ units: Array<number>(l.cap).fill(color), cap: l.cap }))), l.material, { eco: true, maxW: 40 });
+  if (l.art >= 0) {
+    // the painting itself, a bit larger than the picture
+    const w = (size * PW) / PH;
+    c.translate((size - w) / 2, 0);
+    paint(c, PAINTINGS[l.art], w, 'all');
+    return cv;
+  }
+  const view = new SortView(new Sort(l.set.map((color) => ({ units: Array<number>(l.cap).fill(color), cap: l.cap }))), l.material, { eco: true, maxW: 40 });
   view.resize({ x: 12, y: 34, w: W - 24, h: W - 46 }, k);
   c.scale(k, k);
   paintScene(c, worldIndex(index), W, W, view.where.rows, view.where.w, W - 8);

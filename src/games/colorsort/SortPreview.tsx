@@ -2,14 +2,49 @@
 import { useRef } from 'react';
 import { usePreview, type PreviewDraw } from '../../ui/previewLoop';
 import { Sort, type TubeDef } from './logic';
-import type { Material } from './levels';
+import type { Material } from './materials';
 import { SortView } from './view';
 
 /** three short jumbles with the way to solve them */
 const FILMS: { material: Material; tubes: number[][]; way: [number, number][] }[] = [
-  { material: 'sand', tubes: [[0, 2, 2], [6, 0, 6], [2, 6, 0], [], []], way: [[2, 3], [1, 4], [1, 3], [1, 2], [2, 4], [0, 2], [0, 3]] },
-  { material: 'pearl', tubes: [[8, 5, 9], [5, 9, 8], [9, 8, 5], [], []], way: [[0, 3], [2, 4], [0, 4], [1, 0], [1, 3], [1, 4], [2, 0], [2, 3]] },
-  { material: 'syrup', tubes: [[3, 1, 9], [9, 3, 3], [1, 1, 9], [], []], way: [[0, 3], [2, 3], [0, 2], [1, 0], [1, 3]] },
+  {
+    material: 'sand',
+    tubes: [[0, 2, 2], [6, 0, 6], [2, 6, 0], [], []],
+    way: [
+      [2, 3],
+      [1, 4],
+      [1, 3],
+      [1, 2],
+      [2, 4],
+      [0, 2],
+      [0, 3],
+    ],
+  },
+  {
+    material: 'pearl',
+    tubes: [[8, 5, 9], [5, 9, 8], [9, 8, 5], [], []],
+    way: [
+      [0, 3],
+      [2, 4],
+      [0, 4],
+      [1, 0],
+      [1, 3],
+      [1, 4],
+      [2, 0],
+      [2, 3],
+    ],
+  },
+  {
+    material: 'syrup',
+    tubes: [[3, 1, 9], [9, 3, 3], [1, 1, 9], [], []],
+    way: [
+      [0, 3],
+      [2, 3],
+      [0, 2],
+      [1, 0],
+      [1, 3],
+    ],
+  },
 ];
 
 function film(): PreviewDraw {

@@ -20,6 +20,7 @@ export interface UpdateEntry {
     /** Dudley's living room, with furniture out of the shop */ house?: boolean;
     /** Dudley hopping past the seven places of Dudley Jump */ jump?: boolean;
     /** a street full of the new places in Fridge Dreams */ street?: boolean;
+    /** Dudley's easel, where one painting after the other gets its colours */ easel?: boolean;
     button: string;
     to: Overlay | GameId | 'home';
   };
@@ -27,6 +28,23 @@ export interface UpdateEntry {
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '2.3.0',
+    date: 'December 24, 2026',
+    title: 'Dudley starts painting',
+    show: { skins: [], easel: true, button: 'See the gallery', to: { kind: 'paintings' } },
+    items: [
+      {
+        tag: 'better',
+        text: 'Color Sort stops getting harder after level 60. Levels 61 to 250 have new, friendlier mixes, and there is always something different going on. All your trophies stay yours.',
+      },
+      { tag: 'new', text: 'Paint with Dudley! In 28 levels, every tube you finish throws its colour on a canvas. The first one is level 80.' },
+      { tag: 'new', text: "Your paintings hang in Dudley's own gallery. Fill a room with all four and there are 300 coins for you. Tap the brush above the levels to go there." },
+      { tag: 'new', text: 'Dudley makes wishes. Finish the colour he asks for next and he gives you extra coins.' },
+      { tag: 'new', text: "Meet Dudley's mixing cup: every colour may go in, on top of any other." },
+      { tag: 'new', text: 'Seven new things to sort: glitter, candy, fizzy lemonade, doughnuts, balls of wool, lantern light and jewels.' },
+    ],
+  },
   {
     version: '2.2.0',
     date: 'December 24, 2026',

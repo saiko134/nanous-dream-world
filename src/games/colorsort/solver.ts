@@ -3,7 +3,7 @@
  * one can be solved, and its move goal is one that somebody really played) and
  * in the game to notice when a mix has become hopeless.
  */
-import type { Tube } from './logic';
+import { isDone, topRun, type Tube } from './logic';
 
 interface T {
   u: string;
@@ -11,6 +11,7 @@ interface T {
   only: number;
   sleep: number;
   whole: boolean;
+  cup: boolean;
 }
 interface Path {
   from: number;
@@ -57,11 +58,11 @@ export function solve(start: Tube[], limit = 60_000, greedy = 1): Found {
   }
 }
 
-const read = (start: Tube[]): T[] => start.map((t) => ({ u: t.units.map(ch).join(''), cap: t.cap, only: t.only, sleep: t.sleep, whole: t.whole }));
+const read = (start: Tube[]): T[] => start.map((t) => ({ u: t.units.map(ch).join(''), cap: t.cap, only: t.only, sleep: t.sleep, whole: t.whole, cup: t.cup }));
 /** the same tubes in another order are the same mix */
 const id = (ts: T[]) =>
   ts
-    .map((t) => `${t.u}.${t.cap}${t.only >= 0 ? ch(t.only) : ''}${t.sleep || ''}`)
+    .map((t) => `${t.u}.${t.cap}${t.only >= 0 ? ch(t.only) : ''}${t.sleep || ''}${t.cup ? '*' : ''}`)
     .sort()
     .join('|');
 /** every pour that makes a difference */
@@ -77,14 +78,14 @@ function each(ts: T[], visit: (next: T[], from: number, to: number) => void) {
       const b = ts[j];
       if (i === j || b.sleep > done || b.u.length >= b.cap) continue;
       if (b.only >= 0 && ch(b.only) !== c) continue;
-      if (b.u && b.u[b.u.length - 1] !== c) continue;
+      if (!b.cup && b.u && b.u[b.u.length - 1] !== c) continue;
       const m = Math.min(k, b.cap - b.u.length);
       if (!b.u) {
         // one empty tube is as good as the next, and moving a whole tube over changes nothing
-        const kind = `${b.cap}/${b.only}`;
+        const kind = `${b.cap}/${b.only}/${b.cup}`;
         if (tried.has(kind)) continue;
         tried.add(kind);
-        if (k === a.u.length && m === k && b.only < 0 && a.only < 0 && b.cap <= a.cap) continue;
+        if (k === a.u.length && m === k && b.only < 0 && a.only < 0 && b.cap <= a.cap && !a.cup && !b.cup) continue;
       }
       const next = ts.slice();
       next[i] = { ...a, u: a.u.slice(0, a.u.length - m) };
@@ -163,6 +164,19 @@ export function* search(start: Tube[], limit = 60_000, greedy = 1): Generator<vo
       add({ tubes, g, path: { from, to, before: n.path } });
     });
   }
+}
+
+/** Which colour is full first when these pours are made? (-1: none) */
+export function firstFull(start: Tube[], moves: [number, number][]): number {
+  const ts = start.map((t) => ({ ...t, units: [...t.units], secret: 0 }));
+  for (const [i, j] of moves) {
+    const a = ts[i];
+    const b = ts[j];
+    const n = Math.min(topRun(a), b.cap - b.units.length);
+    b.units.push(...a.units.splice(a.units.length - n, n));
+    if (isDone(b)) return b.units[0];
+  }
+  return -1;
 }
 
 /** For the hint: a short way when that is quickly found, otherwise any way. */

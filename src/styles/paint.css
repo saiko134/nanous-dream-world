@@ -1,0 +1,407 @@
+/* ==========================================================================
+   Dudley's gallery and the painting that was just finished (Color Sort)
+   ========================================================================== */
+.art-pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #fff9ec;
+}
+/* a golden frame with a cream mount */
+.pg-gold {
+  position: relative;
+  display: block;
+  padding: 7px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #fff0bd, #e2a640 22%, #fbe3a0 42%, #c98a2c 62%, #ffe9ad 82%, #b87a26);
+  box-shadow:
+    0 0 0 1.5px #7a4c12,
+    inset 0 0 0 1.5px rgba(122, 76, 18, 0.55),
+    0 7px 12px rgba(40, 15, 60, 0.4);
+}
+.pg-gold > .art-pic {
+  border-radius: 3px;
+  box-shadow:
+    0 0 0 1.5px #7a4c12,
+    0 0 0 4px #fffaf0;
+  scale: 0.965;
+}
+.pg-plate {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 9px auto 0;
+  padding: 2px 12px 3px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #fff2c6, #e3b45a);
+  border: 1.5px solid #8c5a17;
+  box-shadow: 0 2px 3px rgba(40, 15, 60, 0.35);
+  color: #5a3606;
+  text-align: center;
+  line-height: 1.15;
+}
+.pg-plate b {
+  display: block;
+  font-size: var(--fs-s);
+  font-weight: 800;
+}
+.pg-plate small {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+/* ---------------- the gallery ---------------- */
+.pg-screen {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #4b3a86, #33276a 40%, #2a1f58);
+}
+.pg-screen .screen-head h1 {
+  text-align: center;
+  font-size: var(--fs-xl);
+  white-space: nowrap;
+}
+.pg-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pg-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px calc(var(--safe-bottom) + 20px);
+}
+.pg-scroll > * {
+  max-width: 560px;
+  margin-inline: auto;
+}
+.pg-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 0 10px;
+}
+.pg-intro > .cat-avatar {
+  flex: none;
+}
+.pg-intro p {
+  position: relative;
+  max-width: 250px;
+  margin: 0 0 22px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--cream-50);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: var(--fs-s);
+  line-height: 1.3;
+  box-shadow: 0 4px 0 rgba(20, 10, 50, 0.35);
+}
+.pg-intro p::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  bottom: 14px;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--cream-50);
+  rotate: 45deg;
+}
+.pg-room {
+  position: relative;
+  margin-bottom: 16px;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 3px solid #fff;
+  box-shadow: 0 6px 0 rgba(20, 10, 50, 0.45);
+  /* wallpaper above, a wooden floor below */
+  background:
+    linear-gradient(180deg, transparent calc(100% - 58px), #fff calc(100% - 58px), #efe3d6 calc(100% - 49px), #a9713f calc(100% - 49px), #7d4d27),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0 15px, transparent 15px 30px),
+    linear-gradient(180deg, color-mix(in srgb, var(--w1) 78%, #fff), color-mix(in srgb, var(--w1) 66%, var(--w2)));
+}
+.pg-room h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 12px 6px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--w2) 82%, #fff), var(--w2));
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16);
+  color: #fff;
+  font-size: var(--fs-l);
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgba(40, 15, 60, 0.45);
+}
+.pg-room h2 small {
+  font-size: var(--fs-s);
+  opacity: 0.92;
+}
+.pg-wall {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 18px;
+  padding: 22px 16px 14px;
+}
+.pg-item {
+  align-self: start;
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+.pg-item:active {
+  transform: scale(0.96);
+}
+/* a lamp shines on what is finished */
+.pg-item.is-done::before {
+  content: '';
+  position: absolute;
+  inset: -16px -12px 10px;
+  background: radial-gradient(62% 86% at 50% 4%, rgba(255, 246, 200, 0.95), rgba(255, 246, 200, 0.35) 45%, rgba(255, 246, 200, 0) 78%);
+  pointer-events: none;
+}
+.pg-item.is-done::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -11px;
+  width: 44px;
+  height: 7px;
+  margin-left: -22px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, #fbe3a0, #c98a2c);
+  box-shadow: 0 0 0 1.5px #7a4c12;
+}
+.pg-item.is-locked .art-pic {
+  filter: grayscale(0.7) opacity(0.7);
+}
+.pg-tag {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 11px 3px 8px;
+  border-radius: 999px;
+  background: rgba(58, 38, 89, 0.84);
+  color: #fff;
+  font-size: var(--fs-s);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pg-item.is-open .pg-tag {
+  background: linear-gradient(180deg, #ff9cc0, #e4638f);
+  animation: pgCall 1.6s ease-in-out infinite;
+}
+@keyframes pgCall {
+  50% {
+    scale: 1.08;
+  }
+}
+.pg-prize {
+  display: grid;
+  place-items: center;
+  height: 58px;
+  color: #fff;
+  font-weight: 800;
+  font-size: var(--fs-s);
+  text-shadow: 0 1.5px 0 rgba(60, 25, 5, 0.75);
+}
+.pg-prize > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+}
+.pg-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-right: 5px;
+}
+.pg-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+}
+.pg-dots i.on {
+  background: #ffd75e;
+}
+.pg-collect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pg-viewer .pg-gold {
+  margin: 4px 0 2px;
+  padding: 10px;
+}
+
+/* ---------------- a new painting ---------------- */
+.pr-scrim {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  overflow: hidden;
+  padding: calc(var(--safe-top) + 12px) 20px calc(var(--safe-bottom) + 12px);
+  background: radial-gradient(90% 60% at 50% 42%, #7a58c8, #3a2a78 60%, #241a50);
+}
+.pr-scrim > * {
+  position: relative;
+}
+.pr-rays {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 190vmax;
+  height: 190vmax;
+  margin: -95vmax 0 0 -95vmax;
+  background: repeating-conic-gradient(rgba(255, 236, 170, 0.17) 0deg 9deg, transparent 9deg 22deg);
+  mask-image: radial-gradient(closest-side, #000 10%, transparent 62%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 10%, transparent 62%);
+  animation: prTurn 60s linear infinite;
+}
+.eco .pr-rays {
+  animation: none;
+}
+@keyframes prTurn {
+  to {
+    rotate: 360deg;
+  }
+}
+.pr-top {
+  margin-bottom: 26px;
+  animation: popIn 520ms var(--ease-spring);
+}
+.pr-hang {
+  width: min(100%, 400px, 62vh);
+  transform-origin: 50% -46px;
+  animation: prHang 1500ms cubic-bezier(0.3, 0.6, 0.4, 1) both;
+}
+/* it swings on its cord until it hangs straight */
+@keyframes prHang {
+  0% {
+    transform: translateY(-70vh) rotate(9deg);
+  }
+  32% {
+    transform: translateY(0) rotate(-7deg);
+  }
+  52% {
+    transform: rotate(5deg);
+  }
+  70% {
+    transform: rotate(-3deg);
+  }
+  86% {
+    transform: rotate(1.4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+.pr-cord {
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  top: -34px;
+  height: 36px;
+  background:
+    linear-gradient(to top right, transparent 47%, #ffe2a0 47% 53%, transparent 53%) left / 50% 100% no-repeat,
+    linear-gradient(to top left, transparent 47%, #ffe2a0 47% 53%, transparent 53%) right / 50% 100% no-repeat;
+}
+.pr-frame {
+  padding: 13px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.pr-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 40%, rgba(255, 255, 255, 0.75) 50%, transparent 60%) no-repeat 180% 0 / 220% 100%;
+  animation: prShine 2.8s ease-in-out 1.4s infinite;
+}
+@keyframes prShine {
+  60%,
+  100% {
+    background-position: -80% 0;
+  }
+}
+.pr-hang .pg-plate b {
+  font-size: var(--fs-l);
+}
+.pr-text {
+  margin: 4px 0 0;
+  color: #fff;
+  font-weight: 700;
+  text-align: center;
+}
+.pr-text b {
+  color: #ffe07a;
+}
+.pr-actions {
+  display: grid;
+  gap: 9px;
+  width: min(100%, 320px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-hang,
+  .pr-rays,
+  .pr-shine {
+    animation: none;
+  }
+}
+
+/* the easel with the painting: between the wall and the tubes */
+.cs-easel {
+  position: absolute;
+}
+.cs-easel > span {
+  position: absolute;
+  inset: -6px;
+  padding: 6px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #e9b679, #b9793f 40%, #dba266 60%, #96582a);
+  box-shadow:
+    0 0 0 1.5px #5d3517,
+    0 5px 10px rgba(40, 15, 50, 0.35);
+}
+.cs-easel > span > canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #5d3517;
+}
+.cs-easel > i::before,
+.cs-easel > i::after {
+  content: '';
+  position: absolute;
+  top: 40%;
+  bottom: -17px;
+  width: 7px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #dba266, #96582a);
+  box-shadow: 0 0 0 1.5px #5d3517;
+}
+.cs-easel > i::before {
+  left: 20%;
+  rotate: 7deg;
+}
+.cs-easel > i::after {
+  right: 20%;
+  rotate: -7deg;
+}

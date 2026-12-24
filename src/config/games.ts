@@ -33,7 +33,8 @@ export const DIFFICULTY = ['Beginner', 'Easy', 'Medium', 'Hard', 'Expert', 'Mast
 export const worldIndex = (levelIndex: number) => Math.max(0, Math.min(DIFFICULTY.length - 1, Math.floor(levelIndex / PER_WORLD)));
 
 export type Difficulty = (typeof DIFFICULTY)[number];
-export const difficultyOf = (levelIndex: number): Difficulty => DIFFICULTY[worldIndex(levelIndex)];
+/** Color Sort stops growing harder after its third world. */
+export const difficultyOf = (levelIndex: number, game?: LevelGameId): Difficulty => DIFFICULTY[game === 'colorsort' ? Math.min(2, worldIndex(levelIndex)) : worldIndex(levelIndex)];
 
 export const GAMES: Record<GameId, GameMeta> = {
   dreamrooms: {

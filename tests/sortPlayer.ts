@@ -19,14 +19,18 @@ export function careless(defs: TubeDef[], r: Rand, maxMoves = 200): { won: boole
       const fit = g.fits(a, b);
       const c = from.units[from.units.length - 1];
       let s = r() * 7;
-      if (to.units.length) {
+      if (to.cup && to.units[to.units.length - 1] !== c)
+        s -= 5; // only when nothing nicer is left
+      else if (to.units.length) {
         s += 9;
         const whole = to.units.length === topRun(to);
         if (whole) s += 4;
         if (whole && to.units.length + fit === to.cap) s += 12;
       } else s -= to.only >= 0 ? -6 : 3;
+      if (from.cup) s += 3;
       if (fit < k) s -= 6; // leaves some behind
-      if (k === from.units.length) s += 5; // empties a tube
+      if (k === from.units.length)
+        s += 5; // empties a tube
       else {
         // what comes free: is there a place for it?
         const under = from.units[from.units.length - 1 - k];

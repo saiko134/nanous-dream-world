@@ -8,6 +8,7 @@
  * - A tube with a coloured collar takes its own colour only.
  * - A sleeping tube wakes up after a number of finished tubes.
  * - "?" layers show their colour as soon as they come to the top.
+ * - Dudley's mixing cup takes every colour, whatever is on top. It is never finished.
  */
 export interface TubeDef {
   /** what is in it, from the bottom up (numbers are colours) */
@@ -20,6 +21,8 @@ export interface TubeDef {
   sleep?: number;
   /** how many layers from the bottom are a secret at the start */
   secret?: number;
+  /** Dudley's mixing cup: every colour may go in, on top of any other */
+  cup?: boolean;
 }
 export interface Tube {
   units: number[];
@@ -30,6 +33,7 @@ export interface Tube {
   secret: number;
   /** a little bottle can be full, but never finished: only a whole tube of one colour counts */
   whole: boolean;
+  cup: boolean;
 }
 export interface Move {
   from: number;
@@ -49,13 +53,15 @@ export interface SortSave {
   /** hints bought so far, and how many pours the last one still shows */
   hints?: number;
   help?: number;
+  /** the colour Dudley asks for, how many he asked for before, and how many of those he got */
+  wish?: [number, number, number];
 }
 
 /** how much one colour comes to: as much as the tubes hold that are full at the start */
 export const sizeOf = (defs: TubeDef[]) => Math.max(1, ...defs.filter((d) => d.units.length).map((d) => d.cap));
 export const asTubes = (defs: TubeDef[]): Tube[] => {
   const size = sizeOf(defs);
-  return defs.map((d) => ({ units: [...d.units], cap: d.cap, only: d.only ?? -1, sleep: d.sleep ?? 0, secret: d.secret ?? 0, whole: d.cap === size }));
+  return defs.map((d) => ({ units: [...d.units], cap: d.cap, only: d.only ?? -1, sleep: d.sleep ?? 0, secret: d.secret ?? 0, whole: !d.cup && d.cap === size, cup: !!d.cup }));
 };
 
 export const isDone = (t: Tube) => t.whole && t.units.length === t.cap && t.secret === 0 && t.units.every((c) => c === t.units[0]);
@@ -115,7 +121,7 @@ export class Sort {
     const b = this.tubes[to];
     const c = a.units[a.units.length - 1];
     if (b.only >= 0 && b.only !== c) return 0;
-    if (b.units.length && b.units[b.units.length - 1] !== c) return 0;
+    if (!b.cup && b.units.length && b.units[b.units.length - 1] !== c) return 0;
     return Math.min(topRun(a), b.cap - b.units.length);
   }
   pour(from: number, to: number): Move | null {
@@ -148,7 +154,7 @@ export class Sort {
     if (this.extra) return false;
     this.extra = true;
     this.helped = true;
-    this.tubes.push({ units: [], cap: this.size, only: -1, sleep: 0, secret: 0, whole: true });
+    this.tubes.push({ units: [], cap: this.size, only: -1, sleep: 0, secret: 0, whole: true, cup: false });
     return true;
   }
 
@@ -163,7 +169,7 @@ export class Sort {
         const n = this.fits(i, j);
         if (!n) continue;
         const b = this.tubes[j];
-        if (whole && !b.units.length && b.only < 0 && a.only < 0 && n === a.units.length && b.cap <= a.cap) continue;
+        if (whole && !b.units.length && b.only < 0 && a.only < 0 && n === a.units.length && b.cap <= a.cap && !a.cup && !b.cup) continue;
         out.push([i, j]);
       }
     }

@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { ACCESSORY_MAP, COLLECTIONS, SKIN_MAP, skinPrice, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
+import { wishCoins } from '../games/colorsort/special';
 import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, trophiesFor, warsCoins } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
@@ -161,6 +162,8 @@ export interface RunResult {
   /** the move goal of this level */
   par?: number;
   hintsUsed: number;
+  /** Color Sort: wishes of Dudley that came true */
+  wishes?: number;
 }
 
 export interface RewardSummary {
@@ -536,7 +539,7 @@ export const useGame = create<SaveState & Actions>()(
         const prevCh = prev?.challenges ?? [false, false];
         const newChallenges = (run.challenges[0] && !prevCh[0] ? 1 : 0) + (run.challenges[1] && !prevCh[1] ? 1 : 0);
         const stars = (run.challenges[0] ? 1 : 0) + (run.challenges[1] ? 1 : 0);
-        const base = coinsFor(index, firstClear, newChallenges);
+        const base = coinsFor(index, firstClear, newChallenges) + wishCoins(run.wishes ?? 0, firstClear);
         const brought = bringHome(s.home, base, goodies(game, { firstClear, stars, index }));
         const coins = base + brought.gain.bonus;
         const best = Math.max(before, runTrophies);

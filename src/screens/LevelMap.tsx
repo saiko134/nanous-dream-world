@@ -1,17 +1,20 @@
-/** Level overview per game: five worlds of 25 levels, with trophies and challenges. */
-import { useEffect, useRef, useState } from 'react';
+/** Level overview per game: worlds of 25 levels, with trophies and challenges. */
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
 import { useGame, isLevelUnlocked, nextLevelIndex, loadResume } from '../core/store';
 import { GAMES, PER_WORLD, difficultyOf, levelId, levelName, worldIndex, worldOf, type LevelGameId } from '../config/games';
 import { CHALLENGES, TROPHIES_MAX_PER_LEVEL } from '../config/rewards';
 import { prepareLevelInfo, useLevelInfo } from '../games/registry';
 import { Btn, CatAvatar, Modal } from '../ui/components';
-import { BackIcon, LockIcon, TrophyIcon, CheckIcon, ClockIcon, PlayIcon, CrownIcon } from '../ui/icons';
+import { BackIcon, LockIcon, TrophyIcon, CheckIcon, ClockIcon, PlayIcon, CrownIcon, BrushIcon } from '../ui/icons';
 import { GameLogo, SkyBackdrop } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
 import { formatTime } from '../core/util';
 import { sfx } from '../core/feedback';
 import { useThumbnail } from '../games/registry';
+import { artFlag, artOf, roomsReady } from '../games/colorsort/special';
+
+const ArtPicture = lazy(() => import('../games/colorsort/ArtPicture').then((m) => ({ default: m.ArtPicture })));
 
 // node geometry (keep in step with .lm-path / .lm-node in screens.css)
 const NODE_TOP = 10; // .lm-path padding-top
@@ -39,7 +42,9 @@ function twoLines(name: string) {
 
 export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: number }) {
   const pop = useNav((s) => s.pop);
+  const push = useNav((s) => s.push);
   const records = useGame((s) => s.records);
+  const flags = useGame((s) => s.flags);
   const next = useGame((s) => nextLevelIndex(s, game));
   const look = usePlayerLook();
   const [open, setOpen] = useState<number | null>(null);
@@ -69,8 +74,17 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
       <SkyBackdrop />
       <header className="screen-head">
         <Btn round variant="lav" icon={<BackIcon />} sound="close" onClick={pop} ariaLabel="Back" />
-        <div className="lm-logo"><GameLogo game={game} width={150} /></div>
-        <span style={{ width: 46 }} />
+        <div className="lm-logo">
+          <GameLogo game={game} width={150} />
+        </div>
+        {game === 'colorsort' ? (
+          <span className="lm-gallery">
+            <Btn round variant="rose" icon={<BrushIcon />} sound="open" onClick={() => push({ kind: 'paintings' })} ariaLabel="Dudley's gallery" />
+            {roomsReady(flags).length > 0 && <i />}
+          </span>
+        ) : (
+          <span style={{ width: 46 }} />
+        )}
       </header>
       <div className="lm-scroll hidden-scroll" ref={scroller}>
         {meta.worlds.map((w) => {
@@ -83,7 +97,7 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
               <button className="lm-world-head" onClick={() => toggle(w.index)} aria-expanded={isOpen}>
                 <span className="lm-world-num">World {w.index + 1}</span>
                 <b className="t-stroke-s">{w.name}</b>
-                <span className="lm-diff">{difficultyOf(first)}</span>
+                <span className="lm-diff">{difficultyOf(first, game)}</span>
                 <span className={`lm-chev ${isOpen ? 'up' : ''}`} aria-hidden />
               </button>
               <div className="lm-progress" aria-label={`${done} of ${w.levels.length} finished`}>
@@ -127,6 +141,12 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
                             <CrownIcon size={26} />
                           </span>
                         )}
+                        {/* here a painting is waiting */}
+                        {game === 'colorsort' && artOf(i) >= 0 && k !== w.levels.length - 1 && (
+                          <span className="lm-crown lm-brush" aria-hidden>
+                            <BrushIcon size={24} />
+                          </span>
+                        )}
                         {/* "you are here": the player's cat waits on the next level */}
                         {i === next && unlocked && (
                           <span className="lm-you" aria-hidden>
@@ -162,7 +182,9 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
   const ch = CHALLENGES[game];
   const resume = loadResume(game, index);
   // the goal of a colour level is no spoiler; a finished room or fridge is
-  const thumb = useThumbnail(game, index, game === 'colorsort' || !!rec?.completed);
+  const art = game === 'colorsort' ? artOf(index) : -1;
+  const painted = useGame((s) => !!s.flags[artFlag(art)]);
+  const thumb = useThumbnail(game, index, art < 0 && (game === 'colorsort' || !!rec?.completed));
 
   const play = () => {
     onClose();
@@ -173,9 +195,17 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
   return (
     <Modal title={levelName(game, index)} onClose={onClose} className="level-sheet">
       <div className={`ls-hero ls-${game}`}>
-        {thumb ? <img src={thumb} alt="" /> : <span className="ls-num">{index + 1}</span>}
-        {thumb && <span className="ls-lvl">Level {index + 1}</span>}
-        <span className="ls-diff">{difficultyOf(index)}</span>
+        {art >= 0 ? (
+          <Suspense fallback={null}>
+            <ArtPicture n={art} done={painted} now className="ls-art" />
+          </Suspense>
+        ) : thumb ? (
+          <img src={thumb} alt="" />
+        ) : (
+          <span className="ls-num">{index + 1}</span>
+        )}
+        {(thumb || art >= 0) && <span className="ls-lvl">Level {index + 1}</span>}
+        <span className="ls-diff">{difficultyOf(index, game)}</span>
       </div>
       <p className="ls-meta">
         {worldOf(game, index).name}
@@ -212,18 +242,13 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
             <ClockIcon /> {formatTime(rec.bestTimeMs)}
           </span>
         ) : null}
-        {rec?.bestMoves ? (
-          <span>
-            {rec.bestMoves} moves
-          </span>
-        ) : null}
+        {rec?.bestMoves ? <span>{rec.bestMoves} moves</span> : null}
       </div>
       {unlocked ? (
         <div className="ls-actions">
           <Btn variant={GAME_LOOK[game].btn} size="l" shine icon={<PlayIcon />} sound="select" onClick={play}>
             {resume ? 'CONTINUE' : rec?.completed ? 'REPLAY' : 'PLAY'}
           </Btn>
-
         </div>
       ) : (
         <p className="ls-locked">

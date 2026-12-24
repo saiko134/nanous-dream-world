@@ -4,6 +4,9 @@ import '../../styles/games.css';
 import '../../styles/sort.css';
 import { HINT_POURS, SortGame, type SortSnapshot } from './engine';
 import { sortLevel } from './levels';
+import { COLORS, signPath } from './palette';
+import { PaintReveal } from './PaintReveal';
+import { WISHES, artFlag, wishCoins } from './special';
 import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
 import { audio, type MusicTheme } from '../../core/audio/engine';
@@ -11,12 +14,12 @@ import { CatStage, type CatStageApi } from '../../cat/CatStage';
 import { GameTopBar, PauseMenu, ResultsPanel } from '../shared/GameUI';
 import { AskCard } from '../shared/AskCard';
 import { HintButton } from '../shared/Hint';
-import { Btn } from '../../ui/components';
-import { RestartIcon, TubeIcon, UndoIcon } from '../../ui/icons';
+import { Btn, CatAvatar, burstAt } from '../../ui/components';
+import { CoinIcon, HeartIcon, RestartIcon, TubeIcon, UndoIcon } from '../../ui/icons';
 import { levelId, levelName, worldIndex } from '../../config/games';
 import { CHALLENGES } from '../../config/rewards';
 
-const EMPTY: SortSnapshot = { phase: 'play', finished: 0, goal: 1, moves: 0, canUndo: false, extra: false, helped: false, selected: -1, stuck: '', ask: null, help: 0, toast: null };
+const EMPTY: SortSnapshot = { phase: 'play', finished: 0, goal: 1, moves: 0, canUndo: false, extra: false, helped: false, selected: -1, stuck: '', ask: null, help: 0, toast: null, wish: null };
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
 
@@ -28,8 +31,82 @@ const LESSONS = {
   secret: ['What is hiding in there?', 'A ? shows its colour when it comes to the top.'],
   tall: ['Tall tubes today', 'Now it takes five of one colour.'],
   giant: ['Giant tubes today', 'Now it takes six of one colour!'],
+  mini: ['Little tubes today', 'They are full with only three.'],
+  cup: ["Dudley's mixing cup", 'Every colour may go in, on top of any other!'],
+  wish: ['Dudley makes a wish', 'Fill his colour next and he gives you coins.'],
+  art: ['Time to paint!', 'Every full tube paints a part of it.'],
+  glitter: ['New: magic glitter', 'It twinkles while you pour.'],
+  candy: ['New: swirly candy', 'One by one into the jar!'],
+  fizz: ['New: fizzy lemonade', 'Do not shake it…'],
+  donut: ['New: little doughnuts', 'Please do not eat the level.'],
+  wool: ['New: balls of wool', 'Dudley wants to play with all of them.'],
+  glow: ['New: lantern light', 'It shines in the dark.'],
+  jewel: ['New: sparkling jewels', 'Fit for a king!'],
 } as const;
 type Lesson = keyof typeof LESSONS;
+
+/** the sign of a colour, for whoever plays with signs */
+function Sign({ n }: { n: number }) {
+  return (
+    <canvas
+      ref={(cv) => {
+        const c = cv?.getContext('2d');
+        if (!c) return;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, 36, 36);
+        c.translate(18, 18);
+        signPath(c, COLORS[n].sign, 12);
+        c.lineJoin = 'round';
+        c.lineWidth = 5;
+        c.strokeStyle = 'rgba(40, 20, 70, 0.55)';
+        c.stroke();
+        c.fillStyle = '#fff';
+        c.fill('evenodd');
+      }}
+      width={36}
+      height={36}
+    />
+  );
+}
+
+/** what Dudley would like to see full next, and how many wishes came true */
+function WishBar({ wish, signs }: { wish: NonNullable<SortSnapshot['wish']>; signs: boolean }) {
+  const look = usePlayerLook();
+  const over = wish.asked >= WISHES;
+  const c = wish.color >= 0 ? COLORS[wish.color] : null;
+  return (
+    <div className="cs-wish" role="status">
+      <CatAvatar look={look} size={42} />
+      <span className="cs-wtext" key={over ? 'over' : (c?.name ?? 'think')}>
+        {over ? (
+          wish.got === WISHES ? (
+            'Purrr! Every wish came true!'
+          ) : (
+            `${wish.got} of ${WISHES} wishes came true`
+          )
+        ) : c ? (
+          <>
+            <i className="cs-wtube" style={{ ['--hi' as string]: c.hi, ['--base' as string]: c.base, ['--lo' as string]: c.lo }}>
+              {signs && <Sign n={wish.color} />}
+            </i>
+            <span>
+              <b>{c.name}</b> next, please!
+            </span>
+          </>
+        ) : (
+          'Hmm, let me think…'
+        )}
+      </span>
+      <span className="cs-whearts" aria-label={`${wish.got} of ${WISHES} wishes came true`}>
+        {Array.from({ length: WISHES }, (_, i) => (
+          <i key={`${i}${i < wish.got}`} className={i < wish.got ? 'on' : i >= WISHES - (wish.asked - wish.got) ? 'off' : ''}>
+            <HeartIcon size={19} />
+          </i>
+        ))}
+      </span>
+    </div>
+  );
+}
 
 export default function ColorSortScreen({ level }: { level: number }) {
   const screenRef = useRef<HTMLDivElement>(null);
@@ -42,6 +119,8 @@ export default function ColorSortScreen({ level }: { level: number }) {
   /** the "no more moves" card that was put away */
   const [seenAsk, setSeenAsk] = useState(0);
   const [summary, setSummary] = useState<RewardSummary | null>(null);
+  /** the finished painting, before the results */
+  const [reveal, setReveal] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const look = usePlayerLook();
   const def = useMemo(() => sortLevel(level), [level]);
@@ -61,12 +140,18 @@ export default function ColorSortScreen({ level }: { level: number }) {
       onTube: () => useGame.getState().addStats({ tubesSorted: 1 }),
       onAskTube: () => setAskTube(true),
       onCat: (a) => cat.current?.play(a),
+      onWish: (granted) => granted && burstAt(document.querySelector('.cs-wish'), 12, 80),
       onComplete: (r) => {
-        const run: RunResult = { challenges: [!r.helped, r.moves <= def.par], timeMs: Math.round(r.timeMs), moves: r.moves, par: def.par, hintsUsed: r.hints };
+        const run: RunResult = { challenges: [!r.helped, r.moves <= def.par], timeMs: Math.round(r.timeMs), moves: r.moves, par: def.par, hintsUsed: r.hints, wishes: r.wishes };
         const s = useGame.getState();
         const sum = s.completeLevel('colorsort', level, run);
         s.addStats({ playTimeMs: Math.round(r.timeMs) });
         clearResume('colorsort');
+        // the first time this painting is made
+        if (def.art >= 0 && !useGame.getState().flags[artFlag(def.art)]) {
+          useGame.getState().setFlag(artFlag(def.art));
+          setReveal(true);
+        }
         setSummary(sum);
       },
     });
@@ -82,11 +167,15 @@ export default function ColorSortScreen({ level }: { level: number }) {
   // short lessons, each the first time it matters
   const here: Lesson[] = [
     ...(level === 0 ? (['pour'] as const) : []),
+    ...(def.art >= 0 ? (['art'] as const) : []),
+    ...(def.wishes ? (['wish'] as const) : []),
+    ...(def.tubes.some((t) => t.cup) ? (['cup'] as const) : []),
     ...(def.tubes.some((t) => t.only !== undefined) ? (['ring'] as const) : []),
-    ...(def.tubes.some((t) => !t.units.length && t.cap < def.cap) ? (['small'] as const) : []),
+    ...(def.tubes.some((t) => !t.units.length && t.cap < def.cap && !t.cup) ? (['small'] as const) : []),
     ...(def.tubes.some((t) => t.sleep) ? (['sleep'] as const) : []),
     ...(def.secret ? (['secret'] as const) : []),
-    ...(def.cap === 5 ? (['tall'] as const) : def.cap > 5 ? (['giant'] as const) : []),
+    ...(def.cap === 3 ? (['mini'] as const) : def.cap === 5 ? (['tall'] as const) : def.cap > 5 ? (['giant'] as const) : []),
+    ...(def.material !== 'sand' && def.material !== 'pearl' && def.material !== 'syrup' ? [def.material] : []),
   ];
   const lesson = playing ? here.find((l) => !flags[`cs-${l}`]) : undefined;
   // the shelves leave room for it, and stay there when it is gone
@@ -100,13 +189,18 @@ export default function ColorSortScreen({ level }: { level: number }) {
     const H = el.clientHeight;
     if (!W || !H) return;
     const safe = parseFloat(getComputedStyle(el).getPropertyValue('--cs-safe')) || 0;
-    const bar = ((el.querySelector('.g-top') as HTMLElement | null)?.offsetHeight ?? 74) + noteH;
+    const top = (el.querySelector('.g-top') as HTMLElement | null)?.offsetHeight ?? 74;
+    // the easel or his wishes stand right below the buttons
+    const strip = def.art >= 0 ? Math.round(Math.max(94, Math.min(210, H * 0.185))) : def.wishes ? 54 : 0;
+    const bar = top + strip + noteH;
+    const tall = strip - 20;
     const foot = Math.max(82, Math.min(128, H * 0.142)) + safe;
     const wide = Math.min(W - 12, 640);
     const floor = H - foot + 10;
-    game.setLayout(W, H, { x: (W - wide) / 2, y: bar, w: wide, h: H - foot - bar }, floor);
+    game.setLayout(W, H, { x: (W - wide) / 2, y: bar, w: wide, h: H - foot - bar }, floor, def.art >= 0 ? { x: (W - (tall * 4) / 3) / 2, y: top + 6, w: (tall * 4) / 3, h: tall } : undefined);
+    el.style.setProperty('--cs-strip', `${strip}px`);
     el.style.setProperty('--cs-foot', `${Math.round(foot)}px`);
-  }, [game, noteH]);
+  }, [game, noteH, def]);
   useLayoutEffect(() => {
     relayout();
     const ro = new ResizeObserver(relayout);
@@ -167,6 +261,7 @@ export default function ColorSortScreen({ level }: { level: number }) {
           {toast}
         </div>
       )}
+      {snap.wish && snap.phase !== 'done' && <WishBar wish={snap.wish} signs={symbols} />}
       {lesson && !toast && (
         <div className="cs-lesson" key={lesson}>
           <b>{LESSONS[lesson][0]}</b>
@@ -307,12 +402,30 @@ export default function ColorSortScreen({ level }: { level: number }) {
         />
       )}
 
-      {summary && snap.phase === 'done' && (
+      {summary && reveal && (
+        <PaintReveal
+          n={def.art}
+          onNext={() => setReveal(false)}
+          onGallery={() => {
+            endGame();
+            push({ kind: 'paintings', focus: def.art });
+          }}
+        />
+      )}
+
+      {summary && !reveal && snap.phase === 'done' && (
         <ResultsPanel
           game="colorsort"
           level={level}
           summary={summary}
           notes={['no undo, no extra tube', `${def.par} or less`]}
+          extra={
+            summary.run.wishes ? (
+              <div className="rs-wishes">
+                <HeartIcon size={18} /> {summary.run.wishes} {summary.run.wishes === 1 ? 'wish' : 'wishes'} came true <b>+{wishCoins(summary.run.wishes, summary.firstClear)}</b> <CoinIcon size={17} />
+              </div>
+            ) : undefined
+          }
           onNext={() => startGame('colorsort', level + 1)}
           onReplay={restart}
           onHome={() => endGame()}

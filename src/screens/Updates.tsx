@@ -12,6 +12,7 @@ import { usePortrait } from '../cat/portraits';
 import { HAS_BACKUP } from '../services/backup';
 
 const BossParade = lazy(() => import('../games/dreamwars/BossParade'));
+const PaintShow = lazy(() => import('../games/colorsort/PaintShow').then((m) => ({ default: m.PaintShow })));
 const JumpPreview = lazy(() => import('../games/dudleyjump/JumpPreview').then((m) => ({ default: m.JumpPreview })));
 
 /** what stands in the living room of the picture: where, how high, how big */
@@ -115,7 +116,16 @@ export function UpdatesScreen() {
               ))}
             </div>
           )}
-          {i === 0 && u.show && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.skins.length && (
+          {i === 0 && u.show?.easel && (
+            <div className="upd-show is-easel" aria-hidden>
+              <i />
+              <Suspense fallback={null}>
+                <PaintShow width={196} />
+              </Suspense>
+              <CatAvatar look={{ skin: 'original' }} kind="full" size={112} ring={false} className="ue-cat" />
+            </div>
+          )}
+          {i === 0 && u.show && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />

@@ -1727,6 +1727,32 @@
   top: 10px;
   filter: drop-shadow(0 4px 6px rgba(40, 20, 100, 0.35));
 }
+.upd-show.is-easel {
+  height: 212px;
+  background: radial-gradient(60% 80% at 60% 30%, rgba(255, 250, 220, 0.9), rgba(255, 250, 220, 0) 72%), repeating-linear-gradient(90deg, #ffd9e6 0 16px, #ffcddd 16px 32px);
+}
+/* the floor of the studio, with a few drops of paint */
+.is-easel > i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 42px;
+  border-top: 5px solid #fff;
+  background:
+    radial-gradient(closest-side, #3bdcd2 92%, transparent) 88% 16px / 26px 9px no-repeat,
+    radial-gradient(closest-side, #ffd92e 92%, transparent) 40% 24px / 20px 7px no-repeat,
+    radial-gradient(closest-side, #fb4163 92%, transparent) 72% 25px / 15px 6px no-repeat,
+    linear-gradient(180deg, #d39a62, #b87a45);
+}
+.is-easel > .paint-show {
+  position: absolute;
+  right: 22px;
+  top: 17px;
+}
+.is-easel > .ue-cat {
+  position: absolute;
+  left: 8px;
+  bottom: 2px;
+}
 .upd-show.is-street {
   height: 206px;
   background:

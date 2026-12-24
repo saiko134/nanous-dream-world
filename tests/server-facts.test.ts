@@ -13,6 +13,7 @@ import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY } from '../src/config/rewards';
 import { roomLevel } from '../src/games/dreamrooms/levels';
 import { fridgeLevel } from '../src/games/fridgedreams/levels';
 import { sortLevel } from '../src/games/colorsort/levels';
+import { EARLIER, EARLIER_FROM } from './earlierSort';
 
 const path = (p: string) => decodeURIComponent(new URL(p, import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const FILE = path('../supabase/setup.sql');
@@ -29,8 +30,9 @@ function facts() {
         const l = sortLevel(i);
         // a pour joins at most two layers: so many are needed at least
         const layers = l.tubes.reduce((n, t) => n + t.units.filter((c, k) => c !== t.units[k - 1]).length, 0);
-        const minMoves = layers - l.colors;
-        out[levelId(g, i)] = { minMs: minMoves * 250, minMoves, parMoves: l.par };
+        const [least, goal] = EARLIER[i - EARLIER_FROM] ?? [Infinity, 0];
+        const minMoves = Math.min(least, layers - l.colors);
+        out[levelId(g, i)] = { minMs: minMoves * 250, minMoves, parMoves: Math.max(goal, l.par) };
       } else {
         const l = fridgeLevel(i);
         // every grocery is one drag
@@ -67,6 +69,16 @@ test('the server knows every outfit, accessory and sticker of the game', () => {
   expect(list(/all_stats\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual([...CARD_STATS].sort());
   expect(sql).toContain(`limit ${MAX_PLACED}\n`.replace('\n', sql.includes('\r\n') ? '\r\n' : '\n'));
   expect(sql).toContain(`least(${STICKER_SIZE.max}, greatest(${STICKER_SIZE.min}, `);
+});
+
+test('results of the older mixes of Color Sort keep their star', () => {
+  const now = facts();
+  expect(EARLIER_FROM + EARLIER.length).toBe(levelCount('colorsort'));
+  EARLIER.forEach(([least, goal], k) => {
+    const f = now[levelId('colorsort', EARLIER_FROM + k)];
+    expect(f.minMoves).toBeLessThanOrEqual(least);
+    expect(f.parMoves).toBeGreaterThanOrEqual(Math.max(goal, sortLevel(EARLIER_FROM + k).par));
+  });
 });
 
 test('the goals leave room above the fastest possible run', () => {

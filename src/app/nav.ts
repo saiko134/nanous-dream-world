@@ -49,7 +49,9 @@ export type Overlay =
   | { kind: 'backup' }
   /** wake up a dream with its code */
   | { kind: 'restore' }
-  | { kind: 'levels'; game: LevelGameId; focus?: number };
+  | { kind: 'levels'; game: LevelGameId; focus?: number }
+  /** Dudley's gallery with the paintings of Color Sort, opened at one of them */
+  | { kind: 'paintings'; focus?: number };
 
 
 export interface GameSession {

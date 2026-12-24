@@ -6,7 +6,7 @@ mascotte en zes volledige spellen:
 - **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-plekken in, verdeeld over 5 werelden van 25: kamers, maar ook een vliegend eiland, een valentijnstuin, winkels en een strand. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder tijdslimiet, waar alles hoort.
 - **Dudley Jump**: Dudley stuitert vanzelf van trede naar trede, steeds hoger, door zeven luchtwerelden. Jij stuurt, met je vinger of door je telefoon te kantelen. Eindeloos, met veren, raketten, regenboogvluchten en nachtmerries om op te springen.
 - **Dream Wars**: Dudley is de piloot van een vliegtuigje dat vanzelf schiet. Ruim chagrijnige meteoren op, vang powerups, versla de bazen en kijk hoe ver je komt. Eindeloos, en steeds moeilijker.
-- **Color Sort**: giet gekleurd glitterzand van buis naar buis tot elke buis één kleur heeft. 250 levels.
+- **Color Sort**: giet gekleurd glitterzand van buis naar buis tot elke buis één kleur heeft. 250 levels, met 28 schilderijen voor Dudley's galerij.
 - **Dream Blocks**: een eindeloos blokkenspel op een zachte quilt. Vul rijen en kolommen, bouw reeksen op en laat Dudley met één pootzwaai ruimte maken. Punten worden trofeeën.
 - **Fridge Dreams**: pak de boodschappenmand uit en zet alles passend weg: in een kast in de woonkamer, keukenkastjes, een speelgoedwinkel, een dierenwinkel, marktkramen, ijskarren en af en toe een koelkast. 250 levels.
 
@@ -181,6 +181,8 @@ npm run preview      # http://localhost:4173
 **Color Sort**
 - 250 levels in tien werelden, elk met eigen buizen en vulling. Tik op een buis en dan waar het heen moet, of sleep. Het bovenste stuk van één kleur giet in één keer over.
 - Onderweg komen er buizen bij met iets bijzonders, zoals lagen die pas zichtbaar worden als ze bovenop liggen en buizen voor één kleur.
+- Het wordt moeilijker tot ongeveer level 60. Daarna blijft het even zwaar en zorgt afwisseling voor het plezier: elke wereld heeft een nieuwe vulling (glitter, snoep, limonade, donuts, wol, lantaarnlicht, juwelen), en de levels wisselen tussen gewoon, wensen van Dudley (maak de kleur die hij vraagt en krijg munten), zijn mengbeker (alle kleuren op elkaar), kleine, hoge en reuzenbuizen, en schilderijen. Een automatische speler bewaakt dat het vlak blijft.
+- In een schilderij-level kleurt elke volle buis een deel van een tekening in. De 28 schilderijen hangen in Dudley's galerij (het penseel boven de levels), met munten voor elke volle zaal.
 - Van elk level is vooraf bewezen dat het kan. Loopt het vast, dan zegt het spel dat; terugnemen kan altijd, en één keer per level mag er een lege buis bij. Omdat die buis een ster kost, vraagt het spel eerst of je het zeker weet.
 
 **Fridge Dreams**

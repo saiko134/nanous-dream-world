@@ -1,21 +1,27 @@
 /**
  * The 250 mixes of Color Sort. A level is a short recipe plus a stored seed:
  * which jumble it is was chosen by playing a lot of them (tests/tune/sort.tune.ts),
- * so every level can be solved and the levels grow harder step by step.
+ * so every level can be solved. They grow harder until about level 60 and stay
+ * there: from the fourth world on it is something new to do that keeps them fun
+ * (wishes, paintings, the mixing cup, little tubes, other fillings).
  */
 import { mulberry32, shuffle } from '../../core/util';
 import type { TubeDef } from './logic';
+import { type Material } from './materials';
+import { PAINTINGS } from './paintings';
+import { colorsOf } from './paintArt';
+import { artOf } from './special';
 import { SETS } from './palette';
 import { PARS, SEEDS } from './pars';
 
-export type Material = 'sand' | 'pearl' | 'syrup';
-
 /**
- * '<colours><s|p|l> <spare tubes> [extras]'
- *   s sand, p pearls, l liquid
- *   spare tubes: o open, b little bottle (2), m bigger bottle (3), r with a collar,
+ * '<colours><filling> <spare tubes> [extras]'
+ *   s sand, p pearls, l liquid, e glitter, c candy, f fizz, d doughnuts, w wool, n light, j jewels
+ *   * instead of a number: a painting (special.ts), with the colours of that painting
+ *   spare tubes: o open, b little bottle (2), m bigger bottle (3), r with a collar, k the mixing cup,
  *                1-5 asleep until so many are finished
- *   extras: x<n> secret layers per tube, t tall tubes (5), g giant tubes (6), c<n> full tubes with a collar
+ *   extras: x<n> secret layers per tube, i little tubes (3), t tall tubes (5), g giant tubes (6),
+ *           c<n> full tubes with a collar, v Dudley makes wishes
  */
 const RECIPES: string[] = [
   // Candy Shop: something new every few levels
@@ -82,204 +88,206 @@ const RECIPES: string[] = [
   '9p oo',
   '8p orr x2',
   '8l oo1 x2',
-  '9s oo',
+  '8s oo',
   '8l oo x3',
   '7p oo t',
-  '9s obb',
+  '8s obb',
   '9s oo2',
-  '9l oo',
-  '9p oo x3',
-  '9l orr',
-  '10p oo',
-  '9l oo3 x2',
-  '10s oo',
-  '8l oo t',
-  '10p orr',
-  '10l oo x2',
-  // Star Laboratory
-  '8s oo',
+  '8l oo x2',
   '8p oo x3',
-  '9l obb',
-  '8p orr c2',
-  '9p oo2',
-  '9l ob',
-  '9s oo x3',
-  '9l oo x3',
-  '10p oo',
-  '9l orr x2',
-  '9s oo1 x3',
-  '10s oo',
-  '9l oo2 x2',
-  '8p oo t',
-  '10l oo',
-  '10p obb x2',
-  '10s orr c1',
-  '9l oo x3',
-  '10p oo3',
-  '10l oo x2',
-  '11s oo',
-  '9p oo t x2',
-  '10s orr x3',
-  '11l oo2',
-  '11p oo',
-  // Rainbow Factory
-  '9s oo x2',
+  '9l orr',
+  '9p oo',
+  '8l oo2 x2',
+  '9s oo',
+  '7l oo t',
+  '9p orr',
+  '9l oo x2',
+  // Star Laboratory
+  '8e oo x2',
+  '8l oo v',
+  '8e ok',
+  '9p oo',
+  '*e oo',
+  '9s oo i',
+  '8e oo x2 v',
+  '9l ok',
+  '8e orr x2',
+  '9p oo1 v',
+  '9e oo1 x2',
+  '*s oo x2',
+  '10e oo i',
+  '7l oo t',
+  '8e orr v',
+  '8p oo x3',
+  '6e oo g',
+  '8s obb x2 v',
+  '*e oo',
+  '8l ok x2',
+  '9e oo v',
   '9p obb',
-  '10l oo',
-  '9l orr c2',
-  '10p oo x3',
-  '10s ob',
-  '10p oo2 x2',
-  '10l oo x3',
-  '11p oo',
-  '10l orr x2',
-  '10s oo3 x3',
-  '11s oo',
-  '10l obb x2',
-  '9p oo t x2',
-  '11l oo2',
-  '11p orr c1',
-  '11s oo x3',
-  '10l orr x3',
-  '11l oo',
-  '11s oo x3',
-  '11p oo2 x3',
-  '12s oo',
-  '11l orr c2 x2',
-  '12p oo x2',
-  '12s oo x3',
+  '11e oo i',
+  '8s oo2 x2',
+  '*e ok x2',
+  // Rainbow Factory
+  '8c oo x3 v',
+  '9e orr',
+  '10c ok i',
+  '9l ok x2',
+  '*c oo x2',
+  '8e ok x2 v',
+  '8c oo1 x3',
+  '7p oo x2 t',
+  '9c orr x2 v',
+  '10e ok',
+  '11c oo x2 i',
+  '*s obb',
+  '8c oo2 v',
+  '9e oo x2',
+  '6c ok g',
+  '8l oo v',
+  '8c ok x3',
+  '9e orr c1',
+  '*c oo x3',
+  '8p oo x2 v',
+  '12c oo i',
+  '7e ok t',
+  '9c ok1',
+  '8s obb x3',
+  '*c oo1',
   // Blooming Greenhouse
-  '9p oo x2',
-  '9s obb',
-  '10l oo x2',
-  '9p orr x3',
-  '10s oo',
-  '10l ob x2',
-  '9s oo t',
-  '10p oo2 x3',
-  '11l oo',
-  '10s orr c2 x2',
-  '11p oo2 x2',
-  '11s oo x2',
-  '10l obb x3',
-  '9s oo t x2',
-  '11p ob',
-  '10s oo3 x3',
-  '11l orr x2',
-  '11p oo x3',
-  '10s omm x3',
-  '11l oo2 x3',
-  '12p oo',
-  '11s orr c2 x2',
-  '9l oo t x3',
-  '12s oo2 x2',
-  '12p oo x3',
+  '9f ok x2',
+  '8e oo x2',
+  '9f oo1 v',
+  '10l oo x2 i',
+  '*f oo',
+  '8c oo t',
+  '8f orr v',
+  '9p okb x3',
+  '9f oo',
+  '8e obb x2 v',
+  '7f oo g',
+  '*s oo x2',
+  '11f ok i',
+  '9c oo v',
+  '8f orr x2',
+  '10l ok2',
+  '8f oo x3 v',
+  '9e oo1 x2',
+  '*f oo',
+  '7p orr x2 t',
+  '8f ok x2 v',
+  '11c oo1 x2 i',
+  '8f oo x2',
+  '8s ok',
+  '*f ok x2',
   // Cocoa Café
-  '10s oo x3',
-  '7p oo g',
-  '10l orr x3',
-  '11l ob x2',
-  '11s obb x3',
-  '11p orr c1 x2',
-  '10p oo t',
-  '10l oo4 x3',
-  '11l oo x3',
-  '12s oo',
-  '8l oo g',
-  '11p oo3 x3',
-  '11l omm x2',
-  '12s oo x2',
-  '9l oo t x3',
-  '12p orr x2',
-  '8l oo g x2',
-  '11s ob x3',
-  '11p orr c3 x3',
-  '12s oo2 x3',
-  '12l obb x2',
-  '8p oo g x3',
-  '11s oo4 x3',
-  '12l oo3 x3',
-  '12p oo x3',
+  '9d obb',
+  '6e oo x2 g',
+  '9d orr x2 v',
+  '9l ok',
+  '*d oo x2',
+  '8c oo2 v',
+  '12d oo2 i',
+  '8p oo2 x2',
+  '8d ok x2 t',
+  '8f oo v',
+  '8d ok x2',
+  '*s obb',
+  '9d orr',
+  '8e oo x2 v',
+  '9d oo i',
+  '9l ok x2',
+  '7d ok g',
+  '9c oo1 v',
+  '*d oo x3',
+  '8p oo1 x3',
+  '8d orr v',
+  '10f ok',
+  '7d oo x3 t',
+  '9s oo x2',
+  '*d oo1',
   // Snowglobe Village
-  '10p oo x3',
-  '11s oo3 x2',
-  '8l oo g x2',
-  '11p orr c2 x3',
-  '11l omm x2',
-  '12p oo x2',
-  '10s oo t x2',
-  '11l ob x3',
-  '8p oo g x3',
-  '12s oo2 x3',
-  '11p oo4 x3',
-  '12l orr x3',
-  '9s oo g',
-  '12l obb x3',
-  '10l oo t x3',
-  '12s orr c2 x2',
-  '11l oo x3',
-  '12p oo4 x3',
-  '12p omm x3',
-  '12s oo x3',
-  '9l oo g x3',
-  '11s orr c4 x3',
-  '11p oo t x2',
-  '12s ob x3',
-  '12l oo x3',
+  '8w obb x2 v',
+  '8e ok x3',
+  '10w oo i',
+  '9l orr c1',
+  '*w oo',
+  '6c orr x2 g',
+  '9w oo v',
+  '8p obb x3',
+  '8w oo1 t',
+  '9f ok1',
+  '8w oo x3 v',
+  '*s oo x2',
+  '11w oo i',
+  '8d oo x2',
+  '8w ok x2 v',
+  '9l ok x2',
+  '7w oo t',
+  '9e orr x2 v',
+  '*w oo',
+  '9p oo',
+  '6w oo x3 g',
+  '8c oo2 v',
+  '9w okb x3',
+  '10s ok i',
+  '*w ok x2',
   // Lantern Festival
-  '11s oo x3',
-  '11s orr c3 x2',
-  '8p oo g x2',
-  '12p obb x2',
-  '11l oo4 x3',
-  '10s oo t x3',
-  '12p oo x3',
-  '9l oo g x2',
-  '12p orr c2 x3',
-  '12l ob x2',
-  '12s oo3 x3',
-  '11p oo t',
-  '11l orr c4 x3',
-  '12l omm x3',
-  '9s oo g x3',
-  '12p oo5 x3',
-  '11s oo t x3',
-  '12l oo4 x3',
-  '12p orr c3 x3',
-  '12l oo x3',
-  '10p oo g',
-  '12s obb x3',
-  '12s oo t x2',
-  '12l ob x3',
-  '12p oo x3',
+  '7n oo x2 t',
+  '8e oo v',
+  '8n orr x2',
+  '10l ok2',
+  '*n oo x2',
+  '8c oo x2 v',
+  '11n oo x2 i',
+  '7p oo1 g',
+  '9n oo1 v',
+  '9f oo1 x2',
+  '8n ok',
+  '*s obb',
+  '8n orr v',
+  '8d oo x3',
+  '7n ok t',
+  '12l oo i',
+  '8n obb x2 v',
+  '9w ok',
+  '*n oo x3',
+  '6p oo g',
+  '9n oo v',
+  '9e obb',
+  '8n ok x2',
+  '8s oo x3 v',
+  '*n oo1',
   // Cloud Palace
-  '11l oo x3',
-  '12p oo x2',
-  '9l oo g x3',
-  '12s orr c3 x3',
-  '12p obb x3',
-  '10p oo g x2',
-  '12l oo5 x3',
-  '11l oo t x3',
-  '12s omm x3',
-  '12p orr c4 x3',
-  '12s oo4 x3',
-  '10s oo g x3',
-  '12l ob x3',
-  '12p oo t x2',
-  '12s oo x3',
-  '11p oo g',
-  '12l orr c5 x3',
-  '12s oo t x3',
-  '12p obb x3',
-  '10l oo g x3',
-  '12p oo5 x3',
-  '11s oo g x2',
-  '12l oo t x3',
-  '12s ob x3',
-  '12p oo g x3',
+  '9j ok x2',
+  '8e ok x2 v',
+  '6j ok g',
+  '8l oo2 x2',
+  '*j oo',
+  '10c oo x2 i',
+  '9j orr x2 v',
+  '8p oo t',
+  '10j ok',
+  '9f orr',
+  '8j oo2 v',
+  '*s oo x2',
+  '8j oo1 x3',
+  '7d oo g',
+  '8j ok x3',
+  '8l oo v',
+  '11j ok i',
+  '9w oo x2',
+  '*j oo',
+  '8p oo x2 v',
+  '7j orr x2 t',
+  '9n ok1',
+  '9j oo1 v',
+  '9s orr c1',
+  '*j ok x2',
 ];
 export const SORT_COUNT = RECIPES.length;
+
+const FILLING: Record<string, Material> = { s: 'sand', p: 'pearl', l: 'syrup', e: 'glitter', c: 'candy', f: 'fizz', d: 'donut', w: 'wool', n: 'glow', j: 'jewel' };
 
 export interface Recipe {
   colors: number;
@@ -288,22 +296,36 @@ export interface Recipe {
   spare: string;
   secret: number;
   collars: number;
+  /** Dudley asks for colours */
+  wishes: boolean;
+  /** which painting it is, or -1 */
+  art: number;
 }
 export function recipe(i: number): Recipe {
   const [head, spare, ...extra] = RECIPES[i].split(' ');
+  const art = artOf(i);
   const flag = (k: string) => Number(extra.find((e) => e.startsWith(k) && e.length > 1)?.slice(1) ?? 0);
   return {
-    colors: parseInt(head, 10),
-    material: ({ s: 'sand', p: 'pearl', l: 'syrup' } as const)[head.at(-1) as 's' | 'p' | 'l'],
-    cap: extra.includes('g') ? 6 : extra.includes('t') ? 5 : 4,
+    colors: art < 0 ? parseInt(head, 10) : colorsOf(PAINTINGS[art]).length,
+    material: FILLING[head.at(-1)!],
+    cap: extra.includes('g') ? 6 : extra.includes('t') ? 5 : extra.includes('i') ? 3 : 4,
     spare,
     secret: flag('x'),
     collars: flag('c'),
+    wishes: extra.includes('v'),
+    art,
   };
+}
+/** the colours of a level: those of its painting, or a different set for every level, always the ones that differ most */
+export function paletteOf(i: number): number[] {
+  const { art, colors } = recipe(i);
+  return art < 0 ? SETS[i % SETS.length].slice(0, colors) : colorsOf(PAINTINGS[art]);
 }
 
 export interface SortLevel extends Recipe {
   index: number;
+  /** its colours */
+  set: number[];
   tubes: TubeDef[];
   /** move goal */
   par: number;
@@ -313,8 +335,7 @@ export interface SortLevel extends Recipe {
 export function mix(i: number, seed: number): TubeDef[] {
   const r = recipe(i);
   const rand = mulberry32((i + 1) * 7919 + seed * 104729);
-  // a different set of colours for every level, always the ones that differ most
-  const set = SETS[i % SETS.length].slice(0, r.colors);
+  const set = paletteOf(i);
   let full: TubeDef[] = [];
   for (let go = 0; go < 40; go++) {
     const units = shuffle(
@@ -324,7 +345,8 @@ export function mix(i: number, seed: number): TubeDef[] {
     full = set.map((_, k) => ({ units: units.slice(k * r.cap, (k + 1) * r.cap), cap: r.cap }));
     // nothing may be finished already, and nothing nearly
     const dull = full.filter((t) => t.units.filter((c, k) => c === t.units[k - 1]).length >= 2).length;
-    if (!full.some((t) => t.units.every((c) => c === t.units[0])) && dull <= (i < 3 ? 1 : 0)) break;
+    if (!full.some((t) => t.units.every((c) => c === t.units[0])) && dull <= (i < 3 ? 1 : 0) && (r.cap > 3 || full.filter((t) => t.units[1] === t.units[2] || t.units[0] === t.units[1]).length < 4))
+      break;
   }
   const wish = shuffle([...set], rand);
   for (let k = 0; k < r.collars; k++) full[k * 2 + 1].only = wish.pop()!;
@@ -333,6 +355,7 @@ export function mix(i: number, seed: number): TubeDef[] {
     if (k === 'o') return { units: [], cap: r.cap };
     if (k === 'b') return { units: [], cap: 2 };
     if (k === 'm') return { units: [], cap: 3 };
+    if (k === 'k') return { units: [], cap: r.cap > 4 ? 4 : r.cap - 1, cup: true };
     if (k === 'r') return { units: [], cap: r.cap, only: wish.pop()! };
     return { units: [], cap: r.cap, sleep: Number(k) };
   });
@@ -342,6 +365,6 @@ export function mix(i: number, seed: number): TubeDef[] {
 const made = new Map<number, SortLevel>();
 export function sortLevel(i: number): SortLevel {
   let l = made.get(i);
-  if (!l) made.set(i, (l = { ...recipe(i), index: i, tubes: mix(i, SEEDS[i] ?? 0), par: PARS[i] ?? 99 }));
+  if (!l) made.set(i, (l = { ...recipe(i), index: i, set: paletteOf(i), tubes: mix(i, SEEDS[i] ?? 0), par: PARS[i] ?? 99 }));
   return l;
 }

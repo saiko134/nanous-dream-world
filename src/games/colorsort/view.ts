@@ -7,8 +7,8 @@
  * thumbnails. It only knows a canvas: sounds and buttons are not its business.
  */
 import { Sort, isDone, type Tube } from './logic';
-import type { Material } from './levels';
-import { COLORS } from './palette';
+import { KIND, type Material } from './materials';
+import { COLORS, signPath } from './palette';
 import { TubeArt, type Seg, type TubeState } from './tubeArt';
 import { clamp, easeInOutCubic, easeOutBack } from '../../core/util';
 
@@ -22,6 +22,8 @@ export type ViewEvent =
   | { e: 'wake'; tube: number }
   | { e: 'settled' }
   | { e: 'burst'; step: number }
+  /** a drop of paint has reached the easel */
+  | { e: 'splat'; color: number }
   | { e: 'done' };
 
 interface Drop {
@@ -83,7 +85,7 @@ interface Vis extends TubeState {
   dirty: boolean;
 }
 interface Bit {
-  k: 'grain' | 'ball' | 'spark' | 'ring' | 'cork' | 'z';
+  k: 'grain' | 'ball' | 'spark' | 'ring' | 'cork' | 'heart';
   x: number;
   y: number;
   vx: number;
@@ -97,6 +99,15 @@ interface Bit {
   c: string;
   /** which pearl it is */
   p?: number;
+}
+/** paint on its way from a finished tube to the easel */
+interface Fling {
+  c: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  t: number;
 }
 export interface Area {
   x: number;
@@ -159,6 +170,7 @@ export class SortView {
   private vis: Vis[] = [];
   private pours: Pour[] = [];
   private bits: Bit[] = [];
+  private flings: Fling[] = [];
   private time = 0;
   private busy = false;
   private fin: { t: number; next: number; order: number[] } | null = null;
@@ -174,6 +186,9 @@ export class SortView {
     this.vis = sort.tubes.map((t, i) => this.fresh(t, i));
   }
 
+  private get kind() {
+    return KIND[this.material];
+  }
   private tell(e: ViewEvent) {
     this.o.on?.(e);
   }
@@ -182,16 +197,44 @@ export class SortView {
     t.units.forEach((c, k) => {
       const hid = k < t.secret ? 1 : 0;
       const last = out[out.length - 1];
-      if (this.material !== 'pearl' && !hid && last && !last.hid && last.c === c) last.n++;
+      if (this.kind !== 'pearl' && !hid && last && !last.hid && last.c === c) last.n++;
       else out.push({ c, n: 1, hid });
     });
     return out;
   }
   private fresh(t: Tube, i: number): Vis {
     return {
-      cap: t.cap, only: t.only, whole: t.whole, segs: this.segsOf(t), slope: 0, heap: 0, ripple: 0, phase: 0, seed: i + 1, loose: [],
-      x: 0, y: 0, slot: 1, lift: 0, liftV: 0, slopeV: 0, heapTo: 0, into: 0, away: null, cork: isDone(t) ? 0 : -1, corkV: 0, sweep: -1, hop: 0, hopV: 0, shake: 0, glow: 0,
-      sleep: this.sort.asleep(i) ? 1 : 0, pop: 1, pic: null, dirty: true,
+      cap: t.cap,
+      only: t.only,
+      cup: t.cup,
+      whole: t.whole,
+      segs: this.segsOf(t),
+      slope: 0,
+      heap: 0,
+      ripple: 0,
+      phase: 0,
+      seed: i + 1,
+      loose: [],
+      x: 0,
+      y: 0,
+      slot: 1,
+      lift: 0,
+      liftV: 0,
+      slopeV: 0,
+      heapTo: 0,
+      into: 0,
+      away: null,
+      cork: isDone(t) ? 0 : -1,
+      corkV: 0,
+      sweep: -1,
+      hop: 0,
+      hopV: 0,
+      shake: 0,
+      glow: 0,
+      sleep: this.sort.asleep(i) ? 1 : 0,
+      pop: 1,
+      pic: null,
+      dirty: true,
     };
   }
 
@@ -248,8 +291,28 @@ export class SortView {
   pour(from: number, to: number, n: number, color: number, undo = false) {
     if (undo) this.uncork(from);
     this.pours.push({
-      from, to, n, color, undo, secret: this.sort.tubes[from].secret, st: 'wait', t: 0, rt: 0, dur: 0, lag: 0, d: 1, moved: 0, came: 0, arrived: false,
-      sx: 0, sy: 0, x: 0, y: 0, a: 0, a0: 0, drops: [],
+      from,
+      to,
+      n,
+      color,
+      undo,
+      secret: this.sort.tubes[from].secret,
+      st: 'wait',
+      t: 0,
+      rt: 0,
+      dur: 0,
+      lag: 0,
+      d: 1,
+      moved: 0,
+      came: 0,
+      arrived: false,
+      sx: 0,
+      sy: 0,
+      x: 0,
+      y: 0,
+      a: 0,
+      a0: 0,
+      drops: [],
     });
     this.sel = -1;
     this.busy = true;
@@ -269,6 +332,31 @@ export class SortView {
     this.vis.push(v);
     this.beckon = false;
     this.sparks(s.x, s.y - this.art.height(v.cap) / 2, 10);
+  }
+  /** the colour of a finished tube flies to the easel */
+  fling(i: number, x: number, y: number) {
+    const v = this.vis[i];
+    this.flings.push({ c: v.segs[0]?.c ?? 0, x0: v.x, y0: v.y - this.art.height(v.cap), x1: x, y1: y, t: -0.12 });
+  }
+  /** Dudley got what he wished for */
+  hearts(i: number) {
+    const v = this.vis[i];
+    const w = this.where.w;
+    for (let n = 0; n < (this.o.eco ? 5 : 9); n++)
+      this.bits.push({
+        k: 'heart',
+        x: v.x + rnd(-0.5, 0.5) * w,
+        y: v.y - this.art.height(v.cap) * rnd(0.5, 1),
+        vx: rnd(-1, 1) * w,
+        vy: -rnd(1.6, 3.4) * w,
+        g: -w * 0.6,
+        t: -n * 0.05,
+        dur: rnd(0.8, 1.3),
+        r: w * rnd(0.13, 0.26),
+        a: rnd(-0.4, 0.4),
+        spin: rnd(-1, 1),
+        c: n % 3 ? '#ff5d8f' : '#ff9fc0',
+      });
   }
   finale() {
     const order = this.vis.map((_, i) => i).filter((i) => this.vis[i].cork >= 0);
@@ -377,6 +465,14 @@ export class SortView {
       this.bits = this.bits.filter((b) => b.t < b.dur);
       moving = true;
     }
+    for (const f of [...this.flings]) {
+      f.t += dt / 0.6;
+      moving = true;
+      if (f.t < 1) continue;
+      this.flings.splice(this.flings.indexOf(f), 1);
+      this.sparks(f.x1, f.y1, 6);
+      this.tell({ e: 'splat', color: f.c });
+    }
     if (this.fin) {
       this.party(dt);
       moving = true;
@@ -388,7 +484,7 @@ export class SortView {
   private settle(v: Vis, dt: number, chosen: boolean): boolean {
     const w = this.where.w;
     let live = !!v.away || v.into > 0 || !!v.loose!.length;
-    if (this.material === 'pearl') {
+    if (this.kind === 'pearl') {
       const g = w * 95;
       v.segs.forEach((s, k) => {
         if (s.sq) s.sq = s.sq < 0.02 ? 0 : s.sq * Math.exp(-10 * dt);
@@ -413,7 +509,7 @@ export class SortView {
       });
     } else {
       if (!v.away) {
-        if (this.material === 'syrup') {
+        if (this.kind === 'syrup') {
           v.slopeV += (-230 * v.slope - 5.4 * v.slopeV) * dt;
           v.slope = clamp(v.slope + v.slopeV * dt, -0.5, 0.5);
           if (Math.abs(v.slope) < 0.004 && Math.abs(v.slopeV) < 0.05) v.slope = v.slopeV = 0;
@@ -444,7 +540,7 @@ export class SortView {
       const seen = v.segs.filter((s) => s.hid > 0 && s.hid < 1).length;
       const same = v.segs.reduce((n, s) => n + s.n, 0);
       if (seen || Math.abs(same - this.sort.tubes[i].units.length) < 1e-6) {
-        if (this.material !== 'pearl') for (const s of v.segs) s.n = Math.round(s.n);
+        if (this.kind !== 'pearl') for (const s of v.segs) s.n = Math.round(s.n);
         return;
       }
       v.segs = this.segsOf(this.sort.tubes[i]);
@@ -472,7 +568,7 @@ export class SortView {
       if (!this.free(p)) return;
       p.st = 'fly';
       p.t = 0;
-      if (this.material === 'pearl') {
+      if (this.kind === 'pearl') {
         for (let i = 0; i < p.n; i++) p.drops.push({ st: 0, t: -i * 0.085, y0: 0, y: 0, v: 0, loose: { c: p.color, y: 0, sq: 0 } });
         this.tell({ e: 'hop', undo: p.undo });
       } else {
@@ -488,7 +584,7 @@ export class SortView {
         A.lift = A.liftV = A.hop = A.hopV = 0;
       }
     }
-    if (this.material === 'pearl') return this.hops(p, A, B, dt);
+    if (this.kind === 'pearl') return this.hops(p, A, B, dt);
     const tx = B.x - p.d * w * 0.12;
     const ty = B.y - art.height(B.cap) - w * 0.26;
     if (p.st === 'fly') {
@@ -550,6 +646,7 @@ export class SortView {
       if (came > p.came) this.add(B, p.color, came - p.came);
       p.came = came;
       const top = B.y - art.floor - this.filled(B) * art.cell;
+      if (this.material === 'glitter' && p.rt > p.lag && Math.random() < dt * (this.o.eco ? 5 : 16)) this.sparks(B.x + rnd(-0.3, 0.3) * w, top - rnd(0, 0.6) * w, 1);
       if (p.rt > p.lag && !p.arrived && Math.random() < dt * (this.o.eco ? 24 : 60)) this.splash(B.x, top, p.color, 1, 0.62, 0.7);
       if (p.rt >= p.dur + p.lag) {
         p.arrived = true;
@@ -564,11 +661,11 @@ export class SortView {
   private lean(v: Vis) {
     const m = this.art.spill(this.filled(v) * this.art.cell, v.cap);
     // sand only starts to slide on a slope
-    return Math.atan(m) + (this.material === 'sand' ? 0.46 : 0);
+    return Math.atan(m) + (this.kind === 'sand' ? 0.46 : 0);
   }
   /** the surface inside a leaning tube */
   private tilt(v: Vis, p: Pour, dt: number) {
-    if (this.material === 'syrup') {
+    if (this.kind === 'syrup') {
       v.slopeV += (-230 * v.slope - 5.4 * v.slopeV) * dt;
       v.slope = p.d * Math.tan(Math.min(p.a, 1.529));
       return;
@@ -716,8 +813,19 @@ export class SortView {
     for (let i = 0; i < n; i++) {
       if (this.bits.length > (this.o.eco ? 110 : 280)) return;
       this.bits.push({
-        k: this.material === 'sand' ? 'grain' : 'ball', x: x + rnd(-0.2, 0.2) * w, y, vx: rnd(-1, 1) * w * wide, vy: -rnd(1.5, 5.5) * w * power, g: w * 24, t: 0, dur: rnd(0.3, 0.6) * (0.6 + power * 0.4),
-        r: w * rnd(0.03, 0.06) * (power > 1 ? 1.6 : 0.8), a: 0, spin: 0, c: [k.base, k.hi, k.base, k.lo][Math.floor(Math.random() * 4)], p: power > 1 ? c : undefined,
+        k: this.kind === 'sand' ? 'grain' : 'ball',
+        x: x + rnd(-0.2, 0.2) * w,
+        y,
+        vx: rnd(-1, 1) * w * wide,
+        vy: -rnd(1.5, 5.5) * w * power,
+        g: w * 24,
+        t: 0,
+        dur: rnd(0.3, 0.6) * (0.6 + power * 0.4),
+        r: w * rnd(0.03, 0.06) * (power > 1 ? 1.6 : 0.8),
+        a: 0,
+        spin: 0,
+        c: [k.base, k.hi, k.base, k.lo][Math.floor(Math.random() * 4)],
+        p: power > 1 ? c : undefined,
       });
     }
   }
@@ -726,7 +834,20 @@ export class SortView {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rnd(-0.3, 0.3);
       const v = rnd(1.4, 3.6) * w;
-      this.bits.push({ k: 'spark', x: x + Math.cos(a) * w * 0.25, y: y + Math.sin(a) * w * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: w * 2, t: 0, dur: rnd(0.35, 0.75), r: rnd(0.5, 1.15), a: rnd(0, 3), spin: rnd(-4, 4), c: '' });
+      this.bits.push({
+        k: 'spark',
+        x: x + Math.cos(a) * w * 0.25,
+        y: y + Math.sin(a) * w * 0.4,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        g: w * 2,
+        t: 0,
+        dur: rnd(0.35, 0.75),
+        r: rnd(0.5, 1.15),
+        a: rnd(0, 3),
+        spin: rnd(-4, 4),
+        c: '',
+      });
     }
   }
   /** everything is sorted: every tube in turn throws its colour in the air */
@@ -752,9 +873,23 @@ export class SortView {
       const col = COLORS[v.segs[0]?.c ?? 0];
       for (let n = 0; n < (this.o.eco ? 1 : 2); n++) {
         if (this.bits.length > (this.o.eco ? 150 : 420)) return;
-        const kind = Math.random() < 0.09 ? 'spark' : this.material === 'sand' ? 'grain' : 'ball';
+        const kind = Math.random() < 0.09 ? 'spark' : this.kind === 'sand' ? 'grain' : 'ball';
         const r = kind === 'spark' ? rnd(0.45, 0.9) : kind === 'grain' ? w * rnd(0.05, 0.1) : w * rnd(0.06, 0.13);
-        this.bits.push({ k: kind, x: v.x + rnd(-0.25, 0.25) * w, y: v.y - this.art.height(v.cap) - v.hop, vx: rnd(-1, 1) * w * 3.4, vy: -rnd(8, 15) * w * (1 - since * 0.8), g: w * 21, t: 0, dur: rnd(0.8, 1.4), r, a: rnd(0, 6), spin: rnd(-9, 9), c: [col.hi, col.base, col.base, col.lo][n + (this.bits.length % 3)], p: v.segs[0]?.c ?? 0 });
+        this.bits.push({
+          k: kind,
+          x: v.x + rnd(-0.25, 0.25) * w,
+          y: v.y - this.art.height(v.cap) - v.hop,
+          vx: rnd(-1, 1) * w * 3.4,
+          vy: -rnd(8, 15) * w * (1 - since * 0.8),
+          g: w * 21,
+          t: 0,
+          dur: rnd(0.8, 1.4),
+          r,
+          a: rnd(0, 6),
+          spin: rnd(-9, 9),
+          c: [col.hi, col.base, col.base, col.lo][n + (this.bits.length % 3)],
+          p: v.segs[0]?.c ?? 0,
+        });
       }
     });
     if (f.t > 0.42 + f.order.length * gap + 0.95) {
@@ -772,10 +907,12 @@ export class SortView {
       return;
     }
     const H = art.height(v.cap);
-    const x = -art.w * 0.8;
-    const y = -H - art.w * 0.3;
-    const b = art.w * 1.6;
-    const h = H + art.w * 0.45;
+    // the cup has ears and a handle
+    const more = v.cup ? art.w * 0.35 : 0;
+    const x = -art.w * 0.8 - more;
+    const y = -H - art.w * 0.3 - more;
+    const b = art.w * 1.6 + more * 2;
+    const h = H + art.w * 0.45 + more;
     if (!v.pic || v.dirty) {
       const cv = (v.pic ??= document.createElement('canvas'));
       if (cv.width !== Math.ceil(b * this.dpr)) {
@@ -794,7 +931,7 @@ export class SortView {
 
   /** what is falling into tube i right now, seen from its foot */
   private streams(i: number) {
-    const list = this.pours.filter((p) => p.to === i && p.st !== 'wait' && p.st !== 'fly' && !p.arrived && this.material !== 'pearl');
+    const list = this.pours.filter((p) => p.to === i && p.st !== 'wait' && p.st !== 'fly' && !p.arrived && this.kind !== 'pearl');
     if (!list.length) return undefined;
     const { art } = this;
     const w = art.w;
@@ -821,7 +958,7 @@ export class SortView {
           c.stroke();
         };
         c.lineCap = 'round';
-        if (this.material === 'syrup') {
+        if (this.kind === 'syrup') {
           line(thick * 1.25, col.lo);
           line(thick, col.base);
           c.lineCap = 'butt';
@@ -861,7 +998,7 @@ export class SortView {
     }
     const away: Vis[] = [];
     this.vis.forEach((v, i) => {
-      const up = v.lift * w * 0.36 * (this.material === 'pearl' ? 0.2 : 1) + v.hop;
+      const up = v.lift * w * 0.36 * (this.kind === 'pearl' ? 0.2 : 1) + v.hop;
       const near = v.away ? 0 : 1 - Math.min(0.75, up / (w * 1.1));
       if (near > 0) {
         c.globalAlpha = near * Math.min(1, v.pop);
@@ -910,6 +1047,7 @@ export class SortView {
         c.drawImage(pic.img, o.y0 + pic.x, o.y + pic.y, pic.w, pic.h);
       }
     this.glitter(c);
+    for (const f of this.flings) this.blob(c, f);
     if (this.arc) this.showArc(c, this.arc);
     if (this.point >= 0 && this.where.spots[this.point]) {
       const s = this.where.spots[this.point];
@@ -921,6 +1059,34 @@ export class SortView {
       c.scale(k, k);
       art.stamp(c, art.paw());
       c.restore();
+    }
+  }
+
+  /** a fat drop of paint with a tail of smaller ones */
+  private blob(c: CanvasRenderingContext2D, f: Fling) {
+    const w = this.where.w;
+    const col = COLORS[f.c];
+    const up = Math.min(f.y0, f.y1) - w * 1.1;
+    for (let i = 5; i >= 0; i--) {
+      const u = f.t - i * 0.055;
+      if (u <= 0) continue;
+      const k = u * u * (3 - 2 * u);
+      const x = f.x0 + (f.x1 - f.x0) * k;
+      const y = (1 - k) ** 2 * f.y0 + 2 * k * (1 - k) * up + k * k * f.y1;
+      const r = w * 0.24 * (1 - i * 0.14) * Math.min(1, u * 6);
+      c.fillStyle = col.lo;
+      c.beginPath();
+      c.arc(x, y, r * 1.12, 0, 7);
+      c.fill();
+      c.fillStyle = col.base;
+      c.beginPath();
+      c.arc(x, y, r, 0, 7);
+      c.fill();
+      if (i) continue;
+      c.fillStyle = 'rgba(255,255,255,.75)';
+      c.beginPath();
+      c.arc(x - r * 0.32, y - r * 0.36, r * 0.26, 0, 7);
+      c.fill();
     }
   }
 
@@ -977,8 +1143,22 @@ export class SortView {
   private glitter(c: CanvasRenderingContext2D) {
     const { art } = this;
     for (const b of this.bits) {
+      if (b.t < 0) continue;
       const k = b.t / b.dur;
-      if (b.k === 'grain') {
+      if (b.k === 'heart') {
+        c.save();
+        c.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1;
+        c.translate(b.x, b.y);
+        c.rotate(b.a);
+        signPath(c, 'heart', b.r * easeOutBack(Math.min(1, k * 4)));
+        c.lineJoin = 'round';
+        c.strokeStyle = '#fff';
+        c.lineWidth = b.r * 0.35;
+        c.stroke();
+        c.fillStyle = b.c;
+        c.fill();
+        c.restore();
+      } else if (b.k === 'grain') {
         c.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
         c.fillStyle = b.c;
         c.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);

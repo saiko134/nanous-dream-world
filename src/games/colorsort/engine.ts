@@ -2,12 +2,16 @@
  * Color Sort as a game: the finger, the sounds, the score, and saving. The
  * rules are in logic.ts, everything that moves is in view.ts.
  */
-import { Sort, type SortSave } from './logic';
-import { canGoOn, search, solve, wayOut } from './solver';
+import { Sort, isDone, type SortSave } from './logic';
+import { canGoOn, firstFull, search, solve, wayOut } from './solver';
 import type { SortLevel } from './levels';
 import { COLORS } from './palette';
 import { SortView, type Area, type ViewEvent } from './view';
 import { paintScene } from './scene';
+import { Easel } from './easel';
+import { PAINTINGS } from './paintings';
+import { KIND } from './materials';
+import { WISHES } from './special';
 import { Pace, power } from '../../core/power';
 import { haptic, sfx } from '../../core/feedback';
 import { audio } from '../../core/audio/engine';
@@ -30,12 +34,16 @@ export interface SortSnapshot {
   /** how many pours the paw still points out (a bought hint) */
   help: number;
   toast: { id: number; text: string } | null;
+  /** the colour Dudley asks for (-1: he is thinking), how many he asked for before, and how many he got */
+  wish: { color: number; asked: number; got: number } | null;
 }
 export interface SortResult {
   timeMs: number;
   moves: number;
   helped: boolean;
   hints: number;
+  /** wishes granted */
+  wishes: number;
 }
 /** so many pours are shown for one hint */
 export const HINT_POURS = 5;
@@ -47,6 +55,8 @@ export interface SortHooks {
   onAskTube(): void;
   onComplete(r: SortResult): void;
   onCat(a: CatAction): void;
+  /** he got what he asked for, or another colour came first */
+  onWish(granted: boolean): void;
 }
 
 export class SortGame {
@@ -86,6 +96,11 @@ export class SortGame {
   private help = 0;
   private way: [number, number][] = [];
   private hints = 0;
+  private easel: Easel | null = null;
+  private wish: SortSnapshot['wish'] = null;
+  /** he had an answer about these colours already */
+  private wished = new Set<number>();
+  private think = 0;
 
   constructor(
     private host: HTMLElement,
@@ -107,9 +122,18 @@ export class SortGame {
       if (this.help) this.findWay();
     }
     this.sort.tubes.forEach((t, i) => this.view.corks && t.units.length === t.cap && t.whole && !this.sort.canTake(i) && this.counted.add(t.units[0]));
+    if (level.art >= 0) {
+      this.easel = new Easel(PAINTINGS[level.art]);
+      this.easel.set(this.counted);
+    }
+    if (level.wishes) {
+      const [color, asked, got] = Array.isArray(before?.wish) && this.sort.history.length ? before.wish.map(Number) : [-1, 0, 0];
+      this.wish = { color, asked, got };
+      this.wished = new Set(this.counted);
+    }
     this.back.className = 'cs-back';
     this.front.className = 'cs-front';
-    host.append(this.back, this.front);
+    host.append(this.back, ...(this.easel ? [this.easel.el] : []), this.front);
     this.c = this.front.getContext('2d')!;
     this.snap = this.look();
     host.addEventListener('pointerdown', this.down);
@@ -118,6 +142,7 @@ export class SortGame {
     window.addEventListener('pointercancel', this.cancel);
     document.addEventListener('visibilitychange', this.away);
     this.later();
+    this.askWish();
   }
 
   /** Starting over: from here on nothing of this try may be written down any more. */
@@ -128,6 +153,7 @@ export class SortGame {
     this.gone = true;
     cancelAnimationFrame(this.raf);
     clearTimeout(this.check);
+    clearTimeout(this.think);
     if (this.phase === 'play' && (this.sort.history.length || this.help)) this.save();
     this.host.removeEventListener('pointerdown', this.down);
     window.removeEventListener('pointermove', this.move);
@@ -135,6 +161,7 @@ export class SortGame {
     window.removeEventListener('pointercancel', this.cancel);
     document.removeEventListener('visibilitychange', this.away);
     this.back.remove();
+    this.easel?.el.remove();
     this.front.remove();
   }
 
@@ -160,6 +187,7 @@ export class SortGame {
       ask: this.ask,
       help: this.help,
       toast: this.toast,
+      wish: this.wish,
     };
   }
   private emit() {
@@ -170,8 +198,8 @@ export class SortGame {
     this.toast = { id: this.ids++, text };
   }
 
-  /** `area` is where the shelves may be, `floor` the top of the counter */
-  setLayout(w: number, h: number, area: Area, floor: number) {
+  /** `area` is where the shelves may be, `floor` the top of the counter, `sheet` the painting on the easel */
+  setLayout(w: number, h: number, area: Area, floor: number, sheet?: Area) {
     this.size = { w, h };
     this.area = area;
     this.floor = floor;
@@ -183,6 +211,7 @@ export class SortGame {
     this.front.width = Math.round(w * this.dpr);
     this.front.height = Math.round(h * this.dpr);
     this.view.resize(area, this.dpr);
+    if (sheet) this.easel?.resize(sheet, this.dpr);
     const b = this.back.getContext('2d')!;
     b.setTransform(back, 0, 0, back, 0, 0);
     paintScene(b, this.world, w, h, this.view.where.rows, this.view.where.w, floor);
@@ -218,7 +247,12 @@ export class SortGame {
   private save() {
     if (this.forgotten) return;
     this.clock();
-    this.hooks.onSave({ ...this.sort.save(Math.round(this.timeMs)), hints: this.hints, help: this.help });
+    this.hooks.onSave({
+      ...this.sort.save(Math.round(this.timeMs)),
+      hints: this.hints,
+      help: this.help,
+      ...(this.wish && { wish: [this.wish.color, this.wish.asked, this.wish.got] as [number, number, number] }),
+    });
   }
 
   /* ---------------- frames ---------------- */
@@ -235,8 +269,9 @@ export class SortGame {
       const dt = Math.min(0.034, Math.max(0.001, (now - this.last) / 1000));
       this.last = now;
       const moving = this.view.step(dt);
+      const wet = !!this.easel?.step(dt);
       this.draw();
-      if (!moving) return;
+      if (!moving && !wet) return;
     }
     this.raf = requestAnimationFrame(this.loop);
   };
@@ -338,6 +373,8 @@ export class SortGame {
     sfx('csUndo');
     haptic('soft');
     if (this.help) this.findWay();
+    // a tube that is open again takes its paint back
+    this.easel?.set(this.sort.tubes.filter(isDone).map((t) => t.units[0]));
     this.moved();
   }
   addTube() {
@@ -478,12 +515,57 @@ export class SortGame {
     this.wake();
   }
 
+  /* ---------------- Dudley's wishes ---------------- */
+
+  /** He asks for a colour that can really be the next to be full: the first one on a way that works. */
+  private askWish() {
+    clearTimeout(this.think);
+    if (!this.wish || this.wish.color >= 0 || this.wish.asked >= WISHES || this.sort.solved) return;
+    const from = this.sort.history.length;
+    const s = search(this.sort.tubes, 9000, 1.6);
+    // in small bites between two pictures
+    const bite = () => {
+      if (this.gone || !this.wish) return;
+      // something was poured in the meantime: look again
+      if (this.sort.history.length !== from) return this.askWish();
+      const until = performance.now() + 3;
+      do {
+        const r = s.next();
+        if (!r.done) continue;
+        const color = r.value.moves ? firstFull(this.sort.tubes, r.value.moves) : -1;
+        // stuck: after a step back or an extra tube he thinks again
+        if (color < 0) return;
+        this.wish = { ...this.wish, color };
+        this.emit();
+        return;
+      } while (performance.now() < until);
+      this.think = window.setTimeout(bite, 14);
+    };
+    this.think = window.setTimeout(bite, 260);
+  }
+  /** a tube is full: was that his colour? */
+  private answer(color: number, tube: number) {
+    if (!this.wish || this.wished.has(color)) return;
+    this.wished.add(color);
+    if (this.wish.color < 0 || this.wish.asked >= WISHES) return;
+    const granted = this.wish.color === color;
+    this.wish = { color: -1, asked: this.wish.asked + 1, got: this.wish.got + (granted ? 1 : 0) };
+    if (granted) {
+      this.view.hearts(tube);
+      sfx('milestone');
+      haptic('success');
+      this.hooks.onCat('happy');
+    }
+    this.hooks.onWish(granted);
+    this.askWish();
+  }
+
   /* ---------------- what happens on the shelves ---------------- */
 
   private on = (e: ViewEvent) => {
     switch (e.e) {
       case 'stream':
-        sfx(this.level.material === 'sand' ? 'csSand' : 'csSyrup', { dur: e.dur + 0.12, pitch: 0.85 + e.from * 0.5, gain: e.undo ? 0.7 : 1 });
+        sfx(KIND[this.level.material] === 'sand' ? 'csSand' : 'csSyrup', { dur: e.dur + 0.12, pitch: 0.85 + e.from * 0.5, gain: e.undo ? 0.7 : 1 });
         haptic('soft');
         break;
       case 'hop':
@@ -504,6 +586,12 @@ export class SortGame {
           this.counted.add(c);
           this.hooks.onTube();
         }
+        this.answer(c, e.tube);
+        if (this.easel) {
+          const to = this.easel.target(c);
+          this.easel.expect(c);
+          this.view.fling(e.tube, to.x, to.y);
+        }
         if (!this.sort.solved) this.hooks.onCat(['happy', 'nod', 'meow'][this.seen++ % 3] as CatAction);
         this.emit();
         if (this.sort.solved && this.view.corks >= this.sort.goal) this.finish();
@@ -516,6 +604,11 @@ export class SortGame {
         sfx('csWake');
         this.hooks.onCat('yawn');
         break;
+      case 'splat':
+        this.easel?.splash(e.color);
+        sfx('csReveal');
+        haptic('soft');
+        break;
       case 'settled':
         this.later();
         break;
@@ -526,7 +619,7 @@ export class SortGame {
       case 'done':
         this.phase = 'done';
         this.emit();
-        this.hooks.onComplete({ timeMs: this.timeMs, moves: this.sort.history.length, helped: this.sort.helped, hints: this.hints });
+        this.hooks.onComplete({ timeMs: this.timeMs, moves: this.sort.history.length, helped: this.sort.helped, hints: this.hints, wishes: this.wish?.got ?? 0 });
     }
   };
   private finish() {

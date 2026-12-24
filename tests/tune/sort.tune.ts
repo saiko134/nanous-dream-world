@@ -3,7 +3,7 @@
  *   npx vitest run --config tests/tune/vitest.config.ts sort                 shows how hard the levels are now
  *   UPDATE_SORT=1 npx vitest run --config tests/tune/vitest.config.ts sort   chooses again and writes pars.ts
  * FROM and TO (level indexes) do only a part of the levels and leave the others
- * alone; with PICKS=<file> the choice goes to that file, so parts can run side by side.
+ * alone, LIST=63,91 (level numbers) only those; with PICKS=<file> the choice goes to that file, so parts can run side by side.
  */
 import { test } from 'vitest';
 import { writeFileSync } from 'node:fs';
@@ -18,12 +18,19 @@ const OUT = process.env.OUT ?? 'tune.txt';
 const NEW = !!process.env.UPDATE_SORT;
 const FROM = Number(process.env.FROM ?? 0);
 const TO = Number(process.env.TO ?? SORT_COUNT);
+const LIST = process.env.LIST?.split(',').map((n) => Number(n) - 1);
 /** how often the careless player should make it at the first go */
 const wish = (i: number) => {
   const w = Math.floor(i / 25);
   const k = i % 25;
   if (i < 3) return 1;
-  const [from, to] = [[0.9, 0.6], [0.66, 0.44], [0.52, 0.3], [0.4, 0.2], [0.3, 0.1], [0.26, 0.1], [0.23, 0.09], [0.2, 0.07], [0.17, 0.06], [0.15, 0.04]][w];
+  // from level 61 on it goes up and down a little, but no longer up (asked for by the players)
+  if (i >= 60) return recipe(i).art >= 0 ? 0.8 : [0.62, 0.72, 0.58, 0.66, 0.85][k % 5];
+  const [from, to] = [
+    [0.9, 0.6],
+    [0.66, 0.44],
+    [0.52, 0.45],
+  ][w];
   // now and then an easier one to catch your breath
   return from + (to - from) * (k / 24) + (k % 5 === 4 && k < 24 ? 0.1 : 0);
 };
@@ -41,7 +48,7 @@ test('color sort', () => {
   const rows: string[] = [];
   const sums = Array<number>(SORT_COUNT / 25).fill(0);
   for (let i = 0; i < SORT_COUNT; i++) {
-    if (i < FROM || i >= TO) {
+    if (i < FROM || i >= TO || (LIST && !LIST.includes(i))) {
       seeds.push(SEEDS[i] ?? 0);
       pars.push(PARS[i] ?? 99);
       continue;
@@ -50,10 +57,14 @@ test('color sort', () => {
     let pick = SEEDS[i] ?? 0;
     if (NEW) {
       let best = 9;
-      for (let s = 0; s < 40; s++) {
-        const off = Math.abs(luck(i, s, 30) - want);
+      for (let s = 0; s < (LIST ? 120 : 40); s++) {
+        let off = Math.abs(luck(i, s, LIST ? 60 : 30) - want);
         if (off >= best) continue;
-        if (!solve(asTubes(mix(i, s)), 4000, 1.6).moves) continue;
+        const way = solve(asTubes(mix(i, s)), 4000, 1.6).moves;
+        if (!way) continue;
+        // not too long either: a level takes a few minutes, no more
+        if (i >= 60) off += Math.max(0, way.length - 30) * 0.03;
+        if (off >= best) continue;
         best = off;
         pick = s;
         if (off < 0.02) break;
@@ -65,9 +76,13 @@ test('color sort', () => {
     const p = luck(i, pick, 120);
     sums[Math.floor(i / 25)] += p / 25;
     seeds.push(pick);
-    pars.push(short + Math.max(1, Math.round(short * 0.12)));
+    // on the plateau the way a hint takes is good enough as well
+    const relaxed = i >= 60 ? (solve(start, 60_000, 1.3).moves?.length ?? 0) : 0;
+    pars.push(Math.max(relaxed, short + Math.max(1, Math.round(short * 0.12))));
     const r = recipe(i);
-    rows.push(`${String(i + 1).padStart(3)} ${r.colors}${r.material[0]} ${r.spare.padEnd(4)} ${r.secret ? `x${r.secret}` : '  '} seed ${String(pick).padStart(2)}  best ${String(short).padStart(2)}  goal ${String(pars[i]).padStart(2)}  first go ${(p * 100).toFixed(0).padStart(3)}% (wish ${(want * 100).toFixed(0)}%)`);
+    rows.push(
+      `${String(i + 1).padStart(3)} ${r.colors}${r.material[0]} ${r.spare.padEnd(4)} ${r.secret ? `x${r.secret}` : '  '} seed ${String(pick).padStart(2)}  best ${String(short).padStart(2)}  goal ${String(pars[i]).padStart(2)}  first go ${(p * 100).toFixed(0).padStart(3)}% (wish ${(want * 100).toFixed(0)}%)`,
+    );
   }
   writeFileSync(OUT, `worlds: ${sums.map((s) => `${(s * 100).toFixed(0)}%`).join(' ')}\n${rows.join('\n')}\n`);
   if (!NEW) return;

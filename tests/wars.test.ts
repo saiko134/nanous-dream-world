@@ -469,10 +469,10 @@ describe('Dream Wars', () => {
     expect(middle(child.map((w) => w.t))).toBeGreaterThan(40);
     expect(middle(good.map((w) => w.t))).toBeGreaterThan(middle(child.map((w) => w.t)));
     expect(middle(good.map((w) => w.score))).toBeGreaterThan(middle(child.map((w) => w.score)) * 1.05);
-    // a run of ten minutes is worth about four finished levels, not a whole world
+    // a run of ten minutes is worth about seven finished levels, not a whole world
     const trophies = middle(good.map((w) => endlessTrophies('dreamwars', w.score)));
-    expect(trophies).toBeGreaterThan(80);
-    expect(trophies).toBeLessThan(200);
+    expect(trophies).toBeGreaterThan(140);
+    expect(trophies).toBeLessThan(340);
     // and never faster than the leaderboard believes (250 points a second)
     for (const w of good) expect(w.score / w.t).toBeLessThan(230);
   });

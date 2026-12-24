@@ -16,7 +16,7 @@ test('every endless game gives about as many trophies a minute as the others', (
   const pace = { dreamblocks: BLOCKS_PER_MIN / POINTS_PER_TROPHY.dreamblocks, dreamwars: wars / POINTS_PER_TROPHY.dreamwars, dudleyjump: jump / POINTS_PER_TROPHY.dudleyjump };
   if (process.env.SHOW) console.log(JSON.stringify(pace));
   for (const [game, n] of Object.entries(pace)) {
-    expect(n, game).toBeGreaterThan(11);
-    expect(n, game).toBeLessThan(19);
+    expect(n, game).toBeGreaterThan(19);
+    expect(n, game).toBeLessThan(32);
   }
 });

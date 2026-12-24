@@ -14,7 +14,7 @@
 --   * Per level only the best result counts: 30 for finishing + 5 per
 --     challenge = max 40, so each game is capped at 125 x 40 = 5000.
 --   * Dream Blocks, Dream Wars and Dudley Jump are endless: every point ever
---     scored becomes trophies (20, 600 and 500 points each since 2.1.0), with
+--     scored becomes trophies (12, 350 and 295 points each since 2.1.1), with
 --     the same ceiling of 5000.
 --   * Jewel Dreams left the game in 2.1.0. Results of it that were sent before
 --     stay in the table, but nothing counts or shows them any more.
@@ -144,12 +144,12 @@ select
   coalesce(r.dr, 0)::int                                            as dr_trophies,
   coalesce(r.cs, 0)::int                                            as cs_trophies,
   coalesce(r.fd, 0)::int                                            as fd_trophies,
-  least(5000, coalesce(b.points, 0) / 20)::int                      as db_trophies,
-  least(5000, coalesce(w.points, 0) / 600)::int                     as dw_trophies,
-  least(5000, coalesce(j.points, 0) / 500)::int                     as dj_trophies,
+  least(5000, coalesce(b.points, 0) / 12)::int                      as db_trophies,
+  least(5000, coalesce(w.points, 0) / 350)::int                     as dw_trophies,
+  least(5000, coalesce(j.points, 0) / 295)::int                     as dj_trophies,
   (coalesce(r.dr, 0) + coalesce(r.cs, 0) + coalesce(r.fd, 0)
-    + least(5000, coalesce(b.points, 0) / 20) + least(5000, coalesce(w.points, 0) / 600)
-    + least(5000, coalesce(j.points, 0) / 500))::int                as total_trophies,
+    + least(5000, coalesce(b.points, 0) / 12) + least(5000, coalesce(w.points, 0) / 350)
+    + least(5000, coalesce(j.points, 0) / 295))::int                as total_trophies,
   coalesce(b.best, 0)                                               as db_best,
   coalesce(w.best, 0)                                               as dw_best,
   coalesce(j.best, 0)                                               as dj_best,

@@ -27,6 +27,16 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '2.1.1',
+    date: 'December 24, 2026',
+    title: 'More trophies',
+    // most players come straight from 2.0.0: they have not met the new game yet
+    show: { skins: [], jump: true, button: 'Jump!', to: 'dudleyjump' },
+    items: [
+      { tag: 'better', text: 'Dudley Jump, Dream Wars and Dream Blocks give 1.7 times as many trophies. Everything you ever scored there counts for more too, so have a look at your new total!' },
+    ],
+  },
+  {
     version: '2.1.0',
     date: 'December 24, 2026',
     title: 'Dudley Jump',

@@ -39,12 +39,13 @@ export const CHALLENGES: Record<LevelGameId, [ChallengeDef, ChallengeDef]> = {
 };
 
 /**
- * Points → trophies. All three endless games give about 26 a minute: 1.7 times
- * as much as in 2.1.0, by request. (Roughly 310 points a minute in Dream Blocks,
+ * Points → trophies. Compared with 2.1.0, where all three gave about 15 a
+ * minute, Dream Wars and Dudley Jump give 1.7 times as many and Dream Blocks
+ * 1.2 times (about 26, 28 and 18 a minute), by request. (Roughly 310 points a minute in Dream Blocks,
  * worked out from real totals, and 9,000 in Dream Wars; see tests/trophies.)
  * The same numbers are in supabase/setup.sql.
  */
-export const POINTS_PER_TROPHY: Record<EndlessGameId, number> = { dreamblocks: 12, dreamwars: 350, dudleyjump: 295 };
+export const POINTS_PER_TROPHY: Record<EndlessGameId, number> = { dreamblocks: 17, dreamwars: 350, dudleyjump: 295 };
 export const ENDLESS_MAX_TROPHIES = 5000;
 export const endlessTrophies = (game: EndlessGameId, lifetimePoints: number) => Math.min(ENDLESS_MAX_TROPHIES, Math.floor(Math.max(0, lifetimePoints) / POINTS_PER_TROPHY[game]));
 export const blocksTrophies = (lifetimePoints: number) => endlessTrophies('dreamblocks', lifetimePoints);

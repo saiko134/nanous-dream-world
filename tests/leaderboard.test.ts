@@ -74,11 +74,11 @@ test('trophies are worked out by the server and impossible claims are ignored', 
     total_trophies: 99999,
   });
   const r = await row(ANN);
-  expect(r).toMatchObject({ name: 'Ann Lee', skin: 'cozy', accessories: { head: 'pinkBow' }, dr_completed: 1, db_trophies: 500, db_best: 900 });
+  expect(r).toMatchObject({ name: 'Ann Lee', skin: 'cozy', accessories: { head: 'pinkBow' }, dr_completed: 1, db_trophies: 352, db_best: 900 });
   expect(r).toMatchObject({ cs_trophies: 75, cs_completed: 2, dw_trophies: 143, dw_best: 31_000, dj_trophies: 122, dj_best: 27_000 });
   expect(r.jd_trophies).toBeUndefined();
   expect(r.dr_trophies).toBeGreaterThanOrEqual(35);
-  expect(r.total_trophies).toBe(r.dr_trophies + 122 + 500 + 75 + 143);
+  expect(r.total_trophies).toBe(r.dr_trophies + 122 + 352 + 75 + 143);
   // the game adds them up in the same way
   expect(scoreOf(entryFromRow(r, null), 'all')).toBe(r.total_trophies);
 });
@@ -96,8 +96,8 @@ test('only improvements count, and the points of the endless games cannot jump',
   });
   const after = await row(ANN);
   expect(after.cs_trophies).toBe(before.cs_trophies);
-  expect(after.db_trophies).toBeGreaterThanOrEqual(1000); // 100 s of play at most
-  expect(after.db_trophies).toBeLessThan(1075);
+  expect(after.db_trophies).toBeGreaterThanOrEqual(705); // 100 s of play at most
+  expect(after.db_trophies).toBeLessThan(760);
   expect(after.dw_trophies).toBeGreaterThanOrEqual(214);
   expect(after.dw_trophies).toBeLessThan(227);
   expect(after.dj_trophies).toBeGreaterThanOrEqual(291);

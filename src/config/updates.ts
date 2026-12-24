@@ -27,6 +27,19 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '2.1.2',
+    date: 'December 24, 2026',
+    title: 'Fair trophies',
+    // most players come straight from 2.0.0: they have not met the new game yet
+    show: { skins: [], jump: true, button: 'Jump!', to: 'dudleyjump' },
+    items: [
+      {
+        tag: 'better',
+        text: 'Dream Blocks gave trophies a little too easily, so it gives fewer now: 1.2 times as many as in 2.1.0. Everything you scored there is counted again, so your total may go down a bit.',
+      },
+    ],
+  },
+  {
     version: '2.1.1',
     date: 'December 24, 2026',
     title: 'More trophies',
@@ -48,7 +61,10 @@ export const UPDATES: UpdateEntry[] = [
       { tag: 'new', text: 'Dudley comes to life on your profile and on the leaderboard. He looks around, plays, and has something to say. Go on, tap him!' },
       { tag: 'better', text: 'The skies of Dream Wars stay exciting between two bosses: captains with a crown, and waves that grow along with your powers.' },
       { tag: 'better', text: 'Your upgrades in Dream Wars are yours: a hit no longer takes them away. And the cup at the top counts the trophies of this flight.' },
-      { tag: 'better', text: 'Trophies are fair now: ten minutes of Dream Blocks, Dream Wars or Dudley Jump are worth about the same. Everything you ever scored is counted again, so your total may move.' },
+      {
+        tag: 'better',
+        text: 'Trophies are fair now: ten minutes of Dream Blocks, Dream Wars or Dudley Jump are worth about the same. Everything you ever scored is counted again, so your total may move.',
+      },
       { tag: 'fixed', text: 'Dudley is spelled the right way now, everywhere. Sorry, Dudley!' },
       { tag: 'better', text: 'Color Sort tells you when you are only going around in circles, and helps you back to where you could still win.' },
       { tag: 'fixed', text: 'The Rainbow Scarf shows all its colours again, in every game.' },

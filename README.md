@@ -169,7 +169,7 @@ npm run preview      # http://localhost:4173
 - Kort na elkaar lijnen maken geeft een reeks die de punten vermenigvuldigt. Met een lege quilt verdien je een bonus.
 - De kat vult zijn droommeter met elk opgelost blokje, en sneller met visjes. Is de meter vol, dan veegt hij met één pootzwaai de twee volste rijen weg.
 - Bij elke mijlpaal verandert de lucht: van schemering, via sterren, noorderlicht en maanlicht, naar zonsopgang.
-- De punten van al je rondes samen worden trofeeën: 12 punten is één trofee, tot hetzelfde maximum van 5.000 als de andere spellen.
+- De punten van al je rondes samen worden trofeeën: 17 punten is één trofee, tot hetzelfde maximum van 5.000 als de andere spellen.
 
 **Dream Wars**
 - Slepen is vliegen; schieten gaat vanzelf. Meteoren, kometen, bolletjes wol, ufo's en andere dromers hebben elk hun eigen gedrag, en na elke drie golven komt een baas. Het wordt steeds drukker en sneller.
@@ -205,7 +205,7 @@ npm run preview      # http://localhost:4173
 **Beloningen**
 - Per level: 30 trophies voor afmaken, plus 5 per uitdaging. Dat is maximaal 40 per level en 5.000 per spel.
 - De uitdagingen zijn "geen missers" en "Dream streak" (Dream Rooms), "zonder terugnemen of extra buis" en "binnen het aantal zetten" (Color Sort), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
-- Per level telt alleen je beste resultaat. In Dream Blocks (12 punten per trofee), Dream Wars (350) en Dudley Jump (295) tellen alle punten mee: alle drie ongeveer 26 trofeeën per minuut (`POINTS_PER_TROPHY` in `src/config/rewards.ts`), met hetzelfde maximum van 5.000.
+- Per level telt alleen je beste resultaat. In Dream Blocks (17 punten per trofee), Dream Wars (350) en Dudley Jump (295) tellen alle punten mee: ongeveer 18, 26 en 28 trofeeën per minuut (`POINTS_PER_TROPHY` in `src/config/rewards.ts`), met hetzelfde maximum van 5.000.
 
 - Wat je in de pass verdient, ligt als cadeautje klaar op de voorpagina, in de Locker en na een level. Alles telt mee voor je verzameling: op tien momenten, van 3 tot alle 65 spullen, krijg je extra munten.
 - Wat er in de grote kisten van de Dream Road zit, blijft geheim tot je ze opent. Na drie tikken op een kist kun je de show overslaan.

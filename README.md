@@ -43,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (340): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (471): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -130,7 +130,9 @@ npm run preview      # http://localhost:4173
 - In Dream Rooms wandelt, springt en slaapt de kat in de kamer, zonder de speler in de weg te zitten. In Dream Blocks laadt hij op en veegt hij met zijn poot twee rijen weg. In Fridge Dreams zit hij boven op de koelkast en vult hij aan het eind de laatste gaatjes met visjes. In Dream Wars vliegt hij, in Dudley Jump springt hij, in Color Sort zit hij onder het rek toe te kijken. Je gekozen skin is in elk spel te zien.
 
 **Locker en Shop**
-- 7 skins (Common tot en met Mythic) en 6 accessoires, onder meer een bloemenkrans die om de kop van de kat ligt, een fluwelen strik en engelenvleugels die naast het lijf uitsteken.
+- De Locker heeft drie plekken: **Clothes** (de kleedkamer in 3D, met spiegel en kledingkast, in de kleuren van de outfit), **Podium** (je eigen blok met stickers) en **Gallery** (alles wat je hebt afgemaakt, in gouden lijsten).
+- In de kleedkamer laat één rij knoppen zien wat Dudley draagt: outfit, hoofd, gezicht en nek. Een tik op zo'n knop toont alles wat je daarvoor hebt, een tik op een kaart trekt het aan. Onder Looks bewaar je hele outfits (maximaal 12), en de dobbelsteen kiest een verrassing.
+- 19 skins (Common tot en met Mythic) en 32 accessoires. Elk accessoire heeft een eigen plaatje. De Locker toont alleen wat van jou is; "My collection" laat zien hoe ver je bent en waar je de rest vindt.
 - Alleen te kopen met munten die je in het spel verdient. Er zijn geen echte betalingen, geen advertenties en geen microtransacties.
 - Na elk level springen er draaiende muntjes uit de munt-teller op het resultaatscherm.
 
@@ -199,7 +201,7 @@ npm run preview      # http://localhost:4173
 - In het pauzemenu laat een klein schuifje per tegel zien of muziek, geluid en trillen aan of uit staan.
 - Speel je het laatste level van een wereld voor het eerst uit, dan meldt het resultaatscherm met een glanzende banner in de kleuren van de volgende wereld dat die nu open is.
 - Tik je op een level, dan zie je de doelen. Een kamer blijft een verrassing tot je hem hebt afgemaakt.
-- De Gallery (profiel en Locker) toont alles wat je hebt afgemaakt, plus een kijkje naar de volgende levels. Het profiel toont alle skins en accessoires op een rij, met een slotje op wat je nog niet hebt.
+- De Gallery (Locker en profiel) toont alles wat je hebt afgemaakt; op het profiel zie je ook de volgende levels. Het profiel toont alle skins en accessoires op een rij, met een slotje op wat je nog niet hebt.
 
 **Gedeelde collectie**
 - Een afgemaakte kamer kan je profielachtergrond worden.
@@ -209,7 +211,7 @@ npm run preview      # http://localhost:4173
 - De uitdagingen zijn "geen missers" en "Dream streak" (Dream Rooms), "zonder terugnemen of extra buis" en "binnen het aantal zetten" (Color Sort), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
 - Per level telt alleen je beste resultaat. In Dream Blocks (17 punten per trofee), Dream Wars (350) en Dudley Jump (295) tellen alle punten mee: ongeveer 18, 26 en 28 trofeeën per minuut (`POINTS_PER_TROPHY` in `src/config/rewards.ts`), met hetzelfde maximum van 5.000.
 
-- Wat je in de pass verdient, ligt als cadeautje klaar op de voorpagina, in de Locker en na een level. Alles telt mee voor je verzameling: op tien momenten, van 3 tot alle 65 spullen, krijg je extra munten.
+- Wat je in de pass verdient, ligt als cadeautje klaar op de voorpagina, in de Locker en na een level. Alles telt mee voor je verzameling: op tien momenten, van 3 tot alle 72 spullen, krijg je extra munten.
 - Wat er in de grote kisten van de Dream Road zit, blijft geheim tot je ze opent. Na drie tikken op een kist kun je de show overslaan.
 
 **Leaderboard**
@@ -243,7 +245,7 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 454 geslaagd.
+- **Unit- en leveltests**: 471 geslaagd.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.
   - Dudley Jump (16): de regels, een weg omhoog die altijd te doen is, en automatische spelers van een kind tot een kampioen.

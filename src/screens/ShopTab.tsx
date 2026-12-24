@@ -24,7 +24,7 @@ import {
 } from '../config/cosmetics';
 import { Btn, CatAvatar, Modal, RarityChip, SectionTitle, burstAt, CountUp } from '../ui/components';
 import { CoinIcon, CheckIcon, HangerIcon, SparkleIcon } from '../ui/icons';
-import { ItemTile } from './LockerTab';
+import { ItemTile } from '../ui/ItemTile';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import type { CatLook } from '../cat/CatRig';
 import { sfx, haptic } from '../core/feedback';

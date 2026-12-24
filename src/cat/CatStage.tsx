@@ -75,7 +75,7 @@ interface Props {
   fade?: number;
   /** the cat only keeps a game company */
   aside?: boolean;
-  /** the colour everything glows in (doom stage) */
+  /** the colour everything glows in (doom stage), or the two colours of the room (closet) */
   tint?: string;
 }
 
@@ -122,6 +122,8 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
         const v = 2 * Math.atan(Math.tan(needH) / aspect) * (180 / Math.PI);
         fov = Math.min(62, Math.max(baseFov, v));
       }
+      // the dressing room on a low phone: a step back, so all of him fits between the buttons and the name plate
+      if (env === 'closet') fov = baseFov * Math.min(1.24, Math.max(1, 335 / h));
       e.camera.fov = fov;
       e.camera.updateProjectionMatrix();
     };
@@ -254,6 +256,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
       equipBurst: () => {
         burst.current = 1.1;
         cat.fx.burst('sparkle', 18);
+        e.cheer?.();
         setTimeout(() => cat.play('happy'), 500);
       },
       strike: () => e.strike?.(),

@@ -1,7 +1,8 @@
 /**
  * 3D environments the cat lives in outside the games:
  *  - island:   the floating dream island of the main menu, with two portals
- *  - pedestal: the velvet showroom pedestal of the Locker and Shop
+ *  - pedestal: the velvet showroom pedestal of the Shop
+ *  - closet:   Dudley's dressing room in the Locker (src/scenes/closet.ts)
  *  - cushion:  a small plush cushion (the companion corner of a game)
  *  - podium:   the celebratory results stage
  *  - doom:     the floating rock of the Doomsday pass (src/scenes/doom.ts)
@@ -9,9 +10,10 @@
 import * as THREE from 'three';
 import { ModelBuilder, contactShadow, heartShape, starShape } from '../three/builder';
 import { mulberry32 } from '../core/util';
+import { closet } from './closet';
 import { doom } from './doom';
 
-export type EnvKind = 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom';
+export type EnvKind = 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom' | 'closet';
 
 export interface EnvBuild {
   group: THREE.Group;
@@ -22,10 +24,12 @@ export interface EnvBuild {
   update: (dt: number, t: number) => void;
   /** objects that react to taps: name → callback id */
   tappables: THREE.Object3D[];
-  /** gives everything that glows another colour (doom only) */
+  /** gives everything that glows another colour (doom), or dyes the room: "light,deep" (closet) */
   tint?: (color: string) => void;
   /** a stroke of lightning, right now (doom only) */
   strike?: () => void;
+  /** he puts something on: all lights at once (closet only) */
+  cheer?: () => void;
 }
 
 function glowTexture(inner: string, outer: string) {
@@ -558,5 +562,7 @@ export function buildEnvironment(kind: EnvKind): EnvBuild {
       return perch();
     case 'doom':
       return doom();
+    case 'closet':
+      return closet();
   }
 }

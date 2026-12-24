@@ -301,6 +301,13 @@ export const ACCESSORY_MAP = Object.fromEntries(ACCESSORIES.map((a) => [a.id, a]
 /** what the shop sells */
 export const SHOP_ACCESSORIES = ACCESSORIES.filter((a): a is AccessoryDef & { price: number } => a.price !== null);
 
+/** a whole outfit the player wants to keep: everything he wore together */
+export interface SavedLook {
+  skin: SkinId;
+  accessories: Partial<Record<AccessorySlot, AccessoryId>>;
+}
+export const MAX_LOOKS = 12;
+
 /** Skins that occupy an accessory slot hide the accessory in that slot. */
 export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   royal: ['head', 'neck'],

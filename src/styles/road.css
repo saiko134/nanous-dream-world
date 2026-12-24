@@ -1727,6 +1727,65 @@
   top: 10px;
   filter: drop-shadow(0 4px 6px rgba(40, 20, 100, 0.35));
 }
+.upd-show.is-mirror {
+  background: linear-gradient(180deg, #e6d6fb 0%, #f7d9e8 70%, #eec29a 70.5%, #e2ab7c 100%);
+}
+.um-glass {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 150px;
+  height: 150px;
+  translate: -50% -52%;
+  border: 9px solid #fff7ef;
+  border-radius: 50%;
+  outline: 3px solid #eab24a;
+  background: radial-gradient(circle at 50% 40%, #fff, #e4d6fb 62%, #bfa6ee);
+  box-shadow: 0 0 26px rgba(255, 222, 150, 0.9), inset 0 0 0 3px #eab24a;
+}
+.um-glass i {
+  position: absolute;
+  left: calc(50% - 5px);
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf0 30%, #ffd672);
+  transform: rotate(calc(var(--k) * 22.5deg)) translateY(-70.5px);
+  animation: umBulb 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--k) * -300ms);
+}
+@keyframes umBulb {
+  50% { opacity: 0.45; }
+}
+.upd-show.is-mirror > span {
+  position: absolute;
+  left: calc(4% + mod(var(--k), 3) * 4%);
+  top: calc(10% + mod(var(--k), 3) * 29%);
+  width: 52px;
+  height: 52px;
+  animation: umFloat 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--k) * -520ms);
+}
+.upd-show.is-mirror > span:nth-of-type(n + 4) {
+  left: auto;
+  right: calc(4% + mod(var(--k), 3) * 4%);
+}
+.upd-show.is-mirror > span img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 3px rgba(80, 30, 90, 0.3));
+}
+@keyframes umFloat {
+  50% { transform: translateY(-7px) rotate(5deg); }
+}
+.upd-show .um-cat {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  translate: -50% 0;
+}
 .upd-show.is-easel {
   height: 212px;
   background: radial-gradient(60% 80% at 60% 30%, rgba(255, 250, 220, 0.9), rgba(255, 250, 220, 0) 72%), repeating-linear-gradient(90deg, #ffd9e6 0 16px, #ffcddd 16px 32px);

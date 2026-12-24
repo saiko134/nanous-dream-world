@@ -14,7 +14,7 @@ import { toast } from '../ui/toast';
 const TEXTS: Record<LevelGameId, { title: string; empty: string; more: string }> = {
   dreamrooms: { title: 'Dream Rooms', empty: 'Finish a Dream Room to keep it here — and use it as your profile background.', more: 'rooms' },
   colorsort: { title: 'Sorted Shelves', empty: 'Sort every tube of a level and the whole shelf shines here.', more: 'shelves' },
-  fridgedreams: { title: 'Dream Fridges', empty: 'Pack a fridge to the last gap and it is kept here, light on.', more: 'fridges' },
+  fridgedreams: { title: 'Fridge Dreams', empty: 'Pack a place to the last gap and it is kept here, lights on.', more: 'places' },
 };
 
 function Tile({ game, index, done, onOpen, badge }: { game: LevelGameId; index: number; done: boolean; onOpen: () => void; badge?: string }) {
@@ -28,13 +28,13 @@ function Tile({ game, index, done, onOpen, badge }: { game: LevelGameId; index: 
   );
 }
 
-export function Gallery({ compact }: { compact?: boolean }) {
+export function Gallery() {
   const records = useGame((s) => s.records);
   const profileBg = useGame((s) => s.profileBackground);
   const [open, setOpen] = useState<{ game: LevelGameId; index: number } | null>(null);
 
   return (
-    <div className={`gallery ${compact ? 'is-compact' : ''}`}>
+    <div className="gallery">
       {LEVEL_GAMES.map((g) => {
         const n = levelCount(g);
         const done = Array.from({ length: n }, (_, i) => !!records[levelId(g, i)]?.completed);
@@ -83,7 +83,7 @@ export function Gallery({ compact }: { compact?: boolean }) {
   );
 }
 
-function GalleryViewer({ game, index, onClose }: { game: LevelGameId; index: number; onClose: () => void }) {
+export function GalleryViewer({ game, index, onClose }: { game: LevelGameId; index: number; onClose: () => void }) {
   const url = useThumbnail(game, index, true);
   const id = levelId(game, index);
   const profileBg = useGame((s) => s.profileBackground);

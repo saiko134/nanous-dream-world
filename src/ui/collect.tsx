@@ -1,12 +1,12 @@
 /**
  * Presents that wait: what the pass and the collection have ready for you.
  * A bar on the front page, a table full of parcels to open one by one (or all
- * in one go), and the collector's card in the Locker.
+ * in one go), with how far the collection is underneath.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNav } from '../app/nav';
-import { TIERS, passOver, rewardName, rewardRarity, tierAt, waitingTiers, type PassReward } from '../config/battlepass';
+import { passOver, rewardName, rewardRarity, waitingTiers, type PassReward } from '../config/battlepass';
 import { COLLECTABLE, collected, collectorProgress, waitingMilestones } from '../config/collector';
 import { RARITIES } from '../config/cosmetics';
 import { haptic, sfx } from '../core/feedback';
@@ -15,7 +15,7 @@ import { useGame } from '../core/store';
 import { Btn, CountUp, burstAt, coinShower } from './components';
 import { confetti } from './confetti';
 import { CheckIcon, ClockIcon, CloseIcon, CoinIcon, HangerIcon } from './icons';
-import { EnergyIcon, RewardArt, isWorn, wearReward } from './pass';
+import { RewardArt, isWorn, wearReward } from './pass';
 import { ChestPic } from './road';
 import { useSeason } from './useSeason';
 
@@ -244,7 +244,7 @@ export function CollectSheet({ onClose, onLeave }: { onClose: () => void; onLeav
           <ParcelCard key={p.key} p={p} open={open.includes(p.key)} delay={Math.min(i, 12) * 55} onOpen={take} />
         ))}
       </div>
-      <CollectorCard quiet />
+      <CollectorLine />
       <div className="cl-foot">
         {shut.length > 0 ? (
           <Btn variant="gold" size="l" shine sound={null} onClick={all}>
@@ -273,17 +273,12 @@ export function CollectScreen() {
 
 /* ---------------- how far the collection is ---------------- */
 
-/** So many of so many, the next present, and what is closest by. */
-export function CollectorCard({ quiet }: { quiet?: boolean }) {
-  const push = useNav((s) => s.push);
+/** So many of so many, and the next present. */
+function CollectorLine() {
   const n = useGame(collected);
-  const energy = useGame((s) => s.pass.energy);
-  const list = useParcels();
-  const { over } = useSeason();
   const p = collectorProgress(n);
-  const near = over ? undefined : TIERS.slice(tierAt(energy)).find((t) => t.reward.kind !== 'coins');
   return (
-    <div className={`collector ${quiet ? 'is-quiet' : ''}`}>
+    <div className="collector is-quiet">
       <div className="co-line">
         <b>
           <CountUp value={n} /> <small>of {COLLECTABLE} collected</small>
@@ -304,28 +299,6 @@ export function CollectorCard({ quiet }: { quiet?: boolean }) {
           )}
         </span>
       </div>
-      {!quiet && list.length > 0 && (
-        <button className="co-near is-ready" onClick={() => (sfx('open'), push({ kind: 'collect' }))}>
-          <RewardArt reward={best(list).reward} size={44} />
-          <span>
-            <b>{list.length === 1 ? 'A present is waiting' : `${list.length} presents are waiting`}</b>
-            <small>Open them and they are yours</small>
-          </span>
-          <em>OPEN</em>
-        </button>
-      )}
-      {!quiet && !list.length && near && (
-        <button className="co-near" onClick={() => (sfx('open'), push({ kind: 'battlepass', tier: near.tier }))}>
-          <RewardArt reward={near.reward} size={44} />
-          <span>
-            <b>{rewardName(near.reward)}</b>
-            <small>
-              Only {(near.total - energy).toLocaleString('en-US')} <EnergyIcon size={14} /> to go
-            </small>
-          </span>
-          <em className="is-calm">Tier {near.tier}</em>
-        </button>
-      )}
     </div>
   );
 }

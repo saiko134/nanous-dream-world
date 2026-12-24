@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { ACCESSORY_MAP, COLLECTIONS, SKIN_MAP, skinPrice, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
+import { ACCESSORY_MAP, COLLECTIONS, MAX_LOOKS, SKIN_MAP, skinPrice, type AccessoryId, type AccessorySlot, type SavedLook, type SkinId } from '../config/cosmetics';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { wishCoins } from '../games/colorsort/special';
 import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, trophiesFor, warsCoins } from '../config/rewards';
@@ -200,6 +200,8 @@ export interface SaveState {
   stats: Stats;
   flags: Record<string, boolean>;
   newItems: string[];
+  /** outfits the player put together and kept, the newest first */
+  looks: SavedLook[];
   pass: PassState;
   ownedStickers: StickerId[];
   /** the stickers on the player's own podium block */
@@ -227,6 +229,11 @@ interface Actions {
   rename(name: string): { ok: boolean; reason?: string };
   equipSkin(id: SkinId): void;
   equipAccessory(slot: AccessorySlot, id: AccessoryId | null): void;
+  /** keeps what he is wearing; false when it is there already or the shelf is full */
+  saveLook(): boolean;
+  /** puts on a whole outfit at once (only what is yours) */
+  wearLook(look: SavedLook): void;
+  dropLook(look: SavedLook): void;
   buy(item: ShopItem, price: number): { ok: boolean; reason?: string };
   completeLevel(game: LevelGameId, index: number, run: RunResult): RewardSummary;
   /** Dream Blocks: points count the moment they are scored */
@@ -399,6 +406,7 @@ const initialState = (): SaveState => ({
   },
   flags: {},
   newItems: [],
+  looks: [],
   pass: freshPass(),
   ownedStickers: [],
   podium: [],
@@ -407,6 +415,31 @@ const initialState = (): SaveState => ({
   road: freshRoad(),
   wheel: freshWheel(),
 });
+
+/* ---------------- outfits to keep ---------------- */
+
+const SLOTS: AccessorySlot[] = ['head', 'face', 'neck'];
+type Closet = Pick<SaveState, 'ownedSkins' | 'ownedAccessories'>;
+/** the look without anything that is not in the Locker (any more); null when the outfit itself is gone */
+function ownLook(raw: unknown, s: Closet): SavedLook | null {
+  const l = raw as Partial<SavedLook> | null;
+  if (!l || typeof l !== 'object' || !s.ownedSkins.includes(l.skin as SkinId)) return null;
+  const accessories: SavedLook['accessories'] = {};
+  for (const slot of SLOTS) {
+    const id = l.accessories?.[slot];
+    if (id && ACCESSORY_MAP[id]?.slot === slot && s.ownedAccessories.includes(id)) accessories[slot] = id;
+  }
+  return { skin: l.skin as SkinId, accessories };
+}
+export const sameLook = (a: SavedLook, b: SavedLook) => a.skin === b.skin && SLOTS.every((k) => (a.accessories[k] ?? null) === (b.accessories[k] ?? null));
+export function cleanLooks(raw: unknown, s: Closet): SavedLook[] {
+  const out: SavedLook[] = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const l = ownLook(x, s);
+    if (l && out.length < MAX_LOOKS && !out.some((o) => sameLook(o, l))) out.push(l);
+  }
+  return out;
+}
 
 /* ---------------- selectors (pure) ---------------- */
 
@@ -486,6 +519,23 @@ export const useGame = create<SaveState & Actions>()(
       equipSkin(id) {
         if (!get().ownedSkins.includes(id)) return;
         set({ equippedSkin: id });
+      },
+
+      saveLook() {
+        const s = get();
+        const look = ownLook({ skin: s.equippedSkin, accessories: s.equipped }, s);
+        if (!look || s.looks.length >= MAX_LOOKS || s.looks.some((l) => sameLook(l, look))) return false;
+        set({ looks: [look, ...s.looks] });
+        return true;
+      },
+
+      wearLook(look) {
+        const l = ownLook(look, get());
+        if (l) set({ equippedSkin: l.skin, equipped: l.accessories });
+      },
+
+      dropLook(look) {
+        set({ looks: get().looks.filter((l) => !sameLook(l, look)) });
       },
 
       equipAccessory(slot, id) {
@@ -923,7 +973,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars, jump } = s;
-        const { profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs, home, road, wheel } = s;
+        const { profileBackground, settings, stats, flags, newItems, looks, pass, ownedStickers, podium, favs, home, road, wheel } = s;
         return {
           saveVersion,
           profile,
@@ -941,6 +991,7 @@ export const useGame = create<SaveState & Actions>()(
           stats,
           flags,
           newItems,
+          looks,
           pass,
           ownedStickers,
           podium,
@@ -977,6 +1028,7 @@ export const useGame = create<SaveState & Actions>()(
         merged.pass = cleanPass(p.pass);
         merged.ownedStickers = Array.from(new Set(Array.isArray(merged.ownedStickers) ? merged.ownedStickers : [])).filter((x) => x in STICKER_MAP);
         merged.podium = cleanPodium(p.podium, merged.ownedStickers);
+        merged.looks = cleanLooks(p.looks, merged);
         merged.favs = Array.from(new Set(Array.isArray(p.favs) ? p.favs : [])).filter((g) => GAME_IDS.includes(g));
         merged.home = cleanHome(merged.home);
         merged.road = p.road ? cleanRoad(p.road) : startRoad(merged.pass);

@@ -21,13 +21,28 @@ export interface UpdateEntry {
     /** Dudley hopping past the seven places of Dudley Jump */ jump?: boolean;
     /** a street full of the new places in Fridge Dreams */ street?: boolean;
     /** Dudley's easel, where one painting after the other gets its colours */ easel?: boolean;
+    /** the mirror of the Locker, with Dudley in your own outfit */ mirror?: boolean;
     button: string;
-    to: Overlay | GameId | 'home';
+    to: Overlay | GameId | 'home' | 'locker';
   };
   items: { tag: UpdateTag; text: string }[];
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '2.4.0',
+    date: 'December 24, 2026',
+    title: "Dudley's dressing room",
+    show: { skins: [], mirror: true, button: 'To my Locker', to: 'locker' },
+    items: [
+      { tag: 'new', text: 'The Locker is all new! Dudley sits in his own dressing room, in front of a big mirror with cat ears. The room takes on the colours of his outfit.' },
+      { tag: 'better', text: 'One row shows everything he has on: outfit, head, face and neck. Tap one to see all you have for it, and tap again to put it on. It is that quick.' },
+      { tag: 'better', text: 'Hats, glasses and collars now have pictures of their own, so you can see at once what is what.' },
+      { tag: 'new', text: 'Save your favourite looks and put the whole outfit on again with one tap. Or let the dice choose!' },
+      { tag: 'new', text: 'Tap the star to see how far your collection is, and where to find what is still missing.' },
+      { tag: 'better', text: 'Your podium and your gallery have a big page of their own. Everything you finished hangs on the wall in a golden frame.' },
+    ],
+  },
   {
     version: '2.3.0',
     date: 'December 24, 2026',

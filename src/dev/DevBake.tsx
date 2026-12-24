@@ -8,7 +8,7 @@ import { chestPic } from '../scenes/chestPics';
 import { FURNITURE, PAPERS } from '../config/furniture';
 import { FOODS } from '../config/home';
 import { homePic } from '../home/pics';
-import { catPortrait, type PortraitKind } from '../cat/portraits';
+import { accessoryPicture, catPortrait, type PortraitKind } from '../cat/portraits';
 import { cardItems } from '../games/dreamrooms/cardItems';
 import { itemThumb } from '../games/dreamrooms/itemThumbs';
 import { roomThumb } from '../games/dreamrooms/thumbs';
@@ -48,6 +48,7 @@ const list = (g: Group): string[] => {
       'cat|original||||sleep',
       ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]),
       ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust')),
+      ...ACCESSORIES.map((a) => `acc|${a.id}`),
     ];
   if (g === 'rooms')
     return [
@@ -122,6 +123,7 @@ async function make(key: string): Promise<{ name: string; data: string }> {
     const accessories = Object.fromEntries(Object.entries({ head, face, neck }).filter(([, v]) => v)) as Partial<Record<'head' | 'face' | 'neck', AccessoryId>>;
     return { name: `cat-${skin}${head}${face}${neck ? neck : ''}-${kind}`, data: await shrink(catPortrait({ skin, accessories }, kind, size * 2), size, size) };
   }
+  if (type === 'acc') return { name: `acc-${p[0]}`, data: await shrink(accessoryPicture(p[0] as AccessoryId, 480), 176, 176) };
   if (type === 'level') {
     const [game, i] = p[0].split(':');
     const url = game === 'dreamrooms' ? roomThumb(Number(i), 720, 600) : fridgeThumb(Number(i), 720, 600);

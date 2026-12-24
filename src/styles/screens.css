@@ -1164,78 +1164,7 @@
   }
 }
 
-/* ---------------- Locker ---------------- */
-.locker-tab {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-.locker-stage {
-  position: relative;
-  flex: none;
-  height: 47%;
-  min-height: 220px;
-}
-.locker-rays {
-  position: absolute;
-  left: 50%;
-  top: 52%;
-  width: 150%;
-  aspect-ratio: 1;
-  /* `translate`, not `transform`: spinSlow animates transform and would undo the centring */
-  translate: -50% -50%;
-  background: repeating-conic-gradient(from 0deg, var(--rg) 0deg 8deg, transparent 8deg 22deg);
-  -webkit-mask: radial-gradient(closest-side, #000 15%, transparent 70%);
-  mask: radial-gradient(closest-side, #000 15%, transparent 70%);
-  animation: spinSlow 40s linear infinite;
-  opacity: 0.7;
-  pointer-events: none;
-}
-.locker-stage .cat-stage {
-  position: absolute !important;
-  inset: 0;
-}
-.locker-info {
-  position: absolute;
-  left: 12px;
-  top: 8px;
-  max-width: 54%;
-  color: #fff;
-  pointer-events: none;
-  z-index: 2;
-}
-.locker-info h2 {
-  margin: 4px 0 0;
-  font-size: var(--fs-2xl);
-  font-weight: 800;
-  line-height: 1;
-}
-.locker-info p {
-  /* narrow enough to stay clear of the cat's ears */
-  max-width: 150px;
-  margin: 4px 0 0;
-  font-size: var(--fs-s);
-  font-weight: 600;
-  line-height: 1.25;
-  text-shadow: 0 1px 2px rgba(30, 10, 60, 0.8);
-  /* it has to stay readable over feathers and wings */
-  text-shadow: 0 0 3px rgba(48, 20, 96, 0.95), 0 0 7px rgba(48, 20, 96, 0.8), 0 1px 0 rgba(48, 20, 96, 0.9);
-}
-.locker-action {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  z-index: 2;
-  pointer-events: none;
-}
-.locker-action > * {
-  pointer-events: auto;
-}
+/* ---------------- things in the shop (the Locker: locker.css) ---------------- */
 .equipped-badge {
   display: inline-flex;
   align-items: center;
@@ -1254,31 +1183,6 @@
 .equipped-badge svg {
   width: 20px;
   height: 20px;
-}
-.hidden-note {
-  color: #fff;
-  font-weight: 700;
-  font-size: var(--fs-xs);
-  text-shadow: 0 1px 2px rgba(30, 10, 60, 0.8);
-}
-.locker-panel {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 10px 10px 0;
-  border-radius: 26px 26px 0 0;
-  background: linear-gradient(180deg, rgba(58, 40, 120, 0.92), rgba(34, 22, 78, 0.96));
-  border-top: 3px solid var(--gold-400);
-  box-shadow: inset 0 3px 0 rgba(255, 241, 207, 0.25), 0 -8px 20px rgba(20, 10, 50, 0.35);
-}
-.locker-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 10px 2px 14px;
-  overscroll-behavior: contain;
 }
 .item-grid {
   display: grid;
@@ -2378,9 +2282,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
-}
-.gallery.is-compact .section-title:first-child {
-  margin-top: 4px;
 }
 .gal-tile {
   position: relative;

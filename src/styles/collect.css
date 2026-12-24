@@ -509,61 +509,6 @@
   width: 18px;
   height: 18px;
 }
-.co-near {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 52px;
-  padding: 3px 9px 3px 6px;
-  border: 0;
-  border-radius: 14px;
-  background: rgba(20, 8, 52, 0.45);
-  color: #fff;
-  text-align: left;
-}
-.co-near > span:not(.coin-pile) {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-.co-near b {
-  font-size: var(--fs-m);
-  font-weight: 800;
-}
-.co-near small {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: var(--fs-s);
-  font-weight: 600;
-  color: #e3d6ff;
-}
-.co-near em {
-  flex: none;
-  padding: 3px 11px 4px;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #ffefae, #f2b43c);
-  color: #5a3a08;
-  font-size: var(--fs-s);
-  font-weight: 800;
-  font-style: normal;
-}
-.co-near em.is-calm {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
-}
-.co-near.is-ready {
-  background: linear-gradient(180deg, #ff9a5c, #ec5a3c);
-}
-.co-near.is-ready em {
-  animation: psReady 1.3s ease-in-out infinite;
-}
-.co-near.is-ready small {
-  color: #ffece0;
-}
 
 /* ---------------- The bosses in the update window ---------------- */
 .upd-show.is-bosses {

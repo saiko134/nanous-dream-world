@@ -21,7 +21,7 @@ const DRAW = import.meta.env.DEV && typeof window !== 'undefined' && /[?&]bake\b
 const FOLDER = `${import.meta.env.BASE_URL}pics/`;
 
 /** one ready-made cat picture serves every size, so the size at the end does not count */
-const bakedKey = (key: string) => (key.startsWith('cat|') || key.startsWith('item|') ? key.slice(0, key.lastIndexOf('|')) : key);
+const bakedKey = (key: string) => (/^(cat|item|acc)\|/.test(key) ? key.slice(0, key.lastIndexOf('|')) : key);
 
 function baked(key: string): string | undefined {
   const k = bakedKey(key);

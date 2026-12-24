@@ -66,7 +66,7 @@ try {
 const pics = {};
 const stamps = { ...old.stamps };
 for (const g of groups) stamps[g] = stamp(g);
-const groupOf = (key) => (key.startsWith('art|') ? 'art' : /^(album|chest)\|/.test(key) ? 'album' : /^(food|decor)\|/.test(key) ? 'home' : key.startsWith('wars|') ? 'wars' : key.startsWith('jump|') ? 'jump' : key.startsWith('cat|') ? 'cats' : key.includes('fridge') || key.startsWith('good|') ? 'fridges' : 'rooms');
+const groupOf = (key) => (key.startsWith('art|') ? 'art' : /^(album|chest)\|/.test(key) ? 'album' : /^(food|decor)\|/.test(key) ? 'home' : key.startsWith('wars|') ? 'wars' : key.startsWith('jump|') ? 'jump' : /^(cat|acc)\|/.test(key) ? 'cats' : key.includes('fridge') || key.startsWith('good|') ? 'fridges' : 'rooms');
 for (const [k, f] of Object.entries(old.pics)) if (!groups.includes(groupOf(k))) pics[k] = f;
 for (const [k, m] of Object.entries(made)) {
   pics[k] = m.file;

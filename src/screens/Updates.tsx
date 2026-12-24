@@ -1,6 +1,6 @@
 /** "What's new": the update log for players, newest version first. */
 import { Suspense, lazy, useEffect } from 'react';
-import { useNav } from '../app/nav';
+import { TAB, useNav, usePlayerLook } from '../app/nav';
 import { useGame } from '../core/store';
 import { SEEN_FLAG, UPDATES, type UpdateTag } from '../config/updates';
 import { Btn, CatAvatar, Modal } from '../ui/components';
@@ -9,6 +9,8 @@ import { HomePic } from '../ui/home';
 import { GameLogo, SleepyCloud } from '../ui/Logo';
 import { getImage } from '../core/imageCache';
 import { usePortrait } from '../cat/portraits';
+import type { AccessoryId } from '../config/cosmetics';
+import { ThingPic } from './DressingRoom';
 import { HAS_BACKUP } from '../services/backup';
 
 const BossParade = lazy(() => import('../games/dreamwars/BossParade'));
@@ -25,6 +27,8 @@ const HOUSE: [string, number, number, number][] = [
 ];
 /** the shop windows of the picture: levels of Fridge Dreams (from 0), the one in the middle in front */
 const STREET = [156, 129, 150, 152, 154];
+/** what floats around the mirror */
+const AROUND: AccessoryId[] = ['pinkBow', 'chefHat', 'heartGlasses', 'rubberDuck', 'goldenKey', 'propellerCap'];
 const TAGS: Record<UpdateTag, string> = { new: 'NEW', better: 'BETTER', fixed: 'FIXED' };
 
 export function UpdatesScreen() {
@@ -32,6 +36,8 @@ export function UpdatesScreen() {
   const push = useNav((s) => s.push);
   const startGame = useNav((s) => s.startGame);
   const goHome = useNav((s) => s.goHome);
+  const setTab = useNav((s) => s.setTab);
+  const look = usePlayerLook();
   const setFlag = useGame((s) => s.setFlag);
   const latest = UPDATES[0].show;
   const to = latest?.to;
@@ -58,6 +64,7 @@ export function UpdatesScreen() {
               onClick={() => {
                 pop();
                 if (show.to === 'home') goHome();
+                else if (show.to === 'locker') setTab(TAB.locker);
                 else if (typeof show.to === 'string') startGame(show.to);
                 else push(show.to);
               }}
@@ -125,7 +132,22 @@ export function UpdatesScreen() {
               <CatAvatar look={{ skin: 'original' }} kind="full" size={112} ring={false} className="ue-cat" />
             </div>
           )}
-          {i === 0 && u.show && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
+          {i === 0 && u.show?.mirror && (
+            <div className="upd-show is-mirror" aria-hidden>
+              <i className="um-glass">
+                {Array.from({ length: 16 }, (_, k) => (
+                  <i key={k} style={{ ['--k' as string]: k }} />
+                ))}
+              </i>
+              {AROUND.map((id, k) => (
+                <span key={id} style={{ ['--k' as string]: k }}>
+                  <ThingPic id={id} />
+                </span>
+              ))}
+              <CatAvatar look={look} kind="full" size={150} ring={false} first className="um-cat" />
+            </div>
+          )}
+          {i === 0 && u.show && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />

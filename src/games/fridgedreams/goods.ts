@@ -19,7 +19,7 @@ export interface Good {
   top: boolean;
   /** has to be in the freezer */
   cold: boolean;
-  /** fruit and vegetables: also allowed in the crisper drawer */
+  /** fruit and vegetables: also allowed in the crisper drawer (elsewhere: soft things in the basket, plants in the crate) */
   fresh: boolean;
   /** can lie down as well as stand up */
   turn: boolean;
@@ -49,17 +49,68 @@ function g(name: string, shape: [number, number] | Cell[], mat: Material, flags 
   };
 }
 
-const L_LEFT: Cell[] = [[0, 0], [1, 0], [0, 1]];
-const L_RIGHT: Cell[] = [[0, 0], [1, 0], [1, 1]];
-const TEE: Cell[] = [[0, 0], [1, 0], [2, 0], [1, 1]];
-const BOOT: Cell[] = [[0, 0], [1, 0], [2, 0], [0, 1]];
-const BOOT_R: Cell[] = [[0, 0], [1, 0], [2, 0], [2, 1]];
-const STAIRS_L: Cell[] = [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1]];
+const L_LEFT: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+];
+const L_RIGHT: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+];
+const TEE: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [1, 1],
+];
+const BOOT: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [0, 1],
+];
+const BOOT_R: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [2, 1],
+];
+const STAIRS_L: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [0, 1],
+  [1, 1],
+];
 /** two towers with a gap in between */
-const CASTLE: Cell[] = [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1]];
-const TALL_L: Cell[] = [[0, 0], [1, 0], [0, 1], [0, 2]];
-const TALL_R: Cell[] = [[0, 0], [1, 0], [1, 1], [1, 2]];
-const STAIRS: Cell[] = [[0, 0], [1, 0], [2, 0], [1, 1], [2, 1]];
+const CASTLE: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [0, 1],
+  [2, 1],
+];
+const TALL_L: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [0, 1],
+  [0, 2],
+];
+const TALL_R: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [1, 2],
+];
+const STAIRS: Cell[] = [
+  [0, 0],
+  [1, 0],
+  [2, 0],
+  [1, 1],
+  [2, 1],
+];
 
 const BASE = {
   /* one cell */
@@ -213,11 +264,202 @@ const DRY = {
   jamTrio: g('Jam Trio', L_LEFT, 'glass', 't', 2, 2),
 } as const satisfies Record<string, Good>;
 
-export const GOODS = { ...BASE, ...MORE, ...DRY };
+/** for around the house: living room, kitchen cabinets and bathroom (models in homeModels.ts) */
+const HOME = {
+  /* the living room */
+  candle: g('Candle', [1, 1], 'glass', 't', 3, 4),
+  snowglobe: g('Snow Globe', [1, 1], 'glass', '', 3, 2),
+  alarm: g('Alarm Clock', [1, 1], 'metal', '', 3, 3),
+  yarn: g('Ball of Yarn', [1, 1], 'soft', 'f', 3, 4),
+  cactus: g('Cactus', [1, 1], 'plant', '', 3, 3),
+  giftS: g('Little Gift', [1, 1], 'paper', 't', 3, 4),
+  photo: g('Photo Frame', [1, 1], 'wood', '', 3, 3),
+  book: g('Storybook', [1, 2], 'paper', 'tr', 3, 4),
+  trophyCup: g('Trophy', [1, 2], 'metal', '', 3, 2),
+  vase: g('Vase', [1, 3], 'ceramic', '', 2, 3),
+  bookPile: g('Pile of Books', [2, 1], 'paper', 't', 2, 3),
+  puzzle: g('Jigsaw Puzzle', [2, 1], 'paper', 'tr', 2, 3),
+  blanket: g('Blanket', [2, 1], 'soft', 'tf', 2, 3),
+  radio: g('Radio', [2, 1], 'plastic', 't', 2, 3),
+  boardgame: g('Board Game', [3, 1], 'paper', 'tr', 1, 3),
+  recordPlayer: g('Record Player', [3, 1], 'wood', 't', 1, 2),
+  bookRow: g('Row of Books', [2, 2], 'paper', 't', 2, 3),
+  records: g('Crate of Records', [2, 2], 'wood', '', 1, 2),
+  globe: g('Globe', [2, 2], 'metal', '', 1, 1),
+  cushion: g('Cushion', [2, 2], 'soft', 'f', 2, 4),
+  miniTv: g('Little TV', [3, 2], 'plastic', 't', 1, 2),
+  lamp: g('Table Lamp', [2, 3], 'ceramic', '', 1, 3),
+  houseplant: g('House Plant', [2, 3], 'plant', '', 1, 2),
+  bookStairs: g('Book Stairs', STAIRS, 'paper', 't', 2, 2),
+  catBookend: g('Cat Bookend', BOOT, 'wood', 't', 2, 2),
+  photoSteps: g('Gift Boxes', L_LEFT, 'paper', 't', 2, 3),
+  mantelClock: g('Mantel Clock', TEE, 'wood', 't', 2, 2),
+  teddy: g('Teddy Bear', [2, 2], 'soft', 'f', 1, 3),
+  /* the kitchen */
+  mug: g('Mug', [1, 1], 'ceramic', '', 3, 4),
+  saltPepper: g('Salt & Pepper', [1, 1], 'ceramic', '', 3, 2),
+  sugarPot: g('Sugar Pot', [1, 1], 'ceramic', '', 3, 3),
+  napkins: g('Napkins', [1, 1], 'soft', 'tf', 3, 3),
+  mitt: g('Oven Mitt', [1, 2], 'soft', 'f', 3, 3),
+  pepperMill: g('Pepper Mill', [1, 2], 'wood', '', 3, 2),
+  storageJar: g('Storage Jar', [1, 2], 'glass', 't', 3, 3),
+  utensils: g('Pot of Spoons', [1, 2], 'ceramic', '', 3, 3),
+  glassStack: g('Glasses', [1, 2], 'glass', '', 3, 2),
+  paperRoll: g('Kitchen Roll', [1, 2], 'soft', 'tf', 3, 1),
+  boards: g('Chopping Boards', [1, 3], 'wood', '', 3, 2),
+  plates: g('Plates', [2, 1], 'ceramic', 't', 1, 3),
+  bowls: g('Bowls', [2, 1], 'ceramic', 't', 1, 3),
+  teaTowels: g('Tea Towels', [2, 1], 'soft', 'tf', 2, 3),
+  cutlery: g('Cutlery Box', [2, 1], 'wood', 't', 1, 1),
+  ovenDish: g('Oven Dish', [3, 1], 'glass', 't', 1, 3),
+  rollingPin: g('Rolling Pin', [3, 1], 'wood', '', 3, 1),
+  kettle: g('Kettle', [2, 2], 'metal', '', 1, 3),
+  cakeStand: g('Cake Stand', [2, 2], 'glass', '', 1, 2),
+  toastie: g('Toaster', [2, 2], 'metal', '', 2, 3),
+  coffeeMachine: g('Coffee Maker', [2, 3], 'plastic', 't', 1, 3),
+  blender: g('Blender', [1, 3], 'glass', '', 2, 3),
+  casserole: g('Big Casserole', [3, 2], 'metal', 't', 1, 3),
+  mixer: g('Stand Mixer', [3, 2], 'metal', '', 1, 3),
+  panTower: g('Pan Tower', TEE, 'metal', 't', 1, 2),
+  teaSet: g('Tea Set', L_LEFT, 'ceramic', 't', 1, 3),
+  jarStairs: g('Spice Rack', STAIRS, 'wood', 't', 2, 2),
+  espresso: g('Espresso Machine', TALL_L, 'metal', 't', 2, 3),
+  /* the bathroom */
+  soap: g('Soap', [1, 1], 'paper', 't', 3, 4),
+  cream: g('Face Cream', [1, 1], 'plastic', 't', 3, 3),
+  duck: g('Bath Duck', [1, 1], 'plastic', 'f', 3, 2),
+  sponge: g('Sponge', [1, 1], 'soft', 'tf', 3, 3),
+  perfume: g('Perfume', [1, 1], 'glass', '', 3, 4),
+  cotton: g('Cotton Balls', [1, 1], 'glass', 't', 3, 1),
+  shampoo: g('Shampoo', [1, 2], 'plastic', '', 3, 4),
+  lotion: g('Hand Soap', [1, 2], 'plastic', '', 3, 3),
+  toothbrushes: g('Toothbrushes', [1, 2], 'ceramic', '', 3, 2),
+  hairspray: g('Hairspray', [1, 2], 'metal', 't', 3, 3),
+  bubbleBath: g('Bubble Bath', [1, 3], 'plastic', '', 3, 3),
+  towel: g('Towels', [2, 1], 'soft', 'tf', 2, 4),
+  washbag: g('Wash Bag', [2, 1], 'soft', '', 2, 3),
+  tissues: g('Tissues', [2, 1], 'paper', '', 2, 3),
+  bathMat: g('Bath Mat', [3, 1], 'soft', 'tf', 2, 2),
+  scales: g('Scales', [3, 1], 'metal', 't', 1, 2),
+  toiletRolls: g('Toilet Rolls', [2, 2], 'soft', 't', 2, 1),
+  towelStack: g('Towel Stack', [2, 2], 'soft', 'tf', 2, 3),
+  mirror: g('Make-up Mirror', [2, 2], 'glass', '', 2, 3),
+  laundry: g('Laundry Basket', [2, 3], 'wood', 't', 1, 2),
+  towelStairs: g('Towel Stairs', STAIRS_L, 'soft', 'tf', 2, 2),
+  soapTower: g('Soap Tower', L_RIGHT, 'paper', 't', 2, 2),
+  hairdryer: g('Hairdryer', [2, 2], 'plastic', '', 1, 3),
+  spaSet: g('Spa Tray', TEE, 'soft', 't', 2, 2),
+} as const satisfies Record<string, Good>;
+
+/** what the toy shop and the boutique sell (models in shopModels.ts) */
+const SHOP = {
+  /* toys */
+  cube: g('Puzzle Cube', [1, 1], 'plastic', 't', 3, 1),
+  block: g('Toy Block', [1, 1], 'wood', 't', 3, 4),
+  ball: g('Ball', [1, 1], 'plastic', 'f', 3, 3),
+  spinTop: g('Spinning Top', [1, 1], 'wood', '', 3, 2),
+  octopus: g('Octopus', [1, 1], 'soft', 'f', 3, 3),
+  robot: g('Robot', [1, 2], 'metal', '', 3, 3),
+  jackBox: g('Jack in the Box', [1, 2], 'wood', '', 2, 2),
+  stackRings: g('Stacking Rings', [1, 2], 'plastic', '', 3, 1),
+  bunny: g('Bunny', [1, 2], 'soft', 'f', 3, 3),
+  rocket: g('Rocket', [1, 3], 'metal', '', 2, 2),
+  giraffe: g('Giraffe', [1, 3], 'soft', 'f', 2, 1),
+  toyCar: g('Toy Car', [2, 1], 'plastic', '', 2, 3),
+  crayons: g('Crayons', [2, 1], 'paper', 'tr', 2, 2),
+  drum: g('Drum', [2, 1], 'wood', 't', 1, 2),
+  train: g('Toy Train', [3, 1], 'wood', '', 2, 2),
+  xylophone: g('Xylophone', [3, 1], 'wood', '', 1, 1),
+  dino: g('Dinosaur', [2, 2], 'soft', 'f', 1, 3),
+  dollhouse: g('Doll’s House', [2, 3], 'wood', '', 1, 2),
+  toyChest: g('Toy Chest', [3, 2], 'wood', 't', 1, 2),
+  blockTower: g('Block Tower', TEE, 'wood', 't', 2, 2),
+  blockSteps: g('Block Steps', L_RIGHT, 'wood', 't', 2, 2),
+  toyCastle: g('Toy Castle', CASTLE, 'wood', 't', 1, 2),
+  truck: g('Toy Truck', BOOT_R, 'plastic', 't', 2, 2),
+  /* fashion */
+  shades: g('Sunglasses', [1, 1], 'glass', '', 3, 3),
+  ringBox: g('Ring Box', [1, 1], 'paper', 't', 3, 3),
+  socks: g('Socks', [1, 1], 'soft', 'tf', 3, 3),
+  beanie: g('Woolly Hat', [1, 1], 'soft', 'f', 3, 3),
+  bust: g('Necklace', [1, 2], 'glass', '', 2, 2),
+  shopBag: g('Shopping Bag', [1, 2], 'paper', '', 3, 4),
+  umbrella: g('Umbrella', [1, 3], 'soft', '', 3, 3),
+  shoeBox: g('Shoe Box', [2, 1], 'paper', 'tr', 2, 4),
+  sneakers: g('Sneakers', [2, 1], 'soft', '', 2, 3),
+  heels: g('Party Shoes', [2, 1], 'wood', '', 2, 3),
+  sweater: g('Sweaters', [2, 1], 'soft', 'tf', 2, 4),
+  jeans: g('Jeans', [2, 1], 'soft', 'tf', 2, 2),
+  sunHat: g('Sun Hat', [2, 1], 'soft', '', 1, 3),
+  tieBox: g('Box of Ties', [3, 1], 'paper', 't', 2, 2),
+  handbag: g('Handbag', [2, 2], 'soft', '', 2, 4),
+  hatBox: g('Hat Box', [2, 2], 'paper', 't', 1, 3),
+  boots: g('Boots', [2, 2], 'soft', '', 1, 3),
+  mannequin: g('Party Dress', [2, 3], 'soft', '', 1, 3),
+  suitcase: g('Suitcase', [3, 2], 'soft', 't', 1, 3),
+  shoeStairs: g('Shoe Box Stairs', STAIRS_L, 'paper', 't', 2, 2),
+  hatTower: g('Hat Box Tower', TEE, 'paper', 't', 2, 2),
+  jewelChest: g('Jewellery Chest', TALL_R, 'wood', 't', 2, 2),
+} as const satisfies Record<string, Good>;
+
+/** what the pet shop and the garden shop sell (models in petModels.ts) */
+const PETS = {
+  /* for the cat, the bird and the fish */
+  catTin: g('Cat Food', [1, 1], 'metal', 't', 3, 4),
+  toyMouse: g('Toy Mouse', [1, 1], 'soft', 'f', 3, 3),
+  bellBall: g('Bell Ball', [1, 1], 'plastic', 'f', 3, 3),
+  treatJar: g('Treat Jar', [1, 1], 'glass', 't', 3, 2),
+  snackBag: g('Cat Snacks', [1, 2], 'soft', '', 3, 3),
+  catMilk: g('Cat Milk', [1, 2], 'paper', 'tr', 3, 2),
+  feather: g('Feather Toy', [1, 3], 'soft', '', 3, 3),
+  petBowl: g('Pet Bowl', [2, 1], 'ceramic', '', 2, 3),
+  fishSnacks: g('Fish Biscuits', [2, 1], 'paper', 'tr', 2, 2),
+  bone: g('Squeaky Bone', [2, 1], 'soft', 'f', 3, 2),
+  petBed: g('Cat Bed', [3, 1], 'soft', 'f', 1, 3),
+  catTunnel: g('Cat Tunnel', [3, 1], 'soft', 'f', 2, 2),
+  kibble: g('Bag of Kibble', [2, 2], 'paper', 't', 2, 3),
+  fishBowl: g('Fish Bowl', [2, 2], 'glass', '', 1, 2),
+  catCave: g('Cat Cave', [2, 2], 'soft', 'f', 1, 3),
+  aquarium: g('Aquarium', [3, 2], 'glass', 't', 1, 1),
+  carrier: g('Cat Carrier', [3, 2], 'plastic', 't', 1, 3),
+  scratchPost: g('Scratching Post', [2, 3], 'wood', '', 1, 3),
+  birdcage: g('Birdcage', [2, 3], 'metal', '', 1, 2),
+  petSteps: g('Pet Steps', STAIRS_L, 'soft', 't', 2, 2),
+  tinTower: g('Tin Tower', TALL_L, 'metal', 't', 3, 2),
+  /* the garden shop */
+  seeds: g('Seeds', [1, 1], 'paper', 't', 3, 3),
+  clayPots: g('Clay Pots', [1, 1], 'ceramic', 't', 3, 2),
+  succulent: g('Succulent', [1, 1], 'plant', 'f', 3, 3),
+  bulbs: g('Flower Bulbs', [1, 1], 'soft', 'f', 3, 2),
+  tulips: g('Tulips', [1, 2], 'plant', 'f', 3, 4),
+  gnome: g('Garden Gnome', [1, 2], 'ceramic', '', 3, 3),
+  sprayer: g('Plant Sprayer', [1, 2], 'plastic', '', 3, 3),
+  lantern: g('Lantern', [1, 2], 'metal', 't', 3, 3),
+  orchid: g('Orchid', [1, 3], 'plant', 'f', 3, 3),
+  sunflower: g('Sunflower', [1, 3], 'plant', 'f', 3, 1),
+  seedTray: g('Seedlings', [2, 1], 'plant', 'f', 2, 2),
+  gardenTools: g('Garden Tools', [2, 1], 'wood', 't', 2, 2),
+  hose: g('Garden Hose', [2, 1], 'plastic', '', 1, 2),
+  flowerBox: g('Flower Box', [3, 1], 'plant', 'f', 2, 3),
+  wateringCan: g('Watering Can', [2, 2], 'metal', '', 2, 3),
+  bonsai: g('Bonsai', [2, 2], 'plant', 'f', 2, 2),
+  terrarium: g('Terrarium', [2, 2], 'glass', '', 1, 1),
+  fern: g('Fern', [2, 2], 'plant', 'f', 1, 2),
+  soilBag: g('Potting Soil', [2, 2], 'soft', 't', 2, 3),
+  birdhouse: g('Birdhouse', [2, 3], 'wood', '', 2, 3),
+  barrow: g('Wheelbarrow', [3, 2], 'metal', '', 1, 2),
+  potPyramid: g('Pot Pyramid', TEE, 'ceramic', 't', 2, 2),
+  potSteps: g('Plant Steps', STAIRS, 'wood', 't', 2, 2),
+} as const satisfies Record<string, Good>;
+
+export const GOODS = { ...BASE, ...MORE, ...DRY, ...HOME, ...SHOP, ...PETS };
 export type BaseGoodId = keyof typeof BASE;
 export type MoreGoodId = keyof typeof MORE;
 export type DryGoodId = keyof typeof DRY;
-export type GoodId = BaseGoodId | MoreGoodId | DryGoodId;
+export type HomeGoodId = keyof typeof HOME;
+export type ShopGoodId = keyof typeof SHOP;
+export type PetGoodId = keyof typeof PETS;
+export type GoodId = BaseGoodId | MoreGoodId | DryGoodId | HomeGoodId | ShopGoodId | PetGoodId;
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
 export const good = (id: GoodId): Good => GOODS[id];
 

@@ -189,7 +189,7 @@ export default function FridgeScreen({ level }: { level: number }) {
         <div className="fd-lesson" key={lesson}>
           {lesson === 'drag' && (
             <>
-              <b>Drag the groceries into the {place.name}</b>
+              <b>Drag everything into the {place.name}</b>
               <span>It all fits, but only if you plan ahead!</span>
             </>
           )}

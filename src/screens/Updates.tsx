@@ -7,6 +7,7 @@ import { Btn, CatAvatar, Modal } from '../ui/components';
 import { ChestPic } from '../ui/road';
 import { HomePic } from '../ui/home';
 import { GameLogo, SleepyCloud } from '../ui/Logo';
+import { getImage } from '../core/imageCache';
 import { usePortrait } from '../cat/portraits';
 import { HAS_BACKUP } from '../services/backup';
 
@@ -21,6 +22,8 @@ const HOUSE: [string, number, number, number][] = [
   ['plKraken', 94, 6, 70],
   ['hTunnel', 20, -4, 70],
 ];
+/** the shop windows of the picture: levels of Fridge Dreams (from 0), the one in the middle in front */
+const STREET = [156, 129, 150, 152, 154];
 const TAGS: Record<UpdateTag, string> = { new: 'NEW', better: 'BETTER', fixed: 'FIXED' };
 
 export function UpdatesScreen() {
@@ -104,7 +107,15 @@ export function UpdatesScreen() {
               <CatAvatar look={{ skin: 'original' }} kind="full" size={142} ring={false} className="uh-cat" />
             </div>
           )}
-          {i === 0 && u.show && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.skins.length && (
+          {i === 0 && u.show?.street && (
+            <div className="upd-show is-street" aria-hidden>
+              <i />
+              {STREET.map((n, k) => (
+                <img key={n} src={getImage(`level|fridgedreams:${n}`)} alt="" draggable={false} style={{ ['--k' as string]: k - 2, ['--far' as string]: Math.abs(k - 2) }} />
+              ))}
+            </div>
+          )}
+          {i === 0 && u.show && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />

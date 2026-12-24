@@ -6,9 +6,9 @@ mascotte en zes volledige spellen:
 - **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-plekken in, verdeeld over 5 werelden van 25: kamers, maar ook een vliegend eiland, een valentijnstuin, winkels en een strand. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder tijdslimiet, waar alles hoort.
 - **Dudley Jump**: Dudley stuitert vanzelf van trede naar trede, steeds hoger, door zeven luchtwerelden. Jij stuurt, met je vinger of door je telefoon te kantelen. Eindeloos, met veren, raketten, regenboogvluchten en nachtmerries om op te springen.
 - **Dream Wars**: Dudley is de piloot van een vliegtuigje dat vanzelf schiet. Ruim chagrijnige meteoren op, vang powerups, versla de bazen en kijk hoe ver je komt. Eindeloos, en steeds moeilijker.
-- **Color Sort**: giet gekleurd glitterzand van buis naar buis tot elke buis één kleur heeft. 125 levels.
+- **Color Sort**: giet gekleurd glitterzand van buis naar buis tot elke buis één kleur heeft. 250 levels.
 - **Dream Blocks**: een eindeloos blokkenspel op een zachte quilt. Vul rijen en kolommen, bouw reeksen op en laat Dudley met één pootzwaai ruimte maken. Punten worden trofeeën.
-- **Fridge Dreams**: pak de boodschappenmand uit en zet alles passend weg: in koelkasten, maar ook in keukenkastjes, marktkramen, bakkerijen, broodtrommels en ijskarren. 125 levels.
+- **Fridge Dreams**: pak de boodschappenmand uit en zet alles passend weg: in een kast in de woonkamer, keukenkastjes, een speelgoedwinkel, een dierenwinkel, marktkramen, ijskarren en af en toe een koelkast. 250 levels.
 
 Alle tekst in het spel is Engels. Alle beelden, 3D-modellen, plaatjes en
 geluiden zijn origineel en worden in code gemaakt. Er zijn geen
@@ -179,15 +179,15 @@ npm run preview      # http://localhost:4173
 - Alles wat vliegt is vooraf getekend en gaat in één keer naar het scherm, zodat het ook vol en op tragere telefoons vloeiend blijft.
 
 **Color Sort**
-- 125 levels in vijf werelden, elk met eigen buizen en vulling. Tik op een buis en dan waar het heen moet, of sleep. Het bovenste stuk van één kleur giet in één keer over.
+- 250 levels in tien werelden, elk met eigen buizen en vulling. Tik op een buis en dan waar het heen moet, of sleep. Het bovenste stuk van één kleur giet in één keer over.
 - Onderweg komen er buizen bij met iets bijzonders, zoals lagen die pas zichtbaar worden als ze bovenop liggen en buizen voor één kleur.
 - Van elk level is vooraf bewezen dat het kan. Loopt het vast, dan zegt het spel dat; terugnemen kan altijd, en één keer per level mag er een lege buis bij. Omdat die buis een ster kost, vraagt het spel eerst of je het zeker weet.
 
 **Fridge Dreams**
-- 125 levels met 126 soorten zelfgemaakte 3D-boodschappen: pakken, flessen, potten, taarten, fruit en meer. Lange, platte, hoge en hoekige vormen. Er zijn acht soorten plekken om te vullen: koelkast, keukenkastje, marktkraam, bakkerij, ijskar, drankkoeler, picknickmand en broodtrommel.
+- 250 levels met 295 soorten zelfgemaakte 3D-spullen: boodschappen, speelgoed, boeken, kleding, planten, pannen en meer. Lange, platte, hoge en hoekige vormen. Er zijn vijftien soorten plekken om te vullen: woonkamerkast, keukenkastjes, badkamerkast, speelgoedwinkel, boetiek, dierenwinkel, tuinwinkel, voorraadkast, marktkraam, bakkerij, ijskar, picknickmand, broodtrommel, drankkoeler en koelkast. Hoogstens een op de zes levels is een koelkast.
 - De eerste levels beginnen rustig met 7 tot 10 boodschappen en het loopt op tot 32.
 - Sleep de boodschappen uit de mand naar een plank. Er moet iets onder staan en je mag stapelen. Dozen en pakken met een draaisymbool zet je met een tik rechtop of plat.
-- Het vriesvak (alleen diepvries), de groentela (alleen groente en fruit), deurvakken en tussenschotten komen er stap voor stap bij. Een automatische speler bewaakt hoe moeilijk het is: in de eerste wereld lukt slordig stapelen vaak nog, in de laatste bijna nooit.
+- Het vriesvak (alleen diepvries), de groentela (alleen groente en fruit; elders een mand of krat voor zachte spullen of planten), deurvakken en tussenschotten komen er stap voor stap bij. Een automatische speler bewaakt hoe moeilijk het is: in de eerste wereld lukt slordig stapelen vaak nog, in de vijfde bijna nooit. Vanaf wereld zes begint elke wereld iets rustiger en blijft het daarna pittig.
 - Alles klikt vast: pakken schuiven één voor één naar achteren, volle planken lichten op, en aan het eind vult de kat de laatste gaatjes met visjes en vallen de deuren dicht.
 - Er is geen tijdslimiet. Terugpakken, verplaatsen en ongedaan maken kan altijd, dus vastlopen kan niet.
 
@@ -241,14 +241,14 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 450 geslaagd.
+- **Unit- en leveltests**: 454 geslaagd.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.
   - Dudley Jump (16): de regels, een weg omhoog die altijd te doen is, en automatische spelers van een kind tot een kampioen.
   - Dream Blocks (9): de regels, een automatische speler die laat zien hoe punten en trofeeën zich verhouden, en opslaan en hervatten.
-  - Fridge Dreams: de regels, alle 125 levels met een bewezen oplossing die stap voor stap is nagespeeld, een andere inhoud in elk level, en twee automatische spelers die de moeilijkheid bewaken.
+  - Fridge Dreams: de regels, alle 250 levels met een bewezen oplossing die stap voor stap is nagespeeld, een andere inhoud in elk level, en twee automatische spelers die de moeilijkheid bewaken.
   - Dream Wars: de regels, en een automatische piloot die laat zien hoe ver je komt en hoe punten en trofeeën zich verhouden.
-  - Color Sort (18): de regels, en alle 125 levels uitgespeeld door de oplosser.
+  - Color Sort (18): de regels, en alle 250 levels uitgespeeld door de oplosser.
   - Dudley's huis (17): de meters, het slapen, snacks, vriendschap, dagtaken, de stempelkaart en alle meubels.
   - Save-omzetting (4) en het starten van het geluid (1).
   - De back-up (20): de code, de regels op de server, twee toestellen, geen internet, opnieuw beginnen, en een oude of nieuwere versie van het spel.
@@ -317,7 +317,7 @@ src/
       levels/   25 handgemaakte kamers + kamergenerator (modules, 100 recepten)
     dudleyjump/ regels, zeven werelden, 3D-modellen voor de plaatjes, engine, scherm
     dreamblocks/ regels, tekenwerk van de blokjes, engine, scherm
-    fridgedreams/ regels, 125 levels, 3D-boodschappen, koelkast, engine, scherm
+    fridgedreams/ regels, 250 levels, 3D-spullen, kasten en winkels, engine, scherm
     shared/     HUD, pauze en resultaten
   home/         Dudley's huis: kamers, voeren, wassen, spelen, slapen, inrichten
   screens/      hub, tabs, levelkaart, galerie, leaderboard, profiel, instellingen

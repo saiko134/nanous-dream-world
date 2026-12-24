@@ -1,4 +1,4 @@
-/** Color Sort: the rules of pouring, the 125 mixes and storing a game halfway. */
+/** Color Sort: the rules of pouring, the 250 mixes and storing a game halfway. */
 import { describe, expect, test } from 'vitest';
 import { levelCount, levelName } from '../src/config/games';
 import { Sort, isDone, topRun, type TubeDef } from '../src/games/colorsort/logic';
@@ -92,11 +92,11 @@ describe('pouring', () => {
   });
 });
 
-describe('the 125 mixes', () => {
+describe('the 250 mixes', () => {
   test('there is a name and a mix for every level', () => {
-    expect(levelCount('colorsort')).toBe(125);
-    expect(SORT_COUNT).toBe(125);
-    expect(new Set(all.map((i) => levelName('colorsort', i))).size).toBe(125);
+    expect(levelCount('colorsort')).toBe(250);
+    expect(SORT_COUNT).toBe(250);
+    expect(new Set(all.map((i) => levelName('colorsort', i))).size).toBe(250);
   });
 
   test('every colour comes to exactly one full tube, nothing is finished at the start', () => {
@@ -119,20 +119,24 @@ describe('the 125 mixes', () => {
   });
 
   test('no two levels are alike', () => {
-    expect(new Set(all.map((i) => JSON.stringify(sortLevel(i).tubes))).size).toBe(125);
+    expect(new Set(all.map((i) => JSON.stringify(sortLevel(i).tubes))).size).toBe(250);
   });
 
-  test('every level can be solved within its move goal, by the rules of the game', () => {
-    for (const i of all) {
-      const l = sortLevel(i);
-      const way = [2, 1.6, 1.3].map((k) => solve(new Sort(l.tubes).tubes, 60_000, k).moves).filter((m) => m && m.length <= l.par)[0];
-      expect(way, `level ${i + 1}`).toBeTruthy();
-      const g = new Sort(l.tubes);
-      for (const [a, b] of way!) expect(g.pour(a, b), `level ${i + 1}`).not.toBeNull();
-      expect(g.solved, `level ${i + 1}`).toBe(true);
-      expect(g.history.length, `level ${i + 1}`).toBeLessThanOrEqual(l.par);
-    }
-  }, 120_000);
+  test.each([0, 1, 2, 3, 4])(
+    'every level can be solved within its move goal, by the rules of the game (part %i of 0-4)',
+    (part) => {
+      for (const i of all.slice(part * 50, part * 50 + 50)) {
+        const l = sortLevel(i);
+        const way = [2, 1.6, 1.3].map((k) => solve(new Sort(l.tubes).tubes, 60_000, k).moves).filter((m) => m && m.length <= l.par)[0];
+        expect(way, `level ${i + 1}`).toBeTruthy();
+        const g = new Sort(l.tubes);
+        for (const [a, b] of way!) expect(g.pour(a, b), `level ${i + 1}`).not.toBeNull();
+        expect(g.solved, `level ${i + 1}`).toBe(true);
+        expect(g.history.length, `level ${i + 1}`).toBeLessThanOrEqual(l.par);
+      }
+    },
+    120_000,
+  );
 
   test('it starts friendly and grows harder', () => {
     const wins = (from: number, to: number) => {
@@ -141,10 +145,13 @@ describe('the 125 mixes', () => {
       for (let i = from; i < to; i++) for (let k = 0; k < 24; k++, n++) if (careless(sortLevel(i).tubes, mulberry32(i * 31 + k)).won) won++;
       return won / n;
     };
-    const w = [0, 1, 2, 3, 4].map((k) => wins(k * 25, k * 25 + 25));
+    const w = Array.from({ length: 10 }, (_, k) => wins(k * 25, k * 25 + 25));
     expect(w[0]).toBeGreaterThan(0.65);
     expect(w[4]).toBeLessThan(0.35);
     for (let k = 1; k < 5; k++) expect(w[k]).toBeLessThan(w[k - 1]);
+    // the second half: every world starts a bit gentler, but it never gets easy again
+    for (let k = 5; k < 10; k++) expect(w[k], `world ${k + 1}`).toBeLessThan(0.3);
+    expect(w[9]).toBeLessThan(w[5]);
   }, 60_000);
 
   test('all three materials and every idea turn up early', () => {
@@ -209,7 +216,7 @@ describe('no more moves', () => {
   test('stuck means stuck: no level can still be solved from there, and whoever can go on, can', () => {
     let circles = 0;
     let none = 0;
-    for (let i = 3; i < 125; i += 4) {
+    for (let i = 3; i < 250; i += 7) {
       const l = sortLevel(i);
       const r = mulberry32(i);
       const g = new Sort(l.tubes);

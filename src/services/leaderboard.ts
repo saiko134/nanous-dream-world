@@ -10,8 +10,8 @@
  *    Supabase URL/key, which needs the owner's approval.
  *
  * Ranking is by trophies (never coins). Per level only the best result
- * counts (max 40), so a game is capped at 125 × 40 = 5,000 trophies; the
- * endless games turn points into trophies up to the same 5,000.
+ * counts (max 40), so a game of 125 levels is capped at 5,000 trophies and one
+ * of 250 levels at 10,000; the endless games turn points into trophies up to 5,000.
  */
 import { ENDLESS_GAMES, GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { ENDLESS_MAX_TROPHIES, TROPHIES_MAX_PER_LEVEL } from '../config/rewards';

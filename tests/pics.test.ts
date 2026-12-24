@@ -42,6 +42,6 @@ describe('ready-made pictures', () => {
     for (const f of Object.values(pics)) expect(existsSync(`public/pics/${f}.webp`), f).toBe(true);
     const files = readdirSync('public/pics');
     expect(new Set(files)).toEqual(new Set(Object.values(pics).map((f) => `${f}.webp`)));
-    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(12.3);
+    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(14.8);
   });
 });

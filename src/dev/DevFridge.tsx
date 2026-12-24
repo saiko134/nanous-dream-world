@@ -17,7 +17,7 @@ export function DevFridge() {
   const from = num('from');
   const to = num('to') ?? (from ?? 0) + 8;
   const [shots, setShots] = useState<Record<string, string>>({});
-  const list = from === null ? ALL_GOODS.map(String) : Array.from({ length: to - from }, (_, k) => String(from + k));
+  const list = from === null ? ALL_GOODS.slice(num('skip') ?? 0, (num('skip') ?? 0) + (num('take') ?? 999)).map(String) : Array.from({ length: to - from }, (_, k) => String(from + k));
   useEffect(() => {
     let alive = true;
     let i = 0;

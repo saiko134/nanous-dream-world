@@ -26,13 +26,12 @@ export interface GameMeta {
   worlds: WorldMeta[];
 }
 
-/** Levels per world (5 worlds × 25 levels = 125 per level game). */
+/** Levels per world. Dream Rooms has 5 worlds (125 levels), Color Sort and Fridge Dreams have 10 (250). */
 export const PER_WORLD = 25;
-export const WORLD_COUNT = 5;
-/** World (0–4) of a level index. */
-export const worldIndex = (levelIndex: number) => Math.min(WORLD_COUNT - 1, Math.floor(levelIndex / PER_WORLD));
+export const DIFFICULTY = ['Beginner', 'Easy', 'Medium', 'Hard', 'Expert', 'Master', 'Champion', 'Legend', 'Mythic', 'Dream'] as const;
+/** World (from 0) of a level index. */
+export const worldIndex = (levelIndex: number) => Math.max(0, Math.min(DIFFICULTY.length - 1, Math.floor(levelIndex / PER_WORLD)));
 
-export const DIFFICULTY = ['Beginner', 'Easy', 'Medium', 'Hard', 'Expert'] as const;
 export type Difficulty = (typeof DIFFICULTY)[number];
 export const difficultyOf = (levelIndex: number): Difficulty => DIFFICULTY[worldIndex(levelIndex)];
 
@@ -191,6 +190,66 @@ export const GAMES: Record<GameId, GameMeta> = {
           'Power Nap', 'Twelve Shades', 'Final Inspection', 'End of the Rainbow', "Dudley's Masterpiece",
         ],
       },
+      {
+        index: 5,
+        name: 'Blooming Greenhouse',
+        colors: ['#d3f0b4', '#4f9a55'],
+        levels: [
+          'Seed Packets', 'Morning Dew', 'Nectar Flow', 'Climbing Roses', 'Tulip Rows',
+          'Watering Can', 'Potting Soil', 'Hidden Bulbs', 'Ladybird Beads', 'Honeysuckle',
+          'Sleepy Sunflower', 'Pollen Cloud', 'Greenhouse Glass', 'Tall Foxgloves', 'Rainy Petals',
+          'Garden Gate', 'Butterfly Nectar', 'Moonflower', 'Bumblebee Row', 'Compost Secrets',
+          'Dahlia Show', 'Orchid House', 'Frog Pond', 'Wild Meadow', 'Full Bloom',
+        ],
+      },
+      {
+        index: 6,
+        name: 'Cocoa Café',
+        colors: ['#ffdcb0', '#a9653a'],
+        levels: [
+          'Cinnamon Sugar', 'Giant Marshmallows', 'Chai Swirl', 'Hot Chocolate', 'Sugar Cubes',
+          'Barista Bows', 'Latte Pearls', 'Slow Drip', 'Secret Blend', 'Whipped Cream',
+          'Teaspoon Trouble', 'Bottomless Mugs', 'Raspberry Drizzle', 'Matcha Dust', 'Tall Frappé',
+          'Biscotti Beads', 'Iced Mocha', 'Cup and Saucer', 'Vanilla Cloud', 'Toffee Crunch',
+          'Peppermint Twist', 'Coffee Beans', 'Closing Time', 'House Special', 'The Perfect Cup',
+        ],
+      },
+      {
+        index: 7,
+        name: 'Snowglobe Village',
+        colors: ['#dcebff', '#4a79c8'],
+        levels: [
+          'First Frost', 'Powder Snow', 'Icicle Drip', 'Mittens and Bows', 'Warm Punch',
+          'Snowball Row', 'Skating Loops', 'Under the Ice', 'Penguin Parade', 'Hibernating Bear',
+          'Frozen Lake', 'Sleigh Bells', 'Sugar Frost', 'Northern Lights', 'Pine Tops',
+          'Snowed In', 'Glacier Blue', 'Winter Nap', 'Crystal Marbles', 'Blizzard Blend',
+          'Frosted Windows', 'Ice Palace', 'Chimney Smoke', 'Avalanche', 'Midwinter Feast',
+        ],
+      },
+      {
+        index: 8,
+        name: 'Lantern Festival',
+        colors: ['#ffc08a', '#8c2a55'],
+        levels: [
+          'First Lantern', 'Silk Ribbons', 'Lucky Beads', 'Moon Cakes', 'River of Lights',
+          'Paper Dragon', 'Jade Pearls', 'Firefly Jars', 'Masked Dancers', 'Plum Syrup',
+          'Sparkler Sand', 'Pagoda Towers', 'Fortune Slips', 'Koi Pond', 'Red Envelopes',
+          'Night Market', 'Kite Strings', 'Sleeping Dragon', 'Golden Bells', 'Lotus Dream',
+          'Drum Beat', 'Thousand Wishes', 'Festival Powder', 'Bonfire Glow', 'Festival Finale',
+        ],
+      },
+      {
+        index: 9,
+        name: 'Cloud Palace',
+        colors: ['#fff0c4', '#8a6be0'],
+        levels: [
+          'Cloud Steps', 'Raindrop Pearls', 'Sunrise Nectar', 'Royal Ribbons', 'Silver Lining',
+          'Halo Rings', 'Veiled Skies', 'Thunder Juice', 'Feather Falls', 'Crown Jewels',
+          'Dozing Moon', 'Towers of Light', 'Wishing Well', 'Secret Staircase', 'Angel Dust',
+          'Sky Harbour', 'Golden Hour', 'Comet Crown', 'Palace Guard', 'Dream Catcher',
+          'Twelve Moons', 'Whispering Winds', 'Nightfall', 'Gates of Dawn', "Dudley's Rainbow Crown",
+        ],
+      },
     ],
   },
   dreamblocks: {
@@ -210,14 +269,14 @@ export const GAMES: Record<GameId, GameMeta> = {
     worlds: [
       {
         index: 0,
-        name: 'First Groceries',
+        name: 'First Shelves',
         colors: ['#c9f3e3', '#3fa58f'],
         levels: [
-          'Milk & Cookies', 'Breakfast Basics', 'Fruit Basket', 'Juice Morning', 'Little Lunchbox',
-          'Warm Croissants', 'Egg Day', 'Cheese Corner', 'Pink Lemonade', 'Salad Bowl',
-          'Berry Best', 'Butter & Jam', 'Banana Bunch', 'Soup Sunday', 'First Scoops',
-          'Corner Shop', 'Apple Crisp', 'Veggie Patch', 'Picnic Prep', 'Smoothie Station',
-          'Toast Toppings', 'Milkshake Mix', 'Frosty Friday', 'Snack Drawer', 'Full Little Fridge',
+          'Milk & Cookies', 'Breakfast Basics', 'Fruit Basket', "Teddy's Shelf", 'Little Lunchbox',
+          'Warm Croissants', 'Cosy Cabinet', 'Cheese Corner', 'Bath Time', 'Salad Bowl',
+          'Berry Best', 'Mug Shelf', 'Cat Treats', 'Soup Sunday', 'First Scoops',
+          'Corner Shop', 'Apple Crisp', 'Flower Pots', 'Picnic Prep', 'Little Boutique',
+          'Toast Toppings', 'Story Time', 'Frosty Friday', 'Tidy Toy Box', 'Full Little Fridge',
         ],
       },
       {
@@ -225,11 +284,11 @@ export const GAMES: Record<GameId, GameMeta> = {
         name: 'Market Day',
         colors: ['#ffe2a8', '#e08a3c'],
         levels: [
-          'Farmers Market', 'Flour Power', 'Fish Stall', 'Citrus Stand', 'Tomato Tuesday',
-          'Garden Greens', 'Honey Harvest', 'Cheese Wheel', 'Mushroom Pick', 'Pumpkin Haul',
-          'Melon Season', "Baker's Dozen", 'Olive Grove', 'Pepper Trio', 'Corn Crop',
-          'Root Cellar', 'Berry Crates', 'Herb Garden', 'Deli Counter', 'Grape Escape',
-          'Pickle Jars', 'Dairy Farm', 'Orchard Run', 'Soup Stock', 'Market Haul',
+          'Farmers Market', 'Flour Power', 'Fish Stall', 'Tulip Stall', 'Pots and Pans',
+          'Garden Greens', 'Yarn Market', 'Cheese Wheel', 'Second-hand Finds', 'Pumpkin Haul',
+          'Melon Season', "Baker's Dozen", 'Wooden Toys', 'Pepper Trio', 'Hat Stall',
+          'Root Cellar', 'Soap Stand', 'Sunflower Stand', 'Deli Counter', 'Grape Escape',
+          'Pet Market', 'Dairy Farm', 'Orchard Run', 'China Cabinet', 'Market Haul',
         ],
       },
       {
@@ -238,34 +297,94 @@ export const GAMES: Record<GameId, GameMeta> = {
         colors: ['#ffc9dd', '#d2568a'],
         levels: [
           'Birthday Bash', 'Movie Night', 'Pizza Party', 'Sundae Bar', 'Pool Party',
-          'Taco Table', 'Cupcake Stack', 'Soda Fountain', 'Cheese Board', 'Garden Barbecue',
-          'Sleepover Snacks', 'Ice Pop Rainbow', 'Donut Dozen', 'Burger Night', 'Mocktail Hour',
-          'Game Night', 'Fondue Fun', 'Picnic Party', 'Chocolate Fountain', 'Sparkling Toast',
-          'Popcorn & Pop', 'Candy Counter', 'Brunch Club', 'Midnight Snack', 'The Big Party',
+          'Dress-up Party', 'Cupcake Stack', 'Soda Fountain', 'Party Dishes', 'Garden Barbecue',
+          'Sleepover Toys', 'Ice Pop Rainbow', 'Donut Dozen', 'Lantern Night', "Kitten's Birthday",
+          'Game Night', 'Fondue Fun', 'Picnic Party', 'Chocolate Fountain', 'Glitter and Bows',
+          'Popcorn & Pop', 'Candy Counter', 'Brunch Club', 'Marching Band', 'The Big Party',
         ],
       },
       {
         index: 3,
-        name: 'World Kitchen',
+        name: 'World Tour',
         colors: ['#bfe0ff', '#4a7fd0'],
         levels: [
-          'Sushi Evening', 'Pasta Pronto', 'Curry House', 'Dim Sum Cart', 'Tapas Table',
-          'Ramen Shop', 'Greek Salad', 'Croissant Café', 'Noodle Market', 'Mango Lassi',
-          'Bento Box', 'Mezze Plates', 'Kimchi Kitchen', 'Churro Stand', 'Poke Bowl',
+          'Sushi Evening', 'Pasta Pronto', 'Holland in Bloom', 'Dim Sum Cart', 'Paris Fashion',
+          'Ramen Shop', 'Hammam Towels', 'Croissant Café', 'Tokyo Toys', 'World Explorer',
+          'Bento Box', 'Moroccan Tea', 'Bonsai Garden', 'Churro Stand', 'Poke Bowl',
           'Alpine Cheese', 'Stroopwafel Stop', 'Gelato Bar', 'Paella Pan', 'Bubble Tea',
-          'Fish & Chips', 'Falafel Wraps', 'Maple Morning', 'Spice Route', 'Around the World',
+          'London Rain', 'Cats of Istanbul', 'Swiss Clocks', 'Spice Route', 'Around the World',
         ],
       },
       {
         index: 4,
-        name: "Nanou's Feast",
+        name: "Nanou's Gala",
         colors: ['#ffe08a', '#a8385c'],
         levels: [
-          'Royal Breakfast', 'Strawberry Palace', 'Golden Grocery', 'Afternoon Tea', 'Velvet Desserts',
-          'Moonlight Supper', 'Crystal Drinks', 'Candlelit Dinner', 'Rose Garden Brunch', 'Lobster Ball',
-          'Macaron Dream', 'Starry Banquet', "Chef's Masterpiece", 'Winter Wonder Feast', 'Summer Gala',
-          'Truffle Treasure', 'Cat Café Supply', 'Dream Bakery', 'Enchanted Pantry', 'Lavender Lunch',
-          'Grand Buffet', 'Midnight Sundae', 'Royal Wedding Cake', 'The Dream Pantry', "Nanou's Dream Fridge",
+          'Royal Breakfast', 'Strawberry Palace', 'Golden Grocery', 'Afternoon Tea', 'Velvet Gowns',
+          'Moonlight Melodies', 'Crystal Drinks', 'Bubbles by Candlelight', 'Secret Garden', 'Lobster Ball',
+          'Macaron Dream', 'Starry Toy Room', "Chef's Masterpiece", 'Winter Wonder Feast', 'Summer Gala',
+          'Ballroom Shoes', 'Cat Café Supply', 'Dream Bakery', 'Enchanted Pantry', 'Lavender Bath',
+          'Orchid Palace', 'Midnight Sundae', 'Royal Wedding Cake', "Dudley's Throne Room", "Nanou's Dream Fridge",
+        ],
+      },
+      {
+        index: 5,
+        name: 'Home Sweet Home',
+        colors: ['#ffe0c9', '#c9764a'],
+        levels: [
+          'Moving Day', 'New Kitchen', 'First Breakfast', 'Bubble Bath', 'Cosy Corner',
+          'Cups and Saucers', 'Stocked Cupboard', 'Fluffy Towels', 'Sofa Sunday', 'Pancake Morning',
+          'Spice Cupboard', 'Window Garden', "Grandpa's Clock", 'Bathroom Shelf', 'Leftover Night',
+          'Oven Gloves', 'Record Collection', 'Lazy Breakfast', 'Mirror, Mirror', 'Cookie Cupboard',
+          'Baking Corner', 'Rainy Day Games', 'Midweek Supper', 'Clean Dishes', 'Housewarming',
+        ],
+      },
+      {
+        index: 6,
+        name: 'High Street',
+        colors: ['#ffd0de', '#c0487f'],
+        levels: [
+          'Toy Parade', 'Shoe Shop', 'Pet Corner', 'Lunch Break', 'Flower Stand',
+          'Robot Rally', 'Hat Trick', 'Fish Tank Friends', 'Corner Bakery', 'Staff Fridge',
+          'All Aboard!', 'Gift Wrapped', 'Potting Table', 'Paws and Tins', 'Deli Delivery',
+          'Cuddle Shelf', 'Handbag Heaven', 'Gelato Corner', 'Scratch and Nap', 'Weekend Order',
+          'Rain Boots', 'Greengrocer', 'Building Blocks', 'Takeaway Tower', 'Saturday Rush',
+        ],
+      },
+      {
+        index: 7,
+        name: 'Spring Cleaning',
+        colors: ['#d9f2cf', '#4f9c8c'],
+        levels: [
+          'Open Windows', 'Soap Suds', 'Fridge Check', 'Sorted Cupboards', 'Book Club',
+          'Fresh Linen', 'Defrost Day', 'Seedling Season', 'Tea Towel Tango', 'Dusty Records',
+          'Back of the Shelf', 'Pamper Day', 'Green Reset', 'Winter Woollies', 'Balcony Pots',
+          'Pan Puzzle', 'Clean Cat Corner', 'Fresh Start Juice', 'Good Hair Day', 'Attic Finds',
+          'Spring Picnic', 'Silver Polish', 'Paper Mountain', 'Leftover Puzzle', 'Garden Party Prep',
+        ],
+      },
+      {
+        index: 8,
+        name: 'Grand Opening',
+        colors: ['#ffe6a6', '#d0662f'],
+        levels: [
+          'Cut the Ribbon', 'Catwalk Collection', 'Welcome Treats', 'Kitten Club', 'Sparkling Fridge',
+          'Model Railway', 'Garden Centre', 'Suitcase Sale', 'Fresh Counter', 'Bird and Bowl',
+          'Show Kitchen', 'Dinosaur Week', 'Ice Cream Launch', 'Jewel Case', 'Opening Buffet',
+          'Cat Carrier Club', 'Harvest Display', "Doll's House Row", 'Staff Party', 'Hat Tower Show',
+          'Showroom Sofa', 'Cake for Everyone', 'Blooming Queue', 'Midnight Restock', 'Opening Day',
+        ],
+      },
+      {
+        index: 9,
+        name: "Dudley's Dream Store",
+        colors: ['#e2d0ff', '#6f3f9f'],
+        levels: [
+          "Dudley's Toy Box", 'Velvet Wardrobe', 'Nine Lives Fridge', 'Palace of Paws', 'Golden Living Room',
+          'Royal Tea Cabinet', 'Moonlit Garden', 'Marble Bathroom', 'Banquet Fridge', 'Toy Skyscraper',
+          'Secret Shoe Wall', 'Fish Palace', 'Patisserie Dream', 'Sweet Dreams Fridge', 'Library of Naps',
+          'Rooftop Greenhouse', 'Perfume Tower', 'Rocket Department', 'Royal Luggage', "Star Chef's Fridge",
+          'Cloud Nine Picnic', 'Copper Kitchen', "Cat's Own Counter", 'Frozen Treasure', "Dudley's Grand Store",
         ],
       },
     ],
@@ -291,7 +410,7 @@ export function levelName(g: LevelGameId, index: number): string {
 }
 
 export function worldOf(g: LevelGameId, index: number): WorldMeta {
-  return GAMES[g].worlds[worldIndex(index)];
+  return GAMES[g].worlds[Math.min(GAMES[g].worlds.length - 1, worldIndex(index))];
 }
 
 /** Stable level id used for saves and the leaderboard. */

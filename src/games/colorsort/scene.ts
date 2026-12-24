@@ -4,87 +4,8 @@
  * in the tubes stay the brightest thing on the screen.
  */
 import { mulberry32 } from '../../core/util';
-import { signPath } from './palette';
-
-export interface SceneRow {
-  y: number;
-  x0: number;
-  x1: number;
-}
-type C = CanvasRenderingContext2D;
-const TAU = Math.PI * 2;
-
-const down = (c: C, y0: number, y1: number, ...stops: string[]) => {
-  const g = c.createLinearGradient(0, y0, 0, y1);
-  stops.forEach((s, i) => g.addColorStop(i / Math.max(1, stops.length - 1), s));
-  return g;
-};
-const blob = (c: C, x: number, y: number, r: number, color: string, clear: string) => {
-  const g = c.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, color);
-  g.addColorStop(1, clear);
-  c.fillStyle = g;
-  c.fillRect(x - r, y - r, r * 2, r * 2);
-};
-const disc = (c: C, x: number, y: number, r: number, color: string) => {
-  c.fillStyle = color;
-  c.beginPath();
-  c.arc(x, y, r, 0, TAU);
-  c.fill();
-};
-const box = (c: C, x: number, y: number, w: number, h: number, r: number, color: string | CanvasGradient) => {
-  c.fillStyle = color;
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.fill();
-};
-const cloud = (c: C, x: number, y: number, s: number, color: string) => {
-  c.fillStyle = color;
-  c.beginPath();
-  for (const [dx, dy, r] of [[-1.1, 0.1, 0.5], [-0.45, -0.25, 0.68], [0.4, -0.15, 0.6], [1, 0.14, 0.46]]) {
-    c.moveTo(x + (dx + r) * s, y + dy * s);
-    c.arc(x + dx * s, y + dy * s, r * s, 0, TAU);
-  }
-  c.rect(x - 1.1 * s, y + 0.1 * s, 2.1 * s, 0.5 * s);
-  c.fill();
-};
-const star = (c: C, x: number, y: number, r: number, color: string, turn = 0) => {
-  c.save();
-  c.translate(x, y);
-  c.rotate(turn);
-  signPath(c, 'star', r);
-  c.fillStyle = color;
-  c.fill();
-  c.restore();
-};
-
-/** a wooden, metal or sugar plank with a shadow on the wall */
-function plank(c: C, r: SceneRow, w: number, look: { top: string; a: string; b: string; line: string; edge?: (c: C, x0: number, x1: number, y: number, h: number) => void }) {
-  const h = w * 0.24;
-  const x0 = r.x0 - w * 0.08;
-  const x1 = r.x1 + w * 0.08;
-  const g = c.createLinearGradient(0, r.y + h, 0, r.y + h + w * 0.42);
-  g.addColorStop(0, 'rgba(50,20,70,.26)');
-  g.addColorStop(1, 'rgba(50,20,70,0)');
-  c.fillStyle = g;
-  c.fillRect(x0 + w * 0.12, r.y + h, x1 - x0 - w * 0.24, w * 0.42);
-  look.edge?.(c, x0, x1, r.y, h);
-  box(c, x0, r.y - w * 0.08, x1 - x0, h + w * 0.08, w * 0.12, down(c, r.y - w * 0.08, r.y + h, look.top, look.a, look.b));
-  c.strokeStyle = look.line;
-  c.lineWidth = Math.max(1.2, w * 0.04);
-  c.stroke();
-  c.fillStyle = 'rgba(255,255,255,.55)';
-  c.fillRect(x0 + w * 0.14, r.y - w * 0.035, x1 - x0 - w * 0.28, Math.max(1, w * 0.035));
-}
-/** everything stands in a counter at the bottom, where the cat sits */
-function counter(c: C, W: number, H: number, y: number, a: string, b: string, line: string) {
-  c.fillStyle = down(c, y, H, a, b);
-  c.fillRect(0, y, W, H - y);
-  c.fillStyle = 'rgba(255,255,255,.5)';
-  c.fillRect(0, y, W, 3);
-  c.fillStyle = line;
-  c.fillRect(0, y - 2, W, 2);
-}
+import { TAU, blob, box, cloud, counter, disc, down, plank, star, type C, type SceneRow } from './paint';
+import { cloudPalace, cocoaCafe, greenhouse, lanternNight, snowVillage } from './scenes2';
 
 function candyShop(c: C, W: number, H: number, rows: SceneRow[], w: number, floor: number) {
   c.fillStyle = down(c, 0, H, '#ffe3ee', '#ffd0e2', '#ffc3d8');
@@ -131,7 +52,10 @@ function candyShop(c: C, W: number, H: number, rows: SceneRow[], w: number, floo
   c.fillRect(0, 0, W, y);
   for (const r of rows)
     plank(c, r, w, {
-      top: '#ffffff', a: '#ffe1ec', b: '#f7a9c6', line: 'rgba(168,52,104,.55)',
+      top: '#ffffff',
+      a: '#ffe1ec',
+      b: '#f7a9c6',
+      line: 'rgba(168,52,104,.55)',
       // icing runs down over the edge
       edge: (g, x0, x1, ry, h) => {
         const k = w * 0.34;
@@ -241,7 +165,10 @@ function seaside(c: C, W: number, H: number, rows: SceneRow[], w: number, floor:
   }
   for (const row of rows)
     plank(c, row, w, {
-      top: '#fff1d8', a: '#ecc894', b: '#c48f56', line: 'rgba(110,66,28,.6)',
+      top: '#fff1d8',
+      a: '#ecc894',
+      b: '#c48f56',
+      line: 'rgba(110,66,28,.6)',
       edge: (g, x0, x1, y, h) => [x0 + w * 0.15, x1 - w * 0.15].forEach((x) => disc(g, x, y + h + w * 0.05, w * 0.1, '#c99a62')),
     });
   // the beach
@@ -314,7 +241,12 @@ function potionAttic(c: C, W: number, H: number, rows: SceneRow[], w: number, fl
       c.save();
       c.translate(x, 48);
       c.rotate((k - 4) * 0.17);
-      c.fillStyle = [['#7fc69a', '#5ea67e'], ['#c79bff', '#9d74dc'], ['#ffb3cf', '#dd86ae'], ['#a9d07a', '#83ad58']][i][k % 2];
+      c.fillStyle = [
+        ['#7fc69a', '#5ea67e'],
+        ['#c79bff', '#9d74dc'],
+        ['#ffb3cf', '#dd86ae'],
+        ['#a9d07a', '#83ad58'],
+      ][i][k % 2];
       c.beginPath();
       c.ellipse(0, 22, 4, 17, 0, 0, TAU);
       c.fill();
@@ -326,11 +258,17 @@ function potionAttic(c: C, W: number, H: number, rows: SceneRow[], w: number, fl
   blob(c, W * 0.95, floor - 28, W * 0.38, 'rgba(255,190,96,.45)', 'rgba(255,190,96,0)');
   for (const row of rows)
     plank(c, row, w, {
-      top: '#d59a68', a: '#a86a42', b: '#74432a', line: 'rgba(42,16,28,.8)',
+      top: '#d59a68',
+      a: '#a86a42',
+      b: '#74432a',
+      line: 'rgba(42,16,28,.8)',
       edge: (g, x0, x1, y, h) => {
         g.strokeStyle = '#d8b15a';
         g.lineWidth = Math.max(2, w * 0.08);
-        for (const [x, s] of [[x0 + w * 0.3, 1], [x1 - w * 0.3, -1]] as const) {
+        for (const [x, s] of [
+          [x0 + w * 0.3, 1],
+          [x1 - w * 0.3, -1],
+        ] as const) {
           g.beginPath();
           g.moveTo(x, y + h);
           g.quadraticCurveTo(x + s * w * 0.04, y + h + w * 0.4, x - s * w * 0.2, y + h + w * 0.44);
@@ -350,7 +288,11 @@ function potionAttic(c: C, W: number, H: number, rows: SceneRow[], w: number, fl
   };
   candle(W * 0.055, 34);
   candle(W * 0.115, 20);
-  [['#c2577e', 44], ['#4f9a94', 38], ['#d9a441', 42]].forEach(([k, b], i) => box(c, W - 10 - Number(b), floor - 11 * (i + 1), Number(b), 10.5, 2.5, String(k)));
+  [
+    ['#c2577e', 44],
+    ['#4f9a94', 38],
+    ['#d9a441', 42],
+  ].forEach(([k, b], i) => box(c, W - 10 - Number(b), floor - 11 * (i + 1), Number(b), 10.5, 2.5, String(k)));
 }
 
 function starLab(c: C, W: number, H: number, rows: SceneRow[], w: number, floor: number) {
@@ -365,7 +307,18 @@ function starLab(c: C, W: number, H: number, rows: SceneRow[], w: number, floor:
   }
   c.globalAlpha = 1;
   // a cat among the stars
-  const cat: [number, number][] = [[0, 0.3], [0.06, 0], [0.24, 0.17], [0.56, 0.17], [0.74, 0], [0.8, 0.3], [0.7, 0.62], [0.4, 0.76], [0.1, 0.62], [0, 0.3]];
+  const cat: [number, number][] = [
+    [0, 0.3],
+    [0.06, 0],
+    [0.24, 0.17],
+    [0.56, 0.17],
+    [0.74, 0],
+    [0.8, 0.3],
+    [0.7, 0.62],
+    [0.4, 0.76],
+    [0.1, 0.62],
+    [0, 0.3],
+  ];
   const cx = W * 0.09;
   const cy = H * 0.13;
   const cs = Math.min(W * 0.32, H * 0.17);
@@ -406,7 +359,10 @@ function starLab(c: C, W: number, H: number, rows: SceneRow[], w: number, floor:
   }
   for (const row of rows)
     plank(c, row, w, {
-      top: '#ffffff', a: '#ccd6fb', b: '#8390d6', line: 'rgba(24,26,86,.75)',
+      top: '#ffffff',
+      a: '#ccd6fb',
+      b: '#8390d6',
+      line: 'rgba(24,26,86,.75)',
       edge: (g, x0, x1, y, h) => {
         // a glowing tube of light underneath
         blobLine(g, x0 + w * 0.2, x1 - w * 0.2, y + h + w * 0.05, w * 0.3);
@@ -487,7 +443,10 @@ function rainbowFactory(c: C, W: number, H: number, rows: SceneRow[], w: number,
   for (const x of [W * 0.18, W * 0.5, W * 0.82]) box(c, x - 9, 3, 18, 62, 5, down(c, 3, 65, '#ffffff', '#d3cdf0'));
   for (const row of rows)
     plank(c, row, w, {
-      top: '#ffffff', a: '#e4dcff', b: '#ab9ae2', line: 'rgba(76,52,140,.65)',
+      top: '#ffffff',
+      a: '#e4dcff',
+      b: '#ab9ae2',
+      line: 'rgba(76,52,140,.65)',
       edge: (g, x0, x1, y, h) => {
         // the wheels of the conveyor belt
         const n = Math.round((x1 - x0) / (w * 0.75));
@@ -516,7 +475,7 @@ function rainbowFactory(c: C, W: number, H: number, rows: SceneRow[], w: number,
   c.restore();
 }
 
-const SCENES = [candyShop, seaside, potionAttic, starLab, rainbowFactory];
+const SCENES = [candyShop, seaside, potionAttic, starLab, rainbowFactory, greenhouse, cocoaCafe, snowVillage, lanternNight, cloudPalace];
 
 /** `floor` is where the counter begins, w the width of a tube */
 export function paintScene(c: C, world: number, W: number, H: number, rows: SceneRow[], w: number, floor: number) {

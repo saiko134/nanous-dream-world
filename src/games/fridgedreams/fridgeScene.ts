@@ -11,7 +11,8 @@ import { useEnv } from '../../three/env';
 import { DEPTH, GoodsFactory, copyZ } from './models';
 import { GOODS, cellsOf } from './goods';
 import type { Bay, FridgeLevel, Spot } from './logic';
-import { CABINETS, WALL, buildBay, lookOf, type Look } from './cabinets';
+import { WALL, type Look } from './cabinetParts';
+import { CABINETS, buildBay, lookOf } from './cabinets';
 
 export { WALL };
 

@@ -9,6 +9,9 @@ import { ModelBuilder, heartShape, roundRectShape, starShape } from '../../three
 import { GOODS, type BaseGoodId, type GoodId } from './goods';
 import { MORE_COLORS, MORE_MODELS } from './moreModels';
 import { DRY_COLORS, DRY_MODELS } from './dryModels';
+import { HOME_COLORS, HOME_MODELS } from './homeModels';
+import { PET_COLORS, PET_MODELS } from './petModels';
+import { SHOP_COLORS, SHOP_MODELS } from './shopModels';
 import { BROWN, CREAM, GOLD, LEAF, LEAF_D, PINK, RED, W, cap, clear, disc, fishShape, icon, leafShape, pawIcon, snow, strawberry, v3, type B } from './parts';
 import { tint } from '../dreamrooms/items/kit';
 
@@ -90,23 +93,74 @@ const BASE_COLORS: Record<BaseGoodId, string[]> = {
 
 const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) => void> = {
   yoghurt(b, c) {
-    b.lathe([[0, 0], [0.33, 0], [0.35, 0.03], [0.425, 0.86], [0.45, 0.88], [0.45, 0.93], [0, 0.93]], { color: W, finish: 'satin' });
-    b.lathe([[0.368, 0.16], [0.42, 0.72], [0.42, 0.72], [0.366, 0.16]], { color: c, finish: 'satin' });
+    b.lathe(
+      [
+        [0, 0],
+        [0.33, 0],
+        [0.35, 0.03],
+        [0.425, 0.86],
+        [0.45, 0.88],
+        [0.45, 0.93],
+        [0, 0.93],
+      ],
+      { color: W, finish: 'satin' },
+    );
+    b.lathe(
+      [
+        [0.368, 0.16],
+        [0.42, 0.72],
+        [0.42, 0.72],
+        [0.366, 0.16],
+      ],
+      { color: c, finish: 'satin' },
+    );
     b.cyl(0.452, 0.452, 0.045, { y: 0.955, color: tint(c, 0.12), finish: 'gloss', seg: 24 });
     icon(b, heartShape(0.3), 0, 0.46, 0.4, W);
   },
   jam(b, c) {
-    b.lathe([[0, 0], [0.38, 0], [0.43, 0.05], [0.43, 0.66], [0.38, 0.75], [0, 0.75]], { color: c, top: tint(c, 0.08), finish: 'gloss' });
-    b.lathe([[0.437, 0.18], [0.437, 0.52]], { color: CREAM });
+    b.lathe(
+      [
+        [0, 0],
+        [0.38, 0],
+        [0.43, 0.05],
+        [0.43, 0.66],
+        [0.38, 0.75],
+        [0, 0.75],
+      ],
+      { color: c, top: tint(c, 0.08), finish: 'gloss' },
+    );
+    b.lathe(
+      [
+        [0.437, 0.18],
+        [0.437, 0.52],
+      ],
+      { color: CREAM },
+    );
     b.cyl(0.41, 0.41, 0.22, { y: 0.865, color: W, seg: 22 });
     b.cyl(0.418, 0.418, 0.09, { y: 0.82, color: RED, seg: 22 });
     icon(b, heartShape(0.24), 0, 0.35, 0.44, c);
   },
   soda(b, c) {
-    b.lathe([[0, 0], [0.34, 0], [0.42, 0.07], [0.42, 0.87], [0.35, 0.95], [0, 0.95]], { color: c, finish: 'gloss' });
+    b.lathe(
+      [
+        [0, 0],
+        [0.34, 0],
+        [0.42, 0.07],
+        [0.42, 0.87],
+        [0.35, 0.95],
+        [0, 0.95],
+      ],
+      { color: c, finish: 'gloss' },
+    );
     b.cyl(0.355, 0.355, 0.03, { y: 0.965, color: '#e9edf5', finish: 'metal', seg: 22 });
     b.cyl(0.34, 0.34, 0.02, { y: 0.01, color: '#e9edf5', finish: 'metal', seg: 22 });
-    b.lathe([[0.427, 0.3], [0.427, 0.64]], { color: W, finish: 'gloss' });
+    b.lathe(
+      [
+        [0.427, 0.3],
+        [0.427, 0.64],
+      ],
+      { color: W, finish: 'gloss' },
+    );
     icon(b, starShape(0.17, 0.075), 0, 0.47, 0.43, c);
   },
   butter(b, c, d) {
@@ -117,13 +171,28 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     for (let i = 0; i < 3; i++) b.box(0.5, 0.045, 0.02, { y: 0.16 + i * 0.09, z: d * 0.485, color: tint(c, -0.12), r: 0 });
   },
   pudding(b, c) {
-    const layer = (y0: number, y1: number, col: string) => b.lathe([[0, y0], [0.33 + y0 * 0.1, y0], [0.33 + y1 * 0.1, y1], [0, y1]], { color: col, finish: 'gloss' });
+    const layer = (y0: number, y1: number, col: string) =>
+      b.lathe(
+        [
+          [0, y0],
+          [0.33 + y0 * 0.1, y0],
+          [0.33 + y1 * 0.1, y1],
+          [0, y1],
+        ],
+        { color: col, finish: 'gloss' },
+      );
     layer(0.02, 0.3, c);
     layer(0.3, 0.46, CREAM);
     layer(0.46, 0.7, tint(c, 0.1));
     layer(0.7, 0.82, W);
     strawberry(b, 0.02, 0.83, 0.08, 0.09);
-    b.lathe([[0.34, 0], [0.44, 0.92]], { color: '#f2fbff', finish: 'glass' });
+    b.lathe(
+      [
+        [0.34, 0],
+        [0.44, 0.92],
+      ],
+      { color: '#f2fbff', finish: 'glass' },
+    );
     b.cyl(0.45, 0.45, 0.05, { y: 0.955, color: tint(c, 0.16), finish: 'satin', seg: 22 });
   },
   honey(b, c) {
@@ -137,7 +206,13 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
   tin(b, c) {
     for (const y of [0, 0.49]) {
       b.cyl(0.445, 0.445, 0.46, { y: y + 0.24, color: '#e6ebf3', finish: 'metal', seg: 26 });
-      b.lathe([[0.452, y + 0.08], [0.452, y + 0.4]], { color: c, finish: 'satin' });
+      b.lathe(
+        [
+          [0.452, y + 0.08],
+          [0.452, y + 0.4],
+        ],
+        { color: c, finish: 'satin' },
+      );
       icon(b, fishShape(0.42), 0, y + 0.24, 0.455, W);
     }
   },
@@ -161,8 +236,17 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.sphere(0.07, { x: -0.18, y: 0.56, z: 0.35, sz: 0.3, color: W, seg: 8 });
   },
   cupcake(b, c) {
-    b.lathe([[0, 0], [0.29, 0], [0.41, 0.42], [0, 0.42]], { color: tint(c, -0.16), top: tint(c, -0.04), seg: 16 });
-    for (let i = 0; i < 12; i++) b.box(0.03, 0.4, 0.03, { x: Math.sin(i * 0.5236) * 0.36, y: 0.21, z: Math.cos(i * 0.5236) * 0.36, rx: Math.cos(i * 0.5236) * 0.26, rz: -Math.sin(i * 0.5236) * 0.26, color: W, r: 0 });
+    b.lathe(
+      [
+        [0, 0],
+        [0.29, 0],
+        [0.41, 0.42],
+        [0, 0.42],
+      ],
+      { color: tint(c, -0.16), top: tint(c, -0.04), seg: 16 },
+    );
+    for (let i = 0; i < 12; i++)
+      b.box(0.03, 0.4, 0.03, { x: Math.sin(i * 0.5236) * 0.36, y: 0.21, z: Math.cos(i * 0.5236) * 0.36, rx: Math.cos(i * 0.5236) * 0.26, rz: -Math.sin(i * 0.5236) * 0.26, color: W, r: 0 });
     b.sphere(0.42, { y: 0.47, sy: 0.4, color: c, finish: 'satin', seg: 18 });
     b.sphere(0.32, { y: 0.61, sy: 0.45, color: tint(c, 0.05), seg: 16 });
     b.sphere(0.2, { y: 0.73, sy: 0.55, color: tint(c, 0.09), seg: 14 });
@@ -171,8 +255,22 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     for (let i = 0; i < 9; i++) b.box(0.07, 0.022, 0.022, { x: Math.sin(i * 2.4) * 0.27, y: 0.6 + (i % 3) * 0.06, z: Math.cos(i * 2.4) * 0.27, rz: i, ry: i * 0.7, color: cols[i % 4], r: 0 });
   },
   icecup(b, c) {
-    b.lathe([[0, 0], [0.35, 0], [0.43, 0.8], [0, 0.8]], { color: W, finish: 'satin' });
-    b.lathe([[0.375, 0.2], [0.427, 0.68]], { color: c, finish: 'satin' });
+    b.lathe(
+      [
+        [0, 0],
+        [0.35, 0],
+        [0.43, 0.8],
+        [0, 0.8],
+      ],
+      { color: W, finish: 'satin' },
+    );
+    b.lathe(
+      [
+        [0.375, 0.2],
+        [0.427, 0.68],
+      ],
+      { color: c, finish: 'satin' },
+    );
     b.cyl(0.455, 0.455, 0.17, { y: 0.885, color: tint(c, -0.1), finish: 'satin', seg: 24 });
     snow(b, 0, 0.44, 0.42, 0.5);
   },
@@ -185,7 +283,12 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.box(0.86, 0.2, 0.07, { y: 1.86, color: W, r: 0.02 });
     icon(b, disc(0.24), 0, 0.94, d * 0.465, tint(c, 0.16));
     icon(b, heartShape(0.3), 0, 0.93, d * 0.48, W);
-    for (const [x, y, r] of [[-0.26, 0.34, 0.1], [0.2, 0.22, 0.13], [0.28, 0.48, 0.07]]) icon(b, disc(r), x, y, d * 0.465, W, { d: 0.015 });
+    for (const [x, y, r] of [
+      [-0.26, 0.34, 0.1],
+      [0.2, 0.22, 0.13],
+      [0.28, 0.48, 0.07],
+    ])
+      icon(b, disc(r), x, y, d * 0.465, W, { d: 0.015 });
   },
   juice(b, c, d) {
     b.box(0.92, 1.97, d * 0.94, { y: 0.985, color: tint(c, 0.02), r: 0.04, finish: 'satin' });
@@ -194,28 +297,97 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.box(0.4, 0.07, 0.02, { y: 1.57, z: d * 0.475, color: c, r: 0 });
     b.sphere(0.3, { y: 0.78, z: d * 0.42, sz: 0.4, color: tint(c, -0.06), top: tint(c, 0.1), finish: 'gloss', seg: 18 });
     b.shape(leafShape(0.3), 0.03, { x: 0.16, y: 1.12, z: d * 0.5, rz: -0.9, color: LEAF, bevel: 0.01 });
-    for (const [x, y] of [[-0.3, 0.3], [0.3, 0.42], [0.02, 0.2]]) b.sphere(0.055, { x, y, z: d * 0.47, sz: 0.3, color: W, seg: 8 });
+    for (const [x, y] of [
+      [-0.3, 0.3],
+      [0.3, 0.42],
+      [0.02, 0.2],
+    ])
+      b.sphere(0.055, { x, y, z: d * 0.47, sz: 0.3, color: W, seg: 8 });
   },
   bottle(b, c) {
-    b.lathe([[0, 0], [0.38, 0], [0.42, 0.06], [0.42, 1.0], [0.36, 1.24], [0.17, 1.52], [0.15, 1.72], [0, 1.72]], { color: c, top: tint(c, 0.1), finish: 'gloss' });
-    b.lathe([[0.427, 0.34], [0.427, 0.84]], { color: W, finish: 'satin' });
+    b.lathe(
+      [
+        [0, 0],
+        [0.38, 0],
+        [0.42, 0.06],
+        [0.42, 1.0],
+        [0.36, 1.24],
+        [0.17, 1.52],
+        [0.15, 1.72],
+        [0, 1.72],
+      ],
+      { color: c, top: tint(c, 0.1), finish: 'gloss' },
+    );
+    b.lathe(
+      [
+        [0.427, 0.34],
+        [0.427, 0.84],
+      ],
+      { color: W, finish: 'satin' },
+    );
     cap(b, 0.19, 0.2, 1.84, tint(c, -0.2));
     icon(b, disc(0.18), 0, 0.59, 0.42, c);
     icon(b, starShape(0.12, 0.05, 6), 0, 0.59, 0.44, W);
     b.box(0.05, 0.6, 0.02, { x: -0.25, y: 1.0, z: 0.32, ry: -0.6, color: tint(c, 0.2), r: 0 });
   },
   ketchup(b, c) {
-    b.lathe([[0, 0], [0.37, 0], [0.42, 0.08], [0.4, 0.6], [0.34, 0.86], [0.38, 1.16], [0.32, 1.38], [0, 1.4]], { color: c, finish: 'gloss' });
-    b.lathe([[0, 1.36], [0.27, 1.38], [0.24, 1.56], [0.09, 1.72], [0.06, 1.95], [0, 1.95]], { color: W, finish: 'satin' });
+    b.lathe(
+      [
+        [0, 0],
+        [0.37, 0],
+        [0.42, 0.08],
+        [0.4, 0.6],
+        [0.34, 0.86],
+        [0.38, 1.16],
+        [0.32, 1.38],
+        [0, 1.4],
+      ],
+      { color: c, finish: 'gloss' },
+    );
+    b.lathe(
+      [
+        [0, 1.36],
+        [0.27, 1.38],
+        [0.24, 1.56],
+        [0.09, 1.72],
+        [0.06, 1.95],
+        [0, 1.95],
+      ],
+      { color: W, finish: 'satin' },
+    );
     b.box(0.5, 0.44, 0.05, { y: 0.42, z: 0.385, color: W, r: 0.04 });
     icon(b, c === '#e8262e' ? disc(0.14) : leafShape(0.32), 0, 0.42, 0.42, c);
   },
   pickles(b, c) {
-    for (let i = 0; i < 6; i++) b.capsule(0.115, 0.95, { x: Math.sin(i * 1.047) * 0.22, y: 0.76 + (i % 2) * 0.07, z: Math.cos(i * 1.047) * 0.22, rz: (i % 2 ? 1 : -1) * 0.08, color: tint(c, (i % 3) * 0.04 - 0.05), finish: 'gloss' });
-    b.lathe([[0, 0], [0.4, 0], [0.445, 0.07], [0.445, 1.46], [0.36, 1.64], [0, 1.64]], { color: tint(c, 0.32), finish: 'glass' });
+    for (let i = 0; i < 6; i++)
+      b.capsule(0.115, 0.95, {
+        x: Math.sin(i * 1.047) * 0.22,
+        y: 0.76 + (i % 2) * 0.07,
+        z: Math.cos(i * 1.047) * 0.22,
+        rz: (i % 2 ? 1 : -1) * 0.08,
+        color: tint(c, (i % 3) * 0.04 - 0.05),
+        finish: 'gloss',
+      });
+    b.lathe(
+      [
+        [0, 0],
+        [0.4, 0],
+        [0.445, 0.07],
+        [0.445, 1.46],
+        [0.36, 1.64],
+        [0, 1.64],
+      ],
+      { color: tint(c, 0.32), finish: 'glass' },
+    );
     b.cyl(0.4, 0.4, 0.3, { y: 1.83, color: GOLD, finish: 'satin', seg: 24 });
     b.cyl(0.41, 0.41, 0.06, { y: 1.73, color: tint(GOLD, -0.08), seg: 24 });
-    b.lathe([[0.45, 0.42], [0.45, 0.98]], { color: CREAM });
+    b.lathe(
+      [
+        [0.45, 0.42],
+        [0.45, 0.98],
+      ],
+      { color: CREAM },
+    );
     icon(b, leafShape(0.4), 0, 0.7, 0.455, c, { rz: 0.5 });
   },
   pineapple(b, c) {
@@ -227,7 +399,16 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
         const a = (i + (r % 2) / 2) * 0.698;
         b.sphere(0.075, { x: Math.sin(a) * rr, y, z: Math.cos(a) * rr, color: r % 2 ? '#e08a1e' : '#ffcf4f', seg: 6 });
       }
-    for (let i = 0; i < 11; i++) b.cone(0.09, 0.62 - (i % 3) * 0.1, { x: Math.sin(i * 1.9) * 0.14, y: 1.42 + (i % 3) * 0.1, z: Math.cos(i * 1.9) * 0.14, rz: -Math.sin(i * 1.9) * 0.5, rx: Math.cos(i * 1.9) * 0.5, color: i % 2 ? LEAF : LEAF_D, seg: 6 });
+    for (let i = 0; i < 11; i++)
+      b.cone(0.09, 0.62 - (i % 3) * 0.1, {
+        x: Math.sin(i * 1.9) * 0.14,
+        y: 1.42 + (i % 3) * 0.1,
+        z: Math.cos(i * 1.9) * 0.14,
+        rz: -Math.sin(i * 1.9) * 0.5,
+        rx: Math.cos(i * 1.9) * 0.5,
+        color: i % 2 ? LEAF : LEAF_D,
+        seg: 6,
+      });
     b.cone(0.08, 0.7, { y: 1.62, color: LEAF, seg: 6 });
   },
   corn(b, c) {
@@ -238,13 +419,20 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
         const rr = 0.32 * Math.sqrt(Math.max(0, 1 - ((y - 1.05) / 0.86) ** 2));
         b.sphere(0.068, { x: Math.sin(i * 0.698) * rr, y, z: Math.cos(i * 0.698) * rr, color: r % 2 ? tint(c, 0.08) : c, finish: 'gloss', seg: 6 });
       }
-    for (const [a, h] of [[-0.95, 1.35], [0.95, 1.35], [0, 0.95], [3.1, 1.5]]) b.sphere(0.3, { x: Math.sin(a) * 0.17, y: h * 0.5, z: Math.cos(a) * 0.17, sx: 0.95, sy: h * 1.65, sz: 0.4, ry: a, rx: 0.1, color: LEAF_D, top: '#8fd86a', seg: 12 });
+    for (const [a, h] of [
+      [-0.95, 1.35],
+      [0.95, 1.35],
+      [0, 0.95],
+      [3.1, 1.5],
+    ])
+      b.sphere(0.3, { x: Math.sin(a) * 0.17, y: h * 0.5, z: Math.cos(a) * 0.17, sx: 0.95, sy: h * 1.65, sz: 0.4, ry: a, rx: 0.1, color: LEAF_D, top: '#8fd86a', seg: 12 });
   },
   chocolate(b, c, d) {
     b.box(0.92, 1.97, d * 0.8, { y: 0.985, color: c, r: 0.05, finish: 'gloss' });
     b.box(0.93, 0.16, d * 0.81, { y: 1.72, color: GOLD, r: 0.02, finish: 'satin' });
     b.box(0.93, 0.16, d * 0.81, { y: 0.25, color: GOLD, r: 0.02, finish: 'satin' });
-    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) b.box(0.27, 0.27, 0.06, { x: -0.16 + x * 0.32, y: 0.62 + y * 0.32, z: d * 0.41, color: '#6b3a1f', top: '#8f5230', r: 0.03, finish: 'gloss' });
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 2; x++) b.box(0.27, 0.27, 0.06, { x: -0.16 + x * 0.32, y: 0.62 + y * 0.32, z: d * 0.41, color: '#6b3a1f', top: '#8f5230', r: 0.03, finish: 'gloss' });
     icon(b, heartShape(0.3), 0, 1.36, d * 0.41, CREAM);
   },
   icepops(b, c, d) {
@@ -256,17 +444,66 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.box(0.11, 0.36, 0.04, { y: 0.42, z: d * 0.47, color: '#eec48a', r: 0.02 });
   },
   cola(b, c) {
-    b.lathe([[0, 0], [0.36, 0], [0.43, 0.12], [0.43, 0.8], [0.39, 1.0], [0.43, 1.2], [0.43, 1.75], [0.36, 2.1], [0.15, 2.5], [0.14, 2.68], [0, 2.68]], { color: c, top: tint(c, 0.12), finish: 'gloss' });
-    b.lathe([[0.437, 1.2], [0.437, 1.74]], { color: W, finish: 'satin' });
-    b.lathe([[0.44, 1.3], [0.44, 1.64]], { color: tint(c, c === '#4a2216' ? 0.4 : -0.08), finish: 'satin' });
+    b.lathe(
+      [
+        [0, 0],
+        [0.36, 0],
+        [0.43, 0.12],
+        [0.43, 0.8],
+        [0.39, 1.0],
+        [0.43, 1.2],
+        [0.43, 1.75],
+        [0.36, 2.1],
+        [0.15, 2.5],
+        [0.14, 2.68],
+        [0, 2.68],
+      ],
+      { color: c, top: tint(c, 0.12), finish: 'gloss' },
+    );
+    b.lathe(
+      [
+        [0.437, 1.2],
+        [0.437, 1.74],
+      ],
+      { color: W, finish: 'satin' },
+    );
+    b.lathe(
+      [
+        [0.44, 1.3],
+        [0.44, 1.64],
+      ],
+      { color: tint(c, c === '#4a2216' ? 0.4 : -0.08), finish: 'satin' },
+    );
     cap(b, 0.18, 0.2, 2.82, W);
     icon(b, starShape(0.18, 0.08), 0, 1.47, 0.44, W);
     b.box(0.05, 0.5, 0.02, { x: -0.26, y: 0.5, z: 0.33, ry: -0.65, color: tint(c, 0.25), r: 0 });
   },
   wine(b, c, _d, v) {
-    b.lathe([[0, 0], [0.37, 0], [0.42, 0.08], [0.42, 1.3], [0.36, 1.62], [0.17, 2.05], [0.15, 2.4], [0, 2.4]], { color: tint(c, -0.05), top: tint(c, 0.06), finish: 'gloss' });
+    b.lathe(
+      [
+        [0, 0],
+        [0.37, 0],
+        [0.42, 0.08],
+        [0.42, 1.3],
+        [0.36, 1.62],
+        [0.17, 2.05],
+        [0.15, 2.4],
+        [0, 2.4],
+      ],
+      { color: tint(c, -0.05), top: tint(c, 0.06), finish: 'gloss' },
+    );
     const foil = v === 1 ? '#e2567f' : GOLD;
-    b.lathe([[0.2, 1.98], [0.175, 2.4], [0.21, 2.5], [0.21, 2.72], [0.12, 2.9], [0, 2.92]], { color: foil, finish: 'metal' });
+    b.lathe(
+      [
+        [0.2, 1.98],
+        [0.175, 2.4],
+        [0.21, 2.5],
+        [0.21, 2.72],
+        [0.12, 2.9],
+        [0, 2.92],
+      ],
+      { color: foil, finish: 'metal' },
+    );
     b.box(0.56, 0.62, 0.06, { y: 0.74, z: 0.385, color: CREAM, r: 0.04 });
     icon(b, starShape(0.18, 0.09, 6), 0, 0.82, 0.425, foil);
     b.box(0.34, 0.05, 0.02, { y: 0.54, z: 0.42, color: foil, r: 0 });
@@ -274,7 +511,14 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
   celery(b) {
     b.cyl(0.19, 0.24, 1.15, { y: 0.62, color: '#fbfff0', top: '#bfe88a', finish: 'satin', seg: 14 });
     for (let i = 0; i < 8; i++) b.cyl(0.012, 0.008, 0.18, { x: Math.sin(i * 0.8) * 0.12, y: 0.07, z: Math.cos(i * 0.8) * 0.12, rz: -Math.sin(i * 0.8) * 0.5, color: '#f3ead0', seg: 4 });
-    for (const [x, rz, h, col] of [[-0.16, 0.2, 1.7, LEAF_D], [0.16, -0.2, 1.7, LEAF_D], [0, 0, 1.85, LEAF], [-0.08, 0.1, 1.6, '#6fcf6a'], [0.09, -0.1, 1.55, '#6fcf6a']] as [number, number, number, string][]) b.sphere(0.17, { x: x * 1.3, y: 1.06 + h / 2, z: x ? 0.04 : -0.05, sx: 1, sy: h / 0.34, sz: 0.35, rz, color: '#a8dc7a', top: col, seg: 12 });
+    for (const [x, rz, h, col] of [
+      [-0.16, 0.2, 1.7, LEAF_D],
+      [0.16, -0.2, 1.7, LEAF_D],
+      [0, 0, 1.85, LEAF],
+      [-0.08, 0.1, 1.6, '#6fcf6a'],
+      [0.09, -0.1, 1.55, '#6fcf6a'],
+    ] as [number, number, number, string][])
+      b.sphere(0.17, { x: x * 1.3, y: 1.06 + h / 2, z: x ? 0.04 : -0.05, sx: 1, sy: h / 0.34, sz: 0.35, rz, color: '#a8dc7a', top: col, seg: 12 });
     b.cyl(0.25, 0.25, 0.09, { y: 0.86, color: RED, seg: 16 });
   },
 
@@ -299,7 +543,14 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
   },
   cheeseSlices(b, c, d) {
     for (let i = 0; i < 6; i++) b.box(1.74, 0.12, d * 0.86, { x: (i % 2 ? 1 : -1) * 0.02, y: 0.1 + i * 0.135, color: i % 2 ? tint(c, 0.08) : c, r: 0.03, finish: 'satin' });
-    for (const [x, y, r] of [[-0.62, 0.3, 0.09], [0.12, 0.56, 0.11], [0.62, 0.24, 0.08], [-0.24, 0.72, 0.07], [0.5, 0.7, 0.07]]) icon(b, disc(r), x, y, d * 0.43, tint(c, -0.14), { d: 0.01 });
+    for (const [x, y, r] of [
+      [-0.62, 0.3, 0.09],
+      [0.12, 0.56, 0.11],
+      [0.62, 0.24, 0.08],
+      [-0.24, 0.72, 0.07],
+      [0.5, 0.7, 0.07],
+    ])
+      icon(b, disc(r), x, y, d * 0.43, tint(c, -0.14), { d: 0.01 });
     b.box(1.88, 0.11, d * 0.95, { y: 0.92, color: '#f0503c', r: 0.03, finish: 'satin' });
     b.box(0.5, 0.36, 0.03, { x: 0.02, y: 0.4, z: d * 0.45, color: W, r: 0.05 });
     icon(b, starShape(0.12, 0.055), 0.02, 0.4, d * 0.475, '#f0503c');
@@ -374,15 +625,31 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     for (const x of [-0.45, 0.45])
       for (let i = -3; i <= 3; i++) {
         const k = 1 - Math.abs(i) * 0.17;
-        b.sphere(0.27 * k, { x: x + i * 0.125, y: 0.36 + (3 - Math.abs(i)) * 0.045, z: 0.16 - Math.abs(i) * 0.08, sx: 0.62, sy: 1.1, rz: -i * 0.16, color: tint(c, -0.09), top: tint(c, 0.12), finish: 'satin', seg: 12 });
+        b.sphere(0.27 * k, {
+          x: x + i * 0.125,
+          y: 0.36 + (3 - Math.abs(i)) * 0.045,
+          z: 0.16 - Math.abs(i) * 0.08,
+          sx: 0.62,
+          sy: 1.1,
+          rz: -i * 0.16,
+          color: tint(c, -0.09),
+          top: tint(c, 0.12),
+          finish: 'satin',
+          seg: 12,
+        });
       }
   },
   carrots(b, c, d) {
-    for (const [y, z, dx] of [[0.24, 0.3, 0], [0.24, -0.26, 0.05], [0.64, 0.05, -0.06]]) {
+    for (const [y, z, dx] of [
+      [0.24, 0.3, 0],
+      [0.24, -0.26, 0.05],
+      [0.64, 0.05, -0.06],
+    ]) {
       b.cone(0.22, 1.36, { x: -0.22 + dx, y, z: d * z, rz: Math.PI / 2, color: tint(c, -0.03), top: tint(c, 0.06), finish: 'satin', seg: 14 });
       b.sphere(0.22, { x: 0.46 + dx, y, z: d * z, sx: 0.45, color: c, seg: 12 });
       for (let i = 0; i < 3; i++) b.torus(0.17 - i * 0.045, 0.012, { x: 0.2 - i * 0.3 + dx, y, z: d * z, ry: Math.PI / 2, color: tint(c, -0.12), seg: 14 });
-      for (let i = 0; i < 4; i++) b.sphere(0.1, { x: 0.7 + dx, y: y + (i - 1.5) * 0.09, z: d * z + (i % 2) * 0.05, sx: 2, sy: 0.6, sz: 0.5, rz: (i - 1.5) * 0.35, color: i % 2 ? LEAF : LEAF_D, seg: 8 });
+      for (let i = 0; i < 4; i++)
+        b.sphere(0.1, { x: 0.7 + dx, y: y + (i - 1.5) * 0.09, z: d * z + (i % 2) * 0.05, sx: 2, sy: 0.6, sz: 0.5, rz: (i - 1.5) * 0.35, color: i % 2 ? LEAF : LEAF_D, seg: 8 });
     }
     b.torus(0.34, 0.035, { x: 0.36, y: 0.42, ry: Math.PI / 2, sx: 1.2, color: '#5a7ff0', seg: 20 });
   },
@@ -399,14 +666,22 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.box(1.8, 0.7, d * 0.88, { y: 0.35, color: W, r: 0.14, seg: 3, finish: 'satin' });
     b.box(1.82, 0.4, d * 0.885, { y: 0.36, color: c, r: 0.12, seg: 3, finish: 'satin' });
     b.box(1.9, 0.26, d * 0.95, { y: 0.845, color: tint(c, -0.1), r: 0.1, seg: 3, finish: 'gloss' });
-    for (const [x, col] of [[-0.16, '#ffb6d2'], [0.16, '#fff0c0'], [0, '#a9e6cf']] as [number, string][]) b.sphere(0.15, { x, y: x ? 0.38 : 0.52, z: d * 0.44, sz: 0.45, color: col, seg: 12 });
+    for (const [x, col] of [
+      [-0.16, '#ffb6d2'],
+      [0.16, '#fff0c0'],
+      [0, '#a9e6cf'],
+    ] as [number, string][])
+      b.sphere(0.15, { x, y: x ? 0.38 : 0.52, z: d * 0.44, sz: 0.45, color: col, seg: 12 });
     b.shape(starShape(0.2, 0.2, 3), 0.03, { y: 0.17, z: d * 0.455, rz: Math.PI, sx: 1.1, color: '#e0a050', bevel: 0.01 });
     snow(b, -0.64, 0.36, d * 0.45, 0.32);
     snow(b, 0.64, 0.36, d * 0.45, 0.32);
   },
   iceCubes(b, c, d) {
     b.box(1.9, 0.3, d * 0.95, { y: 0.15, color: '#4aa6f0', r: 0.06, finish: 'gloss' });
-    for (let y = 0; y < 2; y++) for (let i = 0; i < 5; i++) for (const z of [0.27, -0.2]) b.box(0.32, 0.31, 0.44, { x: -0.7 + i * 0.35, y: 0.48 + y * 0.33, z: d * z, ry: ((i * 7 + y * 3) % 5) * 0.05 - 0.1, color: tint(c, -0.03), top: W, r: 0.06, finish: 'gloss' });
+    for (let y = 0; y < 2; y++)
+      for (let i = 0; i < 5; i++)
+        for (const z of [0.27, -0.2])
+          b.box(0.32, 0.31, 0.44, { x: -0.7 + i * 0.35, y: 0.48 + y * 0.33, z: d * z, ry: ((i * 7 + y * 3) % 5) * 0.05 - 0.1, color: tint(c, -0.03), top: W, r: 0.06, finish: 'gloss' });
     snow(b, 0, 0.15, d * 0.48, 0.24);
   },
   pizza(b, c, d) {
@@ -454,7 +729,12 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.box(2.89, 0.2, d * 0.965, { y: 0.86, color: W, r: 0.04 });
     b.sphere(0.62, { y: 0.02, z: d * 0.4, sz: 0.36, theta: [0, Math.PI / 2], color: '#e8a24a', seg: 24 });
     b.sphere(0.54, { y: 0.03, z: d * 0.42, sz: 0.38, theta: [0, Math.PI / 2], color: '#ffd23a', top: '#ffb52e', seg: 24 });
-    for (const [x, y] of [[-0.27, 0.2], [0.02, 0.38], [0.28, 0.18]]) b.sphere(0.085, { x, y, z: d * 0.5, sz: 0.4, color: RED, seg: 10 });
+    for (const [x, y] of [
+      [-0.27, 0.2],
+      [0.02, 0.38],
+      [0.28, 0.18],
+    ])
+      b.sphere(0.085, { x, y, z: d * 0.5, sz: 0.4, color: RED, seg: 10 });
     snow(b, -1.05, 0.42, d * 0.485, 0.46);
     snow(b, 1.05, 0.42, d * 0.485, 0.46);
   },
@@ -494,15 +774,50 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.cyl(0.2, 0.26, 0.14, { y: 0.07, color: '#f3f8dc', seg: 12 });
   },
   pumpkin(b, c) {
-    for (let i = 0; i < 9; i++) b.sphere(0.5, { x: Math.sin(i * 0.698) * 0.42, y: 0.78, z: Math.cos(i * 0.698) * 0.42, sx: 0.78, sy: 1.5, sz: 1.02, ry: i * 0.698, color: tint(c, -0.09), top: tint(c, 0.05), finish: 'satin', seg: 14 });
+    for (let i = 0; i < 9; i++)
+      b.sphere(0.5, {
+        x: Math.sin(i * 0.698) * 0.42,
+        y: 0.78,
+        z: Math.cos(i * 0.698) * 0.42,
+        sx: 0.78,
+        sy: 1.5,
+        sz: 1.02,
+        ry: i * 0.698,
+        color: tint(c, -0.09),
+        top: tint(c, 0.05),
+        finish: 'satin',
+        seg: 14,
+      });
     b.cyl(0.09, 0.15, 0.36, { x: 0.03, y: 1.66, rz: -0.25, color: '#6f8f3a', seg: 8 });
     b.shape(leafShape(0.5), 0.04, { x: -0.3, y: 1.62, z: 0.1, rz: 1.2, rx: -0.4, color: LEAF, bevel: 0.015 });
   },
   pot(b, c) {
-    b.lathe([[0, 0], [0.74, 0], [0.82, 0.08], [0.82, 1.36], [0, 1.36]], { color: c, finish: 'gloss', seg: 30 });
-    b.lathe([[0.825, 0.5], [0.825, 0.86]], { color: W, finish: 'gloss', seg: 30 });
+    b.lathe(
+      [
+        [0, 0],
+        [0.74, 0],
+        [0.82, 0.08],
+        [0.82, 1.36],
+        [0, 1.36],
+      ],
+      { color: c, finish: 'gloss', seg: 30 },
+    );
+    b.lathe(
+      [
+        [0.825, 0.5],
+        [0.825, 0.86],
+      ],
+      { color: W, finish: 'gloss', seg: 30 },
+    );
     b.cyl(0.86, 0.86, 0.08, { y: 1.4, color: '#dfe5ef', finish: 'metal', seg: 30 });
-    b.lathe([[0.86, 1.44], [0.8, 1.6], [0, 1.72]], { color: tint(c, 0.05), finish: 'gloss', seg: 30 });
+    b.lathe(
+      [
+        [0.86, 1.44],
+        [0.8, 1.6],
+        [0, 1.72],
+      ],
+      { color: tint(c, 0.05), finish: 'gloss', seg: 30 },
+    );
     b.cyl(0.42, 0.3, 0.24, { y: 1.85, color: '#4a3a5c', finish: 'satin', seg: 18 });
     for (const s of [-1, 1]) b.torus(0.17, 0.05, { x: s * 0.8, y: 1.08, sy: 0.9, rx: Math.PI / 2, color: '#4a3a5c', seg: 18 });
     icon(b, heartShape(0.3), 0, 0.68, 0.83, c);
@@ -518,18 +833,40 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     icon(b, disc(0.07), 0, 0.98, d * 0.48, '#ffd23a');
   },
   cake(b, c) {
-    b.lathe([[0, 0], [0.5, 0], [0.4, 0.06], [0.14, 0.12], [0.14, 0.28], [0.9, 0.34], [0.9, 0.4], [0, 0.4]], { color: W, finish: 'gloss', seg: 30 });
+    b.lathe(
+      [
+        [0, 0],
+        [0.5, 0],
+        [0.4, 0.06],
+        [0.14, 0.12],
+        [0.14, 0.28],
+        [0.9, 0.34],
+        [0.9, 0.4],
+        [0, 0.4],
+      ],
+      { color: W, finish: 'gloss', seg: 30 },
+    );
     b.cyl(0.72, 0.72, 0.66, { y: 0.74, color: tint(c, -0.02), seg: 30 });
     b.cyl(0.725, 0.725, 0.1, { y: 0.7, color: W, seg: 30 });
     const top = c === '#7a4326' ? '#ffe6c9' : W;
     b.cyl(0.75, 0.75, 0.14, { y: 1.1, color: top, finish: 'gloss', seg: 30 });
-    for (let i = 0; i < 12; i++) b.capsule(0.07, 0.1 + ((i * 5) % 4) * 0.05, { x: Math.sin(i * 0.5236) * 0.72, y: 0.98 - ((i * 5) % 4) * 0.02, z: Math.cos(i * 0.5236) * 0.72, color: top, finish: 'gloss' });
+    for (let i = 0; i < 12; i++)
+      b.capsule(0.07, 0.1 + ((i * 5) % 4) * 0.05, { x: Math.sin(i * 0.5236) * 0.72, y: 0.98 - ((i * 5) % 4) * 0.02, z: Math.cos(i * 0.5236) * 0.72, color: top, finish: 'gloss' });
     for (let i = 0; i < 6; i++) strawberry(b, Math.sin(i * 1.047) * 0.46, 1.26, Math.cos(i * 1.047) * 0.46, 0.13);
     b.sphere(0.88, { y: 0.98, sy: 0.98, color: '#f2fbff', finish: 'glass', seg: 26, theta: [0, 2.05] });
     b.sphere(0.09, { y: 1.88, color: GOLD, finish: 'satin', seg: 12 });
   },
   chicken(b, c) {
-    b.lathe([[0, 0.06], [0.5, 0.04], [0.92, 0.18], [0.95, 0.2], [0, 0.18]], { color: W, finish: 'gloss', seg: 30 });
+    b.lathe(
+      [
+        [0, 0.06],
+        [0.5, 0.04],
+        [0.92, 0.18],
+        [0.95, 0.2],
+        [0, 0.18],
+      ],
+      { color: W, finish: 'gloss', seg: 30 },
+    );
     for (let i = 0; i < 10; i++) b.sphere(0.2, { x: Math.sin(i * 0.628) * 0.74, y: 0.26, z: Math.cos(i * 0.628) * 0.66, sy: 0.5, color: i % 2 ? '#7ccb4a' : LEAF, seg: 8 });
     b.sphere(0.62, { y: 0.78, sx: 1.06, sy: 0.9, color: tint(c, -0.09), top: tint(c, 0.09), finish: 'gloss', seg: 22 });
     b.sphere(0.42, { y: 1.06, z: 0.12, color: tint(c, 0.02), top: tint(c, 0.12), finish: 'gloss', seg: 18 });
@@ -569,9 +906,27 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
   jug(b, c) {
     for (const s of [-1, 1]) for (const z of [-0.5, 0.5]) b.cyl(0.07, 0.07, 0.6, { x: s * 0.62, y: 0.3, z, color: '#c98b55', seg: 8 });
     b.box(1.56, 0.14, 1.4, { y: 0.62, color: '#d99a56', r: 0.05 });
-    b.lathe([[0, 0.72], [0.68, 0.72], [0.72, 0.8], [0.72, 1.95], [0, 1.95]], { color: c, top: tint(c, 0.1), finish: 'gloss', seg: 28 });
-    for (let i = 0; i < 5; i++) b.cyl(0.2, 0.2, 0.05, { x: Math.sin(i * 0.8 - 1.6) * 0.72, y: 1.05 + (i % 2) * 0.42, z: Math.cos(i * 0.8 - 1.6) * 0.72, rx: Math.PI / 2, rz: 0, ry: 0, color: i % 2 ? '#fff2a0' : W, seg: 16 });
-    b.lathe([[0.76, 0.72], [0.8, 0.8], [0.8, 2.3], [0.66, 2.5]], { color: '#f2fbff', finish: 'glass', seg: 28 });
+    b.lathe(
+      [
+        [0, 0.72],
+        [0.68, 0.72],
+        [0.72, 0.8],
+        [0.72, 1.95],
+        [0, 1.95],
+      ],
+      { color: c, top: tint(c, 0.1), finish: 'gloss', seg: 28 },
+    );
+    for (let i = 0; i < 5; i++)
+      b.cyl(0.2, 0.2, 0.05, { x: Math.sin(i * 0.8 - 1.6) * 0.72, y: 1.05 + (i % 2) * 0.42, z: Math.cos(i * 0.8 - 1.6) * 0.72, rx: Math.PI / 2, rz: 0, ry: 0, color: i % 2 ? '#fff2a0' : W, seg: 16 });
+    b.lathe(
+      [
+        [0.76, 0.72],
+        [0.8, 0.8],
+        [0.8, 2.3],
+        [0.66, 2.5],
+      ],
+      { color: '#f2fbff', finish: 'glass', seg: 28 },
+    );
     b.cyl(0.7, 0.7, 0.16, { y: 2.56, color: GOLD, finish: 'satin', seg: 26 });
     b.sphere(0.15, { y: 2.76, color: GOLD, finish: 'satin', seg: 12 });
     b.cyl(0.07, 0.07, 0.26, { y: 0.9, z: 0.86, rx: Math.PI / 2, color: '#dfe5ef', finish: 'metal', seg: 10 });
@@ -596,10 +951,27 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     icon(b, heartShape(0.26), 0, 0.44, d * 0.5, RED);
   },
   fruitBowl(b, c) {
-    b.lathe([[0, 0], [0.5, 0], [0.42, 0.1], [0.9, 0.62], [1.02, 0.86], [0.98, 0.9], [0.8, 0.7], [0, 0.4]], { sx: 1.38, sz: 0.95, color: c, top: tint(c, 0.14), finish: 'gloss', seg: 32 });
+    b.lathe(
+      [
+        [0, 0],
+        [0.5, 0],
+        [0.42, 0.1],
+        [0.9, 0.62],
+        [1.02, 0.86],
+        [0.98, 0.9],
+        [0.8, 0.7],
+        [0, 0.4],
+      ],
+      { sx: 1.38, sz: 0.95, color: c, top: tint(c, 0.14), finish: 'gloss', seg: 32 },
+    );
     const f: [number, number, number, number, string][] = [
-      [-0.85, 1.0, 0.25, 0.34, '#ee2f3f'], [-0.28, 1.06, 0.42, 0.36, '#ff8c1a'], [0.34, 1.02, 0.42, 0.34, '#7ccb3a'], [0.9, 1.0, 0.2, 0.33, '#ffdd2e'],
-      [-0.5, 1.02, -0.35, 0.36, '#ffcf3d'], [0.5, 1.02, -0.35, 0.36, '#ee2f3f'], [0.02, 1.46, 0.05, 0.34, '#ff6a5c'],
+      [-0.85, 1.0, 0.25, 0.34, '#ee2f3f'],
+      [-0.28, 1.06, 0.42, 0.36, '#ff8c1a'],
+      [0.34, 1.02, 0.42, 0.34, '#7ccb3a'],
+      [0.9, 1.0, 0.2, 0.33, '#ffdd2e'],
+      [-0.5, 1.02, -0.35, 0.36, '#ffcf3d'],
+      [0.5, 1.02, -0.35, 0.36, '#ee2f3f'],
+      [0.02, 1.46, 0.05, 0.34, '#ff6a5c'],
     ];
     for (const [x, y, z, r, col] of f) {
       b.sphere(r, { x, y, z, color: tint(col, -0.05), top: tint(col, 0.06), finish: 'gloss', seg: 16 });
@@ -609,7 +981,16 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.shape(leafShape(0.36), 0.03, { x: 0.16, y: 1.86, z: 0.1, rz: -0.9, color: LEAF, bevel: 0.01 });
   },
   feast(b, c) {
-    b.lathe([[0, 0], [0.9, 0], [1.02, 0.12], [1.04, 0.18], [0, 0.16]], { sx: 1.38, sz: 0.98, color: '#e9edf5', finish: 'metal', seg: 36 });
+    b.lathe(
+      [
+        [0, 0],
+        [0.9, 0],
+        [1.02, 0.12],
+        [1.04, 0.18],
+        [0, 0.16],
+      ],
+      { sx: 1.38, sz: 0.98, color: '#e9edf5', finish: 'metal', seg: 36 },
+    );
     for (let i = 0; i < 16; i++) b.sphere(0.13, { x: Math.sin(i * 0.3927) * 1.22, y: 0.24, z: Math.cos(i * 0.3927) * 0.86, color: i % 4 === 0 ? RED : i % 2 ? LEAF : '#7ccb4a', seg: 8 });
     b.sphere(0.8, { y: 0.24, sx: 1.42, sy: 1.72, sz: 1.02, theta: [0, Math.PI / 2], color: tint(c, -0.03), top: tint(c, 0.12), finish: 'metal', seg: 32 });
     b.torus(0.8, 0.05, { y: 0.28, rx: Math.PI / 2, sx: 1.42, sy: 1.02, color: '#f6dd8a', finish: 'metal', seg: 36 });
@@ -620,12 +1001,27 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
 
   /* --- with a step in it --- */
   bananas(b, c, d) {
-    for (const [z, k] of [[0.3, 0], [0.02, 0.05], [-0.26, 0.1]]) {
-      const pts = [v3(-0.55, 1.78, d * z * 0.3), v3(-0.72 + k, 1.25, d * z), v3(-0.52 + k, 0.62, d * z * 1.1), v3(0, 0.28 + k * 0.4, d * z * 1.1), v3(0.52, 0.32 + k, d * z), v3(0.86, 0.62 + k, d * z)];
+    for (const [z, k] of [
+      [0.3, 0],
+      [0.02, 0.05],
+      [-0.26, 0.1],
+    ]) {
+      const pts = [
+        v3(-0.55, 1.78, d * z * 0.3),
+        v3(-0.72 + k, 1.25, d * z),
+        v3(-0.52 + k, 0.62, d * z * 1.1),
+        v3(0, 0.28 + k * 0.4, d * z * 1.1),
+        v3(0.52, 0.32 + k, d * z),
+        v3(0.86, 0.62 + k, d * z),
+      ];
       b.tube(pts, 0.2, { color: tint(c, -0.03), top: tint(c, 0.05), finish: 'satin', seg: 26 });
       b.sphere(0.2, { x: 0.86, y: 0.62 + k, z: d * z, color: c, seg: 10 });
       b.sphere(0.075, { x: 0.94, y: 0.78 + k, z: d * z, color: BROWN, seg: 8 });
-      b.tube(pts.slice(1, 5).map((p) => p.clone().add(v3(0.04, 0.02, 0.19))), 0.018, { color: tint(c, -0.14), seg: 18 });
+      b.tube(
+        pts.slice(1, 5).map((p) => p.clone().add(v3(0.04, 0.02, 0.19))),
+        0.018,
+        { color: tint(c, -0.14), seg: 18 },
+      );
     }
     b.cyl(0.13, 0.19, 0.26, { x: -0.54, y: 1.84, color: BROWN, seg: 8 });
     b.box(0.26, 0.17, 0.03, { x: -0.5, y: 0.62, z: d * 0.33 + 0.2, rz: -0.9, color: '#2f7fd8', r: 0.05 });
@@ -636,21 +1032,60 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.box(0.92, 1.0, d * 0.94, { x: 0.49, y: 1.475, color: tint(c, 0.03), r: 0.06, finish: 'satin' });
     b.box(0.93, 0.1, d * 0.945, { x: 0.49, y: 1.93, color: rind, r: 0.03, finish: 'satin' });
     b.box(1.91, 0.1, d * 0.945, { y: 0.05, color: rind, r: 0.03, finish: 'satin' });
-    for (const [x, y, r] of [[-0.6, 0.52, 0.17], [-0.18, 0.3, 0.1], [0.24, 0.62, 0.14], [0.66, 0.34, 0.12], [0.36, 1.32, 0.15], [0.7, 1.62, 0.1], [-0.3, 0.76, 0.08]]) {
+    for (const [x, y, r] of [
+      [-0.6, 0.52, 0.17],
+      [-0.18, 0.3, 0.1],
+      [0.24, 0.62, 0.14],
+      [0.66, 0.34, 0.12],
+      [0.36, 1.32, 0.15],
+      [0.7, 1.62, 0.1],
+      [-0.3, 0.76, 0.08],
+    ]) {
       b.sphere(r, { x, y, z: d * 0.465, sz: 0.25, color: tint(c, -0.16), seg: 14 });
       b.sphere(r * 0.74, { x: x + r * 0.12, y: y - r * 0.12, z: d * 0.485, sz: 0.2, color: tint(c, -0.07), seg: 12 });
     }
   },
   teapot(b, c) {
     b.box(1.88, 0.1, 1.5, { y: 0.05, color: '#d99a56', r: 0.04 });
-    b.lathe([[0, 0.1], [0.36, 0.1], [0.42, 0.3], [0.42, 1.2], [0.36, 1.5], [0.38, 1.62], [0, 1.62]], { x: 0.48, color: c, top: tint(c, 0.1), finish: 'gloss', seg: 24 });
-    b.lathe([[0.426, 0.5], [0.426, 0.98]], { x: 0.48, color: W, finish: 'gloss', seg: 24 });
+    b.lathe(
+      [
+        [0, 0.1],
+        [0.36, 0.1],
+        [0.42, 0.3],
+        [0.42, 1.2],
+        [0.36, 1.5],
+        [0.38, 1.62],
+        [0, 1.62],
+      ],
+      { x: 0.48, color: c, top: tint(c, 0.1), finish: 'gloss', seg: 24 },
+    );
+    b.lathe(
+      [
+        [0.426, 0.5],
+        [0.426, 0.98],
+      ],
+      { x: 0.48, color: W, finish: 'gloss', seg: 24 },
+    );
     b.cyl(0.4, 0.4, 0.32, { x: 0.48, y: 1.79, color: W, finish: 'gloss', seg: 24 });
     b.cyl(0.41, 0.41, 0.06, { x: 0.48, y: 1.66, color: GOLD, seg: 24 });
     icon(b, leafShape(0.36), 0.48, 0.74, 0.44, LEAF, { rz: 0.5 });
     b.torus(0.24, 0.05, { x: 0.12, y: 1.16, sx: 0.55, sy: 1.1, color: c, finish: 'gloss', seg: 18 });
-    b.lathe([[0, 0.1], [0.28, 0.1], [0.34, 0.8], [0, 0.8]], { x: -0.48, color: '#e8a24a', top: '#ffc56a', finish: 'gloss', seg: 20 });
-    b.lathe([[0.3, 0.1], [0.37, 0.9]], { x: -0.48, color: '#f2fbff', finish: 'glass', seg: 20 });
+    b.lathe(
+      [
+        [0, 0.1],
+        [0.28, 0.1],
+        [0.34, 0.8],
+        [0, 0.8],
+      ],
+      { x: -0.48, color: '#e8a24a', top: '#ffc56a', finish: 'gloss', seg: 20 },
+    );
+    b.lathe(
+      [
+        [0.3, 0.1],
+        [0.37, 0.9],
+      ],
+      { x: -0.48, color: '#f2fbff', finish: 'glass', seg: 20 },
+    );
     b.cyl(0.39, 0.39, 0.09, { x: -0.48, y: 0.93, color: c, finish: 'satin', seg: 20 });
     b.cyl(0.13, 0.13, 0.04, { x: -0.42, y: 0.6, z: 0.31, rx: Math.PI / 2, color: '#ffe23a', seg: 14 });
   },
@@ -675,7 +1110,12 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     b.box(2.89, 0.04, 1.71, { y: 0.1, color: '#7fb0ff', r: 0.02 });
     for (let i = 0; i < 8; i++) b.cyl(0.42, 0.42, 0.2, { x: -0.98 + (i % 2 ? 0.02 : -0.02), y: 0.22 + i * 0.217, color: tint(c, -0.07), top: tint(c, 0.12), finish: 'satin', seg: 22 });
     b.cyl(0.36, 0.36, 0.06, { x: -0.98, y: 1.935, color: '#ffe08a', finish: 'gloss', seg: 18 });
-    for (const [a, l] of [[0.2, 0.5], [-0.7, 0.35], [0.9, 0.28]]) b.capsule(0.06, l, { x: -0.98 + Math.sin(a) * 0.4, y: 1.86 - l / 2, z: Math.cos(a) * 0.4, color: '#c96a1e', finish: 'gloss' });
+    for (const [a, l] of [
+      [0.2, 0.5],
+      [-0.7, 0.35],
+      [0.9, 0.28],
+    ])
+      b.capsule(0.06, l, { x: -0.98 + Math.sin(a) * 0.4, y: 1.86 - l / 2, z: Math.cos(a) * 0.4, color: '#c96a1e', finish: 'gloss' });
     for (let i = 0; i < 3; i++) {
       const y = 0.25 + i * 0.285;
       b.box(1.8, 0.26, 1.4, { x: 0.5, y, color: tint(c, i % 2 ? 0.04 : -0.02), r: 0.06, finish: 'satin' });
@@ -684,7 +1124,13 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
   },
   dessert(b, c, d) {
     const block = (x: number, y: number, w: number) => {
-      const L: [number, string][] = [[0.2, '#e8b872'], [0.14, W], [0.2, c], [0.14, W], [0.18, '#e8b872']];
+      const L: [number, string][] = [
+        [0.2, '#e8b872'],
+        [0.14, W],
+        [0.2, c],
+        [0.14, W],
+        [0.18, '#e8b872'],
+      ];
       let yy = y;
       for (const [h, col] of L) {
         b.box(w, h, d * 0.8, { x, y: yy + h / 2, color: col, r: 0.03, finish: 'satin' });
@@ -695,12 +1141,19 @@ const BASE_MODELS: Record<BaseGoodId, (b: B, c: string, d: number, v: number) =>
     };
     block(0, 0, 2.86);
     block(0.49, 0.985, 1.88);
-    for (const [x, y] of [[-0.95, 0.4], [0, 0.4], [0.95, 0.4], [0.05, 1.38], [0.95, 1.38]]) icon(b, starShape(0.13, 0.06), x, y, d * 0.41, GOLD);
+    for (const [x, y] of [
+      [-0.95, 0.4],
+      [0, 0.4],
+      [0.95, 0.4],
+      [0.05, 1.38],
+      [0.95, 1.38],
+    ])
+      icon(b, starShape(0.13, 0.06), x, y, d * 0.41, GOLD);
   },
 };
 
-export const COLORS: Record<GoodId, string[]> = { ...BASE_COLORS, ...MORE_COLORS, ...DRY_COLORS };
-export const MODELS: Record<GoodId, (b: B, c: string, d: number, v: number) => void> = { ...BASE_MODELS, ...MORE_MODELS, ...DRY_MODELS };
+export const COLORS: Record<GoodId, string[]> = { ...BASE_COLORS, ...MORE_COLORS, ...DRY_COLORS, ...HOME_COLORS, ...SHOP_COLORS, ...PET_COLORS };
+export const MODELS: Record<GoodId, (b: B, c: string, d: number, v: number) => void> = { ...BASE_MODELS, ...MORE_MODELS, ...DRY_MODELS, ...HOME_MODELS, ...SHOP_MODELS, ...PET_MODELS };
 
 /** The cat's own tin: it stays where it is. */
 function catTin(b: B) {

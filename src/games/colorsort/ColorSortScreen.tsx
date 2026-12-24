@@ -27,6 +27,7 @@ const LESSONS = {
   sleep: ['Shh… one tube is asleep', 'It wakes up once enough tubes are full.'],
   secret: ['What is hiding in there?', 'A ? shows its colour when it comes to the top.'],
   tall: ['Tall tubes today', 'Now it takes five of one colour.'],
+  giant: ['Giant tubes today', 'Now it takes six of one colour!'],
 } as const;
 type Lesson = keyof typeof LESSONS;
 
@@ -85,7 +86,7 @@ export default function ColorSortScreen({ level }: { level: number }) {
     ...(def.tubes.some((t) => !t.units.length && t.cap < def.cap) ? (['small'] as const) : []),
     ...(def.tubes.some((t) => t.sleep) ? (['sleep'] as const) : []),
     ...(def.secret ? (['secret'] as const) : []),
-    ...(def.cap > 4 ? (['tall'] as const) : []),
+    ...(def.cap === 5 ? (['tall'] as const) : def.cap > 5 ? (['giant'] as const) : []),
   ];
   const lesson = playing ? here.find((l) => !flags[`cs-${l}`]) : undefined;
   // the shelves leave room for it, and stay there when it is gone

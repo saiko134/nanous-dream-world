@@ -2,24 +2,28 @@
  * Chooses the jumble of every Color Sort level and works out its move goal.
  *   npx vitest run --config tests/tune/vitest.config.ts sort                 shows how hard the levels are now
  *   UPDATE_SORT=1 npx vitest run --config tests/tune/vitest.config.ts sort   chooses again and writes pars.ts
+ * FROM and TO (level indexes) do only a part of the levels and leave the others
+ * alone; with PICKS=<file> the choice goes to that file, so parts can run side by side.
  */
 import { test } from 'vitest';
 import { writeFileSync } from 'node:fs';
 import { mix, recipe, SORT_COUNT } from '../../src/games/colorsort/levels';
 import { asTubes } from '../../src/games/colorsort/logic';
-import { SEEDS } from '../../src/games/colorsort/pars';
+import { PARS, SEEDS } from '../../src/games/colorsort/pars';
 import { solve } from '../../src/games/colorsort/solver';
 import { mulberry32 } from '../../src/core/util';
 import { careless } from '../sortPlayer';
 
 const OUT = process.env.OUT ?? 'tune.txt';
 const NEW = !!process.env.UPDATE_SORT;
+const FROM = Number(process.env.FROM ?? 0);
+const TO = Number(process.env.TO ?? SORT_COUNT);
 /** how often the careless player should make it at the first go */
 const wish = (i: number) => {
   const w = Math.floor(i / 25);
   const k = i % 25;
   if (i < 3) return 1;
-  const [from, to] = [[0.9, 0.6], [0.66, 0.44], [0.52, 0.3], [0.4, 0.2], [0.3, 0.1]][w];
+  const [from, to] = [[0.9, 0.6], [0.66, 0.44], [0.52, 0.3], [0.4, 0.2], [0.3, 0.1], [0.26, 0.1], [0.23, 0.09], [0.2, 0.07], [0.17, 0.06], [0.15, 0.04]][w];
   // now and then an easier one to catch your breath
   return from + (to - from) * (k / 24) + (k % 5 === 4 && k < 24 ? 0.1 : 0);
 };
@@ -35,8 +39,13 @@ test('color sort', () => {
   const seeds: number[] = [];
   const pars: number[] = [];
   const rows: string[] = [];
-  const sums = [0, 0, 0, 0, 0];
+  const sums = Array<number>(SORT_COUNT / 25).fill(0);
   for (let i = 0; i < SORT_COUNT; i++) {
+    if (i < FROM || i >= TO) {
+      seeds.push(SEEDS[i] ?? 0);
+      pars.push(PARS[i] ?? 99);
+      continue;
+    }
     const want = wish(i);
     let pick = SEEDS[i] ?? 0;
     if (NEW) {
@@ -62,6 +71,7 @@ test('color sort', () => {
   }
   writeFileSync(OUT, `worlds: ${sums.map((s) => `${(s * 100).toFixed(0)}%`).join(' ')}\n${rows.join('\n')}\n`);
   if (!NEW) return;
+  if (process.env.PICKS) return writeFileSync(process.env.PICKS, JSON.stringify({ from: FROM, seeds: seeds.slice(FROM, TO), pars: pars.slice(FROM, TO) }));
   const lines = (l: number[]) => Array.from({ length: Math.ceil(l.length / 25) }, (_, k) => `  ${l.slice(k * 25, k * 25 + 25).join(', ')},`).join('\n');
   writeFileSync(
     'src/games/colorsort/pars.ts',

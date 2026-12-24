@@ -3,10 +3,11 @@
  *
  * Trophies: max 40 per level = 30 for completing + 5 per optional challenge.
  * Only the best single run per level counts, so replaying an easy level can
- * never inflate the leaderboard. 125 levels × 40 = 5,000 per game.
+ * never inflate the leaderboard. Dream Rooms: 125 levels × 40 = 5,000;
+ * Color Sort and Fridge Dreams: 250 levels × 40 = 10,000.
  *
  * The endless games have no levels: every point you ever score there counts
- * towards trophies, with the same ceiling of 5,000 so all games weigh the same.
+ * towards trophies, with a ceiling of 5,000.
  */
 import { PER_WORLD, type EndlessGameId, type LevelGameId } from './games';
 
@@ -61,7 +62,7 @@ export function trophiesFor(completed: boolean, challenges: [boolean, boolean]):
 
 /** Coins for a finished run. First clears pay well; replays pay a small thank-you. */
 export function coinsFor(levelIndex: number, firstClear: boolean, newChallenges: number): number {
-  const tier = Math.floor(levelIndex / PER_WORLD); // 0..4
+  const tier = Math.floor(levelIndex / PER_WORLD); // 0..9
   const replay = 5;
   if (!firstClear) return replay + newChallenges * 15;
   return 40 + tier * 12 + newChallenges * 15;

@@ -34,6 +34,11 @@ export type MusicTheme =
   | 'fd2'
   | 'fd3'
   | 'fd4'
+  | 'fd5'
+  | 'fd6'
+  | 'fd7'
+  | 'fd8'
+  | 'fd9'
   | 'dw0'
   | 'dw1'
   | 'dw2'
@@ -44,7 +49,12 @@ export type MusicTheme =
   | 'cs1'
   | 'cs2'
   | 'cs3'
-  | 'cs4';
+  | 'cs4'
+  | 'cs5'
+  | 'cs6'
+  | 'cs7'
+  | 'cs8'
+  | 'cs9';
 
 type Lead = 'musicbox' | 'celesta' | 'marimba' | 'flute' | 'harp' | 'glass';
 
@@ -68,6 +78,8 @@ const MAJOR = [0, 2, 4, 5, 7, 9, 11];
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11];
 const MIXO = [0, 2, 4, 5, 7, 9, 10];
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
+/** five notes that always go together, the last two twice: chords still find their steps */
+const PENTA = [0, 2, 4, 7, 7, 9, 12];
 
 const WORLD_MOODS: Omit<ThemeDef, 'lead' | 'seed'>[] = [
   // 0 cozy / sweet
@@ -131,7 +143,7 @@ const GAME_TUNES: Record<string, { leads: Lead[]; lead2: Lead; shift: number; se
   },
   // drops falling into glass
   cs: {
-    leads: ['marimba', 'glass', 'celesta', 'harp', 'musicbox'],
+    leads: ['marimba', 'glass', 'celesta', 'harp', 'musicbox', 'flute', 'marimba', 'musicbox', 'harp', 'celesta'],
     lead2: 'glass',
     shift: 0,
     seed: 600,
@@ -141,11 +153,17 @@ const GAME_TUNES: Record<string, { leads: Lead[]; lead2: Lead; shift: number; se
       { bpm: 72, root: 57, scale: DORIAN, progression: [0, 3, 6, 4], arp: 'harp', density: 0.4 },
       { bpm: 76, root: 59, scale: LYDIAN, progression: [0, 4, 1, 5], arp: 'harp', density: 0.4 },
       { bpm: 88, root: 60, scale: MAJOR, progression: [0, 5, 3, 4], meter: 4, arp: 'pluck', density: 0.45 },
+      // greenhouse, café, snow, lanterns, clouds
+      { bpm: 80, root: 65, scale: LYDIAN, progression: [0, 4, 1, 5], meter: 4, arp: 'harp', density: 0.44 },
+      { bpm: 92, root: 58, scale: MIXO, progression: [0, 3, 6, 0], meter: 4, arp: 'pluck', perc: 'shaker', swing: 0.2, density: 0.46, padCutoff: 1300 },
+      { bpm: 96, root: 62, scale: MAJOR, progression: [0, 5, 1, 4], meter: 3, arp: 'harp', density: 0.42, padCutoff: 1500 },
+      { bpm: 78, root: 57, scale: PENTA, progression: [0, 4, 5, 3], meter: 4, arp: 'harp', perc: 'shaker', density: 0.46, padCutoff: 1200 },
+      { bpm: 84, root: 60, scale: LYDIAN, progression: [0, 1, 5, 4, 0, 1, 3, 4], meter: 4, arp: 'harp', density: 0.5, padCutoff: 1700 },
     ],
   },
   // slow and sparse, so the little clicks of the fridge stay in front
   fd: {
-    leads: ['celesta', 'marimba', 'musicbox', 'flute', 'glass'],
+    leads: ['celesta', 'marimba', 'musicbox', 'flute', 'glass', 'harp', 'marimba', 'celesta', 'flute', 'musicbox'],
     lead2: 'harp',
     shift: -2,
     seed: 400,
@@ -155,6 +173,12 @@ const GAME_TUNES: Record<string, { leads: Lead[]; lead2: Lead; shift: number; se
       { bpm: 74, density: 0.36, perc: 'none', arp: 'pluck' },
       { bpm: 62, density: 0.32 },
       { bpm: 84, density: 0.36 },
+      // home, the high street, the big clean-up, opening day, Dudley's store
+      { bpm: 68, root: 64, scale: MAJOR, progression: [0, 3, 5, 4], density: 0.34, perc: 'none', arp: 'harp', swing: 0, padCutoff: 1150 },
+      { bpm: 86, root: 60, scale: MIXO, progression: [0, 6, 3, 0], density: 0.38, arp: 'pluck', swing: 0.16 },
+      { bpm: 78, root: 65, scale: LYDIAN, progression: [0, 1, 4, 5], density: 0.36, perc: 'none', arp: 'pluck' },
+      { bpm: 90, root: 62, scale: MAJOR, progression: [0, 5, 3, 4], meter: 4, density: 0.4, perc: 'shaker', arp: 'pluck', swing: 0.12 },
+      { bpm: 72, root: 58, scale: LYDIAN, progression: [0, 4, 5, 3], meter: 4, density: 0.38, arp: 'harp', padCutoff: 1400 },
     ],
   },
 };

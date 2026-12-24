@@ -19,6 +19,7 @@ export interface UpdateEntry {
     bosses?: boolean;
     /** Dudley's living room, with furniture out of the shop */ house?: boolean;
     /** Dudley hopping past the seven places of Dudley Jump */ jump?: boolean;
+    /** a street full of the new places in Fridge Dreams */ street?: boolean;
     button: string;
     to: Overlay | GameId | 'home';
   };
@@ -26,6 +27,20 @@ export interface UpdateEntry {
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '2.2.0',
+    date: 'December 24, 2026',
+    title: '250 new levels',
+    show: { skins: [], street: true, button: 'Start packing!', to: { kind: 'levels', game: 'fridgedreams' } },
+    items: [
+      { tag: 'new', text: 'Fridge Dreams has 125 new levels, and most of them are no fridge at all! Fill the living room cabinet, the kitchen cupboards and the bathroom cabinet.' },
+      { tag: 'new', text: 'Go shopping too: stock a toy shop, a boutique, a pet shop and a garden shop. Every one closes in its own way when you are done.' },
+      { tag: 'new', text: '169 new things to pack, from teddy bears and record players to birdcages, ball gowns and bonsai trees.' },
+      { tag: 'better', text: 'The first 125 levels got a makeover as well: more than fifty of them moved to one of the new places. Your trophies there stay yours.' },
+      { tag: 'new', text: 'Color Sort has 125 new levels in five new worlds: a greenhouse, a cocoa café, a snowy village, a lantern festival and a palace in the clouds.' },
+      { tag: 'new', text: 'Look out for the giant tubes in Color Sort. They only close with six of one colour!' },
+    ],
+  },
   {
     version: '2.1.2',
     date: 'December 24, 2026',

@@ -49,8 +49,8 @@ beforeAll(async () => {
   await db.exec(sql); // running it twice must be harmless
 });
 
-test('the script knows all 375 levels', async () => {
-  expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(375);
+test('the script knows all 625 levels', async () => {
+  expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(625);
 });
 
 test('trophies are worked out by the server and impossible claims are ignored', async () => {

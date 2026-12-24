@@ -222,7 +222,7 @@ export default function WarsScreen() {
               <i className="tut-hand drag" aria-hidden />
               <div className="dw-hint-card">
                 <b>Touch and drag to fly</b>
-                <span>{learned ? (bestAtStart ? `Your best: ${formatNumber(bestAtStart)}` : 'Duddley shoots by himself.') : 'Duddley shoots by himself. Catch pink stardust to charge his MEOW!'}</span>
+                <span>{learned ? (bestAtStart ? `Your best: ${formatNumber(bestAtStart)}` : 'Dudley shoots by himself.') : 'Dudley shoots by himself. Catch pink stardust to charge his MEOW!'}</span>
               </div>
             </div>
           ) : (
@@ -237,7 +237,7 @@ export default function WarsScreen() {
       {snap.phase === 'wait' && <Btn variant="cream" round size="s" className="dw-exit" icon={<PauseIcon />} onClick={() => setPaused(true)} ariaLabel="Pause" sound="open" />}
 
       {snap.still && flying && !paused && (
-        <div className="dw-hint is-still">
+        <div className="dw-hint is-break">
           <i className="tut-hand drag" aria-hidden />
           <div className="dw-hint-card">
             <b>Touch to fly on</b>
@@ -271,7 +271,7 @@ export default function WarsScreen() {
           game="dreamwars"
           summary={summary}
           ribbon={RIBBONS[Math.min(RIBBONS.length - 1, summary.run.bosses)]}
-          line={summary.run.bosses ? `${summary.run.bosses} ${summary.run.bosses === 1 ? 'boss' : 'bosses'} sent back to sleep` : 'Duddley had to make a soft landing'}
+          line={summary.run.bosses ? `${summary.run.bosses} ${summary.run.bosses === 1 ? 'boss' : 'bosses'} sent back to sleep` : 'Dudley had to make a soft landing'}
           facts={[`wave ${summary.run.wave}`, `${formatNumber(summary.run.pops)} popped`, formatTime(summary.run.timeMs)]}
           extra={(show) => <PlushGain ids={plushes} show={show} onOpen={() => endGame()} />}
           onAgain={() => startGame('dreamwars')}
@@ -314,7 +314,7 @@ function Presents({ offer, have, plush, game }: { offer: Perk[]; have: Partial<R
           <i aria-hidden />
           <HomePic k={`decor|${plush}`} size={132} />
           <span>
-            <small>He left his plush for Duddley!</small>
+            <small>He left his plush for Dudley!</small>
             <b>{FURN_MAP[plush].name}</b>
           </span>
         </div>
@@ -370,7 +370,7 @@ function PlushStrip() {
   );
 }
 
-/** the row in the results: they move in with Duddley */
+/** the row in the results: they move in with Dudley */
 function PlushGain({ ids, show, onOpen }: { ids: string[]; show: boolean; onOpen: () => void }) {
   const n = useGame((s) => plushCount(s.home));
   if (!ids.length) return null;

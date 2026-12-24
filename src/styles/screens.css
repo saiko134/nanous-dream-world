@@ -783,8 +783,8 @@
 .gc-dreamrooms {
   --gc-foot: rgba(150, 50, 95, 0.62);
 }
-.gc-jeweldreams {
-  --gc-foot: rgba(60, 40, 150, 0.62);
+.gc-dudleyjump {
+  --gc-foot: rgba(36, 58, 160, 0.62);
 }
 .gc-dreamblocks {
   --gc-foot: rgba(28, 60, 150, 0.6);
@@ -856,8 +856,8 @@
 .gc-dreamrooms .gc-preview {
   background: radial-gradient(120% 120% at 50% 0%, #fff1e3, #ffc9d9 55%, #e58fb0);
 }
-.gc-jeweldreams .gc-preview {
-  background: radial-gradient(120% 120% at 50% 0%, #f2ecff, #c9c0ff 55%, #8f7be0);
+.gc-dudleyjump .gc-preview {
+  background: linear-gradient(180deg, #8fb4ff, #ffd3ea 70%, #ffeccb);
 }
 .game-preview {
   position: absolute;
@@ -2406,9 +2406,6 @@
   overflow: hidden;
   background: linear-gradient(180deg, #efe6ff, #d9c9ff);
 }
-.gal-jeweldreams .gal-art {
-  background: #2a2050;
-}
 .gal-tile.is-locked .gal-art {
   background: rgba(255, 255, 255, 0.05);
 }
@@ -2465,9 +2462,6 @@
   display: grid;
   place-items: center;
   background: #efe6ff;
-}
-.gv-jeweldreams {
-  background: #2a2050;
 }
 .gv-frame img {
   width: 100%;
@@ -2999,25 +2993,10 @@
   background: radial-gradient(120% 120% at 50% 0%, #fff1e3, #ffc9d9 55%, #e58fb0);
   box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.6);
 }
-.ls-jeweldreams {
-  background: radial-gradient(120% 120% at 50% 0%, #f2ecff, #c9c0ff 55%, #8f7be0);
-}
 .ls-hero img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.ls-jeweldreams.ls-hero {
-  height: 150px;
-  background: radial-gradient(90% 90% at 50% 40%, #3d2c74, #22183f);
-}
-/* the picture sits on the panel as a small framed card */
-.ls-jeweldreams.ls-hero img {
-  width: 132px;
-  height: 132px;
-  object-fit: contain;
-  border-radius: 14px;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2), 0 8px 18px rgba(0, 0, 0, 0.35), 0 0 34px rgba(185, 160, 255, 0.4);
 }
 .ls-num {
   font-size: 56px;
@@ -3188,8 +3167,8 @@
   text-wrap: balance;
 }
 
-/* a little name tag: every dream cat is Duddley */
-.duddley-tag {
+/* a little name tag: every dream cat is Dudley */
+.dudley-tag {
   display: block;
   width: max-content;
   margin-bottom: 4px;
@@ -3205,7 +3184,7 @@
 }
 
 /* ==========================================================================
-   Duddley's home, seen from the rest of the game
+   Dudley's home, seen from the rest of the game
    ========================================================================== */
 
 /* what a level brings home, on the results card */
@@ -3341,4 +3320,278 @@
 }
 .rs-foodpic + .rs-foodpic {
   margin-left: -20px;
+}
+
+/* ---------------- Living cats: the podium and the profiles ---------------- */
+.live-cats {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+}
+.live-cats canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* the pictures wait until it is clear whether the real ones come */
+[data-cat] .cat-avatar {
+  opacity: 0;
+}
+.stills-on [data-cat] .cat-avatar {
+  opacity: 1;
+  transition: opacity 200ms;
+}
+.podium {
+  position: relative;
+}
+.podium > .podium-spot {
+  z-index: 1;
+}
+/* they stand on their blocks: in front of the edge, with the crown over it all */
+.podium > .live-cats {
+  z-index: 2;
+}
+.podium > .podium-crown {
+  left: 50%;
+  margin-left: -20px;
+  top: -20px;
+  pointer-events: none;
+}
+.podium .podium-cat {
+  margin-bottom: -22px;
+}
+.podium .podium-name {
+  margin: 7px 0 0;
+}
+.podium:has(.podium-edit) {
+  margin-bottom: 52px;
+}
+.podium .podium-edit {
+  position: absolute;
+  top: 100%;
+  margin-top: 6px;
+}
+.pl-stand > .live-cats {
+  z-index: 2;
+}
+.profile-card > .live-cats {
+  z-index: 1;
+}
+.profile-card > .pc-name,
+.profile-card > .pc-tag,
+.profile-card > .pc-totals {
+  z-index: 2;
+}
+.profile-card.is-alive {
+  padding-top: 34px;
+}
+
+/* spotlights that sweep over the winners */
+.podium-beam {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  width: 150px;
+  height: 330px;
+  margin-left: -75px;
+  transform-origin: 50% 0;
+  bottom: auto;
+  top: -120px;
+  background: linear-gradient(180deg, rgba(255, 246, 200, 0.42), rgba(255, 226, 150, 0));
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  mix-blend-mode: screen;
+  animation: beamSweep 7s ease-in-out infinite;
+}
+.podium-beam.b1 {
+  left: 16%;
+  animation-duration: 8.5s;
+  animation-delay: -2s;
+  background: linear-gradient(180deg, rgba(200, 220, 255, 0.38), rgba(180, 200, 255, 0));
+}
+.podium-beam.b3 {
+  left: 84%;
+  animation-duration: 9.5s;
+  animation-delay: -5s;
+  background: linear-gradient(180deg, rgba(255, 200, 226, 0.38), rgba(255, 180, 210, 0));
+}
+@keyframes beamSweep {
+  0%,
+  100% {
+    transform: rotate(-13deg);
+  }
+  50% {
+    transform: rotate(13deg);
+  }
+}
+.glitter {
+  position: absolute;
+  inset: -60px 0 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.glitter i {
+  position: absolute;
+  top: -14px;
+  width: 9px;
+  height: 9px;
+  background: hsl(var(--h) 95% 72%);
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 81% 97%, 50% 75%, 19% 97%, 30% 60%, 0 38%, 38% 36%);
+  scale: var(--s);
+  animation: glitterFall 6s linear infinite;
+  will-change: transform;
+}
+@keyframes glitterFall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(26px, 380px, 0) rotate(420deg);
+    opacity: 0;
+  }
+}
+.lb-row.comes-in {
+  animation: rowIn 420ms var(--ease-out) both;
+  animation-delay: calc(var(--at) * 55ms + 350ms);
+}
+@keyframes rowIn {
+  from {
+    transform: translateX(46px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+/* the little heads on the list nod along */
+.lb-row.comes-in .cat-avatar img,
+.lb-you .cat-avatar img {
+  transform-origin: 50% 92%;
+  animation: headBob 3.4s ease-in-out infinite;
+  animation-delay: calc(var(--at, 0) * -0.47s);
+}
+@keyframes headBob {
+  0%,
+  100% {
+    transform: rotate(-3deg) scale(1);
+  }
+  45% {
+    transform: rotate(3.5deg) scale(1.035, 0.985) translateY(1px);
+  }
+  55% {
+    transform: rotate(3.5deg) scale(1.035, 0.985) translateY(1px);
+  }
+  70% {
+    transform: rotate(-1deg) scale(1);
+  }
+}
+
+/* your own card: rays in the colour of the outfit and small lights that rise */
+.pc-rays {
+  position: absolute;
+  left: 50%;
+  top: 112px;
+  width: 520px;
+  height: 520px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--rc) 45%, transparent) 0deg 8deg, transparent 8deg 24deg);
+  -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 12%, transparent 62%);
+  opacity: 0.75;
+  animation: spinSlow 46s linear infinite;
+}
+.pc-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pc-motes i {
+  position: absolute;
+  bottom: 20px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 22%, color-mix(in srgb, var(--rc) 70%, #fff) 40%, transparent 70%);
+  scale: var(--s);
+  animation: moteUp 5s linear infinite;
+}
+@keyframes moteUp {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  60% {
+    transform: translate3d(14px, -150px, 0);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(-6px, -250px, 0);
+    opacity: 0;
+  }
+}
+.cat-talk {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  left: calc(50% + 44px);
+  max-width: min(38%, 190px);
+  padding: 8px 11px;
+  border-radius: 16px 16px 16px 5px;
+  background: #fffaf0;
+  border: 2.5px solid #3d2a78;
+  color: #3d2a78;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.18;
+  text-wrap: balance;
+  pointer-events: none;
+  transform-origin: 0 100%;
+  animation:
+    talkIn 320ms var(--ease-back, cubic-bezier(0.3, 1.6, 0.5, 1)) both,
+    talkOut 260ms ease-in 3300ms forwards;
+}
+.pl-stand .cat-talk {
+  left: 50%;
+  top: -4px;
+  max-width: 96%;
+  width: max-content;
+  translate: -50% 0;
+  z-index: 6;
+  border-radius: 16px;
+  transform-origin: 50% 100%;
+}
+@keyframes talkIn {
+  from {
+    transform: scale(0.3) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@keyframes talkOut {
+  to {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .podium-beam,
+  .glitter i,
+  .pc-motes i,
+  .pc-rays,
+  .lb-row .cat-avatar img {
+    animation: none;
+  }
 }

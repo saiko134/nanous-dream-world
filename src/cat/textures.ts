@@ -359,7 +359,7 @@ export function pantherGlowTexture() {
   });
 }
 
-/** Dr. Duddley: a spell drawn on the floor; white, the material colours it */
+/** Dr. Dudley: a spell drawn on the floor; white, the material colours it */
 export function runeTexture() {
   return make('rune', 1024, (g, s) => {
     const c = s / 2;

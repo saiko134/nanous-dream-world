@@ -61,7 +61,7 @@ export interface LeaderboardService {
 }
 
 /** what the board needs to know about the local player */
-type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'equippedSkin' | 'equipped' | 'podium' | 'stats' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'pass'>;
+type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'equippedSkin' | 'equipped' | 'podium' | 'stats' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'pass'>;
 
 export const GAME_MAX_TROPHIES = (g: GameId) => (isLevelGame(g) ? levelCount(g) * TROPHIES_MAX_PER_LEVEL : ENDLESS_MAX_TROPHIES);
 
@@ -126,7 +126,7 @@ class OfflineLeaderboardService implements LeaderboardService {
 const COLUMN: Record<BoardFilter, string> = {
   all: 'total_trophies',
   dreamrooms: 'dr_trophies',
-  jeweldreams: 'jd_trophies',
+  dudleyjump: 'dj_trophies',
   dreamwars: 'dw_trophies',
   colorsort: 'cs_trophies',
   dreamblocks: 'db_trophies',
@@ -143,14 +143,14 @@ export function entryFromRow(row: Record<string, any>, myId: string | null): Boa
     accessories: row.accessories ?? {},
     trophies: {
       dreamrooms: row.dr_trophies ?? 0,
-      jeweldreams: row.jd_trophies ?? 0,
+      dudleyjump: row.dj_trophies ?? 0,
       dreamwars: row.dw_trophies ?? 0,
       colorsort: row.cs_trophies ?? 0,
       dreamblocks: row.db_trophies ?? 0,
       fridgedreams: row.fd_trophies ?? 0,
     },
-    completed: { dreamrooms: row.dr_completed ?? 0, jeweldreams: row.jd_completed ?? 0, colorsort: row.cs_completed ?? 0, fridgedreams: row.fd_completed ?? 0 },
-    best: { dreamblocks: row.db_best ?? 0, dreamwars: row.dw_best ?? 0 },
+    completed: { dreamrooms: row.dr_completed ?? 0, colorsort: row.cs_completed ?? 0, fridgedreams: row.fd_completed ?? 0 },
+    best: { dreamblocks: row.db_best ?? 0, dreamwars: row.dw_best ?? 0, dudleyjump: row.dj_best ?? 0 },
     podium: cleanPodium(row.podium),
     joined: Date.parse(row.joined_at) || null,
     card: cleanCard(row.about),
@@ -175,6 +175,7 @@ export function payloadOf(save: BoardSave) {
     results,
     blocks: { points: save.blocks.lifetime, best: save.blocks.best },
     wars: { points: save.wars.lifetime, best: save.wars.best },
+    jump: { points: save.jump.lifetime, best: save.jump.best },
   };
 }
 
@@ -217,7 +218,7 @@ class OnlineLeaderboardService implements LeaderboardService {
 export const leaderboard: LeaderboardService = ONLINE ? new OnlineLeaderboardService() : new OfflineLeaderboardService();
 
 /** a change in one of these is worth sending (stats travel along with them) */
-const SENT = ['records', 'blocks', 'wars', 'profile', 'equippedSkin', 'equipped', 'podium', 'ownedSkins', 'ownedAccessories', 'ownedStickers'] as const satisfies readonly (keyof BoardSave)[];
+const SENT = ['records', 'blocks', 'wars', 'jump', 'profile', 'equippedSkin', 'equipped', 'podium', 'ownedSkins', 'ownedAccessories', 'ownedStickers'] as const satisfies readonly (keyof BoardSave)[];
 
 /** results that the server does not have yet */
 let unsent = true;

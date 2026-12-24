@@ -1,5 +1,5 @@
 /**
- * Duddley's furniture shop: fourteen departments, new offers every day, and
+ * Dudley's furniture shop: fourteen departments, new offers every day, and
  * whatever is on his list of wishes. Everything can be tried on in your own
  * room before you pay.
  */

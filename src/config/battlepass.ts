@@ -152,16 +152,17 @@ export function passTierOf(id: string): number | null {
 
 /* ---------------- what gives energy ---------------- */
 
-export const ENERGY = { firstClear: 100, replay: 35, star: 20, blocksPer: 25, warsPer: 100, blocksMax: 150, mission: 120 } as const;
+export const ENERGY = { firstClear: 100, replay: 35, star: 20, blocksPer: 25, warsPer: 100, jumpPer: 100, blocksMax: 150, mission: 120 } as const;
 
 /** A finished level: a new one pays best, a star you did not have yet adds a little. */
 export const energyForLevel = (firstClear: boolean, newStars: number) => (firstClear ? ENERGY.firstClear : ENERGY.replay) + newStars * ENERGY.star;
 export const energyForBlocks = (points: number) => Math.min(ENERGY.blocksMax, Math.floor(Math.max(0, points) / ENERGY.blocksPer));
+export const energyForJump = (points: number) => Math.min(ENERGY.blocksMax, Math.floor(Math.max(0, points) / ENERGY.jumpPer));
 export const energyForWars = (points: number) => Math.min(ENERGY.blocksMax, Math.floor(Math.max(0, points) / ENERGY.warsPer));
 
 /* ---------------- daily missions ---------------- */
 
-export type Metric = 'levels' | 'stars' | 'dreamrooms' | 'jeweldreams' | 'colorsort' | 'fridgedreams' | 'objects' | 'gems' | 'groceries' | 'tubes' | 'points' | 'lines' | 'warPoints' | 'pops';
+export type Metric = 'levels' | 'stars' | 'dreamrooms' | 'colorsort' | 'fridgedreams' | 'objects' | 'groceries' | 'tubes' | 'points' | 'lines' | 'warPoints' | 'pops' | 'jumpPoints' | 'twinkles';
 
 export interface Mission {
   id: string;
@@ -180,13 +181,13 @@ const ANY: Mission[] = [
 ];
 const PER_GAME: Mission[] = [
   { id: 'dr2', label: 'Finish 2 levels in Dream Rooms', metric: 'dreamrooms', goal: 2, game: 'dreamrooms' },
-  { id: 'jd2', label: 'Finish 2 levels in Jewel Dreams', metric: 'jeweldreams', goal: 2, game: 'jeweldreams' },
+  { id: 'dj6000', label: 'Score 6,000 points in Dudley Jump', metric: 'jumpPoints', goal: 6000, game: 'dudleyjump' },
   { id: 'fd2', label: 'Finish 2 levels in Fridge Dreams', metric: 'fridgedreams', goal: 2, game: 'fridgedreams' },
   { id: 'db1500', label: 'Score 1,500 points in Dream Blocks', metric: 'points', goal: 1500, game: 'dreamblocks' },
   { id: 'dw4000', label: 'Score 4,000 points in Dream Wars', metric: 'warPoints', goal: 4000, game: 'dreamwars' },
   { id: 'cs2', label: 'Finish 2 levels in Color Sort', metric: 'colorsort', goal: 2, game: 'colorsort' },
   { id: 'dr50', label: 'Put 50 things in their place', metric: 'objects', goal: 50, game: 'dreamrooms' },
-  { id: 'jd150', label: 'Put 150 jewels in their place', metric: 'gems', goal: 150, game: 'jeweldreams' },
+  { id: 'dj200', label: 'Catch 200 twinkles in Dudley Jump', metric: 'twinkles', goal: 200, game: 'dudleyjump' },
   { id: 'fd50', label: 'Pack 50 groceries', metric: 'groceries', goal: 50, game: 'fridgedreams' },
   { id: 'db20', label: 'Clear 20 lines in Dream Blocks', metric: 'lines', goal: 20, game: 'dreamblocks' },
   { id: 'dw120', label: 'Pop 120 nightmares in Dream Wars', metric: 'pops', goal: 120, game: 'dreamwars' },

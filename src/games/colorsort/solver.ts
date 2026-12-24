@@ -57,18 +57,80 @@ export function solve(start: Tube[], limit = 60_000, greedy = 1): Found {
   }
 }
 
+const read = (start: Tube[]): T[] => start.map((t) => ({ u: t.units.map(ch).join(''), cap: t.cap, only: t.only, sleep: t.sleep, whole: t.whole }));
+/** the same tubes in another order are the same mix */
+const id = (ts: T[]) =>
+  ts
+    .map((t) => `${t.u}.${t.cap}${t.only >= 0 ? ch(t.only) : ''}${t.sleep || ''}`)
+    .sort()
+    .join('|');
+/** every pour that makes a difference */
+function each(ts: T[], visit: (next: T[], from: number, to: number) => void) {
+  const done = ts.reduce((k, t) => k + (full(t) ? 1 : 0), 0);
+  for (let i = 0; i < ts.length; i++) {
+    const a = ts[i];
+    if (!a.u || full(a) || a.sleep > done) continue;
+    const k = run(a.u);
+    const c = a.u[a.u.length - 1];
+    const tried = new Set<string>();
+    for (let j = 0; j < ts.length; j++) {
+      const b = ts[j];
+      if (i === j || b.sleep > done || b.u.length >= b.cap) continue;
+      if (b.only >= 0 && ch(b.only) !== c) continue;
+      if (b.u && b.u[b.u.length - 1] !== c) continue;
+      const m = Math.min(k, b.cap - b.u.length);
+      if (!b.u) {
+        // one empty tube is as good as the next, and moving a whole tube over changes nothing
+        const kind = `${b.cap}/${b.only}`;
+        if (tried.has(kind)) continue;
+        tried.add(kind);
+        if (k === a.u.length && m === k && b.only < 0 && a.only < 0 && b.cap <= a.cap) continue;
+      }
+      const next = ts.slice();
+      next[i] = { ...a, u: a.u.slice(0, a.u.length - m) };
+      next[j] = { ...b, u: b.u + c.repeat(m) };
+      visit(next, i, j);
+    }
+  }
+}
+
+/**
+ * Can anything still come of this? Every pour that helps brings two layers of a
+ * colour together. When no row of pours ever gets there, all that is left is
+ * pouring back and forth: the player is stuck, even though he can still pour.
+ * (null: too much to look at, so nobody knows)
+ */
+export function canGoOn(start: Tube[], limit = 6000): boolean | null {
+  const first = read(start);
+  const all = (ts: T[]) => ts.reduce((n, t) => n + layers(t.u), 0);
+  const now = all(first);
+  const known = new Set([id(first)]);
+  const list = [first];
+  let better = false;
+  for (let i = 0; i < list.length && !better; i++) {
+    if (i > limit) return null;
+    each(list[i], (next) => {
+      if (better) return;
+      if (all(next) < now) better = true;
+      else {
+        const key = id(next);
+        if (!known.has(key)) {
+          known.add(key);
+          list.push(next);
+        }
+      }
+    });
+  }
+  return better;
+}
+
 /** The same in small steps, so that the game can look around without a hitch. */
 export function* search(start: Tube[], limit = 60_000, greedy = 1): Generator<void, Found> {
-  const first: T[] = start.map((t) => ({ u: t.units.map(ch).join(''), cap: t.cap, only: t.only, sleep: t.sleep, whole: t.whole }));
+  const first = read(start);
   const cap = first.find((t) => t.whole)?.cap ?? 1;
   const goal = Math.round(first.reduce((n, t) => n + t.u.length, 0) / cap);
   // every pour joins at most two layers: so many are needed at least
   const guess = (ts: T[]) => ts.reduce((n, t) => n + layers(t.u), 0) - goal;
-  const id = (ts: T[]) =>
-    ts
-      .map((t) => `${t.u}.${t.cap}${t.only >= 0 ? ch(t.only) : ''}${t.sleep || ''}`)
-      .sort()
-      .join('|');
   // one pile per estimated length: no need for a real priority queue
   const piles: Node[][] = [];
   let at = 0;
@@ -92,44 +154,25 @@ export function* search(start: Tube[], limit = 60_000, greedy = 1): Generator<vo
     }
     if (++seen > limit) return { moves: null, hopeless: false, seen };
     if (seen % 12 === 0) yield;
-    const done = n.tubes.reduce((k, t) => k + (full(t) ? 1 : 0), 0);
-    for (let i = 0; i < n.tubes.length; i++) {
-      const a = n.tubes[i];
-      if (!a.u || full(a) || a.sleep > done) continue;
-      const k = run(a.u);
-      const c = a.u[a.u.length - 1];
-      const tried = new Set<string>();
-      for (let j = 0; j < n.tubes.length; j++) {
-        const b = n.tubes[j];
-        if (i === j || b.sleep > done || b.u.length >= b.cap) continue;
-        if (b.only >= 0 && ch(b.only) !== c) continue;
-        if (b.u && b.u[b.u.length - 1] !== c) continue;
-        const m = Math.min(k, b.cap - b.u.length);
-        if (!b.u) {
-          // one empty tube is as good as the next, and moving a whole tube over changes nothing
-          const kind = `${b.cap}/${b.only}`;
-          if (tried.has(kind)) continue;
-          tried.add(kind);
-          if (k === a.u.length && m === k && b.only < 0 && a.only < 0 && b.cap <= a.cap) continue;
-        }
-        const tubes = n.tubes.slice();
-        tubes[i] = { ...a, u: a.u.slice(0, a.u.length - m) };
-        tubes[j] = { ...b, u: b.u + c.repeat(m) };
-        const key = id(tubes);
-        const g = n.g + 1;
-        const old = best.get(key);
-        if (old !== undefined && old <= g) continue;
-        best.set(key, g);
-        add({ tubes, g, path: { from: i, to: j, before: n.path } });
-      }
-    }
+    const g = n.g + 1;
+    each(n.tubes, (tubes, from, to) => {
+      const key = id(tubes);
+      const old = best.get(key);
+      if (old !== undefined && old <= g) return;
+      best.set(key, g);
+      add({ tubes, g, path: { from, to, before: n.path } });
+    });
   }
 }
 
 /** For the hint: a short way when that is quickly found, otherwise any way. */
 export function wayOut(start: Tube[]): Found {
   let r: Found = { moves: null, hopeless: false, seen: 0 };
-  for (const [limit, greedy] of [[2500, 1.1], [5000, 1.5], [22_000, 2.2]] as const) {
+  for (const [limit, greedy] of [
+    [2500, 1.1],
+    [5000, 1.5],
+    [22_000, 2.2],
+  ] as const) {
     r = solve(start, limit, greedy);
     if (r.moves || r.hopeless) break;
   }

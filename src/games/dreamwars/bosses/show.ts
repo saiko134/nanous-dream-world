@@ -1,6 +1,6 @@
 /**
  * A boss on stage. Follows the boss of the rules (world.ts) and makes a show of
- * him: he drops in with a bang, stares at Duddley, winds up, throws, boils over
+ * him: he drops in with a bang, stares at Dudley, winds up, throws, boils over
  * and falls apart. The rig (rigs.ts) knows how his parts hang; this knows when.
  */
 import { sfx, haptic } from '../../../core/feedback';

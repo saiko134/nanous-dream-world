@@ -1,7 +1,7 @@
 /**
  * How the bosses hang together and how they move. A rig gets the parts of its
  * boss (parts.ts) and hangs them where they belong at this very moment: breathing,
- * waving, staring at Duddley, opening its mouth. The same rigs draw the boss in
+ * waving, staring at Dudley, opening its mouth. The same rigs draw the boss in
  * the sky and his portrait on the screen.
  *
  * Places are in units of the model: 0,0 is the middle of the boss, y goes up.
@@ -28,7 +28,7 @@ export interface Pose {
   rage: number;
   /** just been hit: 1 → 0 */
   hit: number;
-  /** where Duddley is: -1..1 */
+  /** where Dudley is: -1..1 */
   lx: number;
   ly: number;
   /** how fast he moves to the side */
@@ -45,7 +45,7 @@ export interface Hang {
 const { sin, cos, PI, abs, atan2, max } = Math;
 const rainbow = (h: number): [number, number, number] => [0.5 + 0.5 * cos(h), 0.5 + 0.5 * cos(h - 2.1), 0.5 + 0.5 * cos(h + 2.1)];
 
-/** an eye that follows Duddley, spins when he is dazed, and blinks now and then */
+/** an eye that follows Dudley, spins when he is dazed, and blinks now and then */
 function gaze(h: Hang, p: Pose, x: number, y: number, room: number, name = 'eye', s = 1) {
   if (p.down > 0.02) {
     const a = p.t * 13 * Math.sign(x || 1);

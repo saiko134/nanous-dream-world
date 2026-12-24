@@ -3,7 +3,7 @@
 //
 //   node scripts/probe.mjs <steps.json> [outDir]
 //
-// steps.json: [{ "game": "jeweldreams", "level": 0 } | { "eval": "js" } |
+// steps.json: [{ "game": "dreamrooms", "level": 0 } | { "eval": "js" } |
 //              { "wait": ms } | { "shot": "name" } | { "click": [x, y] } |
 //              { "drag": [x0, y0, x1, y1] } | { "hash": "#/dev/rooms" }]
 // Env: SIZE=390x844 (default), DPR=2, DESKTOP=1, URL=http://localhost:5173/

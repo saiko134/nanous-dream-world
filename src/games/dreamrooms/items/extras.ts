@@ -423,7 +423,7 @@ export const WALL_DECOR: Record<string, ItemDef> = {
     },
   }),
   posterCat: wall({
-    name: 'Portrait of Duddley',
+    name: 'Portrait of Dudley',
     mat: 'paper',
     size: [0.62, 0.78, 0.06],
     colors: [PAL.gold, PAL.rose, WOOD.white],
@@ -771,7 +771,7 @@ export const FLOOR_EXTRAS: Record<string, ItemDef> = {
     },
   },
 
-  /* ---------------- Duddley's things ---------------- */
+  /* ---------------- Dudley's things ---------------- */
   catTree: {
     name: 'Cat Tree',
     mat: 'textile',
@@ -805,7 +805,7 @@ export const FLOOR_EXTRAS: Record<string, ItemDef> = {
     },
   },
   catBowls: {
-    name: "Duddley's Bowls",
+    name: "Dudley's Bowls",
     mat: 'ceramic',
     size: [0.66, 0.16, 0.36],
     colors: [PAL.sky, PAL.rose, PAL.mint],
@@ -820,7 +820,7 @@ export const FLOOR_EXTRAS: Record<string, ItemDef> = {
     },
   },
   catStatue: {
-    name: 'Statue of Duddley',
+    name: 'Statue of Dudley',
     mat: 'ceramic',
     size: [0.56, 1.3, 0.56],
     colors: [PAL.gold, '#f7f3ee', '#7d6bb0'],

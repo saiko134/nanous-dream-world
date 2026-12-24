@@ -13,7 +13,6 @@ vi.hoisted(() => {
 import { useGame, type SaveState } from '../src/core/store';
 import { entryFromRow, leaderboard, payloadOf, rank, scoreOf } from '../src/services/leaderboard';
 import { cardOf } from '../src/services/playerCard';
-import { jewelLevel } from '../src/games/jeweldreams/levels';
 import { sortLevel } from '../src/games/colorsort/levels';
 
 const path = decodeURIComponent(new URL('../supabase/setup.sql', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
@@ -33,7 +32,7 @@ async function as<T>(uid: string | null, work: () => Promise<T>): Promise<T> {
 const submit = (uid: string | null, payload: unknown) => as(uid, () => db.query('select public.submit_score($1::jsonb)', [JSON.stringify(payload)]));
 const row = async (uid: string) => (await as(null, () => db.query<any>('select * from public.leaderboard where player_id = $1', [uid]))).rows[0];
 const later = (uid: string, seconds: number) =>
-  db.exec(`update public.players set updated_at = now() - interval '${seconds} s' where id = '${uid}'; update public.blocks_results set updated_at = now() - interval '${seconds} s' where player_id = '${uid}'; update public.wars_results set updated_at = now() - interval '${seconds} s' where player_id = '${uid}';`);
+  db.exec(['players', 'blocks_results', 'wars_results', 'jump_results'].map((t) => `update public.${t} set updated_at = now() - interval '${seconds} s' where ${t === 'players' ? 'id' : 'player_id'} = '${uid}';`).join(' '));
 
 beforeAll(async () => {
   db = new PGlite();
@@ -50,12 +49,11 @@ beforeAll(async () => {
   await db.exec(sql); // running it twice must be harmless
 });
 
-test('the script knows all 500 levels', async () => {
-  expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(500);
+test('the script knows all 375 levels', async () => {
+  expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(375);
 });
 
 test('trophies are worked out by the server and impossible claims are ignored', async () => {
-  const jd = jewelLevel(0);
   await submit(ANN, {
     name: '  Ann   Lee ',
     skin: 'cozy',
@@ -63,8 +61,7 @@ test('trophies are worked out by the server and impossible claims are ignored', 
     results: [
       { level_id: 'dr-001', challenges: [true, true], time_ms: 60_000, moves: null },
       { level_id: 'dr-002', challenges: [true, true], time_ms: 5, moves: null }, // faster than anybody
-      { level_id: 'jd-001', challenges: [true, true], time_ms: 60_000, moves: jd.par },
-      { level_id: 'jd-002', challenges: [false, true], time_ms: 60_000, moves: 9999 }, // goal claimed, not met
+      { level_id: 'jd-001', challenges: [true, true], time_ms: 60_000, moves: 40 }, // a game that is no longer there
       { level_id: 'cs-001', challenges: [true, true], time_ms: 60_000, moves: sortLevel(0).par },
       { level_id: 'cs-002', challenges: [true, true], time_ms: 60_000, moves: sortLevel(1).par + 1 }, // one pour too many
       { level_id: 'cs-003', challenges: [true, true], time_ms: 60_000, moves: 1 }, // cannot be done
@@ -73,13 +70,15 @@ test('trophies are worked out by the server and impossible claims are ignored', 
     ],
     blocks: { points: 6000, best: 900 },
     wars: { points: 50_200, best: 31_000 },
+    jump: { points: 36_050, best: 27_000 },
     total_trophies: 99999,
   });
   const r = await row(ANN);
-  expect(r).toMatchObject({ name: 'Ann Lee', skin: 'cozy', accessories: { head: 'pinkBow' }, jd_trophies: 70, jd_completed: 2, dr_completed: 1, db_trophies: 100, db_best: 900 });
-  expect(r).toMatchObject({ cs_trophies: 75, cs_completed: 2, dw_trophies: 200, dw_best: 31_000 });
+  expect(r).toMatchObject({ name: 'Ann Lee', skin: 'cozy', accessories: { head: 'pinkBow' }, dr_completed: 1, db_trophies: 300, db_best: 900 });
+  expect(r).toMatchObject({ cs_trophies: 75, cs_completed: 2, dw_trophies: 83, dw_best: 31_000, dj_trophies: 72, dj_best: 27_000 });
+  expect(r.jd_trophies).toBeUndefined();
   expect(r.dr_trophies).toBeGreaterThanOrEqual(35);
-  expect(r.total_trophies).toBe(r.dr_trophies + 70 + 100 + 75 + 200);
+  expect(r.total_trophies).toBe(r.dr_trophies + 72 + 300 + 75 + 83);
   // the game adds them up in the same way
   expect(scoreOf(entryFromRow(r, null), 'all')).toBe(r.total_trophies);
 });
@@ -90,16 +89,19 @@ test('only improvements count, and the points of the endless games cannot jump',
   await later(ANN, 100);
   await submit(ANN, {
     name: 'Ann Lee',
-    results: [{ level_id: 'jd-001', challenges: [false, false], time_ms: 60_000, moves: 9999 }],
+    results: [{ level_id: 'cs-001', challenges: [false, false], time_ms: 60_000, moves: 9999 }],
     blocks: { points: 9_000_000, best: 9_000_000 },
     wars: { points: 9_000_000, best: 9_000_000 },
+    jump: { points: 9_000_000, best: 9_000_000 },
   });
   const after = await row(ANN);
-  expect(after.jd_trophies).toBe(before.jd_trophies);
-  expect(after.db_trophies).toBeGreaterThanOrEqual(200); // 100 s of play at most
-  expect(after.db_trophies).toBeLessThan(215);
-  expect(after.dw_trophies).toBeGreaterThanOrEqual(300);
-  expect(after.dw_trophies).toBeLessThan(315);
+  expect(after.cs_trophies).toBe(before.cs_trophies);
+  expect(after.db_trophies).toBeGreaterThanOrEqual(600); // 100 s of play at most
+  expect(after.db_trophies).toBeLessThan(645);
+  expect(after.dw_trophies).toBeGreaterThanOrEqual(125);
+  expect(after.dw_trophies).toBeLessThan(132);
+  expect(after.dj_trophies).toBeGreaterThanOrEqual(172);
+  expect(after.dj_trophies).toBeLessThan(180);
 });
 
 test('a podium keeps its stickers, and only real ones', async () => {
@@ -147,7 +149,7 @@ test('a profile shows collection and stats, and only real ones', async () => {
       skins: ['royal', 'stolen', 'cozy', 'royal', { a: 1 }],
       wear: 'pinkBow',
       stickers: ['meow', 7],
-      stats: { objects: 120.7, jewels: -4, lines: 'many', coins: 1e30, timeMs: 3_600_000, hacked: 5 },
+      stats: { objects: 120.7, twinkles: -4, lines: 'many', coins: 1e30, timeMs: 3_600_000, hacked: 5 },
       note: '<b>hello</b>',
     },
   });
@@ -157,7 +159,7 @@ test('a profile shows collection and stats, and only real ones', async () => {
     skins: ['original', 'cozy', 'royal'],
     wear: [],
     stickers: ['meow'],
-    stats: { objects: 120, jewels: 0, lines: 0, groceries: 0, coins: 1e12, combo: 0, runs: 0, timeMs: 3_600_000, meteors: 0, bosses: 0, wave: 0, tubes: 0 },
+    stats: { objects: 120, lines: 0, groceries: 0, coins: 1e12, combo: 0, runs: 0, timeMs: 3_600_000, meteors: 0, bosses: 0, wave: 0, tubes: 0, height: 0, stomps: 0, twinkles: 0 },
   });
   const e = entryFromRow(r, null);
   // what the server keeps is exactly what the game shows

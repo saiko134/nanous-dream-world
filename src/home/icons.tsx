@@ -1,4 +1,4 @@
-/** Icons only Duddley's house needs: what to wash with and what to play with. */
+/** Icons only Dudley's house needs: what to wash with and what to play with. */
 import { Svg } from '../ui/icons';
 
 const OUT = '#3a2560';

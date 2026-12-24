@@ -1,4 +1,4 @@
-/** What is on television in Duddley's house. One little picture, drawn a few times a second, for every screen at once. */
+/** What is on television in Dudley's house. One little picture, drawn a few times a second, for every screen at once. */
 import * as THREE from 'three';
 import { mulberry32 } from '../core/util';
 

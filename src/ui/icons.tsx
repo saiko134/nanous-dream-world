@@ -215,7 +215,7 @@ export const WandIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** a light bulb with cat ears: Duddley has an idea */
+/** a light bulb with cat ears: Dudley has an idea */
 export const BulbIcon = ({ lit, ...p }: IconProps & { lit?: boolean }) => (
   <Svg {...p}>
     {lit && <path d="M24 0.8v3.4M5.4 8.4l2.6 2.2M42.6 8.4L40 10.6M1.6 24.6H5M43 24.6h3.4" stroke="#ff9d1c" strokeWidth="2.8" strokeLinecap="round" />}
@@ -332,14 +332,6 @@ export const ClockIcon = (p: IconProps) => (
     <circle cx="24" cy="26" r="17" fill="url(#g-cream)" stroke={OUT} strokeWidth="2.4" />
     <path d="M24 16v10l7 4" fill="none" stroke={OUT} strokeWidth="3" strokeLinecap="round" />
     <rect x="19" y="3" width="10" height="5" rx="2" fill="url(#g-gold)" stroke={OUT} strokeWidth="2" />
-  </Svg>
-);
-
-export const GemIcon = (p: IconProps & { color?: string }) => (
-  <Svg {...p}>
-    <path d="M14 8h20l9 11-19 23L5 19z" fill={p.color ? p.color : 'url(#g-sky)'} stroke={OUT} strokeWidth="2.4" strokeLinejoin="round" />
-    <path d="M5 19h38M14 8l4 11 6 23 6-23 4-11M18 19l6-11 6 11" fill="none" stroke={OUT} strokeWidth="1.4" opacity="0.55" strokeLinejoin="round" />
-    <path d="M14 8h10l-6 11H5z" fill="#fff" opacity="0.45" />
   </Svg>
 );
 

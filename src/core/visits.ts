@@ -54,7 +54,7 @@ export const VISIT_GIFTS: VisitGift[] = [
 ];
 export const VISIT_GIFT_MAP = Object.fromEntries(VISIT_GIFTS.map((g) => [g.id, g])) as Record<string, VisitGift>;
 /** what you can write on the label: only these, so nobody ever gets something nasty */
-export const NOTES = ['What a lovely house!', 'Your Duddley is so sweet!', 'I love your colours!', 'Come and visit me too!', 'A little something for you', 'Happy New Year!'];
+export const NOTES = ['What a lovely house!', 'Your Dudley is so sweet!', 'I love your colours!', 'Come and visit me too!', 'A little something for you', 'Happy New Year!'];
 /** for the first few presents you leave on a day you get something back */
 export const THANKS = 40;
 export const THANKS_A_DAY = 3;

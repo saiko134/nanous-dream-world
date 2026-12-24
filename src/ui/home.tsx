@@ -1,4 +1,4 @@
-/** Duddley's home as the rest of the game sees it: need icons, food pictures, what a level brings home. */
+/** Dudley's home as the rest of the game sees it: need icons, food pictures, what a level brings home. */
 import { useEffect, useState } from 'react';
 import { useNewPost } from '../services/houses';
 import { useNav } from '../app/nav';
@@ -94,7 +94,7 @@ export function useHomeCalls(): number {
   return (mail ? 1 : 0) + (giftReady(h) ? 1 : 0) + (waitingLevel(h) ? 1 : 0) + (h.dream ? 1 : 0) + lowNeeds(h).length + houseCalls(h);
 }
 
-/** What this level or run did for Duddley: snacks, and the extra coins of a happy cat. */
+/** What this level or run did for Dudley: snacks, and the extra coins of a happy cat. */
 export function HomeGainRow({ gain, show, onOpen }: { gain: HomeGain; show: boolean; onOpen: () => void }) {
   const home = useGame((s) => s.home);
   const goHome = useNav((s) => s.goHome);
@@ -118,14 +118,14 @@ export function HomeGainRow({ gain, show, onOpen }: { gain: HomeGain; show: bool
         onOpen();
         goHome(first ? 'kitchen' : undefined);
       }}
-      aria-label="Take it home to Duddley"
+      aria-label="Take it home to Dudley"
     >
       {kinds.map((f) => (
         <FoodPic key={f} id={f} size={44} className="rs-foodpic" />
       ))}
       <span className="rs-htext">
         <b>{title}</b>
-        <small>{wish ? 'What he was dreaming of!' : gain.bonus ? 'For your happy Duddley' : isHappy(now) ? 'For Duddley' : 'A happy cat earns you +20% coins'}</small>
+        <small>{wish ? 'What he was dreaming of!' : gain.bonus ? 'For your happy Dudley' : isHappy(now) ? 'For Dudley' : 'A happy cat earns you +20% coins'}</small>
       </span>
       {gain.bonus > 0 && (
         <span className="rs-happy">
@@ -138,7 +138,7 @@ export function HomeGainRow({ gain, show, onOpen }: { gain: HomeGain; show: bool
   );
 }
 
-/** On the front page Duddley thinks out loud: what he would like now, or what waits for you at home. */
+/** On the front page Dudley thinks out loud: what he would like now, or what waits for you at home. */
 export function HomeThought() {
   const h = useLiveHome(60_000);
   const goHome = useNav((s) => s.goHome);
@@ -154,7 +154,7 @@ export function HomeThought() {
         haptic('light');
         goHome(present || !low ? undefined : ROOMS.find((r) => r.need === low)!.id);
       }}
-      aria-label={present ? 'A present is waiting at home' : `Duddley would like: ${low ?? 'you'}`}
+      aria-label={present ? 'A present is waiting at home' : `Dudley would like: ${low ?? 'you'}`}
     >
       {Icon ? <Icon size={30} /> : <HeartIcon size={30} />}
     </button>

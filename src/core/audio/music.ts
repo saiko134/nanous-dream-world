@@ -9,7 +9,7 @@ import { mulberry32 } from '../util';
 
 export type MusicTheme =
   | 'hub'
-  /** Duddley's house, awake and asleep */
+  /** Dudley's house, awake and asleep */
   | 'home'
   | 'lullaby'
   | 'dr0'
@@ -17,11 +17,13 @@ export type MusicTheme =
   | 'dr2'
   | 'dr3'
   | 'dr4'
-  | 'jd0'
-  | 'jd1'
-  | 'jd2'
-  | 'jd3'
-  | 'jd4'
+  | 'dj0'
+  | 'dj1'
+  | 'dj2'
+  | 'dj3'
+  | 'dj4'
+  | 'dj5'
+  | 'dj6'
   | 'db0'
   | 'db1'
   | 'db2'
@@ -83,7 +85,22 @@ const WORLD_MOODS: Omit<ThemeDef, 'lead' | 'seed'>[] = [
 /** each game plays the five moods with its own instruments (and here and there its own harmony) */
 const GAME_TUNES: Record<string, { leads: Lead[]; lead2: Lead; shift: number; seed: number; mood?: (Partial<ThemeDef> | undefined)[] }> = {
   dr: { leads: ['celesta', 'marimba', 'marimba', 'flute', 'harp'], lead2: 'musicbox', shift: 0, seed: 100 },
-  jd: { leads: ['glass', 'musicbox', 'glass', 'celesta', 'musicbox'], lead2: 'celesta', shift: 2, seed: 200 },
+  // hop, hop, hop: a tune with springs under it for every one of the seven worlds
+  dj: {
+    leads: ['marimba', 'musicbox', 'flute', 'marimba', 'glass', 'celesta', 'musicbox'],
+    lead2: 'glass',
+    shift: 0,
+    seed: 700,
+    mood: [
+      { bpm: 108, root: 60, scale: MAJOR, progression: [0, 3, 4, 0, 5, 3, 1, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.55, swing: 0.16, padCutoff: 1600 },
+      { bpm: 112, root: 65, scale: LYDIAN, progression: [0, 1, 5, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.6, swing: 0.16, padCutoff: 1800 },
+      { bpm: 104, root: 57, scale: DORIAN, progression: [0, 3, 0, 6], meter: 4, arp: 'harp', perc: 'shaker', density: 0.5, swing: 0.1, padCutoff: 1400 },
+      { bpm: 114, root: 62, scale: MIXO, progression: [0, 6, 3, 0], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.6, swing: 0.18, padCutoff: 1700 },
+      { bpm: 108, root: 64, scale: LYDIAN, progression: [0, 4, 1, 5], meter: 4, arp: 'harp', perc: 'shaker', density: 0.5, swing: 0, padCutoff: 1900 },
+      { bpm: 118, root: 55, scale: DORIAN, progression: [0, 5, 3, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.6, swing: 0, padCutoff: 1500 },
+      { bpm: 124, root: 60, scale: MAJOR, progression: [5, 3, 0, 4], meter: 4, arp: 'pluck', perc: 'shaker', density: 0.68, swing: 0.08, padCutoff: 2000 },
+    ],
+  },
   // an endless climb: every sky is a little livelier than the one before
   db: {
     leads: ['marimba', 'musicbox', 'glass', 'harp', 'marimba'],
@@ -198,7 +215,7 @@ function themeDef(t: MusicTheme): ThemeDef {
     };
   const game = t.slice(0, 2);
   const w = Number(t[2]);
-  const mood = WORLD_MOODS[w];
+  const mood = WORLD_MOODS[w % WORLD_MOODS.length];
   const g = GAME_TUNES[game];
   return { ...mood, ...(g.mood?.[w] ?? {}), lead: g.leads[w], lead2: g.lead2, root: (g.mood?.[w]?.root ?? mood.root) + g.shift, seed: g.seed + w };
 }

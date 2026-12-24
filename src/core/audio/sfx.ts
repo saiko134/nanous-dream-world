@@ -1,7 +1,7 @@
 /**
  * Sound-effect recipes. Each recipe schedules oscillators / filtered noise at
  * time `t` and returns its duration in seconds. Material-specific sounds give
- * Dream Rooms objects their tactile feel; crystal sounds drive Jewel Dreams.
+ * Dream Rooms objects their tactile feel; crystal sounds sparkle in the rest.
  */
 import type { AudioEngine } from './engine';
 
@@ -1134,6 +1134,121 @@ export const SFX = {
     noise(a, t, { dur: 0.6, gain: 0.07, type: 'bandpass', freq: 900, freqEnd: 5200, Q: 0.7, attack: 0.15, wet: 0.6 });
     return 1.1;
   },
+  /* ---------------- Dudley Jump ---------------- */
+  /** paws on a step: soft, because it sounds every second */
+  djHop: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 190 * p, freqEnd: 410 * p, dur: 0.1, gain: 0.1, glide: 0.08, wet: 0.15 });
+    noise(a, t, { dur: 0.05, gain: 0.05, type: 'lowpass', freq: 900, wet: 0.1 });
+    return 0.12;
+  },
+  /** a spring that keeps wobbling for a moment */
+  djSpring: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    tone(a, t, { freq: 220 * p, freqEnd: 980 * p, dur: 0.24, gain: 0.15, glide: 0.2, type: 'triangle', wet: 0.3 });
+    for (let i = 0; i < 6; i++) tone(a, t + 0.05 + i * 0.045, { freq: (620 + (i % 2) * 210) * p, freqEnd: (560 + (i % 2) * 210) * p, dur: 0.05, gain: 0.05 * (1 - i / 7), type: 'triangle', wet: 0.3 });
+    return 0.4;
+  },
+  djWhee: (a, t) => {
+    tone(a, t, { freq: 520, freqEnd: 1560, dur: 0.6, gain: 0.05, glide: 0.5, wet: 0.5 });
+    noise(a, t, { dur: 0.6, gain: 0.08, type: 'bandpass', freq: 700, freqEnd: 4200, Q: 0.8, attack: 0.12, wet: 0.5 });
+    return 0.6;
+  },
+  /** right in the middle: every one in a row a step higher */
+  djPurrfect: (a, t, o) => {
+    const f = 659.25 * pentaRatio(o.pitch ?? 0);
+    bell(a, t, f, 0.4, 0.085, [1, 2, 3.01], 0, 0.9);
+    bell(a, t + 0.055, f * 1.5, 0.45, 0.055, [1, 2.01], 0, 1);
+    return 0.4;
+  },
+  djTwinkle: (a, t, o) => {
+    bell(a, t, 1046.5 * pentaRatio(o.pitch ?? 0), 0.2, 0.036, [1, 2.01], 0, 0.8);
+    return 0.14;
+  },
+  djBigStar: (a, t) => {
+    [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(a, t + i * 0.045, f, 0.5, 0.05, [1, 2.01], 0, 1));
+    return 0.6;
+  },
+  djPower: (a, t) => {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(a, t + i * 0.05, f, 0.55, 0.075, [1, 2], 0, 0.9));
+    noise(a, t, { dur: 0.35, gain: 0.07, type: 'bandpass', freq: 1200, freqEnd: 5200, Q: 0.8, attack: 0.08, wet: 0.5 });
+    return 0.6;
+  },
+  djThrow: (a, t, o) => {
+    const p = o.pitch ?? 1;
+    noise(a, t, { dur: 0.12, gain: 0.08, type: 'bandpass', freq: 1500 * p, freqEnd: 4600 * p, Q: 1.2, wet: 0.25 });
+    bell(a, t + 0.02, 1760 * p, 0.18, 0.04, [1, 2.01], 0, 0.7);
+    return 0.16;
+  },
+  /** on the head of a nightmare: a squeak and a boing */
+  djStomp: (a, t) => {
+    tone(a, t, { freq: 1300, freqEnd: 420, dur: 0.12, gain: 0.12, glide: 0.1, type: 'triangle', wet: 0.2 });
+    tone(a, t + 0.03, { freq: 160, freqEnd: 520, dur: 0.18, gain: 0.18, glide: 0.14, wet: 0.2 });
+    [783.99, 1174.66].forEach((f, i) => bell(a, t + 0.06 + i * 0.05, f, 0.35, 0.06, [1, 2.01], 0, 0.8));
+    return 0.35;
+  },
+  djCrunch: (a, t) => {
+    for (let i = 0; i < 4; i++) noise(a, t + i * 0.024, { dur: 0.05, gain: 0.14 - i * 0.02, type: 'bandpass', freq: 1500 + (i % 2) * 900, Q: 1.4, wet: 0.12 });
+    tone(a, t, { freq: 240, freqEnd: 120, dur: 0.08, gain: 0.1, wet: 0.1 });
+    return 0.16;
+  },
+  djPop: (a, t) => {
+    tone(a, t, { freq: 420, freqEnd: 1250, dur: 0.07, gain: 0.12, glide: 0.05, wet: 0.25 });
+    noise(a, t + 0.03, { dur: 0.05, gain: 0.07, type: 'highpass', freq: 3200, wet: 0.3 });
+    return 0.12;
+  },
+  djPuff: (a, t) => {
+    noise(a, t, { dur: 0.3, gain: 0.12, type: 'lowpass', freq: 1300, freqEnd: 300, attack: 0.02, wet: 0.3 });
+    return 0.3;
+  },
+  djBalloon: (a, t) => {
+    noise(a, t, { dur: 0.5, gain: 0.08, type: 'bandpass', freq: 500, freqEnd: 1900, Q: 0.8, attack: 0.1, wet: 0.4 });
+    [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => bell(a, t + i * 0.08, f, 0.6, 0.05, [1, 2], 0, 1));
+    return 0.8;
+  },
+  djRocket: (a, t) => {
+    noise(a, t, { dur: 1.3, gain: 0.2, type: 'bandpass', freq: 300, freqEnd: 2600, Q: 0.7, attack: 0.1, wet: 0.35 });
+    tone(a, t, { freq: 110, freqEnd: 420, dur: 1, gain: 0.1, glide: 0.9, type: 'sawtooth', wet: 0.3 });
+    return 1.3;
+  },
+  djLand: (a, t) => {
+    noise(a, t, { dur: 0.3, gain: 0.12, type: 'lowpass', freq: 1000, freqEnd: 260, wet: 0.25 });
+    tone(a, t, { freq: 260, freqEnd: 130, dur: 0.16, gain: 0.14, wet: 0.15 });
+    return 0.3;
+  },
+  /** the meter is full */
+  djRush: (a, t) => {
+    a.duck(0.35, 1.2);
+    noise(a, t, { dur: 0.9, gain: 0.16, type: 'bandpass', freq: 500, freqEnd: 6000, Q: 0.7, attack: 0.25, wet: 0.5 });
+    for (let i = 0; i < 12; i++) bell(a, t + i * 0.045, 523.25 * pentaRatio(i), 0.6, 0.06, [1, 2, 3.01], 0, 1);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f) => bell(a, t + 0.58, f, 1.3, 0.07, [1, 2, 3.01], 0, 1));
+    return 1.8;
+  },
+  /** through the clouds into a new world */
+  djWorld: (a, t) => {
+    noise(a, t, { dur: 0.8, gain: 0.12, type: 'bandpass', freq: 700, freqEnd: 3600, Q: 0.6, attack: 0.2, wet: 0.6 });
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => bell(a, t + 0.1 + i * 0.09, f, 0.9, 0.08, [1, 2, 3.01], 0, 1));
+    [523.25, 783.99, 1318.5].forEach((f) => bell(a, t + 0.62, f, 1.4, 0.06, [1, 2, 3.01], 0, 1));
+    return 1.8;
+  },
+  djSaved: (a, t) => {
+    tone(a, t, { freq: 700, freqEnd: 180, dur: 0.2, gain: 0.12, glide: 0.18, type: 'triangle', wet: 0.3 });
+    noise(a, t + 0.14, { dur: 0.35, gain: 0.18, type: 'lowpass', freq: 1200, freqEnd: 260, wet: 0.3 });
+    tone(a, t + 0.18, { freq: 170, freqEnd: 900, dur: 0.42, gain: 0.15, glide: 0.36, wet: 0.35 });
+    [783.99, 1046.5, 1318.5].forEach((f, i) => bell(a, t + 0.32 + i * 0.07, f, 0.6, 0.06, [1, 2], 0, 1));
+    return 0.9;
+  },
+  djPillow: (a, t) => {
+    noise(a, t, { dur: 0.4, gain: 0.24, type: 'lowpass', freq: 900, freqEnd: 180, wet: 0.25 });
+    tone(a, t, { freq: 170, freqEnd: 80, dur: 0.24, gain: 0.24, wet: 0.15 });
+    tone(a, t + 0.2, { freq: 190, freqEnd: 330, dur: 0.12, gain: 0.08, wet: 0.2 });
+    return 0.5;
+  },
+  djGo: (a, t) => {
+    tone(a, t, { freq: 200, freqEnd: 900, dur: 0.3, gain: 0.14, glide: 0.26, type: 'triangle', wet: 0.3 });
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(a, t + 0.1 + i * 0.07, f, 0.6, 0.06, [1, 2], 0, 1));
+    return 0.8;
+  },
   /** the propeller starts and off he goes */
   warsGo: (a, t) => {
     for (let i = 0; i < 7; i++) noise(a, t + i * (0.075 - i * 0.006), { dur: 0.05, gain: 0.09, type: 'bandpass', freq: 380 + i * 90, Q: 1.5, wet: 0.2 });
@@ -1252,7 +1367,7 @@ export const SFX = {
     return 1.2;
   },
 
-  /* ---------------- at home with Duddley ---------------- */
+  /* ---------------- at home with Dudley ---------------- */
   homeCrunch: (a, t, o) => {
     const p = o.pitch ?? 1;
     for (let i = 0; i < 3; i++) noise(a, t + i * 0.055, { dur: 0.05, gain: 0.2 - i * 0.04, type: 'bandpass', freq: (1500 + Math.random() * 900) * p, Q: 1.6, wet: 0.12 });

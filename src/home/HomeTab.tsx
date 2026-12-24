@@ -1,5 +1,5 @@
 /**
- * HOME: Duddley's own house. The 3D rooms fill the screen; on top float what he
+ * HOME: Dudley's own house. The 3D rooms fill the screen; on top float what he
  * thinks, what you can give him, and how he is doing. Every meter at the
  * bottom is also the way to the room that takes care of it. One switch turns
  * all of it into a doll's house you can furnish yourself (decorate.tsx).
@@ -147,7 +147,7 @@ export default function HomeTab({ active }: { active: boolean }) {
       } else if (!isHappy(before) && isHappy(now)) {
         setTimeout(() => {
           sfx('chime', { pitch: 4 });
-          say('Duddley is happy! +20% coins in every game');
+          say('Dudley is happy! +20% coins in every game');
           burstAt(pane.current?.querySelector('.hm-friend') ?? null, 14, 70);
         }, 900);
       }
@@ -781,7 +781,7 @@ export default function HomeTab({ active }: { active: boolean }) {
                 <div className="hm-line">
                   <span className="hm-grow">
                     <b>Shh…</b>
-                    <small>Duddley is asleep. Awake in {nap(home)}.</small>
+                    <small>Dudley is asleep. Awake in {nap(home)}.</small>
                   </span>
                   <Btn variant="lav" size="s" onClick={() => enter(3)}>
                     To his bed

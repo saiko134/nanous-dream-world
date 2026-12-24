@@ -349,7 +349,7 @@ describe('in the game', () => {
     const code = useBackup.getState().code!;
     const tablet = localVault(here.store, () => 'tablet');
     await tablet.open(code, 'take');
-    g().completeLevel('jeweldreams', 0, { ...run, moves: 10 });
+    g().completeLevel('colorsort', 0, { ...run, moves: 10 });
     expect(await backupNow()).toBe(false);
     expect(useBackup.getState().moved).toMatchObject({ both: true, card: { levels: 0 } });
     expect(await keepThisOne()).toBe(true);

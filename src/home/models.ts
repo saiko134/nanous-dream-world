@@ -1,5 +1,5 @@
 /**
- * Furniture that was made for Duddley's house itself: televisions, a running
+ * Furniture that was made for Dudley's house itself: televisions, a running
  * wheel, a pond for the garden … It joins the big library of Dream Rooms, so
  * everything in the house is built, coloured and drawn the same way.
  */

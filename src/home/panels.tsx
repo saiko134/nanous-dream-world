@@ -1,4 +1,4 @@
-/** The sheets of Duddley's house: today's list, friendship, presents, and decorating. */
+/** The sheets of Dudley's house: today's list, friendship, presents, and decorating. */
 import { useEffect, useState } from 'react';
 
 import { ACCESSORY_MAP } from '../config/cosmetics';
@@ -20,7 +20,7 @@ import {
   type FriendReward,
   type RoomId,
 } from '../config/home';
-import { GAMES, type GameId } from '../config/games';
+import { GAMES, isLevelGame, type GameId } from '../config/games';
 import { friendship, openGift, openLevel, waitingLevel, type HomeState } from '../core/care';
 import { haptic, sfx } from '../core/feedback';
 import { useGame } from '../core/store';
@@ -135,7 +135,7 @@ export function StampCard({ home }: { home: HomeState }) {
 
 export function TodaySheet({ home, onClose, onRoom }: { home: HomeState; onClose: () => void; onRoom: (r: RoomId | null) => void }) {
   return (
-    <Modal title="Today with Duddley" onClose={onClose} className="hm-sheet">
+    <Modal title="Today with Dudley" onClose={onClose} className="hm-sheet">
       <ul className="hm-tasks">
         {CARE_TASKS.map((t) => {
           const done = home.done.includes(t.id);
@@ -195,7 +195,7 @@ export function GiftSheet({ onClose, onOpened }: { onClose: () => void; onOpened
       { kind: 'food', id: gift.food, n: 1 },
     ];
     if (gift.prize?.kind === 'decor') list.unshift({ kind: 'decor', id: gift.prize.id });
-    setTimeout(() => onOpened({ title: gift.prize ? 'Your card is full!' : 'For a day of good care', sub: 'From Duddley, with love', list }), 380);
+    setTimeout(() => onOpened({ title: gift.prize ? 'Your card is full!' : 'For a day of good care', sub: 'From Dudley, with love', list }), 380);
   };
   return (
     <div className="hm-reward hm-giftbox" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -326,7 +326,7 @@ export function WinSheet({ id, home, onClose, onPlay }: { id: FoodId; home: Home
         <>
           <p>
             {(home.pantry[id] ?? 0) === 0 && 'All gone! '}
-            {game === 'dreamblocks' || game === 'dreamwars'
+            {!isLevelGame(game)
               ? `Bring it home from a good run in ${GAMES[game].name}.`
               : `Every level you finish in ${GAMES[game].name} brings a snack home. A new or perfect level brings two.`}
           </p>

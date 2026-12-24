@@ -65,7 +65,7 @@ export type Phase = 'splash' | 'intro' | 'hub';
 interface NavState {
   phase: Phase;
   tab: number;
-  /** the room of Duddley's house somebody asked for (the HOME tab picks it up) */
+  /** the room of Dudley's house somebody asked for (the HOME tab picks it up) */
   visit: RoomId | null;
   /** something from the cupboard that he may put down there */
   carry: string | null;

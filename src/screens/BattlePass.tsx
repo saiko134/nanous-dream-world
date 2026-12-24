@@ -1,6 +1,6 @@
 /**
  * The pass: thirty free tiers. The chosen reward stands on the stage (outfits
- * and accessories on Duddley himself, stickers on a podium block), below it the
+ * and accessories on Dudley himself, stickers on a podium block), below it the
  * energy bar, the track with all tiers and today's missions.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -24,7 +24,7 @@ import {
   type PassTier,
 } from '../config/battlepass';
 import { RARITIES, SKIN_MAP, SKIN_OCCUPIES, type AccessorySlot, type SkinId } from '../config/cosmetics';
-import { GAMES, isLevelGame } from '../config/games';
+import { ENDLESS_GAMES, GAMES, isLevelGame } from '../config/games';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { nextLevelIndex, useGame } from '../core/store';
 import { sfx, haptic } from '../core/feedback';
@@ -462,7 +462,7 @@ export function Missions({ day: kept, unit, word }: { day: PassState['day']; uni
             New star <b>+{ENERGY.star}</b>
           </i>
           <i>
-            {GAMES.dreamblocks.short}, {GAMES.dreamwars.short} <b>≤{ENERGY.blocksMax}</b>
+            {ENDLESS_GAMES.map((g) => GAMES[g].short).join(', ')} <b>≤{ENERGY.blocksMax}</b>
           </i>
         </span>
       </p>

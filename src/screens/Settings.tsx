@@ -137,7 +137,7 @@ export function SettingsScreen() {
       <Row icon={<VibrateIcon off={!settings.haptics} />} label="Vibration" hint="Haptic feedback on supported phones">
         <button className={`toggle ${settings.haptics ? 'on' : ''}`} onClick={() => toggle('haptics')} aria-pressed={settings.haptics} aria-label="Vibration" />
       </Row>
-      <Row icon={<ShapesIcon />} label="Colour symbols" hint="Shapes on jewels for colour-blind play">
+      <Row icon={<ShapesIcon />} label="Colour symbols" hint="Shapes on the colours, for colour-blind play">
         <button className={`toggle ${settings.symbols ? 'on' : ''}`} onClick={() => toggle('symbols')} aria-pressed={settings.symbols} aria-label="Colour symbols" />
       </Row>
       <Row icon={<EditIcon />} label="Player name">
@@ -155,7 +155,7 @@ export function SettingsScreen() {
         <span>
           {leaderboard.mode === 'offline'
             ? 'The online leaderboard is not open yet. Nothing leaves this device.'
-            : 'Leaderboard: online. Others see your name, Duddley’s look, your collection and your best results. Your backup is private: only your dream code opens it.'}
+            : 'Leaderboard: online. Others see your name, Dudley’s look, your collection and your best results. Your backup is private: only your dream code opens it.'}
         </span>
       </div>
       <div className="set-danger">

@@ -34,7 +34,7 @@ describe('the order of the chest show', () => {
 });
 
 describe('what waits in a big chest', () => {
-  it('is known before it opens, so Duddley can get dressed', () => {
+  it('is known before it opens, so Dudley can get dressed', () => {
     const big = Array.from({ length: 60 }, (_, i) => i + 1).filter(isBig);
     for (const n of big.slice(0, 8)) {
       const o = openChest({ ...freshRoad(), steps: 90000, opened: n - 1 }, 'road', none, () => 0.3)!;

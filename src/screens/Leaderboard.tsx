@@ -13,6 +13,10 @@ import { GAME_LOOK } from '../ui/gameLook';
 import { sfx } from '../core/feedback';
 import { formatNumber } from '../core/util';
 import { SkyBackdrop } from '../ui/Logo';
+import { LiveCats } from '../cat/LiveCats';
+
+/** the winner comes last */
+const JUMP_IN = [2, 1, 0];
 
 const FILTERS: { id: BoardFilter; label: string }[] = [{ id: 'all', label: 'All' }, ...GAME_IDS.map((g) => ({ id: g, label: GAMES[g].short }))];
 
@@ -99,13 +103,21 @@ export function LeaderboardScreen() {
         {!error && !!data?.entries.length && (
           <>
             <div className="podium">
+              <i className="podium-beam b1" aria-hidden />
+              <i className="podium-beam b2" aria-hidden />
+              <i className="podium-beam b3" aria-hidden />
+              <LiveCats looks={top.map((e) => ({ skin: e.skin, accessories: e.accessories }))} order={JUMP_IN.slice(-top.length)} />
+              <Glitter n={14} />
+              <span className="podium-crown">
+                <CrownIcon />
+              </span>
               {[1, 0, 2].map((i) =>
                 top[i] ? <PodiumSpot key={top[i].id} e={top[i]} place={(i + 1) as 1 | 2 | 3} filter={filter} onOpen={open} onDecorate={decorate} /> : <div key={i} className="podium-spot is-empty" />,
               )}
             </div>
             <ol className="lb-list">
-              {rest.map((e) => (
-                <Row key={e.id} e={e} filter={filter} onOpen={open} />
+              {rest.map((e, i) => (
+                <Row key={e.id} e={e} filter={filter} onOpen={open} at={i} />
               ))}
             </ol>
           </>
@@ -120,23 +132,38 @@ export function LeaderboardScreen() {
   );
 }
 
+/** paper stars that keep coming down over the winners */
+export function Glitter({ n }: { n: number }) {
+  return (
+    <div className="glitter" aria-hidden>
+      {Array.from({ length: n }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${(i * 61.8) % 100}%`,
+            animationDelay: `${-((i * 1.37) % 7)}s`,
+            animationDuration: `${5.5 + ((i * 0.83) % 3)}s`,
+            ['--h' as string]: (i * 67) % 360,
+            ['--s' as string]: 0.7 + ((i * 0.37) % 0.8),
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function PodiumSpot({ e, place, filter, onOpen, onDecorate }: { e: RankedEntry; place: 1 | 2 | 3; filter: BoardFilter; onOpen: (e: RankedEntry) => void; onDecorate: () => void }) {
   return (
     <div className={`podium-spot p${place} ${e.isYou ? 'is-you' : ''}`}>
       <button className="podium-open" onClick={() => onOpen(e)} aria-label={`Open the profile of ${e.name}`} />
-      {place === 1 && (
-        <span className="podium-crown">
-          <CrownIcon />
-        </span>
-      )}
-      <div className="podium-cat">
+      <div className="podium-cat" data-cat={place - 1}>
         <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} kind="full" size={place === 1 ? 112 : 92} rarity={SKIN_MAP[e.skin]?.rarity ?? 'common'} ring={false} />
       </div>
+      <PodiumBlock place={place} score={e.score} sub={filter !== 'all' ? `/${formatNumber(GAME_MAX_TROPHIES(filter))}` : undefined} stickers={e.podium} />
       <div className="podium-name">
         <b>{e.name}</b>
         {e.isYou && <span className="you-tag">YOU</span>}
       </div>
-      <PodiumBlock place={place} score={e.score} sub={filter !== 'all' ? `/${formatNumber(GAME_MAX_TROPHIES(filter))}` : undefined} stickers={e.podium} />
       {e.isYou && (
         <button className="podium-edit" onClick={onDecorate}>
           <BrushIcon /> Decorate
@@ -146,9 +173,9 @@ function PodiumSpot({ e, place, filter, onOpen, onDecorate }: { e: RankedEntry; 
   );
 }
 
-function Row({ e, filter, onOpen }: { e: RankedEntry; filter: BoardFilter; onOpen: (e: RankedEntry) => void }) {
+function Row({ e, filter, onOpen, at = 99 }: { e: RankedEntry; filter: BoardFilter; onOpen: (e: RankedEntry) => void; /** the first ones come in one by one */ at?: number }) {
   return (
-    <li className={`lb-row ${e.isYou ? 'is-you' : ''}`}>
+    <li className={`lb-row ${e.isYou ? 'is-you' : ''} ${at < 10 ? 'comes-in' : ''}`} style={at < 10 ? { ['--at' as string]: at } : undefined}>
       <button className="lb-open" onClick={() => onOpen(e)} aria-label={`Open the profile of ${e.name}`} />
       <span className="lb-rank">{e.score > 0 ? e.rank : '–'}</span>
       <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} size={44} rarity={SKIN_MAP[e.skin]?.rarity ?? 'common'} />

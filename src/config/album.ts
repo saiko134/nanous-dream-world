@@ -1,5 +1,5 @@
 /**
- * The album: one big painting, "Duddley's Big Dream", cut into 64 pieces.
+ * The album: one big painting, "Dudley's Big Dream", cut into 64 pieces.
  * Every page is one of its eight worlds, eight pieces each, and a full page is
  * worth an outfit you cannot buy anywhere. The painting itself is made by
  * scripts/bake-pics.mjs (src/art); ui/puzzle.ts cuts it into pieces.
@@ -7,14 +7,14 @@
  *   space   winter
  *   fairy   blossom
  *   candy   desert
- *   sea     pirate      and Duddley sleeps in the middle, on four of them
+ *   sea     pirate      and Dudley sleeps in the middle, on four of them
  *
  * The ids travel in the save, so they never change.
  */
 import { SKIN_MAP, type Rarity, type SkinId } from './cosmetics';
 
 /** the painting in pieces: across and down; a page is COLS by ROWS of them */
-export const PAINTING = { name: "Duddley's Big Dream", across: 8, down: 8, cols: 4, rows: 2, /** height of a piece when it is 1 wide */ tall: 1.25 } as const;
+export const PAINTING = { name: "Dudley's Big Dream", across: 8, down: 8, cols: 4, rows: 2, /** height of a piece when it is 1 wide */ tall: 1.25 } as const;
 
 /** the knobs of a piece stick out this far; the picture of a page has a margin of the same size */
 export const ART_EDGE = 0.25;
@@ -73,7 +73,7 @@ export const ALBUM: AlbumSet[] = [
   ]),
   page('candy', 'Candy Land', 'Please do not lick the painting.', [0, 2], '#ff6fa8', '#b52a68', ['#ffe3f0', '#ff9ec6'], 'sundaeBest', [
     [4, 'Gummy Bear', 'gummyBear', 2],
-    [3, "Duddley's Nose", 'jellyBeans'],
+    [3, "Dudley's Nose", 'jellyBeans'],
     [5, 'Giant Doughnut', 'donutRing'],
     [0, 'Lollipop Tree', 'lollipopTree'],
     [1, 'Candy Floss Tree', 'cottonTree', 1],
@@ -103,7 +103,7 @@ export const ALBUM: AlbumSet[] = [
   ]),
   page('blossom', 'Blossom Garden', 'Quiet water, soft petals, one loud drum.', [1, 1], '#f0588f', '#9c1f50', ['#fff0f5', '#ffbcd4'], 'sakuraShogun', [
     [5, 'Daruma', 'daruma'],
-    [4, "Duddley's Back", 'wagasa'],
+    [4, "Dudley's Back", 'wagasa'],
     [2, 'Stone Lantern', 'stoneLantern'],
     [7, 'Bamboo Fountain', 'waterBasin'],
     [0, 'Carp Streamers', 'koiFlag'],
@@ -113,7 +113,7 @@ export const ALBUM: AlbumSet[] = [
   ]),
   page('desert', 'Desert Treasures', 'Older than the oldest cat.', [1, 2], '#f0a020', '#8f5208', ['#fff0c0', '#ffc865'], 'sunPharaoh', [
     [6, 'Magic Lamp', 'clayPots'],
-    [0, "Duddley's Tail", 'magicLamp'],
+    [0, "Dudley's Tail", 'magicLamp'],
     [3, 'Big Cactus', 'bigCactus'],
     [4, 'Camel', 'camel'],
     [1, 'Flying Carpet', 'flyingCarpet'],
@@ -132,7 +132,7 @@ export const ALBUM: AlbumSet[] = [
     [2, 'Pirate Ship', 'pirateShip'],
   ]),
   page('fairy', 'Fairy Forest', 'Knock softly. Somebody lives here.', [0, 1], '#8a5fe0', '#472a96', ['#e9dcff', '#a8dcb0'], 'moonwing', [
-    [7, "Duddley's Ears", 'toadstoolSeat', 3],
+    [7, "Dudley's Ears", 'toadstoolSeat', 3],
     [3, 'Jar of Fireflies', 'fireflyJar'],
     [2, 'Bluebell Lamp', 'flowerLamp'],
     [6, 'Butterfly Bush', 'dragonfly'],

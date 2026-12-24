@@ -34,7 +34,7 @@ export function UpdateGate() {
             <span className="ug-bar" role="progressbar" aria-valuenow={Math.round(part * 100)}>
               <i style={{ transform: `scaleX(${part})` }} />
             </span>
-            <p>Duddley carries everything in. The game starts again by itself.</p>
+            <p>Dudley carries everything in. The game starts again by itself.</p>
           </>
         ) : (
           <>

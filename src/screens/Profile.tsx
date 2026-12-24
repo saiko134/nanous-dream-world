@@ -6,7 +6,7 @@ import { Btn, CatAvatar, Modal } from '../ui/components';
 import { BackIcon, EditIcon, TrophyIcon, CoinIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
 import { CollectionSection, GameCards, StatSection, joinedText } from '../ui/ProfileParts';
-import { SKIN_MAP } from '../config/cosmetics';
+import { RARITIES, SKIN_MAP } from '../config/cosmetics';
 import { NAME_MAX, tagFromId, validateName } from '../core/names';
 import { myEntry } from '../services/leaderboard';
 import { formatNumber } from '../core/util';
@@ -14,6 +14,9 @@ import { useThumbnail } from '../games/registry';
 import { Gallery } from './Gallery';
 import { sfx, haptic } from '../core/feedback';
 import { toast } from '../ui/toast';
+import { LiveCats } from '../cat/LiveCats';
+import { CatTalk, useTalk } from '../ui/CatTalk';
+import { linesOf } from '../ui/catLines';
 
 export function ProfileScreen() {
   const pop = useNav((s) => s.pop);
@@ -23,6 +26,7 @@ export function ProfileScreen() {
   const bgIndex = s.profileBackground ? parseInt(s.profileBackground.slice(3), 10) - 1 : -1;
   const bg = useThumbnail('dreamrooms', Math.max(0, bgIndex), bgIndex >= 0);
   const me = myEntry(s);
+  const talk = useTalk(() => (me ? linesOf(me, true) : []));
   if (!s.profile || !me?.card) return null;
   const rarity = SKIN_MAP[s.equippedSkin].rarity;
 
@@ -35,10 +39,14 @@ export function ProfileScreen() {
         <span style={{ width: 46 }} />
       </header>
       <div className="profile-scroll hidden-scroll">
-        <div className="profile-card">
+        <div className="profile-card is-alive" style={{ ['--rc' as string]: RARITIES[rarity].color }}>
           <div className="pc-bg" style={bg ? { backgroundImage: `url(${bg})` } : undefined} />
-          <div className="pc-cat">
-            <CatAvatar look={look} kind="full" size={150} rarity={rarity} ring={false} />
+          <i className="pc-rays" aria-hidden />
+          <Motes n={12} />
+          <LiveCats looks={[look]} above={0} onTap={talk.next} />
+          <CatTalk talk={talk} />
+          <div className="pc-cat" data-cat={0}>
+            <CatAvatar look={look} kind="full" size={172} rarity={rarity} ring={false} />
           </div>
           <div className="pc-name">
             <h2 className="t-stroke">{s.profile.name}</h2>
@@ -70,6 +78,19 @@ export function ProfileScreen() {
   );
 }
 
+/** little lights that rise around him */
+function Motes({ n }: { n: number }) {
+  return (
+    <div className="pc-motes" aria-hidden>
+      {Array.from({ length: n }, (_, i) => (
+        <i
+          key={i}
+          style={{ left: `${6 + ((i * 61.8) % 88)}%`, animationDelay: `${-((i * 1.13) % 6)}s`, animationDuration: `${4.6 + ((i * 0.71) % 2.6)}s`, ['--s' as string]: 0.6 + ((i * 0.29) % 0.9) }}
+        />
+      ))}
+    </div>
+  );
+}
 
 export function RenameModal({ onClose }: { onClose: () => void }) {
   const current = useGame((s) => s.profile?.name ?? '');

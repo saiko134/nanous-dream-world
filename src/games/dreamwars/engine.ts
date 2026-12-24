@@ -16,7 +16,7 @@ import { calmPose } from './bosses/rigs';
 import { BossShow } from './bosses/show';
 import { PERK_MAP, type Perk } from './perks';
 import { SHEET, type SpriteName } from './sheet';
-import { BOSSES, BOSS_EVERY, BOSS_NAMES, CHAIN_STEP, LASTS, MAX_MULT, MAX_WEAPON, W, World, type BossKind, type DropKind, type Foe, type GameEvent, type ShotKind, type Timed } from './world';
+import { BOSSES, BOSS_EVERY, BOSS_NAMES, CHAIN_STEP, LASTS, MAX_MULT, MAX_WEAPON, MOODS, W, World, type BossKind, type DropKind, type Foe, type GameEvent, type ShotKind, type Timed } from './world';
 
 export interface WarsResult {
   points: number;
@@ -103,6 +103,7 @@ const FOE_BITS: Record<string, RGB[]> = {
   clock: [hex('#9fdcff'), hex('#ffe08a')],
   crate: [hex('#ff9cc4'), hex('#ffd45c')],
   gold: [hex('#fff28a'), hex('#ffa51c')],
+  captain: [hex('#ffd84a'), hex('#c58bff'), hex('#ffffff')],
   boss: [hex('#ffe08a'), hex('#ff8fc4')],
 };
 /** the ones that are missing here have a drawing of their own (bosses/attacks.ts) */
@@ -985,6 +986,9 @@ export class WarsGame {
           this.bit(l.star, e.x, e.y, { vx: rnd(-170, 170), vy: rnd(-260, -40), s0: rnd(0.4, 0.8), s1: 0.3, dur: rnd(1, 1.9), spin: rnd(-6, 6), tint: pick(RAINBOW), fall: 240, drag: 0.6 });
         this.emit();
         break;
+      case 'captain':
+        sfx('warsWarn', { important: true });
+        break;
       case 'wave':
         if (e.n > 1) sfx('warsWave', { pitch: Math.min(7, e.n - 1) });
         this.enter(Math.floor((e.n - 1) / BOSS_EVERY) % ZONES.length, e.n);
@@ -1077,6 +1081,14 @@ export class WarsGame {
       sfx('warsGold');
       this.burst(f.x, f.y, 22, 320, [GOLD, WHITE], { pics: ['star', 'spark'], add: 0.6, fall: 60 });
     }
+    if (f.kind === 'captain') {
+      sfx('warsGold');
+      haptic('medium');
+      this.shake(0.3);
+      this.ring(f.x, f.y, 0.4, 3, GOLD, 0.6, 1, 'wave');
+      this.burst(f.x, f.y, 26, 340, [GOLD, WHITE, hex('#c58bff')], { pics: ['star', 'confetti', 'spark'], add: 0.4, fall: 90, dur: 0.9 });
+      this.bit(this.art!.l.crown, f.x, f.y - 30, { vy: -190, vx: rnd(-50, 50), s0: 1, s1: 0.9, dur: 0.9, tint: WHITE, spin: rnd(-9, 9) });
+    }
     if (f.kind === 'crate') {
       sfx('boxOpen', { gain: 0.7 });
       this.burst(f.x, f.y, 16, 240, RAINBOW, { pics: ['confetti'], dur: 0.9 });
@@ -1118,7 +1130,7 @@ export class WarsGame {
     }
     if (this.show?.wrecked) return this.emit();
     audio.setTheme(`dw${zone}` as MusicTheme);
-    this.showBanner('wave', `Wave ${wave}`, fresh ? ZONES[zone].name : wave % BOSS_EVERY === 0 ? 'Something big is coming…' : 'Faster!', 1.9);
+    this.showBanner('wave', `Wave ${wave}`, fresh ? ZONES[zone].name : (MOODS[this.world.mood]?.name ?? 'Here they come!'), 1.9);
     this.emit();
   }
 
@@ -1255,7 +1267,7 @@ export class WarsGame {
     this.show?.drawRays(b, ink, t);
     drawMarks(b, w.shots, l, ink, t);
 
-    /* what Duddley shoots */
+    /* what Dudley shoots */
     const gun = this.gunTint();
     const gs = 0.95 + Math.min(6, w.pilot.weapon) * 0.045;
     for (const o of w.bullets) {
@@ -1385,15 +1397,31 @@ export class WarsGame {
         b.put(l.glow, f.x, f.y - 14, 2, 2, ink({ a: 0.45, add: 1, tint: PINK }));
         b.put(s.crate, f.x, f.y, sx, sy, ink({ rot: Math.sin(f.t * 2.2) * 0.13, flash }));
         break;
+      case 'captain': {
+        const aim = f.act === 'aim';
+        const up = Math.sin(f.t * 11 + f.a) > 0;
+        const pic = ([up ? 'bat0' : 'bat1', 'ghost', 'ufo', 'cloud'] as const)[f.skin];
+        const g = [2.05, 2.05, 1.5, 1.42][f.skin];
+        const top = [27, 33, 39, 38][f.skin];
+        b.put(l.glow, f.x, f.y, 3.3, 3.3, ink({ a: 0.42 + 0.14 * Math.sin(t * 5), add: 1, tint: aim ? hex('#ff7a5c') : hex('#c58bff') }));
+        const x = f.x + (aim ? Math.sin(t * 60) * 2 : 0);
+        const rot = Math.sin(f.t * 1.9) * 0.1;
+        b.put(s[pic], x, f.y, g * sx, g * sy, ink({ rot, flash }));
+        // his crown, a little too big for him
+        b.put(l.crown, x + Math.sin(rot) * top, f.y - Math.cos(rot) * top * sy - Math.abs(Math.sin(f.t * 4)) * 1.6, 1, 1, ink({ rot: rot * 1.6 - 0.06, flash: flash * 0.5 }));
+        if (aim) b.put(l.glow, f.x, f.y + 22, 1.5, 1.5, ink({ a: 0.6 + 0.35 * Math.sin(t * 40), add: 1, tint: GOLD }));
+        break;
+      }
       case 'gold':
         b.put(l.glow, f.x, f.y, 2.6, 2.6, ink({ a: 0.6 + 0.2 * Math.sin(t * 8), add: 1, tint: GOLD }));
         b.put(s.gold, f.x, f.y, sx, sy, ink({ rot: Math.sin(f.t * 2) * 0.3, flash }));
         break;
     }
     // tough ones show how much is left
-    if (f.kind !== 'crate' && f.max > 7 && f.hp < f.max && f.hp > 0) {
+    if (f.kind !== 'crate' && (f.kind === 'captain' || f.r > 24 || f.max > 12) && f.hp < f.max && f.hp > 0) {
       const bw = f.r * 1.5;
-      const y = f.y - f.r - 9;
+      // a captain wears his crown there
+      const y = f.kind === 'captain' ? f.y + f.r + 14 : f.y - f.r - 9;
       b.put(l.confetti, f.x, y, (bw + 4) / l.confetti.w, 7 / l.confetti.h, ink({ a: 0.55, tint: [0.14, 0.06, 0.3] }));
       const part = f.hp / f.max;
       b.put(l.confetti, f.x - (bw * (1 - part)) / 2, y, (bw * part) / l.confetti.w, 4 / l.confetti.h, ink({ tint: part > 0.5 ? hex('#8fe88a') : hex('#ffb04a') }));

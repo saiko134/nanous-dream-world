@@ -1,6 +1,6 @@
 /**
  * The photographer of Dream Wars. Normally all of this has been done ahead
- * (scripts/bake-pics.mjs); a phone only makes a picture itself when Duddley
+ * (scripts/bake-pics.mjs); a phone only makes a picture itself when Dudley
  * wears a combination nobody photographed yet.
  */
 import * as THREE from 'three';
@@ -131,7 +131,7 @@ const PAINT: Record<SkinId, Paint> = {
   finalBoss: { main: '#33225f', light: '#ff6fb0', trim: '#f4c867', nose: '#ff2f8f' },
 };
 
-/** Three pictures next to each other: Duddley flying straight, leaning, leaning far. */
+/** Three pictures next to each other: Dudley flying straight, leaning, leaning far. */
 export async function drawPlane(look: CatLook): Promise<HTMLCanvasElement> {
   const d = PLANE.dots;
   const [cv, c] = canvas(d * PLANE.frames, d);

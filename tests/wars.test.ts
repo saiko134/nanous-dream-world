@@ -3,7 +3,7 @@ import { ENDLESS_MAX_TROPHIES, endlessTrophies, warsCoins } from '../src/config/
 import { ENERGY, energyForWars } from '../src/config/battlepass';
 import { bossSheet } from '../src/games/dreamwars/bosses/parts';
 import { MOUTH, RIGS, STAND, STEAM, calmPose, type Hang } from '../src/games/dreamwars/bosses/rigs';
-import { BOSSES, BOSS_EVERY, LASTS, MAX_HEARTS, MAX_MULT, MAX_WEAPON, RAGE_AT, SHOW_AT, W, World, type BossKind, type DropKind, type GameEvent } from '../src/games/dreamwars/world';
+import { BOSSES, BOSS_EVERY, MOODS, LASTS, MAX_HEARTS, MAX_MULT, MAX_WEAPON, RAGE_AT, SHOW_AT, W, World, type BossKind, type DropKind, type GameEvent } from '../src/games/dreamwars/world';
 import { PERKS, PERK_MAP, type Perk } from '../src/games/dreamwars/perks';
 import { SHEET } from '../src/games/dreamwars/sheet';
 import { SKILLS, flight } from './warsPilot';
@@ -130,13 +130,17 @@ describe('Dream Wars', () => {
     expect(w.pilot.hearts).toBe(MAX_HEARTS);
   });
 
-  test('who gets hit can catch the lost piece of his gun again', () => {
+  test('a hit costs a heart and the chain, never anything he has collected', () => {
     const w = new World(760, 8);
     for (let i = 0; i < 4; i++) give(w, 'power');
+    give(w, 'fish');
+    w.pilot.perks.claws = 2;
     w.pilot.safe = 0;
     (w as unknown as { ouch(): void }).ouch();
-    expect(w.pilot.weapon).toBe(4);
-    expect(w.drops.filter((d) => d.kind === 'power')).toHaveLength(1);
+    expect(w.pilot.weapon).toBe(5);
+    expect(w.pilot.left.fish).toBeGreaterThan(5);
+    expect(w.pilot.perks.claws).toBe(2);
+    expect(w.pilot.hearts).toBe(MAX_HEARTS - 1);
   });
 
   test('lightning, yarn balls and catnip clean up by themselves', () => {
@@ -465,10 +469,10 @@ describe('Dream Wars', () => {
     expect(middle(child.map((w) => w.t))).toBeGreaterThan(40);
     expect(middle(good.map((w) => w.t))).toBeGreaterThan(middle(child.map((w) => w.t)));
     expect(middle(good.map((w) => w.score))).toBeGreaterThan(middle(child.map((w) => w.score)) * 1.05);
-    // a run of ten minutes is worth about as much as in the other games: some levels full of trophies, not hundreds
+    // a run of ten minutes is worth about four finished levels, not a whole world
     const trophies = middle(good.map((w) => endlessTrophies('dreamwars', w.score)));
-    expect(trophies).toBeGreaterThan(45);
-    expect(trophies).toBeLessThan(560);
+    expect(trophies).toBeGreaterThan(80);
+    expect(trophies).toBeLessThan(200);
     // and never faster than the leaderboard believes (250 points a second)
     for (const w of good) expect(w.score / w.t).toBeLessThan(230);
   });
@@ -488,8 +492,42 @@ describe('Dream Wars', () => {
     const at = (n: number) => ((w.wave = n), w.heat);
     for (let n = 1; n < 40; n++) {
       if (n % BOSS_EVERY !== 0) expect(at(n + 1), `${n}`).toBeGreaterThan(at(n));
-      else if (n > BOSS_EVERY) expect(at(n + 1)).toBeLessThan(at(n));
+      // hardly a step at all
+      else expect(at(n + 1) - at(n), `${n}`).toBeLessThan(0.25);
       expect(at(n + BOSS_EVERY)).toBeGreaterThan(at(n));
+    }
+  });
+
+  test('the stretch between two bosses is never empty for long, and never a wall', () => {
+    let quiet = 0;
+    let time = 0;
+    let most = 0;
+    let captains = 0;
+    for (const s of [3, 11, 19])
+      flight(s, SKILLS.casual, 330, (g, dt) => {
+        captains += g.events.filter((e) => e.e === 'captain').length;
+        if (g.boss || g.wave < 3 || g.wave > 9) return;
+        time += dt;
+        const busy = g.foes.filter((f) => f.kind !== 'crate' && f.y > 0).length + g.shots.length;
+        if (busy <= 1) quiet += dt;
+        most = Math.max(most, busy);
+      });
+    expect(time).toBeGreaterThan(150);
+    // before 2.1 this was more than half of the time
+    expect(quiet / time).toBeLessThan(0.28);
+    expect(most).toBeLessThan(46);
+    expect(captains).toBeGreaterThan(15);
+  });
+
+  test('every wave has a mood that is not the one before it', () => {
+    const w = new World(760, 4);
+    let last = -1;
+    for (let i = 0; i < 40; i++) {
+      (w as unknown as { nextWave(): void }).nextWave();
+      if (w.wave < 2) continue;
+      expect(MOODS[w.mood].from).toBeLessThanOrEqual(w.wave);
+      expect(w.mood).not.toBe(last);
+      last = w.mood;
     }
   });
 

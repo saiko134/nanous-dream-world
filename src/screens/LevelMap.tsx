@@ -161,8 +161,8 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
   const info = useLevelInfo(game, index);
   const ch = CHALLENGES[game];
   const resume = loadResume(game, index);
-  // the goal of a jewel or colour level is no spoiler; a finished room or fridge is
-  const thumb = useThumbnail(game, index, game === 'jeweldreams' || game === 'colorsort' || !!rec?.completed);
+  // the goal of a colour level is no spoiler; a finished room or fridge is
+  const thumb = useThumbnail(game, index, game === 'colorsort' || !!rec?.completed);
 
   const play = () => {
     onClose();

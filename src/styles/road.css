@@ -1527,6 +1527,24 @@
     radial-gradient(60% 70% at 50% 104%, rgba(255, 236, 170, 0.95), rgba(255, 214, 120, 0) 72%),
     linear-gradient(180deg, #4c3a94 0%, #8a6ad8 52%, #ffb7cf 100%);
 }
+.upd-show.is-jump {
+  height: 230px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #7fb0ff, #ffc4e0 70%, #ffe6b8);
+}
+.upd-show.is-jump canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.upd-show.is-jump > svg {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  filter: drop-shadow(0 4px 6px rgba(40, 20, 100, 0.35));
+}
 .upd-show.is-house {
   background:
     radial-gradient(circle, rgba(255, 255, 255, 0.55) 2.5px, transparent 3px) 0 0 / 26px 26px,

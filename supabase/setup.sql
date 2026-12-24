@@ -13,8 +13,11 @@
 --     impossible claims. The game never sends a trophy total.
 --   * Per level only the best result counts: 30 for finishing + 5 per
 --     challenge = max 40, so each game is capped at 125 x 40 = 5000.
---   * Dream Blocks and Dream Wars are endless: every point ever scored becomes
---     trophies (60 and 250 points each), with the same ceiling of 5000.
+--   * Dream Blocks, Dream Wars and Dudley Jump are endless: every point ever
+--     scored becomes trophies (20, 600 and 500 points each since 2.1.0), with
+--     the same ceiling of 5000.
+--   * Jewel Dreams left the game in 2.1.0. Results of it that were sent before
+--     stay in the table, but nothing counts or shows them any more.
 -- ============================================================================
 
 create table if not exists public.players (
@@ -59,6 +62,14 @@ create table if not exists public.blocks_results (
 
 -- Dream Wars: the same (added in 1.5.0)
 create table if not exists public.wars_results (
+  player_id   uuid primary key references public.players (id) on delete cascade,
+  points      bigint not null default 0 check (points >= 0),
+  best        integer not null default 0 check (best >= 0 and best <= points),
+  updated_at  timestamptz not null default now()
+);
+
+-- Dudley Jump: the same (added in 2.1.0)
+create table if not exists public.jump_results (
   player_id   uuid primary key references public.players (id) on delete cascade,
   points      bigint not null default 0 check (points >= 0),
   best        integer not null default 0 check (best >= 0 and best <= points),
@@ -118,48 +129,49 @@ create index if not exists house_visits_guest on public.house_visits (guest, day
 
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
-create or replace view public.leaderboard
+-- (a view holds no data of its own: it is made afresh every time)
+drop view if exists public.leaderboard;
+create view public.leaderboard
 with (security_invoker = true) as
 select
   p.id                                                              as player_id,
   p.name,
   p.skin,
   p.accessories,
-  coalesce(r.dr, 0)::int                                            as dr_trophies,
-  coalesce(r.jd, 0)::int                                            as jd_trophies,
-  coalesce(r.fd, 0)::int                                            as fd_trophies,
-  least(5000, coalesce(b.points, 0) / 60)::int                      as db_trophies,
-  coalesce(b.best, 0)                                               as db_best,
-  coalesce(r.dr_n, 0)::int                                          as dr_completed,
-  coalesce(r.jd_n, 0)::int                                          as jd_completed,
-  coalesce(r.fd_n, 0)::int                                          as fd_completed,
-  (coalesce(r.dr, 0) + coalesce(r.jd, 0) + coalesce(r.fd, 0) + coalesce(r.cs, 0)
-    + least(5000, coalesce(b.points, 0) / 60) + least(5000, coalesce(w.points, 0) / 250))::int as total_trophies,
-  -- new columns go at the end, so that this script can be run again
   p.podium,
   p.about,
   p.created_at                                                      as joined_at,
-  least(5000, coalesce(w.points, 0) / 250)::int                     as dw_trophies,
-  coalesce(w.best, 0)                                               as dw_best,
+  coalesce(r.dr, 0)::int                                            as dr_trophies,
   coalesce(r.cs, 0)::int                                            as cs_trophies,
-  coalesce(r.cs_n, 0)::int                                          as cs_completed
+  coalesce(r.fd, 0)::int                                            as fd_trophies,
+  least(5000, coalesce(b.points, 0) / 20)::int                      as db_trophies,
+  least(5000, coalesce(w.points, 0) / 600)::int                     as dw_trophies,
+  least(5000, coalesce(j.points, 0) / 500)::int                     as dj_trophies,
+  (coalesce(r.dr, 0) + coalesce(r.cs, 0) + coalesce(r.fd, 0)
+    + least(5000, coalesce(b.points, 0) / 20) + least(5000, coalesce(w.points, 0) / 600)
+    + least(5000, coalesce(j.points, 0) / 500))::int                as total_trophies,
+  coalesce(b.best, 0)                                               as db_best,
+  coalesce(w.best, 0)                                               as dw_best,
+  coalesce(j.best, 0)                                               as dj_best,
+  coalesce(r.dr_n, 0)::int                                          as dr_completed,
+  coalesce(r.cs_n, 0)::int                                          as cs_completed,
+  coalesce(r.fd_n, 0)::int                                          as fd_completed
 from public.players p
 left join (
   select
     player_id,
     sum(trophies) filter (where level_id like 'dr-%') as dr,
-    sum(trophies) filter (where level_id like 'jd-%') as jd,
-    sum(trophies) filter (where level_id like 'fd-%') as fd,
     sum(trophies) filter (where level_id like 'cs-%') as cs,
+    sum(trophies) filter (where level_id like 'fd-%') as fd,
     count(*) filter (where level_id like 'dr-%') as dr_n,
-    count(*) filter (where level_id like 'jd-%') as jd_n,
-    count(*) filter (where level_id like 'fd-%') as fd_n,
-    count(*) filter (where level_id like 'cs-%') as cs_n
+    count(*) filter (where level_id like 'cs-%') as cs_n,
+    count(*) filter (where level_id like 'fd-%') as fd_n
   from public.level_results
   group by player_id
 ) r on r.player_id = p.id
 left join public.blocks_results b on b.player_id = p.id
-left join public.wars_results w on w.player_id = p.id;
+left join public.wars_results w on w.player_id = p.id
+left join public.jump_results j on j.player_id = p.id;
 
 -- ---------------------------------------------------------------------------
 -- Everyone may read the board, nobody may write to a table directly.
@@ -169,6 +181,7 @@ alter table public.level_facts    enable row level security;
 alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
 alter table public.wars_results   enable row level security;
+alter table public.jump_results   enable row level security;
 -- no rules at all for these five: closed to everybody
 alter table public.dream_backups  enable row level security;
 alter table public.player_devices enable row level security;
@@ -184,10 +197,12 @@ drop policy if exists "blocks are public" on public.blocks_results;
 create policy "blocks are public" on public.blocks_results for select to anon, authenticated using (true);
 drop policy if exists "wars are public" on public.wars_results;
 create policy "wars are public" on public.wars_results for select to anon, authenticated using (true);
+drop policy if exists "jumps are public" on public.jump_results;
+create policy "jumps are public" on public.jump_results for select to anon, authenticated using (true);
 
-revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.leaderboard from anon, authenticated;
+revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard from anon, authenticated;
 revoke all on public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
-grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.leaderboard to anon, authenticated;
+grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard to anon, authenticated;
 
 -- which player a device plays as: itself, unless it woke up a dream from another device
 create or replace function public.player_of(device uuid)
@@ -223,8 +238,8 @@ declare
   all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish', 'ironMask',
                                         'blossom', 'bigWave', 'donut', 'rocketCat', 'snowGlobe', 'goldenAnkh', 'rainbow', 'sushiCat', 'ufo', 'treasure',
                                         'ghostCat', 'zoomies'];
-  all_stats    constant text[] := array['objects', 'jewels', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
-                                        'meteors', 'bosses', 'wave', 'tubes'];
+  all_stats    constant text[] := array['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
+                                        'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'];
   card       jsonb;
   uid        uuid := auth.uid();
   clean      text;
@@ -237,6 +252,7 @@ declare
   claim_best numeric;
   had        public.blocks_results%rowtype;
   flown      public.wars_results%rowtype;
+  jumped     public.jump_results%rowtype;
   roof       bigint;
   total      bigint;
 begin
@@ -357,7 +373,7 @@ begin
       from jsonb_array_elements(case when jsonb_typeof(payload -> 'results') = 'array' then payload -> 'results' else '[]'::jsonb end) e
       where jsonb_typeof(e) = 'object'
     ) c
-    join public.level_facts f on f.level_id = c.lid
+    join public.level_facts f on f.level_id = c.lid and f.level_id not like 'jd-%'
     where (c.ms is null or c.ms between f.min_ms and 86400000)
       and (c.mv is null or c.mv between coalesce(f.min_moves, 1) and 100000)
     order by f.level_id, 4 desc
@@ -404,6 +420,26 @@ begin
       on conflict (player_id) do update
         set points = excluded.points, best = excluded.best, updated_at = now()
         where excluded.points > public.wars_results.points or excluded.best > public.wars_results.best;
+    end if;
+  end if;
+
+  -- Dudley Jump: the same, at 500 points a second
+  if jsonb_typeof(payload -> 'jump' -> 'points') = 'number' and jsonb_typeof(payload -> 'jump' -> 'best') = 'number' then
+    claim := trunc((payload -> 'jump' ->> 'points')::numeric);
+    claim_best := trunc((payload -> 'jump' ->> 'best')::numeric);
+    if claim > 0 and claim_best >= 0 then
+      select * into jumped from public.jump_results where player_id = uid;
+      if jumped.player_id is null then
+        roof := 500000;
+      else
+        roof := jumped.points + floor(extract(epoch from now() - jumped.updated_at) * 500)::bigint;
+      end if;
+      total := greatest(coalesce(jumped.points, 0), least(claim, roof)::bigint);
+      insert into public.jump_results (player_id, points, best, updated_at)
+      values (uid, total, greatest(coalesce(jumped.best, 0), least(claim_best, total, 2000000000)::int), now())
+      on conflict (player_id) do update
+        set points = excluded.points, best = excluded.best, updated_at = now()
+        where excluded.points > public.jump_results.points or excluded.best > public.jump_results.best;
     end if;
   end if;
 
@@ -809,31 +845,6 @@ insert into public.level_facts (level_id, min_ms, par_ms, min_moves, par_moves) 
   ('dr-111',65250,null,null,null), ('dr-112',39150,null,null,null), ('dr-113',60300,null,null,null), ('dr-114',60750,null,null,null), ('dr-115',31950,null,null,null),
   ('dr-116',63450,null,null,null), ('dr-117',42750,null,null,null), ('dr-118',55800,null,null,null), ('dr-119',58050,null,null,null), ('dr-120',38250,null,null,null),
   ('dr-121',61650,null,null,null), ('dr-122',55800,null,null,null), ('dr-123',40950,null,null,null), ('dr-124',58500,null,null,null), ('dr-125',64800,null,null,null),
-  ('jd-001',1250,null,5,18), ('jd-002',1500,null,6,39), ('jd-003',2500,null,10,44), ('jd-004',2250,null,9,52), ('jd-005',2000,null,8,55),
-  ('jd-006',2000,null,8,47), ('jd-007',2500,null,10,68), ('jd-008',2000,null,8,60), ('jd-009',2500,null,10,61), ('jd-010',2250,null,9,55),
-  ('jd-011',2000,null,8,48), ('jd-012',2250,null,9,53), ('jd-013',2750,null,11,58), ('jd-014',3000,null,12,64), ('jd-015',2250,null,9,45),
-  ('jd-016',2750,null,11,55), ('jd-017',2750,null,11,63), ('jd-018',2750,null,11,66), ('jd-019',2500,null,10,48), ('jd-020',2250,null,9,53),
-  ('jd-021',2500,null,10,50), ('jd-022',2750,null,11,47), ('jd-023',3000,null,12,60), ('jd-024',3250,null,13,68), ('jd-025',2750,null,11,64),
-  ('jd-026',3250,null,13,63), ('jd-027',3000,null,12,63), ('jd-028',3500,null,14,71), ('jd-029',3250,null,13,77), ('jd-030',3250,null,13,80),
-  ('jd-031',2750,null,11,51), ('jd-032',3000,null,12,59), ('jd-033',2250,null,9,51), ('jd-034',3250,null,13,53), ('jd-035',2750,null,11,66),
-  ('jd-036',2750,null,11,66), ('jd-037',3000,null,12,66), ('jd-038',3250,null,13,75), ('jd-039',4000,null,16,74), ('jd-040',3500,null,14,75),
-  ('jd-041',3000,null,12,50), ('jd-042',3750,null,15,63), ('jd-043',2750,null,11,60), ('jd-044',3750,null,15,66), ('jd-045',4250,null,17,63),
-  ('jd-046',3500,null,14,71), ('jd-047',3750,null,15,59), ('jd-048',3500,null,14,62), ('jd-049',3500,null,14,56), ('jd-050',4000,null,16,62),
-  ('jd-051',4000,null,16,114), ('jd-052',4000,null,16,120), ('jd-053',3250,null,13,86), ('jd-054',3500,null,14,86), ('jd-055',3750,null,15,77),
-  ('jd-056',3750,null,15,97), ('jd-057',3250,null,13,73), ('jd-058',4000,null,16,81), ('jd-059',3750,null,15,64), ('jd-060',4000,null,16,83),
-  ('jd-061',4500,null,18,93), ('jd-062',4250,null,17,77), ('jd-063',4250,null,17,71), ('jd-064',4250,null,17,69), ('jd-065',4500,null,18,98),
-  ('jd-066',4750,null,19,96), ('jd-067',4500,null,18,80), ('jd-068',5000,null,20,97), ('jd-069',4250,null,17,60), ('jd-070',4500,null,18,74),
-  ('jd-071',4250,null,17,81), ('jd-072',4750,null,19,89), ('jd-073',4500,null,18,66), ('jd-074',4250,null,17,90), ('jd-075',3250,null,13,70),
-  ('jd-076',4250,null,17,113), ('jd-077',4000,null,16,82), ('jd-078',5250,null,21,117), ('jd-079',5000,null,20,143), ('jd-080',4750,null,19,111),
-  ('jd-081',5000,null,20,94), ('jd-082',5000,null,20,78), ('jd-083',5250,null,21,97), ('jd-084',5000,null,20,81), ('jd-085',4750,null,19,89),
-  ('jd-086',4500,null,18,77), ('jd-087',5500,null,22,113), ('jd-088',5750,null,23,120), ('jd-089',5000,null,20,86), ('jd-090',6000,null,24,98),
-  ('jd-091',5000,null,20,77), ('jd-092',6250,null,25,145), ('jd-093',4000,null,16,64), ('jd-094',5250,null,21,68), ('jd-095',4500,null,18,75),
-  ('jd-096',5750,null,23,134), ('jd-097',5500,null,22,90), ('jd-098',4500,null,18,70), ('jd-099',5250,null,21,62), ('jd-100',6000,null,24,89),
-  ('jd-101',6500,null,26,136), ('jd-102',6000,null,24,115), ('jd-103',5750,null,23,146), ('jd-104',6000,null,24,111), ('jd-105',6250,null,25,119),
-  ('jd-106',5500,null,22,105), ('jd-107',5250,null,21,88), ('jd-108',6250,null,25,135), ('jd-109',5000,null,20,88), ('jd-110',5750,null,23,96),
-  ('jd-111',6000,null,24,181), ('jd-112',5250,null,21,110), ('jd-113',7000,null,28,163), ('jd-114',6250,null,25,139), ('jd-115',6000,null,24,113),
-  ('jd-116',7000,null,28,172), ('jd-117',7250,null,29,134), ('jd-118',6500,null,26,134), ('jd-119',6250,null,25,138), ('jd-120',7000,null,28,177),
-  ('jd-121',10500,null,42,235), ('jd-122',10500,null,42,213), ('jd-123',11000,null,44,238), ('jd-124',10250,null,41,234), ('jd-125',10000,null,40,246),
   ('cs-001',1750,null,7,10), ('cs-002',2250,null,9,12), ('cs-003',2250,null,9,11), ('cs-004',2000,null,8,11), ('cs-005',3250,null,13,17),
   ('cs-006',3250,null,13,17), ('cs-007',3250,null,13,18), ('cs-008',3500,null,14,18), ('cs-009',4000,null,16,21), ('cs-010',3000,null,12,16),
   ('cs-011',4250,null,17,21), ('cs-012',4000,null,16,20), ('cs-013',4000,null,16,21), ('cs-014',4250,null,17,21), ('cs-015',4000,null,16,20),

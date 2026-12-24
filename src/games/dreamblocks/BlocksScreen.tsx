@@ -64,6 +64,7 @@ export default function BlocksScreen() {
   }, []);
 
   const snap = useSyncExternalStore(game?.subscribe ?? noSub, game?.getSnapshot ?? noSnap);
+  const [keptAtStart] = useState(() => loadResume<BlocksSave>('dreamblocks', 0)?.data?.score ?? 0);
 
   // the quilt takes whatever room is left between the cat and the pieces
   const measure = useCallback(() => {
@@ -150,12 +151,12 @@ export default function BlocksScreen() {
             <CountUp value={snap.score} duration={450} />
           </b>
         </div>
-        <TrophyRing game="dreamblocks" />
+        <TrophyRing game="dreamblocks" points={snap.score} kept={keptAtStart} />
       </header>
 
       {/* the cat keeps watch on the edge of the quilt */}
       <div className={`db-perch ${playing ? '' : 'nap'}`} style={{ left: board.x - 6, width: board.s + 12, top: board.y - catH - 6, height: catH }}>
-        <button className={`db-cat ${snap.ready && playing ? 'ready' : ''} ${snap.needsCat ? 'needed' : ''}`} onClick={petCat} aria-label={snap.ready ? 'Let Duddley sweep two rows' : 'Pet Duddley'}>
+        <button className={`db-cat ${snap.ready && playing ? 'ready' : ''} ${snap.needsCat ? 'needed' : ''}`} onClick={petCat} aria-label={snap.ready ? 'Let Dudley sweep two rows' : 'Pet Dudley'}>
           <CatStage aside env="perch" look={look} pose={playing ? 'sit' : 'sleep'} active={!paused} tapToReact={false} onReady={(a) => (catApi.current = a)} />
           {snap.ready && playing && <span className="db-cat-tap">TAP ME!</span>}
         </button>
@@ -193,9 +194,9 @@ export default function BlocksScreen() {
       <div className="db-stage" ref={stageRef} data-noswipe />
 
       {!learned && playing && snap.placed < 4 && (
-        <div className={`jd-tut-card db-tut${snap.holding ? ' is-away' : ''}`} style={{ top: board.y + 8 }} key={snap.placed === 0 ? 'a' : 'b'}>
+        <div className={`db-card db-tut${snap.holding ? ' is-away' : ''}`} style={{ top: board.y + 8 }} key={snap.placed === 0 ? 'a' : 'b'}>
           <b>{snap.placed === 0 ? 'Drag a piece onto the quilt' : 'Fill a whole row or column'}</b>
-          <span>{snap.placed === 0 ? 'Use all three to get three new ones.' : 'The dream dust charges Duddley.'}</span>
+          <span>{snap.placed === 0 ? 'Use all three to get three new ones.' : 'The dream dust charges Dudley.'}</span>
         </div>
       )}
 

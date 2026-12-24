@@ -17,7 +17,7 @@ import { RoadGainRow } from '../../ui/road';
 import { usePortrait } from '../../cat/portraits';
 
 /** Little house glyph in the same outlined style as the icon set. */
-/** out of the game and to the games, also when it was started from Duddley's house */
+/** out of the game and to the games, also when it was started from Dudley's house */
 export function toMenu(leave: () => void) {
   useNav.getState().setTab(TAB.play);
   leave();
@@ -199,7 +199,7 @@ export function EnergyGain({ gain, show, onOpen }: { gain: PassGain; show: boole
   );
 }
 
-const RIBBON: Record<LevelGameId, string> = { dreamrooms: 'All in place!', jeweldreams: 'Picture complete!', colorsort: 'All sorted!', fridgedreams: 'Perfectly packed!' };
+const RIBBON: Record<LevelGameId, string> = { dreamrooms: 'All in place!', colorsort: 'All sorted!', fridgedreams: 'Perfectly packed!' };
 
 export interface ResultsProps {
   game: LevelGameId;

@@ -19,8 +19,11 @@ import type { GoodId } from '../games/fridgedreams/goods';
 import { cardStrip } from '../games/dreamwars/cardStrip';
 import { drawBoss, drawPlane, drawSheet } from '../games/dreamwars/studio';
 import { BOSSES, type BossKind } from '../games/dreamwars/world';
+import { cardStrip as jumpStrip } from '../games/dudleyjump/cardStrip';
+import { drawCat, drawIsles, drawLand, drawSheet as drawSteps } from '../games/dudleyjump/studio';
+import { WORLDS } from '../games/dudleyjump/world';
 
-type Group = 'cats' | 'rooms' | 'fridges' | 'wars' | 'home' | 'album' | 'art';
+type Group = 'cats' | 'rooms' | 'fridges' | 'wars' | 'jump' | 'home' | 'album' | 'art';
 
 const CAT = (skin: string, acc: string, slot: string, kind: PortraitKind) => `cat|${skin}|${slot === 'head' ? acc : ''}|${slot === 'face' ? acc : ''}|${slot === 'neck' ? acc : ''}|${kind}`;
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -38,7 +41,14 @@ const list = (g: Group): string[] => {
   if (g === 'album') return [...PICTURES.map((p) => `album|${p.id}`), ...(Object.keys(CHESTS) as ChestKind[]).flatMap((c) => [`chest|${c}`, `chest|${c}-open`])];
   if (g === 'home') return [...FOODS.map((f) => `food|${f.id}`), ...[...PAPERS, ...FURNITURE].map((d) => `decor|${d.id}`)];
   if (g === 'wars') return ['wars|sheet', 'wars|card', ...BOSSES.map((k) => `wars|boss|${k}`), ...SKINS.map((s) => `wars|plane|${s.id}`)];
-  if (g === 'cats') return ['cat|original||||loaf', 'cat|original||||sleep', ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]), ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust'))];
+  if (g === 'jump') return ['jump|sheet', 'jump|isles', 'jump|card', ...range(WORLDS).map((i) => `jump|land${i}`), ...SKINS.map((s) => `jump|cat|${s.id}`)];
+  if (g === 'cats')
+    return [
+      'cat|original||||loaf',
+      'cat|original||||sleep',
+      ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]),
+      ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust')),
+    ];
   if (g === 'rooms')
     return [
       ...range(ROOM_COUNT).map((i) => `level|dreamrooms:${i}`),
@@ -65,11 +75,36 @@ async function shrink(url: string, w: number, h: number): Promise<string> {
   return c.toDataURL('image/webp', 0.84);
 }
 
+/** glass and glow in steps nobody sees: webp keeps every shade of it otherwise, and that is what weighs most */
+function lighter(cv: HTMLCanvasElement): HTMLCanvasElement {
+  const c = cv.getContext('2d')!;
+  const d = c.getImageData(0, 0, cv.width, cv.height);
+  for (let i = 3; i < d.data.length; i += 4) {
+    const v = d.data[i];
+    if (v > 0 && v < 255) d.data[i] = v < 6 ? 0 : v > 249 ? 255 : Math.round(v / 12) * 12;
+  }
+  c.putImageData(d, 0, 0);
+  return cv;
+}
+
 async function make(key: string): Promise<{ name: string; data: string }> {
   const [type, ...p] = key.split('|');
   if (type === 'wars') {
     const cv = p[0] === 'sheet' ? await drawSheet() : p[0] === 'card' ? await cardStrip() : p[0] === 'boss' ? await drawBoss(p[1] as BossKind) : await drawPlane({ skin: p[1] as SkinId });
     return { name: `wars-${p.join('-')}`, data: cv.toDataURL('image/webp', 0.86) };
+  }
+  if (type === 'jump') {
+    const cv =
+      p[0] === 'sheet'
+        ? await drawSteps()
+        : p[0] === 'isles'
+          ? await drawIsles()
+          : p[0] === 'card'
+            ? await jumpStrip()
+            : p[0] === 'cat'
+              ? await drawCat({ skin: p[1] as SkinId })
+              : await drawLand(Number(p[0].slice(4)));
+    return { name: `jump-${p.join('-')}`, data: lighter(cv).toDataURL('image/webp', p[0] === 'cat' ? 0.75 : 0.82) };
   }
   if (type === 'art') return { name: `art-${p[0]}`, data: (await panel(SET_MAP[p[0]].at, ART_EDGE)).toDataURL('image/webp', 0.86) };
   // for looking at it in the workshop: the whole painting, before and after the brushes

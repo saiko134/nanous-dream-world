@@ -132,7 +132,7 @@ export const SKINS: SkinDef[] = [
   },
   {
     id: 'drDuddley',
-    name: 'Dr. Duddley',
+    name: 'Dr. Dudley',
     rarity: 'mythic',
     tagline: 'Kneel before the Doctor. Or bring him a snack.',
     unlock: { type: 'pass' },
@@ -256,7 +256,7 @@ export interface AccessoryDef {
   rarity: Rarity;
   /** null: a reward, never for sale */
   price: number | null;
-  /** where a reward comes from: the pass (when it says nothing), a big chest on the Dream Road, Duddley's house, or New Year's Eve */
+  /** where a reward comes from: the pass (when it says nothing), a big chest on the Dream Road, Dudley's house, or New Year's Eve */
   from?: 'road' | 'home' | 'newyear';
   tagline: string;
 }
@@ -290,7 +290,7 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'captainHat', name: "Captain's Tricorn", slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'The terror of the seven sofas.' },
   { id: 'friendLocket', name: 'Best Friends Locket', slot: 'neck', rarity: 'epic', price: null, from: 'home', tagline: 'Wait for it… there you both are.' },
   { id: 'sleepMask', name: 'Five More Minutes', slot: 'face', rarity: 'epic', price: null, from: 'home', tagline: 'Awake? Barely.' },
-  { id: 'chefHat', name: 'Chef Duddley', slot: 'head', rarity: 'legendary', price: null, from: 'home', tagline: 'Today on the menu: fish, with fish.' },
+  { id: 'chefHat', name: 'Chef Dudley', slot: 'head', rarity: 'legendary', price: null, from: 'home', tagline: 'Today on the menu: fish, with fish.' },
   { id: 'builderHat', name: 'Master Builder', slot: 'head', rarity: 'epic', price: null, from: 'home', tagline: 'He pointed. You did the work.' },
   { id: 'goldenKey', name: 'The Golden Key', slot: 'neck', rarity: 'legendary', price: null, from: 'home', tagline: 'Opens every door. And every tin.' },
   { id: 'partyHat', name: 'Midnight Party Hat', slot: 'head', rarity: 'legendary', price: null, from: 'newyear', tagline: 'Three… two… one… MEOW!' },

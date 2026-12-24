@@ -1,10 +1,10 @@
-// Makes the ready-made pictures: Duddley in every outfit, every finished room,
+// Makes the ready-made pictures: Dudley in every outfit, every finished room,
 // every full fridge, everything that flies through Dream Wars, the food and
-// furniture of Duddley's house, and the big painting of the album. Phones only have to show them, instead of drawing them all
+// furniture of Dudley's house, and the big painting of the album. Phones only have to show them, instead of drawing them all
 // themselves after each update. Needs the dev server (npm run dev) and a
 // Chromium-based browser. Run it after changing outfits, rooms or fridges:
 //
-//   node scripts/bake-pics.mjs [all|cats|rooms|fridges|wars|home|album|art] [http://localhost:5173]
+//   node scripts/bake-pics.mjs [all|cats|rooms|fridges|wars|jump|home|album|art] [http://localhost:5173]
 //
 // (several groups at once: cats,wars)
 //
@@ -33,7 +33,7 @@ const LIST = 'src/core/pics.ts';
 mkdirSync(OUT, { recursive: true });
 const old = existsSync(LIST) ? JSON.parse(/= (\{[\s\S]*\}) as const/.exec(readFileSync(LIST, 'utf8'))[1]) : { stamps: {}, pics: {}, cards: { dreamrooms: [], fridgedreams: [] } };
 
-const groups = ['cats', 'rooms', 'fridges', 'wars', 'home', 'album', 'art'].filter((g) => what === 'all' || what.split(',').includes(g));
+const groups = ['cats', 'rooms', 'fridges', 'wars', 'jump', 'home', 'album', 'art'].filter((g) => what === 'all' || what.split(',').includes(g));
 const browser = await chromium.launch({ executablePath, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
 const made = {};
 const cards = { ...old.cards };
@@ -66,7 +66,7 @@ try {
 const pics = {};
 const stamps = { ...old.stamps };
 for (const g of groups) stamps[g] = stamp(g);
-const groupOf = (key) => (key.startsWith('art|') ? 'art' : /^(album|chest)\|/.test(key) ? 'album' : /^(food|decor)\|/.test(key) ? 'home' : key.startsWith('wars|') ? 'wars' : key.startsWith('cat|') ? 'cats' : key.includes('fridge') || key.startsWith('good|') ? 'fridges' : 'rooms');
+const groupOf = (key) => (key.startsWith('art|') ? 'art' : /^(album|chest)\|/.test(key) ? 'album' : /^(food|decor)\|/.test(key) ? 'home' : key.startsWith('wars|') ? 'wars' : key.startsWith('jump|') ? 'jump' : key.startsWith('cat|') ? 'cats' : key.includes('fridge') || key.startsWith('good|') ? 'fridges' : 'rooms');
 for (const [k, f] of Object.entries(old.pics)) if (!groups.includes(groupOf(k))) pics[k] = f;
 for (const [k, m] of Object.entries(made)) {
   pics[k] = m.file;

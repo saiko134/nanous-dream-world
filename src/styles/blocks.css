@@ -482,8 +482,8 @@
   font-weight: 700;
 }
 
-/* jewel-style coach card, also used here */
-.db-screen .jd-tut-card {
+/* the coach card */
+.db-screen .db-card {
   position: absolute;
   left: 0;
   right: 0;
@@ -501,11 +501,11 @@
   pointer-events: none;
   animation: slideUp 420ms var(--ease-spring);
 }
-.db-screen .jd-tut-card b {
+.db-screen .db-card b {
   color: var(--bord-500);
   font-size: var(--fs-m);
 }
-.db-screen .jd-tut-card span {
+.db-screen .db-card span {
   color: var(--ink-soft);
   font-size: var(--fs-s);
   font-weight: 700;

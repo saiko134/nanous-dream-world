@@ -1,4 +1,4 @@
-/** Duddley asks something in the middle of a game: a card from the bottom, with his head on top of it. */
+/** Dudley asks something in the middle of a game: a card from the bottom, with his head on top of it. */
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { usePlayerLook } from '../../app/nav';

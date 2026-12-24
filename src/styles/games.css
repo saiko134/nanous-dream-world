@@ -1107,7 +1107,7 @@
   left: 40px;
   bottom: calc(var(--safe-bottom) + 50px);
 }
-/* the tap point: a soft glow under the fingertip of a little cartoon hand (same hand as Jewel Dreams) */
+/* the tap point: a soft glow under the fingertip of a little cartoon hand  */
 .tut-hand {
   position: relative;
   width: 34px;

@@ -32,7 +32,7 @@ export interface ShowEvents {
   onLand?: () => void;
   /** the first picture: it starts to fall */
   onFall?: () => void;
-  /** Duddley has landed on his stage */
+  /** Dudley has landed on his stage */
   onCat?: () => void;
   /** every picture, with the time since the one before: the script runs on it */
   onFrame?: (ms: number) => void;
@@ -579,7 +579,7 @@ export class ChestShow {
     this.bang(this.small(), [0, 0.7, 0.4]);
   }
 
-  /* ---------------- Duddley himself, for something to wear ---------------- */
+  /* ---------------- Dudley himself, for something to wear ---------------- */
 
   /** Builds him ahead of time, out of sight. */
   async bringCat(look: CatLook) {

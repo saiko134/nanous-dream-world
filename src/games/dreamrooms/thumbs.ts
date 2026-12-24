@@ -1,11 +1,11 @@
 /** Finished-room snapshots for the gallery, level map and profile background. */
 import { snapshot } from '../../three/stage';
 import { roomLevel } from './levels';
-import { buildRoomScene, defaultArt, IsoView } from './roomScene';
+import { buildRoomScene, wallArt, IsoView } from './roomScene';
 
 export function roomThumb(index: number, w = 360, h = 300): string {
   const room = roomLevel(index);
-  const rs = buildRoomScene(room, defaultArt(null), { all: true });
+  const rs = buildRoomScene(room, wallArt, { all: true });
   rs.setLit(1);
   rs.update(1, 1);
   rs.update(1, 2);

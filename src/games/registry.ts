@@ -1,6 +1,6 @@
 /**
  * Cross-game helpers used by the hub: level facts for the level map, and
- * lazily generated thumbnails for the shared collection (rooms & jewel art).
+ * lazily generated thumbnails for the shared collection (rooms, shelves and fridges).
  * Game code is loaded on demand so the hub starts fast.
  */
 import { useEffect, useState } from 'react';
@@ -17,7 +17,7 @@ export interface LevelInfo {
   streak?: number;
   /** speed challenge */
   parTimeMs?: number;
-  /** move goal (Jewel Dreams, Color Sort) */
+  /** move goal (Color Sort) */
   parMoves?: number;
   /** Fridge Dreams: how many things may be moved a second time */
   parRepacks?: number;
@@ -27,7 +27,6 @@ type Info = (index: number) => LevelInfo;
 /** The levels of a game (all its rooms!) are a lot to read: only fetched when somebody opens its map. */
 const INFO: Record<LevelGameId, () => Promise<Info>> = {
   dreamrooms: async () => (await import('./dreamrooms/levelInfo')).drLevelInfo,
-  jeweldreams: async () => (await import('./jeweldreams/levelInfo')).jdLevelInfo,
   colorsort: async () => (await import('./colorsort/levelInfo')).csLevelInfo,
   fridgedreams: async () => (await import('./fridgedreams/levelInfo')).fdLevelInfo,
 };
@@ -55,7 +54,6 @@ export function useLevelInfo(game: LevelGameId, index: number): LevelInfo | null
 
 const THUMBS: Record<LevelGameId, (index: number) => Promise<string>> = {
   dreamrooms: async (i) => (await import('./dreamrooms/thumbs')).roomThumb(i),
-  jeweldreams: async (i) => (await import('./jeweldreams/thumbs')).artThumb(i),
   colorsort: async (i) => (await import('./colorsort/thumbs')).sortThumb(i),
   fridgedreams: async (i) => (await import('./fridgedreams/thumbs')).fridgeThumb(i),
 };

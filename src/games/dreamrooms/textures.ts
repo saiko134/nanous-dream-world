@@ -510,7 +510,7 @@ export function skyTexture(style: SkyStyle): THREE.CanvasTexture {
   );
 }
 
-/** A painted landscape for frames when no jewel artwork hangs there yet. */
+/** A painted landscape for the frames on the wall. */
 export function paintingTexture(seed: number): THREE.CanvasTexture {
   return make(
     `paint:${seed}`,

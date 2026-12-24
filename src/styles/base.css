@@ -18,6 +18,19 @@ body,
   overscroll-behavior: none;
 }
 
+/* app/screen.ts: the page was told a height that is too small. Everything pinned to the screen follows the body. */
+html.is-tall,
+html.is-tall body {
+  height: var(--app-h);
+}
+html.is-tall {
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 30px);
+}
+html.is-tall body {
+  position: relative;
+  contain: layout;
+}
+
 body {
   font-family: var(--font-ui);
   color: var(--ink);
@@ -42,7 +55,7 @@ h3 {
 .story-card h2,
 .join-hint,
 .ls-locked,
-.jd-tut-card span,
+.db-card span,
 .dr-tut span,
 .dr-tut-banner,
 .fd-lesson span {
@@ -698,10 +711,6 @@ canvas {
 .eco .dr-tw,
 .eco .db-stars,
 .eco .db-cloud,
-.eco .jd-sky::before,
-.eco .jd-sky::after,
-.eco .jd-board::before,
-.eco .jd-board::after,
 .eco .sky-twinkle,
 .eco .sky-cloud,
 .eco .logo-twinkle,

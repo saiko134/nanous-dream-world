@@ -164,7 +164,7 @@ export function StreetScreen() {
         </Btn>
       </header>
       <div className="st-scroll hidden-scroll">
-        <p className="st-lead">Ring a doorbell! Stroke their Duddley and leave a present.</p>
+        <p className="st-lead">Ring a doorbell! Stroke their Dudley and leave a present.</p>
         {failed ? (
           <div className="st-none">
             <b>The street is foggy</b>
@@ -291,7 +291,7 @@ export function GuestBook() {
                 <GuestFace g={l.guest} onClick={() => push({ kind: 'visit', id: l.guest.id, name: l.guest.name })} />
                 <span className="gb-text">
                   <b>{l.guest.name}</b>
-                  <small>{g ? `“${NOTES[l.note ?? 0] ?? NOTES[0]}”` : 'stroked Duddley'}</small>
+                  <small>{g ? `“${NOTES[l.note ?? 0] ?? NOTES[0]}”` : 'stroked Dudley'}</small>
                   <i>{ago(l.at)}</i>
                 </span>
                 {l.kind === 'pet' ? (

@@ -21,6 +21,7 @@ const ALL_VIEWPORTS = [
   [393, 852],
   [430, 932],
 ];
+// STEPS=home,road,chest runs only those parts (several runs side by side go faster)
 // ONLY=390x844 runs a single size; SOFTWARE=1 draws without the graphics card
 const VIEWPORTS = process.env.ONLY ? ALL_VIEWPORTS.filter(([w, h]) => `${w}x${h}` === process.env.ONLY) : ALL_VIEWPORTS;
 const TYPES = {
@@ -92,11 +93,27 @@ try {
         await page.screenshot({ path: `${dir}/${name}.png` });
         steps.push(name);
       };
+      const wanted = process.env.STEPS?.split(',');
       const step = async (name, fn) => {
+        if (wanted && name !== 'splash' && name !== 'onboarding' && !wanted.includes(name)) return;
         try {
+          // Dudley with a chest, or the wheel of the day: not now
+          const later = page.getByText('Later', { exact: true });
+          if (await later.count())
+            await later
+              .first()
+              .click({ force: true, timeout: 3000 })
+              .catch(() => undefined);
+          const season = page.locator('.ss-close');
+          if (name !== 'season' && (await season.count())) await season.click({ force: true }).catch(() => undefined);
           await fn();
         } catch (e) {
           errors.push(`step "${name}" failed: ${e.message.split('\n')[0]}`);
+          await page.screenshot({ path: `${dir}/failed-${name.replace(/ /g, '-')}.png` });
+          // whatever is open now may not be in the way of the next one
+          await page.reload();
+          await page.getByText('Tap to start').click({ force: true });
+          await wait(1500);
         }
       };
 
@@ -126,6 +143,17 @@ try {
         await page.locator('.gc-play').first().waitFor({ timeout: 30000 });
         await wait(2500);
         await shot('02-hub');
+        // the free chest and the wheel of the day would come up by themselves
+        await page.evaluate((key) => {
+          const save = JSON.parse(localStorage.getItem(key));
+          save.state.road = { ...save.state.road, opened: 1 };
+          save.state.wheel = { ...save.state.wheel, date: new Date().toLocaleDateString('sv') };
+          addEventListener('pagehide', () => localStorage.setItem(key, JSON.stringify(save)));
+        }, SAVE);
+        await page.reload();
+        await page.getByText('Tap to start').click({ force: true });
+        await page.locator('.gc-play').first().waitFor({ timeout: 30000 });
+        await wait(1000);
       });
       for (const [tab, name] of [
         ['LOCKER', '03-locker'],
@@ -140,7 +168,7 @@ try {
       }
       await step('home', async () => {
         const need = (n) => page.locator(`.hm-need-${n}`).click({ force: true });
-        // rub over Duddley until the tray says something else
+        // rub over Dudley until the tray says something else
         const rub = async (done, most = 500) => {
           const b = await page.locator('.home-view').boundingBox();
           const x = b.x + b.width * 0.5;
@@ -183,10 +211,14 @@ try {
         await wait(2600);
         await shot('36-home-clean');
         if (await at()) throw new Error('the bath did not end');
-        await page.locator('.hm-brush').click({ force: true });
+        await page.getByText('DECORATE', { exact: true }).click({ force: true });
         await wait(1500);
+        // the tour greets everybody the first time
+        const skip = page.locator('.hd-skip');
+        if (await skip.count()) await skip.click({ force: true });
+        await wait(700);
         await shot('37-home-decorate');
-        await page.locator('.hm-deco').getByText('Done').click({ force: true });
+        await page.getByText('CARE', { exact: true }).click({ force: true });
         await wait(900);
         await need('sleep');
         await wait(2000);
@@ -297,29 +329,43 @@ try {
         await page.getByLabel('Back').last().click({ force: true });
         await wait(800);
       });
-      await step('jewel levels', async () => {
-        await page.getByLabel('Jewel Dreams levels').click({ force: true });
+      await step('jump game', async () => {
+        await page.locator('.gc-dudleyjump .gc-play').click({ force: true });
+        await page.getByText('Touch and drag to steer').waitFor({ timeout: 30000 });
+        await wait(1200);
+        await shot('06-jump-wait');
+        // to and fro over the first steps
+        await page.mouse.move(w / 2, h * 0.7);
+        await page.mouse.down();
+        for (let i = 0; i < 40; i++) await page.mouse.move(w / 2 + Math.sin(i / 7) * w * 0.2, h * 0.7, { steps: 4 });
+        await shot('07-jump-game');
+        await page.mouse.up();
+        if (await page.getByLabel('Pause').isVisible()) {
+          await page.getByLabel('Pause').click({ force: true });
+          await wait(700);
+          await shot('09-pause');
+          await page.getByText('Land & leave').click({ force: true });
+        } else {
+          await page.getByText('All games').waitFor({ timeout: 10000 });
+          await wait(3500);
+          await shot('08-jump-results');
+          await page.getByText('All games').click({ force: true });
+        }
         await wait(1500);
-        await shot('06-jewel-levels');
-        await page.getByLabel('Back').click({ force: true });
-        await wait(800);
       });
-      await step('jewel game', async () => {
-        await page.locator('.gc-jeweldreams .gc-play').click({ force: true });
-        await page.locator('.jd-stage-canvas').waitFor({ timeout: 30000 });
-        await wait(2500);
-        await shot('07-jewel-game');
-        // tap a jewel in the middle of the picture: it flies home or into storage
-        const b = await page.locator('.jd-board').boundingBox();
-        if (b) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-        await wait(450);
-        await shot('08-jewel-flight');
-        await wait(1500);
-        await page.getByLabel('Pause').click({ force: true });
-        await wait(700);
-        await shot('09-pause');
-        await page.getByText('Save & leave').click({ force: true });
-        await wait(1500);
+      // the announcement of the season comes after the first real result (that jump)
+      await step('season', async () => {
+        if (
+          await page
+            .locator('.ss-screen')
+            .isVisible()
+            .catch(() => false)
+        ) {
+          await wait(1500);
+          await shot('31-season');
+          await page.locator('.ss-close').click({ force: true });
+          await wait(600);
+        }
       });
       await step('rooms game', async () => {
         await page.locator('.gc-dreamrooms .gc-play').click({ force: true });
@@ -376,21 +422,6 @@ try {
         await page.getByText('Land & leave').click({ force: true });
         await wait(1500);
       });
-      // the announcement of the season comes after the first real result (that flight)
-      await step('season', async () => {
-        if (
-          await page
-            .locator('.ss-screen')
-            .isVisible()
-            .catch(() => false)
-        ) {
-          await wait(1500);
-          await shot('31-season');
-          await page.locator('.ss-close').click({ force: true });
-          await wait(600);
-        }
-      });
-
       await step('sort levels', async () => {
         await page.getByLabel('Color Sort levels').click({ force: true });
         await wait(1500);

@@ -82,7 +82,7 @@ Then run `setup.sql` again (only with approval).
 leaderboard block) and the new outfits and accessories to the allowed lists.
 Run `setup.sql` once more before 1.4.0 goes online. Until then the old server
 keeps working and scores still count, but the board shows the new outfits as
-plain Duddley and leaves out the stickers.
+plain Dudley and leaves out the stickers.
 
 **Version 1.5.0 (Dream Wars, Color Sort, player profiles)** adds the table
 `wars_results`, the facts of the Color Sort levels, the trophies of both games

@@ -34,9 +34,8 @@ export interface RoomScene {
   dispose(): void;
 }
 
-export function defaultArt(featured: THREE.Texture | null): PostCtx['art'] {
-  return (seed: number) => (seed === 0 && featured ? featured : paintingTexture(seed + 1));
-}
+/** what hangs in the frames on the wall */
+export const wallArt: PostCtx['art'] = (seed: number) => paintingTexture(seed + 1);
 
 /** Put an item at its slot transform. */
 export function applySlot(obj: THREE.Object3D, slot: Slot) {

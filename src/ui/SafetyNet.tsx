@@ -38,7 +38,7 @@ export class SafetyNet extends Component<{ children: ReactNode }, { fell: boolea
           <SkyBackdrop night />
           <SleepyCloud />
           <h2 className="t-stroke">Oops, a loose cloud!</h2>
-          <p>Duddley tripped over something. Nothing is lost: everything you have is saved.</p>
+          <p>Dudley tripped over something. Nothing is lost: everything you have is saved.</p>
           <Btn variant="gold" size="l" shine sound="select" onClick={this.back}>
             {this.state.falls > 1 ? 'START AGAIN' : 'BACK TO THE MENU'}
           </Btn>

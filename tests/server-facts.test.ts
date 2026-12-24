@@ -11,7 +11,6 @@ import { MAX_PLACED, STICKER_SIZE, STICKERS } from '../src/config/stickers';
 import { CARD_STATS } from '../src/services/playerCard';
 import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY } from '../src/config/rewards';
 import { roomLevel } from '../src/games/dreamrooms/levels';
-import { jewelLevel } from '../src/games/jeweldreams/levels';
 import { fridgeLevel } from '../src/games/fridgedreams/levels';
 import { sortLevel } from '../src/games/colorsort/levels';
 
@@ -26,11 +25,6 @@ function facts() {
         const r = roomLevel(i);
         // nobody places an object in under ~0.45 s; there is no clock to beat
         out[levelId(g, i)] = { minMs: r.slots.length * 450 };
-      } else if (g === 'jeweldreams') {
-        const l = jewelLevel(i);
-        // every patch has to be picked up; allow two of them to have merged
-        const minMoves = Math.ceil(l.patches / 2);
-        out[levelId(g, i)] = { minMs: minMoves * 250, minMoves, parMoves: l.par };
       } else if (g === 'colorsort') {
         const l = sortLevel(i);
         // a pour joins at most two layers: so many are needed at least
@@ -60,7 +54,7 @@ test('the leaderboard script matches the game levels', () => {
   const [head, , tail] = sql.split(/-- facts:begin\n|-- facts:end\n/);
   const now = `${head}-- facts:begin\n${factsSql()}-- facts:end\n${tail}`;
   if (process.env.UPDATE_FACTS) writeFileSync(FILE, now);
-  expect(Object.keys(facts()).length).toBe(500);
+  expect(Object.keys(facts()).length).toBe(375);
   expect(process.env.UPDATE_FACTS ? now : sql).toBe(now);
 });
 
@@ -86,4 +80,5 @@ test('the database turns points into the same trophies as the game', () => {
   const sql = readFileSync(path('../supabase/setup.sql'), 'utf8');
   expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, coalesce(b.points, 0) / ${POINTS_PER_TROPHY.dreamblocks})`);
   expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, coalesce(w.points, 0) / ${POINTS_PER_TROPHY.dreamwars})`);
+  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, coalesce(j.points, 0) / ${POINTS_PER_TROPHY.dudleyjump})`);
 });

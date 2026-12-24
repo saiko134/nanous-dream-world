@@ -1,5 +1,5 @@
 /**
- * Duddley's furniture shop: everything his house can be filled with. The
+ * Dudley's furniture shop: everything his house can be filled with. The
  * models live in the big library of Dream Rooms and in src/home/models.ts;
  * here is what it is called, what it costs and when the shop sells it.
  */
@@ -151,10 +151,10 @@ const PRIZES: [kind: string, name: string][] = [
   ['giantYarn~rainbow', 'Rainbow Yarn'],
   ['seaTurtle~jade', 'Jade Turtle'],
   ['unicorn~rainbow', 'Rainbow Unicorn'],
-  ['catStatue~crystal', 'Crystal Duddley'],
+  ['catStatue~crystal', 'Crystal Dudley'],
   ['lion~gold', 'Golden Lion'],
   ['musicBox~rose', 'Rose Gold Music Box'],
-  ['catStatue~rainbow', 'Rainbow Duddley'],
+  ['catStatue~rainbow', 'Rainbow Dudley'],
   // and of house levels
   ['bookcase~choco', 'Chocolate Bookcase'],
   ['armchair~gold', 'Golden Armchair'],
@@ -183,7 +183,7 @@ export interface Furniture extends Decor {
   cat: Cat;
   /** a prize: where it comes from */
   from?: string | null;
-  /** something Duddley cannot do without: it can be moved and swapped, never put away */
+  /** something Dudley cannot do without: it can be moved and swapped, never put away */
   need?: 'tub' | 'bed';
   /** how many you get the first time (one, unless it says so) */
   first?: number;
@@ -289,14 +289,14 @@ const TITLES: [number, string][] = [
   [11, 'Castle in the clouds'],
   [12, 'House of dreams'],
   [14, 'Home of the brave paws'],
-  [16, 'Hotel Duddley'],
+  [16, 'Hotel Dudley'],
   [18, 'Museum of wonders'],
   [20, 'Wonder of the world'],
   [23, 'Palace of a hundred purrs'],
   [26, 'Eighth sea of cushions'],
   [29, 'House of gold'],
   [32, 'Home among the stars'],
-  [35, 'Duddley Kingdom'],
+  [35, 'Dudley Kingdom'],
   [38, 'The impossible house'],
   [40, 'The house everybody dreams of'],
 ];
@@ -320,7 +320,7 @@ export function offersOf(day: string, level: number): string[] {
 }
 export const offerPrice = (price: number) => Math.round((price * OFFER) / 5) * 5;
 
-/* ---------------- what Duddley would like ---------------- */
+/* ---------------- what Dudley would like ---------------- */
 
 export interface Wish {
   id: string;

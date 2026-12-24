@@ -1,5 +1,5 @@
 /**
- * The house comes alive: the camera, Duddley's walks from room to room, and
+ * The house comes alive: the camera, Dudley's walks from room to room, and
  * where a finger touches it. Feeding, washing and playing each have a file of
  * their own; they take over while they are busy.
  */
@@ -45,7 +45,7 @@ export interface HouseHooks {
   touched?(t: Thing): void;
   /** a lamp or a television went on or off */
   switched(t: Thing): void;
-  /** Duddley has something to say */
+  /** Dudley has something to say */
   says(text: string): void;
   /** where his head is, in pixels of the pane (every frame) */
   head(x: number, y: number): void;
@@ -154,7 +154,7 @@ export class House {
   w = 1;
   h = 1;
   insets = { top: 90, bottom: 190 };
-  /** pixels for one unit at Duddley's distance */
+  /** pixels for one unit at Dudley's distance */
   ppu = 90;
   private act: Activity | null = null;
   private focus = { x: STEP, y: 1.15, z: 1, w: 4.2, tall: 3.2, pitch: 0.135 };
@@ -273,7 +273,7 @@ export class House {
   mouth(out = new THREE.Vector3()) {
     return this.cat.headInner.localToWorld(out.set(0, 0.17, 0.66));
   }
-  /** is the finger on Duddley? */
+  /** is the finger on Dudley? */
   onCat(f: Finger) {
     this.cast(f);
     return this.ray.intersectObject(this.cat.hitbox, false).length > 0;

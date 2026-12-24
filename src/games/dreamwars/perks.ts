@@ -1,4 +1,4 @@
-/** After every boss Duddley finds three presents in the wreck; the one you pick stays for the whole flight. */
+/** After every boss Dudley finds three presents in the wreck; the one you pick stays for the whole flight. */
 import type { SpriteName } from './sheet';
 
 export type Perk = 'claws' | 'paws' | 'heart' | 'clock' | 'lucky' | 'purr' | 'chick' | 'bubble' | 'nine' | 'fishy' | 'comets';

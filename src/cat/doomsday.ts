@@ -1,6 +1,6 @@
 /**
  * The Doomsday season: three big outfits (Crimson Hex, Panther Princess and
- * Dr. Duddley) and the eight accessories of the pass. Same rules as skins.ts:
+ * Dr. Dudley) and the eight accessories of the pass. Same rules as skins.ts:
  * everything clips onto the cat's anchors, so it shows up in every screen.
  */
 import * as THREE from 'three';
@@ -40,7 +40,7 @@ const green = () => mat('green', () => new THREE.MeshStandardMaterial({ map: gre
 const greenFold = () => mat('greenFold', () => new THREE.MeshStandardMaterial({ map: greenWeave(), roughness: 0.86, side: THREE.DoubleSide, vertexColors: true }));
 const deepGreen = () => mat('deepGreen', () => new THREE.MeshStandardMaterial({ map: weaveTexture('#0f4a28', '#23774a', '#062b15'), roughness: 0.92, side: THREE.DoubleSide }));
 /* ================================================================== */
-/* Dr. Duddley                                                          */
+/* Dr. Dudley                                                          */
 /* ================================================================== */
 
 /** the opening of the hood: how far from straight ahead it starts, all around the face */

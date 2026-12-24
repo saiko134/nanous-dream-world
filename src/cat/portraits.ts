@@ -14,7 +14,7 @@ import { addJob } from '../core/idle';
 /** head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat · loaf: lying down · sleep: eyes closed */
 export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf' | 'sleep';
 /** crowns that need more air above them */
-const TALL: Partial<Record<CatLook['skin'], number>> = { finalBoss: 0.62, moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06 };
+export const TALL: Partial<Record<CatLook['skin'], number>> = { finalBoss: 0.62, moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06 };
 
 export function lookKey(look: CatLook) {
   const acc = look.accessories ?? {};
@@ -135,3 +135,6 @@ export function usePortrait(look: CatLook, kind: PortraitKind = 'head', size = 2
   }, [key]);
   return url;
 }
+
+/** his head in just this outfit, if that picture is ready; nothing is drawn for it */
+export const headOf = (skin: CatLook['skin']): string | null => getImage(portraitKey({ skin }, 'head', 160)) ?? null;

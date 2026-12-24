@@ -229,7 +229,7 @@ function Pager({ tab, onChange, children }: { tab: number; onChange: (t: number)
 
 /** one announcement per visit to the hub, never two on top of each other */
 let announced = false;
-/** so many chests waited when Duddley last brought them */
+/** so many chests waited when Dudley last brought them */
 let told = 0;
 /** the day the wheel came to the front by itself */
 let offered = '';
@@ -267,7 +267,7 @@ export function Hub({ hidden }: { hidden: boolean }) {
     return () => clearTimeout(t);
   }, [hidden]);
 
-  // did anybody come by at Duddley's house?
+  // did anybody come by at Dudley's house?
   useEffect(() => {
     if (hidden) return;
     const t = setTimeout(() => void fetchPost().catch(() => undefined), 6000);
@@ -289,7 +289,7 @@ export function Hub({ hidden }: { hidden: boolean }) {
     }
     const s = useGame.getState();
     const ny = newYear();
-    const played = Object.keys(s.records).length > 0 || s.blocks.best > 0 || s.wars.best > 0;
+    const played = Object.keys(s.records).length > 0 || s.blocks.best > 0 || s.wars.best > 0 || s.jump.best > 0;
     // rewards nobody picks up are lost when the pass closes: bring them along when there are two, or time is running out
     const waiting = passOver() ? 0 : waitingTiers(s.pass).length;
     const pile = waiting > reminded && (waiting > 1 || PASS_ENDS - Date.now() < 2 * 86400_000);

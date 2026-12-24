@@ -1,7 +1,6 @@
 /**
- * The shared collection: every finished Dream Room and every revealed jewel
- * artwork. Artworks can be hung in the rooms; rooms can be used as the
- * profile background.
+ * The shared collection: every finished Dream Room, shelf and fridge. Rooms can
+ * be used as the profile background.
  */
 import { useState } from 'react';
 import { useGame } from '../core/store';
@@ -14,7 +13,6 @@ import { toast } from '../ui/toast';
 
 const TEXTS: Record<LevelGameId, { title: string; empty: string; more: string }> = {
   dreamrooms: { title: 'Dream Rooms', empty: 'Finish a Dream Room to keep it here — and use it as your profile background.', more: 'rooms' },
-  jeweldreams: { title: 'Jewel Art', empty: 'Reveal a jewel picture to frame it — and hang it in your Dream Rooms.', more: 'pictures' },
   colorsort: { title: 'Sorted Shelves', empty: 'Sort every tube of a level and the whole shelf shines here.', more: 'shelves' },
   fridgedreams: { title: 'Dream Fridges', empty: 'Pack a fridge to the last gap and it is kept here, light on.', more: 'fridges' },
 };
@@ -32,7 +30,6 @@ function Tile({ game, index, done, onOpen, badge }: { game: LevelGameId; index: 
 
 export function Gallery({ compact }: { compact?: boolean }) {
   const records = useGame((s) => s.records);
-  const featuredArt = useGame((s) => s.featuredArt);
   const profileBg = useGame((s) => s.profileBackground);
   const [open, setOpen] = useState<{ game: LevelGameId; index: number } | null>(null);
 
@@ -61,9 +58,7 @@ export function Gallery({ compact }: { compact?: boolean }) {
                   index={i}
                   done={d}
                   badge={
-                    g === 'jeweldreams' && featuredArt === levelId(g, i)
-                      ? 'On display'
-                      : g === 'dreamrooms' && profileBg === levelId(g, i)
+                    g === 'dreamrooms' && profileBg === levelId(g, i)
                         ? 'Profile'
                         : undefined
                   }
@@ -91,12 +86,10 @@ export function Gallery({ compact }: { compact?: boolean }) {
 function GalleryViewer({ game, index, onClose }: { game: LevelGameId; index: number; onClose: () => void }) {
   const url = useThumbnail(game, index, true);
   const id = levelId(game, index);
-  const featuredArt = useGame((s) => s.featuredArt);
   const profileBg = useGame((s) => s.profileBackground);
-  const setFeaturedArt = useGame((s) => s.setFeaturedArt);
   const setProfileBackground = useGame((s) => s.setProfileBackground);
   const world = worldOf(game, index);
-  const active = game === 'jeweldreams' ? featuredArt === id : profileBg === id;
+  const active = profileBg === id;
 
   return (
     <Modal title={levelName(game, index)} onClose={onClose} className="gallery-viewer">
@@ -105,28 +98,23 @@ function GalleryViewer({ game, index, onClose }: { game: LevelGameId; index: num
         {world.name} · Level {index + 1}
       </p>
       <div className="gv-actions">
-        {game === 'fridgedreams' || game === 'colorsort' ? null : active ? (
+        {game !== 'dreamrooms' ? null : active ? (
           <span className="equipped-badge">
-            <CheckIcon /> {game === 'jeweldreams' ? 'Hanging in your rooms' : 'Your profile background'}
+            <CheckIcon /> Your profile background
           </span>
         ) : (
           <Btn
-            variant={game === 'jeweldreams' ? 'lav' : 'rose'}
+            variant="rose"
             icon={<HeartIcon />}
             shine
             sound="equip"
             onClick={() => {
               haptic('success');
-              if (game === 'jeweldreams') {
-                setFeaturedArt(id);
-                toast('This artwork now hangs in your Dream Rooms');
-              } else {
-                setProfileBackground(id);
-                toast('New profile background set');
-              }
+              setProfileBackground(id);
+              toast('New profile background set');
             }}
           >
-            {game === 'jeweldreams' ? 'Hang in my rooms' : 'Use as background'}
+            Use as background
           </Btn>
         )}
       </div>

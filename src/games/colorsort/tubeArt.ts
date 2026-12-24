@@ -276,7 +276,7 @@ export class TubeArt {
     });
   }
 
-  /** a finished tube is closed with a little Duddley */
+  /** a finished tube is closed with a little Dudley */
   cork() {
     const { w } = this;
     return this.pic('cork', -w * 0.62, -w * 0.78, w * 1.24, w * 1.02, (c) => {

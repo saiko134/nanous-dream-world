@@ -259,10 +259,6 @@
   z-index: 4;
   transition: transform 420ms var(--ease-out), opacity 300ms;
 }
-.jd-hint {
-  flex: 0 0 auto;
-  margin: 0 -4px 0 -2px;
-}
 .fd-hint {
   margin-right: 4px;
 }

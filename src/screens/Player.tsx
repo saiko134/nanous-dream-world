@@ -14,6 +14,9 @@ import { GAME_LOOK } from '../ui/gameLook';
 import { formatNumber } from '../core/util';
 import { HAS_VISITS } from '../services/houses';
 import { DoorIcon } from './Street';
+import { LiveCats } from '../cat/LiveCats';
+import { CatTalk, useTalk } from '../ui/CatTalk';
+import { linesOf } from '../ui/catLines';
 
 export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilter }) {
   const pop = useNav((s) => s.pop);
@@ -24,6 +27,7 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
   const total = scoreOf(e, 'all');
   const placed = e.score > 0;
   const place = (placed && e.rank <= 3 ? e.rank : 4) as 1 | 2 | 3 | 4;
+  const talk = useTalk(() => linesOf(e, false));
   const best = GAME_IDS.reduce((a, g) => (e.trophies[g] > e.trophies[a] ? g : a), GAME_IDS[0]);
 
   return (
@@ -38,12 +42,14 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
         <section className="pl-hero">
           <div className="pl-rays" aria-hidden />
           <div className="pl-stand">
+            <LiveCats looks={[{ skin: e.skin, accessories: e.accessories }]} above={12} onTap={talk.next} />
+            <CatTalk talk={talk} />
             {placed && e.rank === 1 && (
               <span className="podium-crown">
                 <CrownIcon />
               </span>
             )}
-            <div className="podium-cat">
+            <div className="podium-cat" data-cat={0}>
               <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} kind="full" size={150} rarity={skin.rarity} ring={false} />
             </div>
             <PodiumBlock place={place} num={placed ? e.rank : 0} score={e.score} stickers={e.podium} />

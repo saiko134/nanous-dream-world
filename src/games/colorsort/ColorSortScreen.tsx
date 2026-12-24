@@ -1,4 +1,4 @@
-/** Color Sort: the playing screen (shelves, moves, undo, Duddley on the counter, pause, results). */
+/** Color Sort: the playing screen (shelves, moves, undo, Dudley on the counter, pause, results). */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import '../../styles/games.css';
 import '../../styles/sort.css';
@@ -16,7 +16,7 @@ import { RestartIcon, TubeIcon, UndoIcon } from '../../ui/icons';
 import { levelId, levelName, worldIndex } from '../../config/games';
 import { CHALLENGES } from '../../config/rewards';
 
-const EMPTY: SortSnapshot = { phase: 'play', finished: 0, goal: 1, moves: 0, canUndo: false, extra: false, helped: false, selected: -1, stuck: '', help: 0, toast: null };
+const EMPTY: SortSnapshot = { phase: 'play', finished: 0, goal: 1, moves: 0, canUndo: false, extra: false, helped: false, selected: -1, stuck: '', ask: null, help: 0, toast: null };
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
 
@@ -38,6 +38,8 @@ export default function ColorSortScreen({ level }: { level: number }) {
   const [paused, setPaused] = useState(false);
   const [asking, setAsking] = useState(false);
   const [askTube, setAskTube] = useState(false);
+  /** the "no more moves" card that was put away */
+  const [seenAsk, setSeenAsk] = useState(0);
   const [summary, setSummary] = useState<RewardSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const look = usePlayerLook();
@@ -111,9 +113,10 @@ export default function ColorSortScreen({ level }: { level: number }) {
     return () => ro.disconnect();
   }, [relayout]);
 
+  const noMoves = playing && !paused && !asking && !askTube && snap.ask && snap.ask.id !== seenAsk ? snap.ask : null;
   useEffect(() => {
-    game?.setPaused(paused || asking || askTube);
-  }, [game, paused, asking, askTube]);
+    game?.setPaused(paused || asking || askTube || !!noMoves);
+  }, [game, paused, asking, askTube, noMoves]);
   useEffect(() => {
     game?.setSigns(symbols);
   }, [game, symbols]);
@@ -195,6 +198,61 @@ export default function ColorSortScreen({ level }: { level: number }) {
           />
         </div>
       </div>
+
+      {noMoves && (
+        <AskCard
+          label="No more moves"
+          badge={<RestartIcon />}
+          title="No more moves!"
+          text={
+            <>
+              {snap.stuck === 'circles' ? 'You can only pour back and forth now, and nothing new comes of that.' : 'Nothing can be poured any more.'}
+              {!snap.helped && !pure && (
+                <>
+                  {' '}
+                  Going back or an extra tube <b>costs a star</b> this try, starting again does not.
+                </>
+              )}
+            </>
+          }
+          onClose={() => setSeenAsk(noMoves.id)}
+        >
+          {noMoves.back > 0 && (
+            <Btn
+              variant="gold"
+              size="l"
+              block
+              shine
+              sound="tap"
+              onClick={() => {
+                setSeenAsk(noMoves.id);
+                game?.setPaused(false);
+                game?.goBack(noMoves.back);
+              }}
+            >
+              {noMoves.back === 1 ? 'GO BACK ONE POUR' : `GO BACK ${noMoves.back} POURS`}
+            </Btn>
+          )}
+          {!snap.extra && (
+            <Btn
+              variant="lav"
+              block
+              sound={null}
+              className="ask-no"
+              onClick={() => {
+                setSeenAsk(noMoves.id);
+                game?.setPaused(false);
+                game?.addTube();
+              }}
+            >
+              TAKE THE EXTRA TUBE
+            </Btn>
+          )}
+          <Btn variant="cream" block sound="tap" className="ask-no" onClick={restart}>
+            START AGAIN
+          </Btn>
+        </AskCard>
+      )}
 
       {askTube && (
         <AskCard

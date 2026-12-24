@@ -329,7 +329,7 @@ export class BlocksGame {
       this.hv[i].wobble = this.time;
       this.hv[i].born = 0.75;
       sfx('wrong', { gain: 0.6 });
-      this.say(this.logic.stuck && this.logic.catReady ? 'No room left — tap Duddley!' : 'No room for this one yet');
+      this.say(this.logic.stuck && this.logic.catReady ? 'No room left — tap Dudley!' : 'No room for this one yet');
       return;
     }
     e.preventDefault();
@@ -540,7 +540,7 @@ export class BlocksGame {
       this.startNap();
       return;
     }
-    if (g.stuck) setTimeout(() => !this.disposed && this.phase === 'play' && this.logic.stuck && this.say('No room left — tap Duddley!'), 500);
+    if (g.stuck) setTimeout(() => !this.disposed && this.phase === 'play' && this.logic.stuck && this.say('No room left — tap Dudley!'), 500);
     this.ev.onSave(g.save());
     this.emit();
   }

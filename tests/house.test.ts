@@ -1,4 +1,4 @@
-/** Decorating: what is in the save, what fits where, how cosy it is and how Duddley walks around it all. */
+/** Decorating: what is in the save, what fits where, how cosy it is and how Dudley walks around it all. */
 import { describe, expect, test, vi } from 'vitest';
 import {
   FURNITURE,
@@ -305,7 +305,7 @@ describe('what fits where', () => {
   });
 });
 
-describe('Duddley walks around the furniture', () => {
+describe('Dudley walks around the furniture', () => {
   test('he finds a place to sit where nothing stands on him', () => {
     const busy = [thing('diningTable', 1, 0, 0.9), thing('hBeanbag', 1, -1.6, 1.4), thing('lSeat-sofa', 1, 1.4, -1.9)];
     const [x, z] = sitSpot(1, [0, 0.9], busy);

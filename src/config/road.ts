@@ -16,7 +16,7 @@ export const ROAD = { name: 'Dream Road', tagline: 'It goes on and on. So do the
  * Round 2 began with version 1.7.1.
  */
 export const ROUND = 2;
-/** in the first round two pages gave furniture; since then it is in Duddley's shop (config/home) */
+/** in the first round two pages gave furniture; since then it is in Dudley's shop (config/home) */
 export const ROUND_1_DECOR = ['lTree-ship', 'lWall-sea', 'lFloor-deck', 'nFriend-mushroom', 'nLight-firefly', 'nWall-forest', 'nFloor-moss'];
 
 /** steps from one chest to the next: the first one is a present, the next ones come quickly, then it stays the same for good */

@@ -1,5 +1,5 @@
 /**
- * Duddley's food in 3D. Every dish is made of bites: the parts named c0, c1, …
+ * Dudley's food in 3D. Every dish is made of bites: the parts named c0, c1, …
  * disappear one by one, and what a cat leaves (a fish bone, a stick, an empty
  * bowl) stays until the end.
  */

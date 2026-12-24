@@ -2,10 +2,10 @@
  * Game registry. The hub, level map, leaderboard and profile read everything
  * from here, so adding another game means adding one entry plus its module.
  *
- * Most games have levels; Dream Blocks and Dream Wars are endless and work with points.
+ * Half of the games have levels; Dream Blocks, Dream Wars and Dudley Jump are endless and work with points.
  */
-export type LevelGameId = 'dreamrooms' | 'jeweldreams' | 'colorsort' | 'fridgedreams';
-export type EndlessGameId = 'dreamblocks' | 'dreamwars';
+export type LevelGameId = 'dreamrooms' | 'colorsort' | 'fridgedreams';
+export type EndlessGameId = 'dreamblocks' | 'dreamwars' | 'dudleyjump';
 export type GameId = LevelGameId | EndlessGameId;
 
 export interface WorldMeta {
@@ -108,75 +108,13 @@ export const GAMES: Record<GameId, GameMeta> = {
       },
     ],
   },
-  jeweldreams: {
-    id: 'jeweldreams',
-    name: 'Jewel Dreams',
-    short: 'Jewels',
-    tagline: 'Sort the jewels, rebuild the dream.',
-    colors: ['#c9e6ff', '#9a86f0', '#4b3a9c'],
-    worlds: [
-      {
-        index: 0,
-        name: 'Sweet Dreams',
-        colors: ['#ffd1dc', '#e4638f'],
-        levels: [
-          'Strawberry', 'Pink Heart', 'Cherry', 'Butterfly', 'Teddy Bear',
-          'Cupcake', 'Ice Cream Cone', 'Sprinkle Donut', 'Lollipop', 'Macaron',
-          'Watermelon', 'Pink Bow', 'Little Star', 'Red Balloon', 'Wrapped Candy',
-          'Peach', 'Lemon', 'Toadstool', 'Red Tulip', 'Rainbow',
-          'Choc Chip Cookie', 'Strawberry Milk', 'Gift Box', 'Sunflower', 'Sleepy Moon',
-        ],
-      },
-      {
-        index: 1,
-        name: 'Adorable Animals',
-        colors: ['#ffe3c2', '#d98a4a'],
-        levels: [
-          'Sleeping Kitten', 'Little Bunny', 'Red Panda', 'Baby Penguin', 'Golden Retriever',
-          'Black Cat', 'Little Chick', 'Piglet', 'Happy Frog', 'Little Fox',
-          'Panda', 'Koala', 'Wise Owl', 'Hamster', 'Duckling',
-          'Ladybug', 'Goldfish', 'Turtle', 'Hedgehog', 'Puppy',
-          'Little Lamb', 'Busy Bee', 'Blue Whale', 'Little Crab', 'Little Mouse',
-        ],
-      },
-      {
-        index: 2,
-        name: 'Beautiful Moments',
-        colors: ['#ffd6e6', '#c25a8a'],
-        levels: [
-          'Rose Bouquet', 'Strawberry Cake', 'Pink Camera', 'Sunset Beach', 'Cherry Blossom Tree',
-          'Hot Air Balloon', 'Cup of Tea', 'Love Letter', 'Picnic Basket', 'Birthday Cake',
-          'Rainy Day', 'Morning Latte', 'Vinyl Record', 'Perfume Bottle', 'Sailboat',
-          'Lighthouse', 'Snowman', 'Christmas Tree', 'Autumn Pumpkin', 'Strawberry Jam',
-          'Tulip Vase', 'Sunny Window', 'Hot Cocoa', 'Fireworks', 'Seashell',
-        ],
-      },
-      {
-        index: 3,
-        name: 'Magical Worlds',
-        colors: ['#d7d0ff', '#5a49b8'],
-        levels: [
-          'Crystal Castle', 'Moonlight Cat', 'Enchanted Forest', 'Fantasy Butterfly', 'Northern Lights',
-          'Unicorn', 'Magic Potion', 'Crystal Ball', 'Wizard Hat', 'Little Dragon',
-          'Mermaid Tail', 'Fairy House', 'Shooting Star', 'Magic Wand', 'Spell Book',
-          'Treasure Chest', 'Floating Island', 'Jellyfish', 'Friendly Ghost', 'Genie Lamp',
-          'Ringed Planet', 'Rocket', 'Magic Lantern', 'Crystal Gem', 'Wizard Cat',
-        ],
-      },
-      {
-        index: 4,
-        name: "Nanou's Collection",
-        colors: ['#ffe9a8', '#9c2c4c'],
-        levels: [
-          'Paris at Night', 'Luxury Crown', 'Romantic Rose Garden', 'Dream Island', 'Portrait of a Dreamer',
-          'Eiffel Sunset', 'Golden Mirror', 'Designer Handbag', 'Red Lipstick', 'Pearl Necklace',
-          'Macaron Tower', 'Graceful Swan', 'Peacock', 'Carousel', 'Jewelry Box',
-          'Rose Window', 'Ferris Wheel', 'Paper Lanterns', 'Royal Black Cat', 'Dream Mansion',
-          // the five giant masterpieces
-          'Grand Palace at Dusk', 'Coral Kingdom', 'Balloon Festival', 'Moonlit Window', "Nanou's Dream World",
-        ],
-      },
-    ],
+  dudleyjump: {
+    id: 'dudleyjump',
+    name: 'Dudley Jump',
+    short: 'Jump',
+    tagline: 'Bounce higher than the moon.',
+    colors: ['#d6f6ff', '#5cb8f5', '#2b4fa8'],
+    worlds: [],
   },
   dreamwars: {
     id: 'dreamwars',
@@ -250,7 +188,7 @@ export const GAMES: Record<GameId, GameMeta> = {
           'Drip by Drip', 'Night Shift', 'Mixing Tanks', 'Conveyor Belt', 'Ink Department',
           'Snoozed Machine', 'Pigment Mill', 'Spare Parts', 'High Stacks', 'Overtime',
           'Ribbon Cutting', 'Dust Control', 'Quality Check', 'Full Spectrum', 'Sealed Crates',
-          'Power Nap', 'Twelve Shades', 'Final Inspection', 'End of the Rainbow', "Duddley's Masterpiece",
+          'Power Nap', 'Twelve Shades', 'Final Inspection', 'End of the Rainbow', "Dudley's Masterpiece",
         ],
       },
     ],
@@ -259,7 +197,7 @@ export const GAMES: Record<GameId, GameMeta> = {
     id: 'dreamblocks',
     name: 'Dream Blocks',
     short: 'Blocks',
-    tagline: 'Fill the lines, wake Duddley.',
+    tagline: 'Fill the lines, wake Dudley.',
     colors: ['#c4f5ff', '#5cc3f0', '#2a5fb8'],
     worlds: [],
   },
@@ -335,15 +273,15 @@ export const GAMES: Record<GameId, GameMeta> = {
 };
 
 /** Every game, in the order of the hub. */
-export const GAME_IDS: GameId[] = ['dreamrooms', 'jeweldreams', 'dreamwars', 'colorsort', 'dreamblocks', 'fridgedreams'];
+export const GAME_IDS: GameId[] = ['dudleyjump', 'dreamrooms', 'dreamwars', 'colorsort', 'dreamblocks', 'fridgedreams'];
 /** Added in this version: a little badge until you have tried them. */
-export const NEW_GAMES: GameId[] = ['dreamwars', 'colorsort'];
+export const NEW_GAMES: GameId[] = ['dudleyjump'];
 /** The games that are played level by level. */
-export const LEVEL_GAMES: LevelGameId[] = ['dreamrooms', 'jeweldreams', 'colorsort', 'fridgedreams'];
-export const ENDLESS_GAMES: EndlessGameId[] = ['dreamwars', 'dreamblocks'];
-export const isLevelGame = (g: GameId): g is LevelGameId => g !== 'dreamblocks' && g !== 'dreamwars';
+export const LEVEL_GAMES: LevelGameId[] = ['dreamrooms', 'colorsort', 'fridgedreams'];
+export const ENDLESS_GAMES: EndlessGameId[] = ['dudleyjump', 'dreamwars', 'dreamblocks'];
+export const isLevelGame = (g: GameId): g is LevelGameId => !(ENDLESS_GAMES as GameId[]).includes(g);
 
-const LEVEL_PREFIX: Record<LevelGameId, string> = { dreamrooms: 'dr', jeweldreams: 'jd', colorsort: 'cs', fridgedreams: 'fd' };
+const LEVEL_PREFIX: Record<LevelGameId, string> = { dreamrooms: 'dr', colorsort: 'cs', fridgedreams: 'fd' };
 
 export const levelCount = (g: LevelGameId) => GAMES[g].worlds.reduce((n, w) => n + w.levels.length, 0);
 

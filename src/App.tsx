@@ -33,7 +33,7 @@ import { startBackups, useBackup } from './services/backup';
 import { mustUpdate, useUpdate } from './pwa/update';
 
 const DreamRoomsScreen = lazy(() => import('./games/dreamrooms/DreamRoomsScreen'));
-const JewelScreen = lazy(() => import('./games/jeweldreams/JewelScreen'));
+const JumpScreen = lazy(() => import('./games/dudleyjump/JumpScreen'));
 const BlocksScreen = lazy(() => import('./games/dreamblocks/BlocksScreen'));
 const WarsScreen = lazy(() => import('./games/dreamwars/WarsScreen'));
 const ColorSortScreen = lazy(() => import('./games/colorsort/ColorSortScreen'));
@@ -110,7 +110,7 @@ function GameHost({ s }: { s: GameSession }) {
   return (
     <Suspense fallback={<GameLoading />}>
       {s.game === 'dreamrooms' && <DreamRoomsScreen key={s.key} level={s.level} />}
-      {s.game === 'jeweldreams' && <JewelScreen key={s.key} level={s.level} />}
+      {s.game === 'dudleyjump' && <JumpScreen key={s.key} />}
       {s.game === 'dreamblocks' && <BlocksScreen key={s.key} />}
       {s.game === 'dreamwars' && <WarsScreen key={s.key} />}
       {s.game === 'colorsort' && <ColorSortScreen key={s.key} level={s.level} />}
@@ -138,7 +138,7 @@ export function App() {
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
-  // hub music whenever no game is running (Duddley's house has its own)
+  // hub music whenever no game is running (Dudley's house has its own)
   useEffect(() => {
     if (phase !== 'splash' && !session && useNav.getState().tab !== TAB.home) audio.setTheme('hub');
   }, [phase, session]);

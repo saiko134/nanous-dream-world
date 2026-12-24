@@ -1,4 +1,4 @@
-/** Small looping preview for the Dream Wars card: Duddley weaves between the rocks and pops them. */
+/** Small looping preview for the Dream Wars card: Dudley weaves between the rocks and pops them. */
 import { useEffect, useRef, useState } from 'react';
 import type { CatLook } from '../../cat/CatRig';
 import { usePlayerLook } from '../../app/nav';
@@ -25,7 +25,7 @@ const HOME = 0.52;
 const HIT = 0.16;
 
 function scene(strip: CanvasImageSource | null, plane: CanvasImageSource | null): PreviewDraw {
-  // where Duddley has to be, and when: below every rock at the moment it bursts
+  // where Dudley has to be, and when: below every rock at the moment it bursts
   const stops = WAVES.map(([, x, at, , v]) => ({ x, t: at + (HIT + 0.2) / v }));
   const flyTo = (t: number) => {
     let a = stops[stops.length - 1];

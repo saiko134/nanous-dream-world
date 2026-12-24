@@ -123,10 +123,10 @@ describe('after five days it is over', () => {
     useGame.setState({ pass: { ...freshPass(), energy: 500 }, records: {}, coins: 0 });
     vi.setSystemTime(PASS_ENDS + day);
     const before = g().pass;
-    const r = g().completeLevel('jeweldreams', 0, { challenges: [true, true], timeMs: 60000, moves: 10, hintsUsed: 0 });
+    const r = g().completeLevel('colorsort', 0, { challenges: [true, true], timeMs: 60000, moves: 10, hintsUsed: 0 });
     expect(r.pass).toEqual({ energy: 0, before: 500, after: 500, tiersUp: 0 });
     expect(r.coins).toBeGreaterThan(0);
-    g().addStats({ gemsPlaced: 500 });
+    g().addStats({ groceriesPacked: 500 });
     g().scoreBlocks(5000, 50);
     expect(g().pass).toBe(before);
     expect(countTowards(before, { levels: 9 })).toBe(before);

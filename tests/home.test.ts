@@ -1,4 +1,4 @@
-/** Looking after Duddley: time, care, friendship and everything it gives. */
+/** Looking after Dudley: time, care, friendship and everything it gives. */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   CARE_TASKS,
@@ -271,7 +271,7 @@ describe('the games', () => {
 describe('in the save', () => {
   beforeEach(() => useGame.getState().resetAll());
 
-  test('levels fill the pantry; a happy Duddley pays a fifth extra', () => {
+  test('levels fill the pantry; a happy Dudley pays a fifth extra', () => {
     const g = () => useGame.getState();
     const run = { challenges: [false, false] as [boolean, boolean], timeMs: 1000, hintsUsed: 0 };
     const plain = g().completeLevel('dreamrooms', 0, run);

@@ -24,8 +24,8 @@ describe('update first, then play', () => {
 
   test('no game starts while there is a newer one, from wherever you try', () => {
     useUpdate.setState({ next });
-    nav().push({ kind: 'levels', game: 'jeweldreams' });
-    nav().startGame('jeweldreams', 1);
+    nav().push({ kind: 'levels', game: 'fridgedreams' });
+    nav().startGame('fridgedreams', 1);
     expect(nav().session).toBeNull();
     expect(nav().overlays).toEqual([]); // so the update screen is in view
   });

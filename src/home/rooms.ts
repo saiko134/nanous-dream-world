@@ -224,7 +224,7 @@ export class Rooms {
     const outside = id === 'garden';
     const b = new ModelBuilder();
     const D = 2.9;
-    // the ends of the walls between the rooms: Duddley walks around them
+    // the ends of the walls between the rooms: Dudley walks around them
     const T = STEP - ROOM_W;
     for (const s of [-1, 1]) {
       b.box(T / 2, HEIGHT, D, { x: s * (ROOM_W / 2 + T / 4), y: HEIGHT / 2, z: BACK + D / 2, color: tint(trim, -0.05), r: 0.02 });

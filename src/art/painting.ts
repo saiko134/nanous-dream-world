@@ -1,15 +1,15 @@
 /**
- * "Duddley's Big Dream": the painting that is cut into the 64 pieces of the
+ * "Dudley's Big Dream": the painting that is cut into the 64 pieces of the
  * album (config/album.ts says what is on which piece). Only the workshop uses
  * this: scripts/bake-pics.mjs lets it paint once, and phones get the result.
  *
- * Eight worlds, two across and four down, that melt into each other. Duddley
+ * Eight worlds, two across and four down, that melt into each other. Dudley
  * sleeps in the middle on a cloud, and his dream swirls out of him.
  */
 import { PAINTING } from '../config/album';
 import { mulberry32 } from '../core/util';
 import { S, TAU, cloud, crown, dot, glow, heightAt, land, mix, oval, petal, see, sheet, sky, sow, star, stream, stroke, tone, type C, type P } from './brush';
-import { duddley, thing, type Sprite } from './models';
+import { dudley, thing, type Sprite } from './models';
 import { oil } from './oil';
 
 /** pixels to a piece in the picture that phones get */
@@ -1415,11 +1415,11 @@ export async function compose(): Promise<HTMLCanvasElement> {
     dot(c, x, y, 0.011, '#fffff0');
   });
 
-  /* Duddley, asleep on his cloud */
+  /* Dudley, asleep on his cloud */
   glow(c, 4, 4.75, 1.7, '#fff2c8', 0.55, 'source-over');
   glow(c, 4, 4.75, 1.25, '#ffd0f0', 0.4);
   cloud(c, 4, 5.58, 2.6, 0.74, '#ffffff', '#c9a4ec', 31);
-  const cat = await duddley('sleep', 60, 15, 1400, '#fff0e0');
+  const cat = await dudley('sleep', 60, 15, 1400, '#fff0e0');
   const ch = 1.46;
   const im = inLight(cat, { ...WORLDS[3], sun: '#ffe0f4', dusk: '#5a3a9a' }, ch * S);
   const cw = (im.width / im.height) * ch;

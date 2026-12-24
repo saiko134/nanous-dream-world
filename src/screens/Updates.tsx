@@ -6,11 +6,12 @@ import { SEEN_FLAG, UPDATES, type UpdateTag } from '../config/updates';
 import { Btn, CatAvatar, Modal } from '../ui/components';
 import { ChestPic } from '../ui/road';
 import { HomePic } from '../ui/home';
-import { SleepyCloud } from '../ui/Logo';
+import { GameLogo, SleepyCloud } from '../ui/Logo';
 import { usePortrait } from '../cat/portraits';
 import { HAS_BACKUP } from '../services/backup';
 
 const BossParade = lazy(() => import('../games/dreamwars/BossParade'));
+const JumpPreview = lazy(() => import('../games/dudleyjump/JumpPreview').then((m) => ({ default: m.JumpPreview })));
 
 /** what stands in the living room of the picture: where, how high, how big */
 const HOUSE: [string, number, number, number][] = [
@@ -84,6 +85,14 @@ export function UpdatesScreen() {
               </Suspense>
             </div>
           )}
+          {i === 0 && u.show?.jump && (
+            <div className="upd-show is-jump" aria-hidden>
+              <Suspense fallback={null}>
+                <JumpPreview />
+              </Suspense>
+              <GameLogo game="dudleyjump" width={150} />
+            </div>
+          )}
           {i === 0 && u.show?.house && (
             <div className="upd-show is-house" aria-hidden>
               <i className="uh-floor" />
@@ -95,13 +104,13 @@ export function UpdatesScreen() {
               <CatAvatar look={{ skin: 'original' }} kind="full" size={142} ring={false} className="uh-cat" />
             </div>
           )}
-          {i === 0 && u.show && !u.show.bosses && !u.show.house && !u.show.skins.length && (
+          {i === 0 && u.show && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />
               <span className="bk-code">
-                <span>D0DD</span>
-                <span>LEYZ</span>
+                <span>DVDL</span>
+                <span>EYZZ</span>
                 <span>ZZZZ</span>
               </span>
             </div>

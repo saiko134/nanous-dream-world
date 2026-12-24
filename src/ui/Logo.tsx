@@ -134,32 +134,31 @@ export function DreamRoomsLogo({ width = 150 }: { width?: number }) {
   );
 }
 
-export function JewelDreamsLogo({ width = 150 }: { width?: number }) {
+export function DudleyJumpLogo({ width = 150 }: { width?: number }) {
   return (
-    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Jewel Dreams">
+    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Dudley Jump">
       <defs>
-        <linearGradient id="jdl-g" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="djl-g" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.45" stopColor="#c9e6ff" />
-          <stop offset="1" stopColor="#9a86f0" />
-        </linearGradient>
-        <linearGradient id="jdl-gem" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffd6ec" />
-          <stop offset="0.5" stopColor="#f07aae" />
-          <stop offset="1" stopColor="#8f4bd6" />
+          <stop offset="0.42" stopColor="#c8f2ff" />
+          <stop offset="1" stopColor="#4a9df2" />
         </linearGradient>
       </defs>
-      <text x="96" y="50" textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="48" letterSpacing="2" fill="url(#jdl-g)" stroke="#2b1f6a" strokeWidth="8" paintOrder="stroke" strokeLinejoin="round">
-        JEWEL
+      <text x="82" y="42" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="45" fill="#fff" stroke="#3d2f9c" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
+        Dudley
       </text>
-      <text x="112" y="88" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="44" fill="#fff" stroke="#4b3a9c" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
-        Dreams
-      </text>
-      <g transform="translate(176 6)">
-        <path d="M8 4h20l8 10-18 22L0 14z" fill="url(#jdl-gem)" stroke="#2b1f6a" strokeWidth="2.6" strokeLinejoin="round" />
-        <path d="M0 14h36M8 4l4 10 6 22 6-22 4-10" fill="none" stroke="#2b1f6a" strokeWidth="1.2" opacity="0.5" />
-        <path d="M8 4h9l-5 10H0z" fill="#fff" opacity="0.55" />
+      {/* the letters hop: every one a little higher */}
+      <g fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="49" textAnchor="middle" fill="url(#djl-g)" stroke="#232a7c" strokeWidth="8" paintOrder="stroke" strokeLinejoin="round">
+        <text transform="translate(45 92) rotate(-7)">J</text>
+        <text transform="translate(79 89) rotate(-3)">U</text>
+        <text transform="translate(119 85)">M</text>
+        <text transform="translate(157 80) rotate(5)">P</text>
       </g>
+      {/* a cloud with a springy cat on it */}
+      <path d="M172 53c-7 0-9-9-2-11 1-7 11-8 14-3 5-4 13-1 13 5 8 0 8 9 1 9z" fill="#fff" stroke="#232a7c" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M176 24c-1-6 0-14 2-14l5 4h8l5-4c2 0 3 8 2 14-2 8-20 8-22 0z" fill="#2f2740" stroke="#1a1430" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M182 21.500q2-3 4 0M189 21.500q2-3 4 0" fill="none" stroke="#ffe27a" strokeWidth="2.200" strokeLinecap="round" />
+      <path d="M180 36l3-3-3-3M194 36l-3-3 3-3" fill="none" stroke="#fff" strokeWidth="2.600" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -306,7 +305,7 @@ export function ColorSortLogo({ width = 150 }: { width?: number }) {
 
 const LOGOS: Record<GameId, (p: { width?: number }) => React.JSX.Element> = {
   dreamrooms: DreamRoomsLogo,
-  jeweldreams: JewelDreamsLogo,
+  dudleyjump: DudleyJumpLogo,
   dreamwars: DreamWarsLogo,
   colorsort: ColorSortLogo,
   dreamblocks: DreamBlocksLogo,

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { levelCount, levelName } from '../src/config/games';
 import { Sort, isDone, topRun, type TubeDef } from '../src/games/colorsort/logic';
 import { SORT_COUNT, recipe, sortLevel } from '../src/games/colorsort/levels';
-import { solve } from '../src/games/colorsort/solver';
+import { canGoOn, solve } from '../src/games/colorsort/solver';
 import { COLORS, SETS } from '../src/games/colorsort/palette';
 import { PREVIEW_FILMS } from '../src/games/colorsort/SortPreview';
 import { mulberry32 } from '../src/core/util';
@@ -138,8 +138,7 @@ describe('the 125 mixes', () => {
     const wins = (from: number, to: number) => {
       let n = 0;
       let won = 0;
-      for (let i = from; i < to; i++)
-        for (let k = 0; k < 24; k++, n++) if (careless(sortLevel(i).tubes, mulberry32(i * 31 + k)).won) won++;
+      for (let i = from; i < to; i++) for (let k = 0; k < 24; k++, n++) if (careless(sortLevel(i).tubes, mulberry32(i * 31 + k)).won) won++;
       return won / n;
     };
     const w = [0, 1, 2, 3, 4].map((k) => wins(k * 25, k * 25 + 25));
@@ -153,7 +152,11 @@ describe('the 125 mixes', () => {
     expect(new Set(first.slice(0, 3).map((r) => r.material)).size).toBe(3);
     expect(first.some((r) => r.secret)).toBe(true);
     expect(first.some((r) => r.cap === 5)).toBe(true);
-    for (const k of ['b', 'r', '1']) expect(first.some((r) => r.spare.includes(k)), k).toBe(true);
+    for (const k of ['b', 'r', '1'])
+      expect(
+        first.some((r) => r.spare.includes(k)),
+        k,
+      ).toBe(true);
   });
 
   test('every set of colours holds each colour once', () => {
@@ -188,4 +191,49 @@ test('the films on the card of the game play to the end', () => {
     for (const [a, b] of f.way) expect(g.pour(a, b), f.material).not.toBeNull();
     expect(g.solved, f.material).toBe(true);
   }
+});
+
+describe('no more moves', () => {
+  const T = (units: number[], more: Partial<TubeDef> = {}): TubeDef => ({ units, cap: 4, ...more });
+
+  test('pouring back and forth is no move at all', () => {
+    const g = new Sort([T([0, 0, 2, 1]), T([2, 0, 2, 1]), T([1, 2, 0, 1]), T([])]);
+    // three times colour 1 on top: they can be joined
+    expect(canGoOn(g.tubes)).toBe(true);
+    // one of the three goes over and can come back, for ever; nothing ever comes together
+    const stuck = new Sort([T([0, 1, 1, 1]), T([0, 0, 1]), T([2, 2, 2, 0]), T([2], { cap: 2 })]);
+    expect(stuck.useful()).toEqual([[0, 1]]);
+    expect(canGoOn(stuck.tubes)).toBe(false);
+  });
+
+  test('stuck means stuck: no level can still be solved from there, and whoever can go on, can', () => {
+    let circles = 0;
+    let none = 0;
+    for (let i = 3; i < 125; i += 4) {
+      const l = sortLevel(i);
+      const r = mulberry32(i);
+      const g = new Sort(l.tubes);
+      for (let n = 0; n < 400 && !g.solved; n++) {
+        const on = canGoOn(g.tubes, 20_000);
+        const list = g.useful();
+        if (!list.length) {
+          expect(on).toBe(false);
+          none++;
+          break;
+        }
+        if (on === false) {
+          circles++;
+          const s = solve(g.tubes, 20_000, 1.6);
+          expect(s.moves).toBeNull();
+          expect(s.hopeless).toBe(true);
+          break;
+        }
+        const [a, b] = list[Math.floor(r() * list.length)];
+        g.pour(a, b);
+      }
+    }
+    // both really happen when somebody just pours away
+    expect(none + circles).toBeGreaterThan(10);
+    expect(circles).toBeGreaterThan(3);
+  });
 });

@@ -6,12 +6,12 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { ACCESSORY_MAP, COLLECTIONS, SKIN_MAP, skinPrice, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
-import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, trophiesFor, warsCoins } from '../config/rewards';
+import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, trophiesFor, warsCoins } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
 import { milestoneFlag, waitingMilestones } from '../config/collector';
 import { SEEN_FLAG } from '../config/updates';
-import { cleanPass, countTowards, energyForBlocks, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
+import { cleanPass, countTowards, energyForBlocks, energyForJump, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
 import { HAPPY_COINS, type FoodId } from '../config/home';
 import type { BossKind } from '../config/bosses';
@@ -43,11 +43,12 @@ export interface Settings {
   symbols: boolean;
   musicVolume: number;
   sfxVolume: number;
+  /** Dudley Jump: steer by tilting the phone */
+  tilt?: boolean;
 }
 
 export interface Stats {
   objectsPlaced: number;
-  gemsPlaced: number;
   hintsUsed: number;
   playTimeMs: number;
   purchases: number;
@@ -96,6 +97,26 @@ export interface WarsRun {
   timeMs: number;
 }
 
+/** Dudley Jump: endless, and only one way: up. */
+export interface JumpState {
+  best: number;
+  lifetime: number;
+  runs: number;
+  /** the highest he has ever been (metres) */
+  height: number;
+  /** nightmares he bounced on */
+  stomps: number;
+  twinkles: number;
+}
+
+export interface JumpRun {
+  points: number;
+  height: number;
+  stomps: number;
+  twinkles: number;
+  timeMs: number;
+}
+
 /** What one finished level or run did for the pass. */
 export interface PassGain {
   /** energy for the level or run itself */
@@ -106,7 +127,7 @@ export interface PassGain {
   tiersUp: number;
 }
 
-/** What one finished level or run did for Duddley at home. */
+/** What one finished level or run did for Dudley at home. */
 export interface HomeGain {
   /** snacks for his pantry */
   foods: FoodId[];
@@ -170,7 +191,7 @@ export interface SaveState {
   records: Record<string, LevelRecord>;
   blocks: BlocksState;
   wars: WarsState;
-  featuredArt: string | null;
+  jump: JumpState;
   profileBackground: string | null;
   settings: Settings;
   stats: Stats;
@@ -182,7 +203,7 @@ export interface SaveState {
   podium: PlacedSticker[];
   /** favourite games, in the order they were starred: they open the front page */
   favs: GameId[];
-  /** Duddley's own rooms and how he is doing */
+  /** Dudley's own rooms and how he is doing */
   home: HomeState;
   /** the Dream Road, its chests and the picture album */
   road: RoadState;
@@ -211,10 +232,12 @@ interface Actions {
   /** Dream Wars: the same */
   scoreWars(points: number, pops: number, bosses: number): void;
   finishWars(run: WarsRun): EndlessSummary<WarsRun>;
+  /** Dudley Jump: the same */
+  scoreJump(points: number, twinkles: number, stomps: number): void;
+  finishJump(run: JumpRun): EndlessSummary<JumpRun>;
   addStats(delta: Partial<Stats>): void;
   setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void;
   setFlag(key: string, v?: boolean): void;
-  setFeaturedArt(id: string | null): void;
   setProfileBackground(id: string | null): void;
   clearNew(id?: string): void;
   /** collects the reward of one tier; null when there is nothing to collect */
@@ -251,7 +274,7 @@ interface Actions {
   /** pays for a hint; false when there are not enough coins */
   buyHint(price: number): boolean;
   grantCoins(n: number): void;
-  /** Looks after Duddley: time catches up first, then the change is made and its coins are paid. */
+  /** Looks after Dudley: time catches up first, then the change is made and its coins are paid. */
   tend<T extends { home: HomeState; coins?: number; wear?: AccessoryId[] } | null>(change: (h: HomeState) => T): T;
   /** furniture (as many as you like), wallpaper or a floor */
   buyDecor(id: string): { ok: boolean; reason?: string; paid?: number };
@@ -266,7 +289,7 @@ interface Actions {
  * 2: worlds grew from 5 to 25 levels each (old levels keep their records, renumbered).
  * 3: outfits are no longer handed out for levels or trophies; the ones that were go back to the shop.
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /** the outfits older versions slipped into the Locker after some levels or trophies */
 const ONCE_GIFTS: SkinId[] = ['dreamer', 'strawberry', 'celestial'];
@@ -299,11 +322,10 @@ export function migrateLevelIndex(game: LevelGameId, old: number): number {
 
 /** Renumbers a stored level id ("dr-007") from a version-1 save. */
 export function migrateLevelId(id: string): string {
-  const m = /^(dr|jd)-(\d{3})$/.exec(id);
+  const m = /^dr-(\d{3})$/.exec(id);
   if (!m) return id;
-  const game: LevelGameId = m[1] === 'dr' ? 'dreamrooms' : 'jeweldreams';
-  const old = Number(m[2]) - 1;
-  return old >= 0 && old < 25 ? levelId(game, migrateLevelIndex(game, old)) : id;
+  const old = Number(m[1]) - 1;
+  return old >= 0 && old < 25 ? levelId('dreamrooms', migrateLevelIndex('dreamrooms', old)) : id;
 }
 
 /** Brings an older save up to the current version. */
@@ -313,7 +335,6 @@ export function migrateSave(persisted: Partial<SaveState>, version: number): Par
     const records: Record<string, LevelRecord> = {};
     for (const [id, rec] of Object.entries(p.records ?? {})) records[migrateLevelId(id)] = rec;
     p.records = records;
-    if (p.featuredArt) p.featuredArt = migrateLevelId(p.featuredArt);
     if (p.profileBackground) p.profileBackground = migrateLevelId(p.profileBackground);
     // a level left half-done is stored by its old number: start it fresh
     for (const g of GAME_IDS) clearResume(g);
@@ -324,6 +345,19 @@ export function migrateSave(persisted: Partial<SaveState>, version: number): Par
       p.ownedSkins = p.ownedSkins.filter((id) => !back.includes(id));
       p.newItems = (p.newItems ?? []).filter((id) => !back.includes(id as SkinId));
       if (p.equippedSkin && back.includes(p.equippedSkin)) p.equippedSkin = 'original';
+    }
+  }
+  if (version < 4) {
+    // Jewel Dreams has left the dream world, and its levels and trophies with it
+    p.records = Object.fromEntries(Object.entries(p.records ?? {}).filter(([id]) => !id.startsWith('jd-')));
+    delete (p as { featuredArt?: unknown }).featuredArt;
+    p.favs = (p.favs ?? []).filter((g) => GAME_IDS.includes(g));
+    const { gemsPlaced: _, ...stats } = (p.stats ?? {}) as Partial<Stats> & { gemsPlaced?: number };
+    if (p.stats) p.stats = stats as Stats;
+    try {
+      for (const store of [localStorage, sessionStorage]) for (const k of Object.keys(store)) if (k.includes('jeweldreams')) store.removeItem(k);
+    } catch {
+      /* nothing stored there */
     }
   }
   p.saveVersion = SAVE_VERSION;
@@ -345,12 +379,11 @@ const initialState = (): SaveState => ({
   records: {},
   blocks: { best: 0, lifetime: 0, runs: 0, lines: 0, bestCombo: 0 },
   wars: { best: 0, lifetime: 0, runs: 0, wave: 0, pops: 0, bosses: 0 },
-  featuredArt: null,
+  jump: { best: 0, lifetime: 0, runs: 0, height: 0, stomps: 0, twinkles: 0 },
   profileBackground: null,
   settings: { music: true, sfx: true, haptics: true, symbols: false, musicVolume: 0.55, sfxVolume: 0.85 },
   stats: {
     objectsPlaced: 0,
-    gemsPlaced: 0,
     hintsUsed: 0,
     playTimeMs: 0,
     purchases: 0,
@@ -375,15 +408,16 @@ const initialState = (): SaveState => ({
 /* ---------------- selectors (pure) ---------------- */
 
 /** the part of the save that belongs to an endless game */
-export const endlessOf = (s: Pick<SaveState, 'blocks' | 'wars'>, game: EndlessGameId): { best: number; lifetime: number; runs: number } => (game === 'dreamwars' ? s.wars : s.blocks);
+export type Endless = Pick<SaveState, 'blocks' | 'wars' | 'jump'>;
+export const endlessOf = (s: Endless, game: EndlessGameId): { best: number; lifetime: number; runs: number } => (game === 'dreamwars' ? s.wars : game === 'dudleyjump' ? s.jump : s.blocks);
 
-export function gameTrophies(s: Pick<SaveState, 'records' | 'blocks' | 'wars'>, game: GameId): number {
+export function gameTrophies(s: Pick<SaveState, 'records'> & Endless, game: GameId): number {
   if (!isLevelGame(game)) return endlessTrophies(game, endlessOf(s, game)?.lifetime ?? 0);
   let t = 0;
   for (let i = 0; i < levelCount(game); i++) t += s.records[levelId(game, i)]?.trophies ?? 0;
   return t;
 }
-export function totalTrophies(s: Pick<SaveState, 'records' | 'blocks' | 'wars'>): number {
+export function totalTrophies(s: Pick<SaveState, 'records'> & Endless): number {
   return GAME_IDS.reduce((n, g) => n + gameTrophies(s, g), 0);
 }
 export function completedCount(s: Pick<SaveState, 'records'>, game: LevelGameId): number {
@@ -418,7 +452,7 @@ function feedPass(pass: PassState, energy: number, delta: Partial<Record<Metric,
   return { pass: next, gain: { energy, before: pass.energy, after: next.energy, tiersUp: tierAt(next.energy) - tierAt(pass.energy) } };
 }
 
-/** brings snacks home; a happy Duddley pays a little extra */
+/** brings snacks home; a happy Dudley pays a little extra */
 function bringHome(h: HomeState, coins: number, foods: FoodId[]): { home: HomeState; gain: HomeGain } {
   const now = passTime(h);
   return { home: afterGame(now, foods), gain: { foods, bonus: isHappy(now) ? Math.round(coins * HAPPY_COINS) : 0 } };
@@ -625,12 +659,41 @@ export const useGame = create<SaveState & Actions>()(
         return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
       },
 
+      scoreJump(points, twinkles, stomps) {
+        const s = get();
+        const today = { jumpPoints: points, twinkles };
+        set({
+          jump: { ...s.jump, lifetime: s.jump.lifetime + points, twinkles: s.jump.twinkles + twinkles, stomps: s.jump.stomps + stomps },
+          pass: countTowards(s.pass, today),
+          road: countOnRoad(s.road, today),
+        });
+      },
+
+      finishJump(run) {
+        const s = get();
+        const previousBest = s.jump.best;
+        const newBest = run.points > previousBest;
+        const base = jumpCoins(run.points, newBest);
+        const brought = bringHome(s.home, base, goodies('dudleyjump', { points: run.points, newBest }));
+        const coins = base + brought.gain.bonus;
+        const fed = feedPass(s.pass, energyForJump(run.points), {});
+        const walked = feedRoad(s.road, energyForJump(run.points), {});
+        set({
+          pass: fed.pass,
+          road: walked.road,
+          home: brought.home,
+          coins: s.coins + coins,
+          jump: { ...s.jump, best: Math.max(previousBest, run.points), runs: s.jump.runs + 1, height: Math.max(s.jump.height, run.height) },
+          stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
+        });
+        return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
+      },
+
       addStats(delta) {
         const st = { ...get().stats };
         for (const k of Object.keys(delta) as (keyof Stats)[]) st[k] += delta[k] ?? 0;
         const today: Partial<Record<Metric, number>> = {};
         if (delta.objectsPlaced) today.objects = delta.objectsPlaced;
-        if (delta.gemsPlaced) today.gems = delta.gemsPlaced;
         if (delta.groceriesPacked) today.groceries = delta.groceriesPacked;
         if (delta.tubesSorted) today.tubes = delta.tubesSorted;
         set(Object.keys(today).length ? { stats: st, pass: countTowards(get().pass, today), road: countOnRoad(get().road, today) } : { stats: st });
@@ -642,10 +705,6 @@ export const useGame = create<SaveState & Actions>()(
 
       setFlag(key, v = true) {
         set({ flags: { ...get().flags, [key]: v } });
-      },
-
-      setFeaturedArt(id) {
-        set({ featuredArt: id });
       },
 
       setProfileBackground(id) {
@@ -860,8 +919,8 @@ export const useGame = create<SaveState & Actions>()(
       version: SAVE_VERSION,
       storage: createJSONStorage(kv),
       partialize: (s) => {
-        const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars } = s;
-        const { featuredArt, profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs, home, road, wheel } = s;
+        const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars, jump } = s;
+        const { profileBackground, settings, stats, flags, newItems, pass, ownedStickers, podium, favs, home, road, wheel } = s;
         return {
           saveVersion,
           profile,
@@ -873,7 +932,7 @@ export const useGame = create<SaveState & Actions>()(
           records,
           blocks,
           wars,
-          featuredArt,
+          jump,
           profileBackground,
           settings,
           stats,
@@ -905,6 +964,7 @@ export const useGame = create<SaveState & Actions>()(
           stats: { ...current.stats, ...(p.stats ?? {}) },
           blocks: { ...current.blocks, ...(p.blocks ?? {}) },
           wars: { ...current.wars, ...(p.wars ?? {}) },
+          jump: { ...current.jump, ...(p.jump ?? {}) },
         };
         // a new round of the Dream Road: what came off it goes back
         if (oldRound(p.road)) Object.assign(merged, withoutRoad(merged));

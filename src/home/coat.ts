@@ -1,5 +1,5 @@
 /**
- * What is on Duddley's coat: dirt, foam and water. A set of points spread over
+ * What is on Dudley's coat: dirt, foam and water. A set of points spread over
  * his head and body; everything you do rubs the points under your finger. That
  * makes washing exact (every spot counts) and very cheap to draw.
  */

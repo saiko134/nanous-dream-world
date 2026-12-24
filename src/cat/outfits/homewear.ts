@@ -1,4 +1,4 @@
-/** Accessories that Duddley's own house gives: from friendship and house levels, and one from New Year's Eve. */
+/** Accessories that Dudley's own house gives: from friendship and house levels, and one from New Year's Eve. */
 import * as THREE from 'three';
 import type { AccessoryId } from '../../config/cosmetics';
 import { mulberry32 } from '../../core/util';

@@ -1,5 +1,5 @@
 /**
- * Old and new: snow around Duddley's house, a party inside, and fireworks on
+ * Old and new: snow around Dudley's house, a party inside, and fireworks on
  * the last evening of the year. All of it follows the player's own clock.
  */
 import type { AccessoryId } from './cosmetics';
@@ -30,7 +30,7 @@ const SHIFT = (() => {
   return new Date(HAT_YEAR - 1, 11, 31, h || 0, m || 0, s || 0).getTime() - Date.now();
 })();
 export const partyNow = () => Date.now() + SHIFT;
-/** the hour on the clock in Duddley's house */
+/** the hour on the clock in Dudley's house */
 export const partyHour = () => new Date(partyNow()).getHours();
 
 export interface NewYear {

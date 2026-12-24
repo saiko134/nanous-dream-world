@@ -1,4 +1,4 @@
-/** LOCKER tab: everything you own. Try it on Duddley, wear it, decorate your podium, look at your gallery. */
+/** LOCKER tab: everything you own. Try it on Dudley, wear it, decorate your podium, look at your gallery. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { useGame, totalTrophies } from '../core/store';
@@ -86,7 +86,7 @@ export function LockerTab({ active }: { active: boolean }) {
         <div className="locker-rays" />
         <CatStage env="pedestal" look={look} active={active} turntable onReady={(a) => (api.current = a)} />
         <div className="locker-info">
-          <span className="duddley-tag">Duddley</span>
+          <span className="dudley-tag">Dudley</span>
           <RarityChip rarity={d.rarity} />
           <h2 className="t-stroke">{d.name}</h2>
           <p>{d.tagline}</p>

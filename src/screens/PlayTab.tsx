@@ -223,7 +223,7 @@ function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
       </button>
       {f.fresh && NEW_GAMES.includes(game) && <span className="gc-new">NEW</span>}
       {craved && (
-        <span className="gc-wish" aria-label={`Duddley is craving ${FOOD_MAP[craved].name}`}>
+        <span className="gc-wish" aria-label={`Dudley is craving ${FOOD_MAP[craved].name}`}>
           <FoodPic id={craved} size={34} />
         </span>
       )}

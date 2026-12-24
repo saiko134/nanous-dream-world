@@ -336,7 +336,7 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; 
     <Modal title={offer.name} onClose={onClose} className="purchase-modal">
       <div className="pm-stage" style={{ ['--rc' as any]: RARITIES[offer.rarity].color, ['--rg' as any]: RARITIES[offer.rarity].glow }}>
         <CatStage env="pedestal" look={offer.look} turntable onReady={(a) => (api.current = a)} />
-        <span className="pm-try">Preview on Duddley · drag to spin</span>
+        <span className="pm-try">Preview on Dudley · drag to spin</span>
       </div>
       <div className="pm-info">
         <RarityChip rarity={offer.rarity} />

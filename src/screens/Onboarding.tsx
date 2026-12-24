@@ -11,9 +11,9 @@ import { HAS_BACKUP } from '../services/backup';
 import { RestoreScreen } from './Backup';
 
 const STORY = [
-  { title: 'High above the clouds…', text: 'a little black cat called Duddley dreams up whole worlds.' },
-  { title: 'Every dream needs a dreamer', text: 'Help Duddley fill cozy rooms, tidy sparkling jewels and stock dreamy fridges.' },
-  { title: 'Make it yours', text: 'Earn coins, dress up Duddley and climb the trophy board.' },
+  { title: 'High above the clouds…', text: 'a little black cat called Dudley dreams up whole worlds.' },
+  { title: 'Every dream needs a dreamer', text: 'Help Dudley fill cozy rooms, stock dreamy fridges and jump to the moon.' },
+  { title: 'Make it yours', text: 'Earn coins, dress up Dudley and climb the trophy board.' },
 ];
 
 export function Onboarding() {

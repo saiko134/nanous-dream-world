@@ -520,7 +520,6 @@ export const DECOR: Record<string, ItemDef> = {
       b.shape(roundRectShape(0.8, 0.62, 0.03), 0.05, { y: 0.31, color: c, finish: c === PAL.gold ? 'metal' : 'satin', bevel: 0.012 });
     },
     post(g, ctx) {
-      // seed 0 = the player's featured Jewel Dreams picture (when they picked one)
       g.add(artPlane(0.66, 0.48, ctx.art(0), 0.046, 0.31));
     },
   },

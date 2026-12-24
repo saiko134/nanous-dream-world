@@ -9,7 +9,7 @@ import { LAST_TIER, tierAt } from '../config/battlepass';
 import type { SaveState } from '../core/store';
 
 /** also listed in supabase/setup.sql (checked by tests/server-facts) */
-export const CARD_STATS = ['objects', 'jewels', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs', 'meteors', 'bosses', 'wave', 'tubes'] as const;
+export const CARD_STATS = ['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs', 'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'] as const;
 export type CardStat = (typeof CARD_STATS)[number];
 
 export interface PlayerCard {
@@ -21,7 +21,7 @@ export interface PlayerCard {
 }
 
 /** The local player's own card. */
-export function cardOf(s: Pick<SaveState, 'stats' | 'blocks' | 'wars' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'pass'>): PlayerCard {
+export function cardOf(s: Pick<SaveState, 'stats' | 'blocks' | 'wars' | 'jump' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'pass'>): PlayerCard {
   return {
     tier: tierAt(s.pass.energy),
     skins: SKINS.filter((k) => s.ownedSkins.includes(k.id)).map((k) => k.id),
@@ -29,7 +29,6 @@ export function cardOf(s: Pick<SaveState, 'stats' | 'blocks' | 'wars' | 'ownedSk
     stickers: STICKERS.filter((k) => s.ownedStickers.includes(k.id)).map((k) => k.id),
     stats: {
       objects: s.stats.objectsPlaced,
-      jewels: s.stats.gemsPlaced,
       lines: s.stats.linesCleared,
       groceries: s.stats.groceriesPacked,
       coins: Math.floor(s.stats.coinsEarned),
@@ -40,6 +39,9 @@ export function cardOf(s: Pick<SaveState, 'stats' | 'blocks' | 'wars' | 'ownedSk
       bosses: s.wars.bosses,
       wave: s.wars.wave,
       tubes: s.stats.tubesSorted,
+      height: s.jump.height,
+      stomps: s.jump.stomps,
+      twinkles: s.jump.twinkles,
     },
   };
 }

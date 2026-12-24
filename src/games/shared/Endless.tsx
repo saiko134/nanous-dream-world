@@ -13,14 +13,12 @@ import { EnergyGain, toMenu } from './GameUI';
 import { HomeGainRow } from '../../ui/home';
 import { RoadGainRow } from '../../ui/road';
 
-/** Trophies are made of every point you ever score: the ring shows the way to the next one. */
-export function TrophyRing({ game, points }: { game: EndlessGameId; points?: number }) {
-  const booked = useGame((s) => endlessOf(s, game).lifetime);
-  const [start] = useState(booked);
-  // `points`: this run so far, for a game that books them only now and then
-  const lifetime = points === undefined ? booked : Math.max(booked, start + points);
-  const n = endlessTrophies(game, lifetime);
-  const capped = n >= ENDLESS_MAX_TROPHIES;
+/** The trophies of this run (every run starts at zero), and how far it is to the next one. `points`: the score of this run, `kept`: how much of it was booked already when the screen opened (a run that was put away). */
+export function TrophyRing({ game, points, kept = 0 }: { game: EndlessGameId; points: number; kept?: number }) {
+  const [before] = useState(() => Math.max(0, endlessOf(useGame.getState(), game).lifetime - kept));
+  const lifetime = before + points;
+  const n = Math.max(0, endlessTrophies(game, lifetime) - endlessTrophies(game, before));
+  const capped = endlessTrophies(game, lifetime) >= ENDLESS_MAX_TROPHIES;
   const per = POINTS_PER_TROPHY[game];
   const part = capped ? 1 : (lifetime % per) / per;
   const [gain, setGain] = useState<{ id: number; n: number } | null>(null);
@@ -30,13 +28,13 @@ export function TrophyRing({ game, points }: { game: EndlessGameId; points?: num
     prev.current = n;
     if (d <= 0) return;
     setGain((g) => ({ id: (g?.id ?? 0) + 1, n: d }));
-    // in Dream Wars they come quickly: there the number is enough
-    if (game === 'dreamblocks') sfx('trophy', { pitch: 1.15, gain: 0.35 });
+    // only for a good line in Dream Blocks: anywhere else they come one by one, and there the number is enough
+    if (game === 'dreamblocks' && d > 1) sfx('trophy', { pitch: 1.15, gain: 0.35 });
     const t = setTimeout(() => setGain(null), 1200);
     return () => clearTimeout(t);
   }, [n, game]);
   return (
-    <div className="db-trophy" aria-label={`${n} trophies`}>
+    <div className="db-trophy" aria-label={`${n} trophies this run`}>
       <span className="db-ring">
         <svg viewBox="0 0 44 44" aria-hidden>
           <circle cx="22" cy="22" r="18.5" />
@@ -45,16 +43,30 @@ export function TrophyRing({ game, points }: { game: EndlessGameId; points?: num
         <TrophyIcon size={24} />
       </span>
       <b key={`n${n}`}>{formatNumber(n)}</b>
-      {gain && (
-        <i key={`g${gain.id}`}>
-          +{gain.n}
-        </i>
-      )}
+      {gain && <i key={`g${gain.id}`}>+{gain.n}</i>}
     </div>
   );
 }
 
-export function EndlessResults({ game, summary, ribbon, line, facts, extra, onAgain, onHome }: { game: EndlessGameId; summary: EndlessSummary<{ points: number }>; ribbon: string; line: string; facts: ReactNode[]; /** what else came out of this run */ extra?: (show: boolean) => ReactNode; onAgain: () => void; onHome: () => void }) {
+export function EndlessResults({
+  game,
+  summary,
+  ribbon,
+  line,
+  facts,
+  extra,
+  onAgain,
+  onHome,
+}: {
+  game: EndlessGameId;
+  summary: EndlessSummary<{ points: number }>;
+  ribbon: string;
+  line: string;
+  facts: ReactNode[];
+  /** what else came out of this run */ extra?: (show: boolean) => ReactNode;
+  onAgain: () => void;
+  onHome: () => void;
+}) {
   const [step, setStep] = useState(0);
   const look = usePlayerLook();
   const portrait = usePortrait(look, 'full', 256);

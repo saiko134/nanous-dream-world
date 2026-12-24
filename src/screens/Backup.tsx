@@ -89,7 +89,7 @@ export function BackupScreen() {
     if (busy) return;
     setBusy(true);
     try {
-      const file = new File([await ticketPhoto(code, me.name, look)], 'duddley-dream-code.png', { type: 'image/png' });
+      const file = new File([await ticketPhoto(code, me.name, look)], 'dudley-dream-code.png', { type: 'image/png' });
       if (isTouchDevice() && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
       else {
         const url = URL.createObjectURL(file);
@@ -138,7 +138,7 @@ export function BackupScreen() {
         </Btn>
       </div>
       <p className="bk-text">
-        <b>New phone, or lost everything?</b> Type this code there, and your levels, coins, outfits and Duddley&apos;s house are back.
+        <b>New phone, or lost everything?</b> Type this code there, and your levels, coins, outfits and Dudley&apos;s house are back.
       </p>
       <p className="bk-text is-secret">
         <LockIcon />
@@ -374,7 +374,7 @@ export function MovedGate() {
     if (r.ok) {
       sfx('unlock');
       haptic('success');
-      toast('Duddley is back here!');
+      toast('Dudley is back here!');
     } else {
       setTrouble(r.reason);
       sfx('error');
@@ -391,7 +391,7 @@ export function MovedGate() {
         <i className="ug-cloud" />
       </div>
       <div className="ug-card">
-        <h1 className="t-stroke">{moved.both ? 'Two dreams!' : 'Duddley was away'}</h1>
+        <h1 className="t-stroke">{moved.both ? 'Two dreams!' : 'Dudley was away'}</h1>
         {moved.both ? (
           <>
             <p>You played on this device and on another one. Which one do you want to go on with? The other one makes room.</p>

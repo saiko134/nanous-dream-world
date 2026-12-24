@@ -13,27 +13,54 @@ export interface UpdateEntry {
   version: string;
   date: string;
   title: string;
-  /** big news: outfits in the window (none: Duddley with his dream code), or the bosses, and a button to the new place */
-  show?: { skins: SkinId[]; bosses?: boolean; /** Duddley's living room, with furniture out of the shop */ house?: boolean; button: string; to: Overlay | GameId | 'home' };
+  /** big news: outfits in the window (none: Dudley with his dream code), or the bosses, and a button to the new place */
+  show?: {
+    skins: SkinId[];
+    bosses?: boolean;
+    /** Dudley's living room, with furniture out of the shop */ house?: boolean;
+    /** Dudley hopping past the seven places of Dudley Jump */ jump?: boolean;
+    button: string;
+    to: Overlay | GameId | 'home';
+  };
   items: { tag: UpdateTag; text: string }[];
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '2.1.0',
+    date: 'December 24, 2026',
+    title: 'Dudley Jump',
+    show: { skins: [], jump: true, button: 'Jump!', to: 'dudleyjump' },
+    items: [
+      { tag: 'new', text: 'A brand new game: Dudley Jump! Bounce from step to step, higher and higher, without end. Steer with your finger or by tilting your phone.' },
+      { tag: 'new', text: 'Seven worlds on the way up, from the Clock Tower to the Golden Cat Temple. Every world has its own steps, its own dangers and its own music.' },
+      { tag: 'new', text: 'Land right in the middle for Purrfect points, fill the dream meter for a Rainbow Rush, and fly past the flags of the other players.' },
+      { tag: 'new', text: 'Dudley comes to life on your profile and on the leaderboard. He looks around, plays, and has something to say. Go on, tap him!' },
+      { tag: 'better', text: 'The skies of Dream Wars stay exciting between two bosses: captains with a crown, and waves that grow along with your powers.' },
+      { tag: 'better', text: 'Your upgrades in Dream Wars are yours: a hit no longer takes them away. And the cup at the top counts the trophies of this flight.' },
+      { tag: 'better', text: 'Trophies are fair now: ten minutes of Dream Blocks, Dream Wars or Dudley Jump are worth about the same. Everything you ever scored is counted again, so your total may move.' },
+      { tag: 'fixed', text: 'Dudley is spelled the right way now, everywhere. Sorry, Dudley!' },
+      { tag: 'better', text: 'Color Sort tells you when you are only going around in circles, and helps you back to where you could still win.' },
+      { tag: 'fixed', text: 'The Rainbow Scarf shows all its colours again, in every game.' },
+      { tag: 'fixed', text: 'No more dark bar at the bottom of the screen on an iPhone.' },
+      { tag: 'better', text: 'Jewel Dreams made room for the new game, and its trophies went along with it. The coins, outfits and everything else you earned there are still yours.' },
+    ],
+  },
   {
     version: '2.0.0',
     date: 'December 23, 2026',
     title: 'Your own little world',
     show: { skins: [], house: true, button: 'To my house', to: 'home' },
     items: [
-      { tag: 'new', text: "Duddley's house is all yours now! Drag, turn, resize, recolour and stack everything, in six rooms: there is a garden and a tree house too." },
-      { tag: 'new', text: 'A furniture shop with hundreds of things: televisions that really work, trees, pianos, rockets, animals. Duddley uses them all in his own way.' },
+      { tag: 'new', text: "Dudley's house is all yours now! Drag, turn, resize, recolour and stack everything, in six rooms: there is a garden and a tree house too." },
+      { tag: 'new', text: 'A furniture shop with hundreds of things: televisions that really work, trees, pianos, rockets, animals. Dudley uses them all in his own way.' },
       { tag: 'new', text: '60 friendship levels and 40 house levels, every one with a present. The best things cannot be bought anywhere.' },
-      { tag: 'new', text: 'Visit each other! Walk down Dream Street, look inside, stroke their Duddley and leave a present. Your guest book tells you who came by.' },
-      { tag: 'new', text: "It snows! Duddley's house is ready for the New Year. Light the fireworks yourself on December 31. Who plays that day gets a party hat that never comes back." },
+      { tag: 'new', text: 'Visit each other! Walk down Dream Street, look inside, stroke their Dudley and leave a present. Your guest book tells you who came by.' },
+      { tag: 'new', text: "It snows! Dudley's house is ready for the New Year. Light the fireworks yourself on December 31. Who plays that day gets a party hat that never comes back." },
       { tag: 'new', text: 'Beat a boss in Dream Wars and you may win his plushie. Six different ones for the house, and all six together are worth a legendary outfit.' },
       { tag: 'new', text: 'The Dream Wheel: one free spin every day. Every seventh spin is a golden one, and pays double.' },
       { tag: 'better', text: 'Bosses in Dream Wars last longer and show you everything they can do. New and stronger powerups help you through the full skies.' },
-      { tag: 'better', text: 'A chest on the Dream Road no longer sits there quietly: Duddley brings it to you, and you open it with one tap.' },
+      { tag: 'better', text: 'A chest on the Dream Road no longer sits there quietly: Dudley brings it to you, and you open it with one tap.' },
     ],
   },
   {
@@ -50,7 +77,7 @@ export const UPDATES: UpdateEntry[] = [
       { tag: 'better', text: 'Seen a chest open often enough? After three taps you can skip the show.' },
       { tag: 'better', text: 'Color Sort asks first before you take the extra tube, because it costs you a star.' },
       { tag: 'fixed', text: 'The restart button really starts a level over again.' },
-      { tag: 'fixed', text: "Changing the wallpaper or the floor in Duddley's house no longer makes the room disappear." },
+      { tag: 'fixed', text: "Changing the wallpaper or the floor in Dudley's house no longer makes the room disappear." },
     ],
   },
   {
@@ -60,8 +87,8 @@ export const UPDATES: UpdateEntry[] = [
     show: { skins: [], button: 'Show my code', to: { kind: 'backup' } },
     items: [
       { tag: 'new', text: 'Your progress has a backup now. It goes all by itself, so a lost or broken phone no longer means starting over.' },
-      { tag: 'new', text: "Every dream has its own code. Type it in on a new phone, and your levels, coins, outfits, the painting and Duddley's house are back." },
-      { tag: 'new', text: 'Playing on two devices? Open the game on the other one, wake Duddley up with your code, and go on where you stopped.' },
+      { tag: 'new', text: "Every dream has its own code. Type it in on a new phone, and your levels, coins, outfits, the painting and Dudley's house are back." },
+      { tag: 'new', text: 'Playing on two devices? Open the game on the other one, wake Dudley up with your code, and go on where you stopped.' },
       { tag: 'better', text: 'On the leaderboard you stay the same player, wherever you play.' },
       { tag: 'better', text: 'You find your code in Settings. Save it as a picture, and keep it to yourself!' },
       { tag: 'fixed', text: 'On small phones the back button in the album sometimes did nothing. Now it always listens.' },
@@ -75,10 +102,10 @@ export const UPDATES: UpdateEntry[] = [
     items: [
       {
         tag: 'new',
-        text: "The album is one big painting now: Duddley's Big Dream. 64 puzzle pieces, eight worlds, and somebody fast asleep in the middle. Every new piece drops right into its place.",
+        text: "The album is one big painting now: Dudley's Big Dream. 64 puzzle pieces, eight worlds, and somebody fast asleep in the middle. Every new piece drops right into its place.",
       },
       { tag: 'new', text: "Two new outfits: Captain Blackpaw, with his ship's wheel, a chest of gold and a parrot, and the Moonwing Monarch, with wings of moonlight and a moon of his own." },
-      { tag: 'better', text: "Every full page is worth an outfit. The furniture of the pirates and the fairies is now for sale in Duddley's house." },
+      { tag: 'better', text: "Every full page is worth an outfit. The furniture of the pirates and the fairies is now for sale in Dudley's house." },
       {
         tag: 'new',
         text: 'The Dream Road starts again, for everybody! You are back at the first step, and everything from its chests and its album went back in. Your coins, snacks, levels, and all that came from the shop or the pass are still yours.',
@@ -102,9 +129,9 @@ export const UPDATES: UpdateEntry[] = [
     items: [
       { tag: 'new', text: 'The Dream Road never ends! Every game takes you a few steps further, and there is a chest every few levels.' },
       { tag: 'new', text: 'Every fifth chest is a big one, with an accessory or a podium sticker you did not have yet: 24 in all.' },
-      { tag: 'new', text: 'Opening one is a show: break the chains, hold your breath, and see what bursts out. Duddley comes to try on what he gets.' },
+      { tag: 'new', text: 'Opening one is a show: break the chains, hold your breath, and see what bursts out. Dudley comes to try on what he gets.' },
       { tag: 'new', text: 'A picture album with eight pages. Fill a page and you win something nobody can buy.' },
-      { tag: 'new', text: 'Six new outfits in the album, from the Sakura Shogun to the Tidal King. And two rooms full of furniture for Duddley.' },
+      { tag: 'new', text: 'Six new outfits in the album, from the Sakura Shogun to the Tidal King. And two rooms full of furniture for Dudley.' },
       { tag: 'new', text: 'Got a picture twice? Trade your doubles for a picture you like.' },
       { tag: 'new', text: 'Chests of the week: a new goal every Monday, with three chests to win.' },
       { tag: 'new', text: 'Stuck? Buy a hint for 250 coins in Dream Rooms, Jewel Dreams, Fridge Dreams and Color Sort. You keep your stars.' },
@@ -113,15 +140,15 @@ export const UPDATES: UpdateEntry[] = [
   {
     version: '1.6.0',
     date: 'December 23, 2026',
-    title: 'Duddley has a home',
+    title: 'Dudley has a home',
     items: [
-      { tag: 'new', text: 'A new tab: HOME. Duddley has his own house with a kitchen, a living room, a bathroom and a bedroom.' },
+      { tag: 'new', text: 'A new tab: HOME. Dudley has his own house with a kitchen, a living room, a bathroom and a bedroom.' },
       { tag: 'new', text: 'Take care of him: feed him, wash him from ears to tail, play with him and tuck him in. You can stroke him too.' },
-      { tag: 'new', text: 'Every game brings home its own snack. Duddley tells you what he is craving.' },
+      { tag: 'new', text: 'Every game brings home its own snack. Dudley tells you what he is craving.' },
       { tag: 'new', text: 'Become best friends: every level gives a present, like new toys, coins and furniture.' },
       { tag: 'new', text: 'Five little tasks a day fill a present, and five presents fill a card with a special prize.' },
       { tag: 'new', text: 'Decorate all four rooms with about a hundred things. Try them on before you buy.' },
-      { tag: 'new', text: 'A happy Duddley helps you: all games give 20% extra coins.' },
+      { tag: 'new', text: 'A happy Dudley helps you: all games give 20% extra coins.' },
     ],
   },
   {
@@ -129,7 +156,7 @@ export const UPDATES: UpdateEntry[] = [
     date: 'December 23, 2026',
     title: 'Two new games',
     items: [
-      { tag: 'new', text: 'Dream Wars: Duddley takes off! Shoot grumpy meteors, catch power-ups, beat the bosses and see how far you get.' },
+      { tag: 'new', text: 'Dream Wars: Dudley takes off! Shoot grumpy meteors, catch power-ups, beat the bosses and see how far you get.' },
       { tag: 'new', text: 'Color Sort: pour the glittery sand until every tube has one colour. 125 levels.' },
       { tag: 'new', text: 'Tap the star on a game to make it a favourite. Favourites always come first.' },
       { tag: 'new', text: 'Tap a player on the leaderboard to see their whole profile, with all their stats.' },
@@ -148,7 +175,7 @@ export const UPDATES: UpdateEntry[] = [
     title: 'Doomsday is here',
     items: [
       { tag: 'new', text: 'The Doomsday pass: 30 rewards, completely free. Every game you play fills it with energy.' },
-      { tag: 'new', text: 'Three big outfits to earn: Crimson Hex, the Panther Princess and, on tier 30, Dr. Duddley himself.' },
+      { tag: 'new', text: 'Three big outfits to earn: Crimson Hex, the Panther Princess and, on tier 30, Dr. Dudley himself.' },
       { tag: 'new', text: 'Eight new accessories, from the Emerald Cowl to the Iron Crown.' },
       { tag: 'new', text: 'Podium stickers! Decorate your place on the leaderboard: drag, turn and resize them. Everybody sees it.' },
       { tag: 'new', text: 'Three daily missions for extra energy.' },
@@ -168,9 +195,9 @@ export const UPDATES: UpdateEntry[] = [
   {
     version: '1.2.0',
     date: 'December 22, 2026',
-    title: 'Meet Duddley',
+    title: 'Meet Dudley',
     items: [
-      { tag: 'new', text: 'The little black cat finally has a name: Duddley!' },
+      { tag: 'new', text: 'The little black cat finally has a name: Dudley!' },
       { tag: 'new', text: 'Dream Rooms: no more clock. Take all the time you like and win the new Dream streak star instead.' },
       { tag: 'new', text: 'Dream Rooms: every room is at least twice as full, with hundreds of new things and hardly any doubles.' },
       { tag: 'new', text: 'Fridge Dreams: 100 kinds of groceries, and a different mix in every fridge from level 1 on.' },

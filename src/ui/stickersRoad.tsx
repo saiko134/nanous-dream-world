@@ -8,7 +8,7 @@ const FUR = '#2a2140';
 const at = (x: number, y: number, s = 1, r = 0) => `translate(${x} ${y}) rotate(${r}) scale(${s})`;
 const EAR = 'M-19 -6 L-18 -28 Q-17 -30 -15 -28.5 L-3 -16 Z';
 
-/** the outline of Duddley's head, for the white border */
+/** the outline of Dudley's head, for the white border */
 const headEdge = (x: number, y: number, s: number, r = 0) => (
   <g transform={at(x, y, s, r)}>
     <path d={EAR} strokeWidth={12 / s} />
@@ -16,7 +16,7 @@ const headEdge = (x: number, y: number, s: number, r = 0) => (
     <ellipse rx="22" ry="18" strokeWidth={12 / s} />
   </g>
 );
-/** Duddley's head; mood: awake, asleep or thrilled */
+/** Dudley's head; mood: awake, asleep or thrilled */
 function Head({ x, y, s, r = 0, mood = 'awake' }: { x: number; y: number; s: number; r?: number; mood?: 'awake' | 'asleep' | 'wild' }) {
   return (
     <g transform={at(x, y, s, r)} strokeLinecap="round" strokeLinejoin="round">

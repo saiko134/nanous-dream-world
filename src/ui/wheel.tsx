@@ -117,7 +117,7 @@ export function WheelArt({ golden, won }: { golden: boolean; won?: number | null
       <circle r="26" fill="#24104f" />
       <circle r="23.500" fill={golden ? '#ffd86b' : '#ff7fb4'} />
       <circle r="20.500" fill="#fff6ea" />
-      {/* Duddley in the middle */}
+      {/* Dudley in the middle */}
       <path d="M-13.500 3.500L-12.500-13l7.700 5c3-1 6.600-1 9.600 0l7.700-5 1 16.500C13.500 11 7.500 15 0 15S-13.500 11-13.500 3.500z" fill="#2a2140" />
       <ellipse cx="-5.500" cy="2.500" rx="3.300" ry="3.900" fill="#ffc94a" />
       <ellipse cx="5.500" cy="2.500" rx="3.300" ry="3.900" fill="#ffc94a" />

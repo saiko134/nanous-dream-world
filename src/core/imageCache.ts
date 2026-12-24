@@ -1,9 +1,9 @@
 /**
- * The game's own pictures (cat portraits, room and jewel thumbnails).
+ * The game's own pictures (cat portraits, room and level thumbnails).
  *
  * Most come along ready-made (public/pics, made by scripts/bake-pics.mjs), so a
- * phone only has to show them. The rest — Duddley in your own combination of
- * things, jewel pictures — is drawn on the spot and kept in memory and, in the
+ * phone only has to show them. The rest — Dudley in your own combination of
+ * things, level pictures — is drawn on the spot and kept in memory and, in the
  * published game, on the device.
  */
 import { APP_VERSION } from '../config/updates';

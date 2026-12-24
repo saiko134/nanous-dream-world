@@ -1,11 +1,11 @@
 /**
- * Dream Wars, the rules: Duddley flies, his plane never stops shooting, and the
+ * Dream Wars, the rules: Dudley flies, his plane never stops shooting, and the
  * nightmares keep coming, faster and with more of them every wave. Every third
  * wave ends with a boss: nobody knows which one, only that all of them get
  * their turn before one comes back. A boss fight has three acts: his everyday
  * tricks, his showpiece, and then his temper with the showpiece once more.
  *
- * What gets stronger along with the nightmares is Duddley: his gun grows to ten
+ * What gets stronger along with the nightmares is Dudley: his gun grows to ten
  * steps, whoever pops a lot is showered with presents, two of the same present
  * make a super one, and every boss leaves something that stays all flight long.
  *
@@ -21,7 +21,7 @@ export { BOSSES, BOSS_NAMES, type BossKind } from '../../config/bosses';
 /** The sky is always this wide; how high it is depends on the phone. */
 export const W = 360;
 
-export type FoeKind = 'rock' | 'comet' | 'bat' | 'ghost' | 'cloud' | 'ufo' | 'yarn' | 'clock' | 'crate' | 'gold' | 'boss';
+export type FoeKind = 'rock' | 'comet' | 'bat' | 'ghost' | 'cloud' | 'ufo' | 'yarn' | 'clock' | 'crate' | 'gold' | 'captain' | 'boss';
 export type DropKind = 'dust' | 'power' | 'bomb' | 'heart' | Timed;
 export type ShotKind = 'bubble' | 'zap' | 'slice' | 'bone' | 'bunny' | 'shard' | 'ball' | 'twister' | 'pickle' | 'bark' | 'wool' | 'duckling' | 'soap';
 /** what comes down in a straight column: moonlight, an arm of the kraken, the shower */
@@ -58,6 +58,19 @@ const GIANT = 4.6;
 export const MAX_HEARTS = 3;
 export const CHAIN_STEP = 25;
 export const MAX_MULT = 4;
+/** a captain leads his own kind: big, with a crown, and always carrying a present */
+export const CAPTAINS = ['bat', 'ghost', 'ufo', 'cloud'] as const;
+/** What a wave is about. From the second one on every wave has a mood of its own: more of one kind, and a name. */
+export const MOODS: { name: string; from: number; more: string[]; captain: number }[] = [
+  { name: 'Bat party!', from: 2, more: ['bats'], captain: 0 },
+  { name: 'Rock storm!', from: 2, more: ['shower', 'wall'], captain: 3 },
+  { name: 'Ghost parade!', from: 2, more: ['ghosts'], captain: 1 },
+  { name: 'Alarm clocks!', from: 3, more: ['clocks'], captain: 1 },
+  { name: 'Comet rain!', from: 4, more: ['comets', 'shower'], captain: 0 },
+  { name: 'Thunder club!', from: 4, more: ['clouds'], captain: 3 },
+  { name: 'Yarn attack!', from: 5, more: ['yarn', 'bats'], captain: 0 },
+  { name: 'UFO alert!', from: 5, more: ['ufos'], captain: 2 },
+];
 /** how much harder every wave after the second one gets (1 = a full step) */
 const CLIMB = 0.5;
 /** seconds of flying before the next wave is announced */
@@ -179,6 +192,7 @@ export type GameEvent =
   | { e: 'strike'; beam: Beam }
   /** something thrown bursts into pieces */
   | { e: 'split'; x: number; y: number; kind: ShotKind }
+  | { e: 'captain'; foe: Foe }
   | { e: 'warn'; x: number }
   | { e: 'bang'; x: number; y: number; r: number }
   | { e: 'meow'; x: number; y: number }
@@ -203,7 +217,9 @@ export interface Pilot {
   perks: Partial<Record<Perk, number>>;
 }
 
-const POINTS: Record<FoeKind, number> = { rock: 5, comet: 15, bat: 10, ghost: 12, cloud: 30, ufo: 40, yarn: 45, clock: 15, crate: 10, gold: 80, boss: 1000 };
+const POINTS: Record<FoeKind, number> = { rock: 5, comet: 15, bat: 10, ghost: 12, cloud: 30, ufo: 40, yarn: 45, clock: 15, crate: 10, gold: 80, captain: 60, boss: 1000 };
+/** how much there is to do about one of them: the sky stays about as full as the wave asks for */
+const LOAD: Record<FoeKind, number> = { rock: 0.55, comet: 0.8, bat: 0.8, ghost: 0.85, cloud: 2, ufo: 2, yarn: 2, clock: 1, crate: 0, gold: 0.8, captain: 3.4, boss: 0 };
 const ROCK_R = [0, 13, 22, 35];
 const ROCK_HP = [0, 1.6, 5, 13];
 export const ROCK_LOOKS = 4;
@@ -266,6 +282,10 @@ export class World {
   private sinceHeart = 0;
   private healed = 0;
   private lastPattern = '';
+  /** what this wave is about */
+  mood = -1;
+  /** at which seconds of the wave a captain shows up */
+  private captains: number[] = [];
   private bossDue = false;
   private calm = 0;
 
@@ -302,17 +322,31 @@ export class World {
   get heat() {
     const w = this.wave;
     if (w <= 2) return w;
-    const rest = w % BOSS_EVERY === 1 ? 0.6 : 0;
+    const rest = w % BOSS_EVERY === 1 ? 0.3 : 0;
     return 2 + (w - 2) * CLIMB - rest;
   }
-  /** how strong the nightmares are by now */
+  /**
+   * How strong the nightmares are by now. They look at two things: how far he
+   * is, and what his gun can do. A fine gun still clears the sky faster (it
+   * counts for less than it is worth), but never so fast that nothing is left.
+   */
   private get tough() {
     const w = Math.max(0, this.heat - 1);
     // from wave ten or so they start to outgrow even the finest gun
-    return (1 + w * 0.24 + w * w * 0.05) * 1.17 ** Math.max(0, w - 4);
+    const far = (1 + w * 0.24 + w * w * 0.05) * 1.17 ** Math.max(0, w - 4);
+    return far ** 0.38 * Math.max(1, this.power / 8.2) ** 0.77;
+  }
+  /** how full the sky is, and how full this wave wants it: it swells towards the end */
+  private get load() {
+    let n = this.queue.length * 0.7;
+    for (const f of this.foes) if (!f.dead && f.y < this.h * 0.75) n += f.kind === 'rock' ? LOAD.rock * f.size : LOAD[f.kind];
+    return n;
+  }
+  private get full() {
+    return ((this.wave > 2 ? 4.9 : 3.6) + Math.min(7, this.heat) * 0.95) * (0.8 + 0.45 * Math.min(1, this.waveT / WAVE_TIME));
   }
   private get haste() {
-    return Math.min(2.8, 1 + Math.max(0, this.heat - 1) * 0.1 + Math.max(0, this.heat - 6) * 0.08);
+    return Math.min(2.8, 1 + Math.max(0, this.heat - 1) * 0.12 + Math.max(0, this.heat - 6) * 0.08);
   }
   perk(p: Perk) {
     return this.pilot.perks[p] ?? 0;
@@ -367,7 +401,7 @@ export class World {
     this.fly(dt, to);
     this.director(dt);
     this.shoot(dt);
-    // slow dreams: everything but Duddley wades through honey
+    // slow dreams: everything but Dudley wades through honey
     const slow = this.pilot.left.slow > 0 ? (this.pilot.plus.slow ? 0.24 : 0.42) : 1;
     this.moveFoes(dt * slow);
     this.moveShots(dt * slow);
@@ -587,21 +621,27 @@ export class World {
       return this.nextWave();
     }
     if (this.crateIn <= 0) this.crate();
-    // later on one group does not wait for the other
-    if (this.queue.length > (this.heat >= 7 ? 4 : this.heat >= 4 ? 2 : 0)) return;
+    if (this.captains.length && this.waveT >= this.captains[0]) {
+      this.captains.shift();
+      this.captain();
+    }
+    // the next group comes when there is room for it: an empty sky never lasts long, a full one is left alone
     this.rest -= dt;
     this.groupT += dt;
-    if (this.groupT < Math.max(0.6, 3 - this.heat * 0.2)) return;
-    if (this.rest > 0 && this.foes.length > 1) return;
+    if (this.rest > 0 || this.groupT < Math.max(0.5, 1.5 - this.heat * 0.09)) return;
+    if (this.load > this.full) return;
     this.groupT = 0;
     this.pattern();
-    this.rest = Math.max(0.15, 1.35 - this.heat * 0.14) * this.rnd(0.8, 1.2);
   }
 
   private nextWave() {
     this.wave++;
     this.waveT = 0;
     this.rest = 1.1;
+    const n = this.wave;
+    const moods = MOODS.map((_, i) => i).filter((i) => i !== this.mood && MOODS[i].from <= n);
+    this.mood = moods.length ? this.pick(moods) : -1;
+    this.captains = n < 2 ? [] : n < 5 ? [WAVE_TIME * 0.5] : [WAVE_TIME * 0.28, WAVE_TIME * 0.72];
     if (this.perk('bubble')) this.pilot.left.shield = Math.max(this.pilot.left.shield, this.lasts('shield'));
     this.events.push({ e: 'wave', n: this.wave });
   }
@@ -626,7 +666,11 @@ export class World {
       ['wall', wave >= 5 ? 1.1 : 0],
       ['gold', wave >= 2 ? 0.45 : 0],
     ];
-    const list = all.filter(([k, n]) => n > 0 && k !== this.lastPattern);
+    const mood = MOODS[this.mood]?.more ?? [];
+    const list = all
+      .map(([k, n]): [string, number] => [k, mood.includes(k) ? Math.max(1.5, n) * 3.4 : n])
+      // the kind this wave is about may come twice in a row
+      .filter(([k, n]) => n > 0 && (k !== this.lastPattern || (mood.includes(k) && mood.length === 1)));
     let roll = this.r() * list.reduce((n, [, v]) => n + v, 0);
     const name = (list.find(([, v]) => (roll -= v) <= 0) ?? list[0])[0];
     this.lastPattern = name;
@@ -746,9 +790,16 @@ export class World {
     return this.add('rock', x, y, { size, skin, vx, vy, r: ROCK_R[size], hp: ROCK_HP[size], rot: this.rnd(-0.3, 0.3), spin: this.rnd(-0.7, 0.7) / size });
   }
 
+  /** He drops in with a few of his own kind around him and stays until he is beaten (or bored). */
+  private captain() {
+    const skin = MOODS[this.mood]?.captain ?? 0;
+    const f = this.add('captain', this.rnd(110, W - 110), -50, { skin, r: 31, hp: 27, a: this.rnd(0.24, 0.32) * this.h, b: this.rnd(0, 6), actT: 1.7 });
+    this.events.push({ e: 'captain', foe: f });
+  }
+
   /** a present on a balloon */
   private crate() {
-    this.crateIn = this.boss ? this.rnd(7, 9) : this.rnd(10, 14);
+    this.crateIn = this.boss ? this.rnd(7, 9) : this.rnd(12, 17);
     const side = this.r() < 0.5 ? -1 : 1;
     this.add('crate', side > 0 ? -24 : W + 24, this.rnd(0.18, 0.33) * this.h, { vx: side * 52, vy: 10, r: 21, hp: 3 });
   }
@@ -758,7 +809,7 @@ export class World {
     const n = this.bosses;
     const kind = BOSSES[this.next];
     const f = this.add('boss', W / 2, -150, { skin: this.next, r: 66, vy: 0 });
-    // long enough for everything he can do, whatever Duddley carries by now; a better gun still makes it shorter
+    // long enough for everything he can do, whatever Dudley carries by now; a better gun still makes it shorter
     f.hp = f.max = Math.min(27, 17 + n * 2) * (0.4 * Math.min(170, 26 + n * 17) + 0.42 * this.power);
     this.crateIn = Math.min(this.crateIn, 6);
     f.act = 'enter';
@@ -838,6 +889,31 @@ export class World {
           f.x += Math.sin(f.t * 1.3 + f.a) * 16 * dt;
           f.y += f.vy * dt;
           break;
+        case 'captain': {
+          f.y += (f.a + Math.sin(f.t * 1.7) * 12 - f.y) * (1 - Math.exp(-dt * 2));
+          f.x += (W / 2 + Math.sin(f.t * 0.75 + f.b) * 116 - f.x) * (1 - Math.exp(-dt * 1.7));
+          f.actT -= dt;
+          if (f.actT <= 0 && f.t < 16) {
+            if (f.act !== 'aim') {
+              f.act = 'aim';
+              f.actT = 0.65;
+              this.events.push({ e: 'charge', foe: f, act: 'captain' });
+            } else {
+              f.act = '';
+              f.actT = Math.max(1.25, 2.6 - this.heat * 0.13);
+              const v = Math.min(230, 128 + this.heat * 10);
+              const n = this.heat >= 5 ? 5 : 3;
+              if (f.skin === 0) {
+                // two of his bats dive at the plane
+                for (const s of [-1, 1]) this.add('bat', f.x + s * 34, f.y + 6, { vy: 150, a: f.x, b: 0.5 * s, r: 15, hp: 1.6 });
+              } else if (f.skin === 3) for (const o of [-1, 0, 1]) this.fire('zap', f.x + o * 34, f.y + 26, o * 42, 290);
+              else for (let i = 0; i < n; i++) this.aim('bubble', f.x, f.y + 24, v, (i - (n - 1) / 2) * 0.27);
+            }
+          }
+          // he is bored: up and away
+          if (f.t > 17) f.a = -320;
+          break;
+        }
         case 'crate':
           f.x += f.vx * dt;
           f.y += (f.vy + Math.sin(f.t * 2.4) * 16) * dt;
@@ -963,7 +1039,7 @@ export class World {
           });
           return;
         case 'cucumber':
-          // gherkins with a fuse: they land where Duddley is now, so he had better not stay there
+          // gherkins with a fuse: they land where Dudley is now, so he had better not stay there
           every(0.95, 3 + more, () => {
             const at = { x: clamp(this.pilot.x + this.rnd(-16, 16), 24, W - 24), y: clamp(this.pilot.y - 34, f.y + 130, this.h - 80) };
             const s = this.fire('pickle', f.x + 40, f.y + 10, 0, 0);
@@ -1274,7 +1350,7 @@ export class World {
     if (m.r > this.h * 1.25) this.meow = null;
   }
 
-  /** an explosion that hurts nightmares, not Duddley */
+  /** an explosion that hurts nightmares, not Dudley */
   private bang(x: number, y: number, r: number, dmg: number) {
     this.events.push({ e: 'bang', x, y, r });
     for (const f of [...this.foes]) if (!f.dead && Math.hypot(f.x - x, f.y - y) < r + f.r) this.hurt(f, f.kind === 'boss' ? dmg * this.help(f) : dmg * this.tough, f.x, f.y);
@@ -1335,7 +1411,7 @@ export class World {
       this.wind = 0;
       this.queue = [];
       // a moment to watch him go and to pick everything up, then on to the next wave
-      this.calm = 3.6;
+      this.calm = 2.6;
       this.offer = this.gifts();
       this.nextWave();
       return;
@@ -1357,6 +1433,9 @@ export class World {
     } else if (f.kind === 'clock') {
       dust(2);
       this.bang(f.x, f.y, 92, 9);
+    } else if (f.kind === 'captain') {
+      this.drop(this.present(), f.x, f.y, 0, -90);
+      dust(14);
     } else if (f.kind === 'crate') this.drop(this.present(), f.x, f.y, 0, -90);
     else if (f.kind === 'gold') dust(20);
     else dust(f.kind === 'cloud' || f.kind === 'ufo' ? 4 : 2);
@@ -1384,11 +1463,7 @@ export class World {
     p.hearts--;
     this.chain = 0;
     p.safe = 2.3;
-    if (p.weapon > 1) {
-      // a piece of his gun flies off: catch it and nothing is lost
-      p.weapon--;
-      this.drop('power', p.x + (p.x < W / 2 ? 1 : -1) * 34, p.y - 70, (p.x < W / 2 ? 1 : -1) * 70, -260);
-    }
+    // what he has collected he keeps: a hit costs a heart and the chain, never his gun or his presents
     this.events.push({ e: 'ouch', x: p.x, y: p.y, saved: false });
     // some room to breathe
     for (const s of this.shots) if (Math.hypot(s.x - p.x, s.y - p.y) < 130) s.dead = true;

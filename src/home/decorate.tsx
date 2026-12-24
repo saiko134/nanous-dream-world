@@ -1,5 +1,5 @@
 /**
- * DECORATE: Duddley's house is yours to fill. Pick anything up, turn it,
+ * DECORATE: Dudley's house is yours to fill. Pick anything up, turn it,
  * paint it, put it away; walls and floors; the house level it all adds up to;
  * and the list of things he dreams of.
  */
@@ -621,7 +621,7 @@ const wishPic = (w: Wish) =>
 export function WishSheet({ home, onClose, onShop, onGranted }: { home: HomeState; onClose: () => void; onShop: (w: Wish) => void; onGranted: (w: Wish) => void }) {
   const list = openWishes(home);
   return (
-    <Modal title="Duddley's wishes" onClose={onClose} className="hm-sheet hd-wsheet">
+    <Modal title="Dudley's wishes" onClose={onClose} className="hm-sheet hd-wsheet">
       {list.length === 0 && <p className="hm-hint">All my wishes came true. This is the best house in the world!</p>}
       <ul className="hd-wishes">
         {list.map((w) => {
@@ -688,7 +688,7 @@ export const TOUR: { id: TourStep; text: string; ok?: string }[] = [
   { id: 'wish', text: 'And this is my list of wishes. Make one come true and I will give you coins!', ok: "LET'S GO!" },
 ];
 
-/** Duddley shows you around himself. */
+/** Dudley shows you around himself. */
 export function Tour({ step, house, head, onOk, onSkip }: { step: number; house: House | null; head: ReactNode; onOk: () => void; onSkip: () => void }) {
   const s = TOUR[step];
   const hand = useRef<HTMLSpanElement>(null);

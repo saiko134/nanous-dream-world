@@ -303,11 +303,11 @@ describe('in the game', () => {
 
   test('the road goes on when the pass is over, missions included', () => {
     vi.setSystemTime(PASS_ENDS + 30 * 86400_000);
-    const r = g().completeLevel('jeweldreams', 0, run);
+    const r = g().completeLevel('colorsort', 0, run);
     expect(r.pass.energy).toBe(0);
     // together with a mission it can be just enough for the second chest
     expect(r.road).toMatchObject({ steps: 140, before: 0, after: g().road.steps, chests: chestAt(g().road.steps) - 1 });
-    for (let i = 1; i < 6; i++) g().completeLevel('jeweldreams', i, run);
+    for (let i = 1; i < 6; i++) g().completeLevel('colorsort', i, run);
     expect(g().road.day.done.length).toBeGreaterThan(0);
     expect(g().road.steps).toBe(6 * 140 + g().road.day.done.length * 120);
   });

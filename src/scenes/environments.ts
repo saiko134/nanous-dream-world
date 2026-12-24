@@ -2,12 +2,12 @@
  * 3D environments the cat lives in outside the games:
  *  - island:   the floating dream island of the main menu, with two portals
  *  - pedestal: the velvet showroom pedestal of the Locker and Shop
- *  - cushion:  a small plush cushion (Jewel Dreams companion corner)
+ *  - cushion:  a small plush cushion (the companion corner of a game)
  *  - podium:   the celebratory results stage
  *  - doom:     the floating rock of the Doomsday pass (src/scenes/doom.ts)
  */
 import * as THREE from 'three';
-import { ModelBuilder, contactShadow, heartShape } from '../three/builder';
+import { ModelBuilder, contactShadow, heartShape, starShape } from '../three/builder';
 import { mulberry32 } from '../core/util';
 import { doom } from './doom';
 
@@ -198,7 +198,7 @@ function island(): EnvBuild {
     b.sphere(0.13, { x, y: 1.06, z, color: '#ffe9b0', finish: 'glow', tag: 'lantern' });
     b.cone(0.2, 0.16, { x, y: 1.26, z, color: '#a46f22', finish: 'metal', seg: 4, ry: Math.PI / 4 });
   }
-  // portal arches (left: Dream Rooms — warm; right: Jewel Dreams — crystal)
+  // portal arches (left: Dream Rooms — warm; right: Dudley Jump — the sky)
   const arch = (x: number, z: number, ry: number, stone: string, stoneTop: string) => {
     const g = new THREE.Group();
     const ab = new ModelBuilder();
@@ -243,7 +243,7 @@ function island(): EnvBuild {
   const pL = portal(archL, 'rgba(255,190,150,0.95)', 'rgba(255,130,170,0.85)');
   const pR = portal(archR, 'rgba(170,200,255,0.95)', 'rgba(150,110,255,0.85)');
   pL.mesh.name = 'portal-dreamrooms';
-  pR.mesh.name = 'portal-jeweldreams';
+  pR.mesh.name = 'portal-dudleyjump';
   // tiny house by the left portal
   const hb = new ModelBuilder();
   hb.box(0.5, 0.42, 0.45, { y: 0.21, color: '#fff1e2', top: '#fffaf3', r: 0.03, finish: 'satin' });
@@ -293,7 +293,7 @@ function island(): EnvBuild {
   const rack = tb.build('rack');
   rack.position.set(-1.62, 0.05, 1.72);
   rack.rotation.y = 0.32;
-  // Duddley's little plane does its rounds
+  // Dudley's little plane does its rounds
   const pb = new ModelBuilder();
   pb.capsule(0.15, 0.42, { rx: Math.PI / 2, color: '#ff8fbd', finish: 'gloss' });
   pb.box(0.98, 0.045, 0.24, { y: 0.02, z: 0.05, color: '#ffd45c', top: '#fff0b0', r: 0.02, finish: 'gloss' });
@@ -321,19 +321,21 @@ function island(): EnvBuild {
   const tapBlocks = target('portal-dreamblocks', quilt, 0.85, 0.85);
   const tapSort = target('portal-colorsort', rack, 1.05, 1.15);
   const tapWars = target('portal-dreamwars', plane, 1.15, 1);
-  // floating gems by the right portal
-  const gems: THREE.Mesh[] = [];
-  const gemCols = ['#ff7eb0', '#8fc3ff', '#b79bff', '#ffd36b', '#7fe0c3'];
-  for (let i = 0; i < 5; i++) {
-    const g = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.13, 0),
-      new THREE.MeshPhysicalMaterial({ color: gemCols[i], roughness: 0.05, clearcoat: 1, emissive: gemCols[i], emissiveIntensity: 0.35, flatShading: true }),
-    );
-    g.scale.y = 1.4;
-    g.castShadow = true;
-    group.add(g);
-    gems.push(g);
-  }
+  // a staircase of springy little clouds above the right portal: up you go
+  const steps = ['#ffd3e8', '#cfe6ff', '#fff0b8'].map((color, i) => {
+    const cb = new ModelBuilder();
+    for (const [x, y, r] of [[-0.17, 0, 0.11], [0, 0.035, 0.15], [0.17, 0, 0.115]]) cb.sphere(r, { x, y, sy: 0.72, color: '#ffffff', seg: 16, finish: 'satin' });
+    cb.box(0.4, 0.05, 0.2, { y: 0.115, color, r: 0.024, finish: 'satin' });
+    const m = cb.build('step');
+    m.position.set(1.62 + (i % 2 ? 0.34 : -0.3), 2.62 + i * 0.4, -1.1);
+    group.add(m);
+    return m;
+  });
+  const starB = new ModelBuilder();
+  starB.shape(starShape(0.17, 0.08), 0.05, { color: '#ffd45c', finish: 'gloss', bevel: 0.02 });
+  const topStar = starB.build('star');
+  topStar.position.set(1.5, 4.02, -1.1);
+  group.add(topStar);
   // two butterflies flutter around the island
   const bodyMat = new THREE.MeshStandardMaterial({ color: '#4a3560', roughness: 0.7 });
   const flyers = ['#ff9cc8', '#b9a4ff'].map((col) => {
@@ -420,11 +422,14 @@ function island(): EnvBuild {
       pL.tex.center.set(0.5, 0.5);
       pR.tex.rotation = t * 0.4;
       pR.tex.center.set(0.5, 0.5);
-      gems.forEach((g, i) => {
-        const a = t * 0.7 + (i / gems.length) * Math.PI * 2;
-        g.position.set(1.45 + Math.cos(a) * 0.95, 1.1 + Math.sin(t * 1.3 + i) * 0.25, -1.1 + Math.sin(a) * 0.5);
-        g.rotation.y = t * 1.5 + i;
+      steps.forEach((m, i) => {
+        // one after the other they dip, as if somebody is bouncing up
+        const dip = Math.max(0, Math.sin(t * 2.4 - i * 1.1) - 0.86) * 7;
+        m.position.y = 2.62 + i * 0.4 + Math.sin(t * 1.1 + i * 2) * 0.03 - dip * 0.1;
+        m.scale.set(1 + dip * 0.12, 1 - dip * 0.2, 1);
       });
+      topStar.rotation.y = t * 1.6;
+      topStar.position.y = 4.02 + Math.sin(t * 1.5) * 0.06;
       // the stack takes a small hop now and then
       const hop = Math.max(0, Math.sin(t * 1.1) - 0.93) * 9;
       quilt.position.y = 0.05 + hop * 0.09;

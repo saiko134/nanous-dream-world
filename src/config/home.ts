@@ -1,9 +1,9 @@
 /**
- * Duddley's home: what he needs, what he eats, what makes you better friends
+ * Dudley's home: what he needs, what he eats, what makes you better friends
  * and everything his four little rooms can be decorated with. Facts only; the
  * rules live in core/care.ts and the 3D house in src/home.
  */
-import type { GameId } from './games';
+import type { EndlessGameId, GameId } from './games';
 import type { AccessoryId } from './cosmetics';
 import type { FloorStyle, WallStyle } from '../games/dreamrooms/textures';
 
@@ -33,7 +33,7 @@ export const DREAMING = 0.35;
 export const NAP_PER_MIN = 9;
 /** below this a need asks for attention */
 export const LOW = 35;
-/** all four at least this high: Duddley is happy, and happy means extra coins */
+/** all four at least this high: Dudley is happy, and happy means extra coins */
 export const HAPPY = 60;
 export const HAPPY_COINS = 0.2;
 
@@ -64,7 +64,7 @@ export const FOODS: Food[] = [
   { id: 'sushi', name: 'Sushi Block', kind: 'meal', food: 28, fun: 6, bites: 4, from: 'dreamblocks', sound: 'soft', crumb: '#ff9a78' },
   { id: 'cheese', name: 'Moon Cheese', kind: 'meal', food: 26, fun: 5, bites: 4, from: 'dreamwars', sound: 'soft', crumb: '#ffd766' },
   { id: 'cookie', name: 'Star Cookie', kind: 'treat', food: 10, fun: 14, bites: 4, from: 'dreamwars', sound: 'crunch', crumb: '#dda05e' },
-  { id: 'jelly', name: 'Jewel Jelly', kind: 'treat', food: 10, fun: 16, bites: 4, from: 'jeweldreams', sound: 'soft', crumb: '#ff7fa8' },
+  { id: 'jelly', name: 'Bouncy Jelly', kind: 'treat', food: 10, fun: 16, bites: 4, from: 'dudleyjump', sound: 'soft', crumb: '#ff7fa8' },
   { id: 'popsicle', name: 'Rainbow Ice', kind: 'treat', food: 10, fun: 16, bites: 5, from: 'colorsort', sound: 'ice', crumb: '#9fe0ff' },
   { id: 'cake', name: 'Party Cake', kind: 'treat', food: 20, fun: 26, bites: 5, from: 'gift', sound: 'soft', crumb: '#ffd3e2' },
 ];
@@ -77,7 +77,7 @@ export const craveGame = (id: FoodId): GameId | null => {
 /** what he may have a craving for: one of the things you win by playing */
 export const CRAVINGS: FoodId[] = ['fish', 'popsicle', 'chicken', 'cookie', 'jelly', 'sushi', 'milk', 'cheese'];
 /** an endless run has to be a real run before there is something to bring home */
-export const RUN_WORTH: Record<'dreamblocks' | 'dreamwars', number> = { dreamblocks: 250, dreamwars: 900 };
+export const RUN_WORTH: Record<EndlessGameId, number> = { dreamblocks: 250, dreamwars: 900, dudleyjump: 1200 };
 
 /* ---------------- friendship ---------------- */
 
@@ -104,7 +104,7 @@ export const friendTitle = (level: number) => FRIEND_TITLES.filter(([l]) => leve
 
 export type ToyId = 'ball' | 'feather' | 'laser' | 'box' | 'bubbles' | 'mouse' | 'boss';
 export const TOYS: { id: ToyId; name: string; level: number; hint: string }[] = [
-  { id: 'ball', name: 'Yarn ball', level: 1, hint: 'Flick the ball. Duddley kicks it back!' },
+  { id: 'ball', name: 'Yarn ball', level: 1, hint: 'Flick the ball. Dudley kicks it back!' },
   { id: 'feather', name: 'Feather', level: 2, hint: 'Wave the feather and let him catch it.' },
   { id: 'laser', name: 'Red dot', level: 4, hint: 'Move the red dot over the floor.' },
   { id: 'box', name: 'Boxes', level: 7, hint: 'Tap the box. Where is he?' },
@@ -198,7 +198,7 @@ export const friendReward = (level: number): FriendReward[] =>
 
 export type CareTask = 'feed' | 'play' | 'wash' | 'nap' | 'game';
 export const CARE_TASKS: { id: CareTask; text: string; room: RoomId | null }[] = [
-  { id: 'feed', text: 'Give Duddley something to eat', room: 'kitchen' },
+  { id: 'feed', text: 'Give Dudley something to eat', room: 'kitchen' },
   { id: 'play', text: 'Play until he is out of breath', room: 'living' },
   { id: 'wash', text: 'Wash him from ears to tail', room: 'bath' },
   { id: 'nap', text: 'Tuck him in for a nap', room: 'bedroom' },
@@ -345,7 +345,7 @@ export const DECOR: Decor[] = [
   d('lTree-tree', 'Cat Tree', 200, p(['catTree', 0, 1.85])),
   d('lTree-teepee', 'Play Tent', 280, p(['teepee', 0, 1.7]), 3),
   d('lTree-arcade', 'Arcade Machine', 420, p(['arcade', 0, 1.6]), 8),
-  d('lTree-statue', 'Statue of Duddley', null, p(['catStatue', 0, 2])),
+  d('lTree-statue', 'Statue of Dudley', null, p(['catStatue', 0, 2])),
   d('lTree-ship', 'The Black Purr', 640, p(['pirateShip', 0, 1.62])),
   d('lArt-frame', 'Dream Meadow', 0, p(['frame', 0, 1.9])),
   d('lArt-butterflies', 'Butterflies', 90, p(['butterflies', 2, 1.8])),

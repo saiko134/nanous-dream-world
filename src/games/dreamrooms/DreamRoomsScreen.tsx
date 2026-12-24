@@ -4,8 +4,7 @@ import '../../styles/games.css';
 import { DreamRoomGame, comboWord, roomStamp, type DRResume, type DRSnapshot } from './engine';
 import { roomLevel, roomName } from './levels';
 import { isPlace, placeOf } from './places';
-import { defaultArt } from './roomScene';
-import { featuredArtTexture } from './art';
+import { wallArt } from './roomScene';
 
 import { useNav, usePlayerLook } from '../../app/nav';
 import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type RunResult } from '../../core/store';
@@ -96,11 +95,12 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
     let g: DreamRoomGame | null = null;
     audio.setTheme(`dr${worldIndex(level)}` as MusicTheme);
 
-    featuredArtTexture(useGame.getState().featuredArt).then((tex) => {
+    // (a moment later, so that a screen that closes at once never builds a room)
+    queueMicrotask(() => {
       if (!alive || !hostRef.current) return;
       const saved = loadResume<DRResume>('dreamrooms', level)?.data ?? null;
       const resume = saved && Array.isArray(saved.air) && saved.room === roomStamp(room) ? saved : null;
-      g = new DreamRoomGame(hostRef.current, room, look, defaultArt(tex), resume, {
+      g = new DreamRoomGame(hostRef.current, room, look, wallArt, resume, {
         onSave: (r) => saveResume<DRResume>('dreamrooms', level, r),
         onComplete: (r) => {
           const run: RunResult = { challenges: [r.misses === 0, r.streak], timeMs: Math.round(r.timeMs), misses: r.misses, hintsUsed: r.hints };
@@ -279,7 +279,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
             Back
           </Btn>
           <span className="dr-view-tip">
-            <ZoomIcon /> Pinch to zoom · tap Duddley
+            <ZoomIcon /> Pinch to zoom · tap Dudley
           </span>
         </div>
       )}

@@ -427,7 +427,7 @@ export class Playing implements Activity {
     this.growl(0.8);
   }
 
-  /** The boss hops around the ring, Duddley pounces. After five hits he gives up. */
+  /** The boss hops around the ring, Dudley pounces. After five hits he gives up. */
   private battle(dt: number, t: number) {
     const { house: h, pos, vel, aim, foe } = this;
     if (!foe) return;

@@ -7,10 +7,9 @@ const rec = (trophies: number): LevelRecord => ({ completed: true, trophies, cha
 
 describe('save migration', () => {
   test('old levels open their (bigger) world in the same order', () => {
-    expect(migrateLevelIndex('jeweldreams', 0)).toBe(0);
-    expect(migrateLevelIndex('jeweldreams', 4)).toBe(4);
-    expect(migrateLevelIndex('jeweldreams', 5)).toBe(25);
-    expect(migrateLevelIndex('jeweldreams', 24)).toBe(104);
+    expect(migrateLevelIndex('dreamrooms', 0)).toBe(0);
+    expect(migrateLevelIndex('dreamrooms', 4)).toBe(4);
+    expect(migrateLevelIndex('dreamrooms', 5)).toBe(25);
     expect(migrateLevelIndex('dreamrooms', 23)).toBe(103);
     // the Dream Mansion stays the grand finale
     expect(migrateLevelIndex('dreamrooms', 24)).toBe(124);
@@ -20,24 +19,33 @@ describe('save migration', () => {
   test('ids keep pointing at the same room', () => {
     expect(migrateLevelId('dr-006')).toBe('dr-026');
     expect(migrateLevelId('dr-025')).toBe('dr-125');
-    expect(migrateLevelId('jd-010')).toBe('jd-030');
     expect(migrateLevelId('nonsense')).toBe('nonsense');
   });
 
-  test('records, artwork and background move along; new saves are untouched', () => {
+  test('records and background move along; new saves are untouched', () => {
     const old = {
-      records: { 'dr-001': rec(35), 'dr-006': rec(40), 'jd-025': rec(30) },
-      featuredArt: 'jd-025',
+      records: { 'dr-001': rec(35), 'dr-006': rec(40) },
       profileBackground: 'dr-006',
     };
     const m = migrateSave(old, 1);
-    expect(Object.keys(m.records!).sort()).toEqual(['dr-001', 'dr-026', 'jd-105']);
+    expect(Object.keys(m.records!).sort()).toEqual(['dr-001', 'dr-026']);
     expect(m.records!['dr-026'].trophies).toBe(40);
-    expect(m.featuredArt).toBe('jd-105');
     expect(m.profileBackground).toBe('dr-026');
     expect(m.saveVersion).toBe(SAVE_VERSION);
     // running it again on a current save changes nothing
     expect(migrateSave(m, SAVE_VERSION).records).toEqual(m.records);
+  });
+
+  test('Jewel Dreams is gone: its levels, trophies, picture and star leave, the rest stays', () => {
+    const old = { records: { 'dr-001': rec(35), 'jd-001': rec(40), 'jd-125': rec(30), 'cs-004': rec(30) }, featuredArt: 'jd-001', favs: ['jeweldreams', 'colorsort'], stats: { gemsPlaced: 900, objectsPlaced: 12 }, coins: 77 } as unknown as Partial<SaveState>;
+    const m = migrateSave(old, 3);
+    expect(Object.keys(m.records!).sort()).toEqual(['cs-004', 'dr-001']);
+    expect(m.favs).toEqual(['colorsort']);
+    expect(m).not.toHaveProperty('featuredArt');
+    expect(m.stats).toEqual({ objectsPlaced: 12 });
+    expect(m.coins).toBe(77);
+    // from the very first version it works in one go
+    expect(Object.keys(migrateSave({ records: { 'jd-006': rec(30), 'dr-006': rec(30) } }, 1).records!)).toEqual(['dr-026']);
   });
 
   test('outfits nobody paid for go back to the shop; bought ones stay', () => {

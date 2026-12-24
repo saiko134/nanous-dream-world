@@ -193,7 +193,7 @@ export function RoadBanner() {
   );
 }
 
-/** Next to Duddley on the front page, for as long as there is something in it. */
+/** Next to Dudley on the front page, for as long as there is something in it. */
 export function HubChest() {
   const push = useNav((s) => s.push);
   const road = useGame((s) => s.road);

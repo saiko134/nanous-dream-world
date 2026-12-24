@@ -106,6 +106,6 @@ export function lay<N extends string>(list: Record<N, Box>, dots: number, width:
 }
 export const SHEET = lay<SpriteName>(LIST, DOTS, SHEET_W);
 
-/** Duddley in his plane: flying straight, leaning a little and leaning far (the other side is the mirror image). */
+/** Dudley in his plane: flying straight, leaning a little and leaning far (the other side is the mirror image). */
 export const PLANE = { frames: 3, unit: 26, x0: -1.75, y0: -1.75, x1: 1.75, y1: 1.75, dots: 200 };
 export const PLANE_SIZE = (PLANE.x1 - PLANE.x0) * PLANE.unit;

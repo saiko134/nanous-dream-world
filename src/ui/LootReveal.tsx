@@ -132,7 +132,7 @@ const TOES = [
   [36, 95, 23],
   [66, 124, 22],
 ];
-/** Duddley's paw comes to fetch his snack. */
+/** Dudley's paw comes to fetch his snack. */
 const PawArm = () => (
   <svg className="rv-paw" viewBox="0 0 420 150" aria-hidden>
     <g stroke="#b9a4ff" strokeWidth="9" strokeLinejoin="round" fill="#221b2e">
@@ -173,7 +173,7 @@ export function LootReveal({
   step: Step;
   itemRef: Ref<HTMLSpanElement>;
   /** the pieces so far, this one included */ owned: readonly string[];
-  /** Duddley himself shows it */ onCat: boolean;
+  /** Dudley himself shows it */ onCat: boolean;
 }) {
   const g = gradeOf(l);
   const m = moodOf(l);
@@ -300,7 +300,7 @@ function Words({ l, owned }: { l: Exclude<Loot, RoadItem>; owned: readonly strin
     return (
       <span className="rv-words">
         <Letters text={FOOD_MAP[l.id].name} className="t-stroke" from={160} />
-        <small>A snack for Duddley</small>
+        <small>A snack for Dudley</small>
       </span>
     );
   if (l.kind === 'wild')

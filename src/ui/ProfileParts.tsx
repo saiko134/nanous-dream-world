@@ -7,7 +7,7 @@ import { GAME_MAX_TROPHIES, type BoardEntry } from '../services/leaderboard';
 import type { PlayerCard } from '../services/playerCard';
 import { formatLongTime, formatNumber } from '../core/util';
 import { CatAvatar, SectionTitle } from './components';
-import { BoxIcon, CoinIcon, CrownIcon, GemIcon, HeartIcon, MoonIcon, PlayIcon, SparkleIcon, StarIcon, TrophyIcon, TubeIcon } from './icons';
+import { BoxIcon, CoinIcon, CrownIcon, HeartIcon, MoonIcon, PlayIcon, SparkleIcon, StarIcon, TrophyIcon, TubeIcon } from './icons';
 import { GAME_LOOK } from './gameLook';
 import { GameLogo } from './Logo';
 import { Sticker } from './stickers';
@@ -90,12 +90,12 @@ export function StatSection({ e, card }: { e: BoardEntry; card: PlayerCard | nul
     ['Levels cleared', formatNumber(levels), <TrophyIcon size={24} />],
     ['Best Dream Blocks', formatNumber(e.best.dreamblocks), <SparkleIcon size={24} />],
     ['Best Dream Wars', formatNumber(e.best.dreamwars), <CrownIcon size={24} />],
+    ['Best Dudley Jump', formatNumber(e.best.dudleyjump), <SparkleIcon size={24} />],
   ];
   if (card) {
     const { stats: s } = card;
     stats.push(
       ['Objects placed', formatNumber(s.objects), <HeartIcon size={24} />],
-      ['Jewels placed', formatNumber(s.jewels), <GemIcon size={24} color="#ff6f9d" />],
       ['Groceries packed', formatNumber(s.groceries), <BoxIcon size={24} />],
       ['Tubes sorted', formatNumber(s.tubes), <TubeIcon size={24} />],
       ['Lines dissolved', formatNumber(s.lines), <StarIcon size={24} />],
@@ -104,6 +104,9 @@ export function StatSection({ e, card }: { e: BoardEntry; card: PlayerCard | nul
       ['Nightmares popped', formatNumber(s.meteors), <StarIcon size={24} />],
       ['Bosses beaten', formatNumber(s.bosses), <CrownIcon size={24} />],
       ['Furthest wave', formatNumber(s.wave), <PlayIcon size={22} />],
+      ['Highest jump', `${formatNumber(s.height)} m`, <MoonIcon size={24} />],
+      ['Twinkles caught', formatNumber(s.twinkles), <StarIcon size={24} />],
+      ['Nightmares squashed', formatNumber(s.stomps), <HeartIcon size={24} />],
       ['Coins earned', formatNumber(s.coins), <CoinIcon size={24} />],
       ['Time dreaming', formatLongTime(s.timeMs), <MoonIcon size={24} />],
     );

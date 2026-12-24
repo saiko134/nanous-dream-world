@@ -1,4 +1,4 @@
-/** In somebody else's house: walk through the rooms, stroke their Duddley, and leave a present on the floor. */
+/** In somebody else's house: walk through the rooms, stroke their Dudley, and leave a present on the floor. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../styles/home.css';
 import { useNav } from '../app/nav';
@@ -284,7 +284,7 @@ export default function VisitScreen({ id, name }: { id: string; name: string }) 
             <div className="vs-do">
               <span className={petted ? 'is-done' : ''}>
                 {petted ? <CheckIcon size={24} /> : <HeartIcon size={24} />}
-                {petted ? 'Duddley loved it' : `Stroke ${name.length > 10 ? 'their' : `${name}’s`} Duddley`}
+                {petted ? 'Dudley loved it' : `Stroke ${name.length > 10 ? 'their' : `${name}’s`} Dudley`}
               </span>
               {gifted ? (
                 <Btn variant="lav" sound="open" onClick={() => (pop(), useNav.getState().overlays.some((o) => o.kind === 'street') || push({ kind: 'street' }))}>

@@ -27,6 +27,7 @@ describe('ready-made pictures', () => {
     for (const s of ALBUM) expect(pics[`art|${s.id}`], s.id).toBeTruthy();
     for (const c of Object.keys(CHESTS)) for (const k of [c, `${c}-open`]) expect(pics[`chest|${k}`], k).toBeTruthy();
     for (const k of ['sheet', 'card', ...SKINS.map((s) => `plane|${s.id}`)]) expect(pics[`wars|${k}`], k).toBeTruthy();
+    for (const k of ['sheet', 'isles', 'card', ...range(7).map((i) => `land${i}`), ...SKINS.map((s) => `cat|${s.id}`)]) expect(pics[`jump|${k}`], k).toBeTruthy();
     for (const g of ['dreamrooms', 'fridgedreams'] as const) {
       for (const i of range(levelCount(g))) {
         expect(pics[`level|${g}:${i}`], `${g} ${i + 1}`).toBeTruthy();
@@ -41,6 +42,6 @@ describe('ready-made pictures', () => {
     for (const f of Object.values(pics)) expect(existsSync(`public/pics/${f}.webp`), f).toBe(true);
     const files = readdirSync('public/pics');
     expect(new Set(files)).toEqual(new Set(Object.values(pics).map((f) => `${f}.webp`)));
-    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(10.5);
+    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(12.3);
   });
 });

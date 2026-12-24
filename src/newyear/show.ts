@@ -22,7 +22,7 @@ export const ROCKETS: Record<RocketKind, Look> = {
   peony: { name: 'Peony', body: ['#ff6fa8', '#ffd0e4'], cap: '#ffd05e', glow: '#ff8fc4' },
   willow: { name: 'Golden Willow', body: ['#f2b13c', '#fff0c2'], cap: '#c4506e', glow: '#ffcf6b' },
   heart: { name: 'Sweetheart', body: ['#ff4f7f', '#ffffff'], cap: '#ff9fc0', glow: '#ff5f8f' },
-  cat: { name: 'Duddley', body: ['#4a3a86', '#b79bff'], cap: '#2c2150', glow: '#c9a8ff' },
+  cat: { name: 'Dudley', body: ['#4a3a86', '#b79bff'], cap: '#2c2150', glow: '#c9a8ff' },
   crackle: { name: 'Popcorn', body: ['#4fc4a0', '#d8fff0'], cap: '#ff9f6b', glow: '#a8f0c8' },
   planet: { name: 'Little Planet', body: ['#4f9df2', '#cfe8ff'], cap: '#b79bff', glow: '#8fd4ff' },
 };
@@ -378,7 +378,7 @@ export class FireShow {
       [0.87, 46, 0.9],
     ])
       pine(w * x, base - y, s);
-    // Duddley's own house
+    // Dudley's own house
     house(w * 0.5, base - 36, 1.7, '#ff9fc0');
     // the field in front
     hill(base - 12, 7, 70, 4, '#f3f1ff', '#a49be2');

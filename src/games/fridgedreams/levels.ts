@@ -245,7 +245,7 @@ export function buildFridge(index: number, variant: number): FridgeLevel {
   const { bays: raw, W, H } = parseLayout(layoutFor(index, variant, theme));
   const bays: Bay[] = raw.map((b) => ({ ...b, tins: [] }));
 
-  // Duddley's own tins stay where they are
+  // Dudley's own tins stay where they are
   const tinCount = index < 18 ? 0 : (index % 3 === 1 ? 1 : 0) + (world >= 2 && index % 2 ? 1 : 0) + (world >= 3 && index % 5 < 2 ? 1 : 0);
   const homes = shuffle(
     bays.filter((b) => b.kind === 'shelf' && b.w >= 3 && b.h >= 2),

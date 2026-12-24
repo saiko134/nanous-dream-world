@@ -4,6 +4,7 @@ import type { AccessoryId } from '../../config/cosmetics';
 import { H, V, cutout, dice, drift, furGeo, furMat, lathe, mat, uvs, type AccessoryBuilder } from '../dress';
 import { beadGeo, embers, faceOut, glowSprite, gold, headYP, lit, mesh, onHead, once, pack, quill, slab, tube } from '../parts';
 import { make } from '../textures';
+import { SoftMaterial } from '../../three/softMaterial';
 import { bubbleDot, petalDot, starDot } from './fabrics';
 
 const ball = beadGeo;
@@ -643,71 +644,80 @@ const roseForYou: AccessoryBuilder = (cat, parts) => {
 
 /* ---------------- around his neck ---------------- */
 
-const rainbowKnit = () => {
-  const t = make('trKnit', 256, (g, s) => {
-    const cols = ['#e01e30', '#ff7a10', '#ffc400', '#1fa845', '#0f7fe0', '#6236e0', '#e83a9c', '#fff0dc'];
-    const h = s / cols.length;
-    cols.forEach((c, i) => {
-      g.fillStyle = c;
-      g.fillRect(0, i * h, s, h + 1);
-    });
-    // little knitted v's
-    const n = 16;
-    const w = s / n;
-    for (let y = 0; y < s; y += h / 2)
-      for (let x = 0; x < n; x++) {
-        g.lineCap = 'round';
-        g.lineWidth = w * 0.4;
-        g.strokeStyle = 'rgba(255,255,255,0.2)';
-        g.beginPath();
-        g.moveTo(x * w + w * 0.16, y + 1);
-        g.lineTo(x * w + w * 0.5, y + h * 0.42);
-        g.stroke();
-        g.strokeStyle = 'rgba(40,0,60,0.2)';
-        g.beginPath();
-        g.moveTo(x * w + w * 0.84, y + 1);
-        g.lineTo(x * w + w * 0.5, y + h * 0.42);
-        g.stroke();
+const RAINBOW = ['#e01e30', '#ff7a10', '#ffc400', '#1fa845', '#0f7fe0', '#6236e0', '#e83a9c', '#fff0dc'].map(C);
+/** The wool of the scarf: the colours are in the shape itself and the light is that of the furniture, which every phone draws well. */
+const wool = () => mat('trWool', () => new SoftMaterial({ vertexColors: true, rough: 1, rim: 0.12 }));
+/** a thick ring of knitted wool, one colour after another */
+const woolRing = (R: number, r: number) => {
+  const [stripes, along, around] = [24, 4, 28];
+  const at = (a: number, b: number) => {
+    const k = 1 + 0.13 * Math.sin(a * 4 + b * 2) + 0.06 * Math.sin(a * 9 - b) + 0.055 * Math.cos(b * 14);
+    const q = R + Math.cos(b) * r * k;
+    return V(Math.cos(a) * q, Math.sin(a) * q, Math.sin(b) * r * k);
+  };
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  const e = 0.012;
+  for (let s = 0; s < stripes; s++) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= along; i++)
+      for (let j = 0; j <= around; j++) {
+        const u = ((s + i / along) / stripes) * Math.PI * 2;
+        const v = (j / around) * Math.PI * 2;
+        const p = at(u, v);
+        const n = at(u + e, v).sub(at(u - e, v)).cross(at(u, v + e).sub(at(u, v - e))).normalize();
+        // the grooves between the stitches are a little darker
+        const c = RAINBOW[s % 8].clone().multiplyScalar(j % 2 ? 0.8 : 1);
+        pos.push(p.x, p.y, p.z);
+        nor.push(n.x, n.y, n.z);
+        col.push(c.r, c.g, c.b);
       }
-  });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
+    const row = around + 1;
+    for (let i = 0; i < along; i++)
+      for (let j = 0; j < around; j++) {
+        const k = base + i * row + j;
+        idx.push(k, k + row, k + 1, k + 1, k + row, k + row + 1);
+      }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  return g;
+};
+/** crisp stripes over any shape: every triangle has one colour */
+const striped = (g: THREE.BufferGeometry, n: number, from = 0) => {
+  const q = g.index ? g.toNonIndexed() : g;
+  const uv = q.getAttribute('uv');
+  const c: number[] = [];
+  for (let i = 0; i < uv.count; i += 3) {
+    const v = (uv.getY(i) + uv.getY(i + 1) + uv.getY(i + 2)) / 3;
+    const k = RAINBOW[(from + Math.min(n - 1, Math.floor(v * n))) % 8];
+    for (let j = 0; j < 3; j++) c.push(k.r, k.g, k.b);
+  }
+  q.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return q;
 };
 const rainbowScarf: AccessoryBuilder = (cat, parts) => {
   const g = new THREE.Group();
   cat.anchors.neck.add(g);
   parts.push(g);
-  const wool = mat('trWool', () => new THREE.MeshPhysicalMaterial({ map: rainbowKnit(), roughness: 0.95, sheen: 0.3, sheenColor: C('#ffe9d8'), sheenRoughness: 0.5, envMapIntensity: 0.55, side: THREE.DoubleSide }));
-  const ringG = (key: string, R: number, r: number) =>
-    once(key, () => {
-      const q = new THREE.TorusGeometry(R, r, 16, 96);
-      const p = q.getAttribute('position');
-      const u = q.getAttribute('uv');
-      for (let i = 0; i < p.count; i++) {
-        const a = Math.atan2(p.getY(i), p.getX(i));
-        const d = Math.hypot(p.getX(i), p.getY(i)) - R;
-        const b = Math.atan2(p.getZ(i), d);
-        const k = 1 + 0.13 * Math.sin(a * 4 + b * 2) + 0.06 * Math.sin(a * 9 - b);
-        const rr = R + d * k;
-        p.setXYZ(i, Math.cos(a) * rr, Math.sin(a) * rr, p.getZ(i) * k);
-        const [x, y] = [u.getX(i), u.getY(i)];
-        u.setXY(i, y * 1.5, x * 3);
-      }
-      q.computeVertexNormals();
-      return q;
-    });
-  mesh(ringG('trScarf1', 0.42, 0.125), wool, g, [0, -0.03, 0], [H + 0.2, 0, 0], [1.04, 1, 1]);
-  mesh(ringG('trScarf2', 0.45, 0.1), wool, g, [0, -0.13, 0.015], [H + 0.24, 0.06, 0.8]);
-  mesh(ball(), wool, g, [0.2, -0.17, 0.47], [0, 0.3, 0.3], [0.12, 0.105, 0.085]);
+  mesh(once('trScarf1', () => woolRing(0.42, 0.125)), wool(), g, [0, -0.03, 0], [H + 0.2, 0, 0], [1.04, 1, 1]);
+  mesh(once('trScarf2', () => woolRing(0.45, 0.1)), wool(), g, [0, -0.13, 0.015], [H + 0.24, 0.06, 0.8]);
+  mesh(once('trKnot', () => striped(new THREE.SphereGeometry(1, 24, 16), 4, 2)), wool(), g, [0.2, -0.17, 0.47], [0, 0.3, 0.3], [0.12, 0.105, 0.085]);
   const end = (key: string, L: number, flow: number) => {
     const q = new THREE.Group();
     const W = 0.115;
     const at = (u: number, v: number) => V((u - 0.5) * 2 * W * (0.75 + 0.3 * v), -L * v, 0.05 * Math.sin(v * 5) * flow + 0.02 * Math.sin(u * 6));
-    mesh(once(key, () => uvs(slab(8, 20, (u, v, side) => at(u, v).add(V(0, 0, side ? 0.017 : -0.017))), 0.6, L * 1.9)), wool, q);
-    const cols = ['#f0505c', '#ffd84a', '#5fcf74', '#45aef5', '#8a6cf0'];
+    const n = Math.round(L * 15);
+    mesh(once(key, () => striped(slab(8, n * 3, (u, v, side) => at(u, v).add(V(0, 0, (side ? 0.017 : -0.017) * (1 + 0.35 * Math.cos(u * Math.PI * 16))))), n)), wool(), q);
     for (let i = 0; i < 9; i++) {
       const p = at((i + 0.5) / 9, 1);
-      mesh(once('trFringe', () => lathe([[0.001, -0.095], [0.017, -0.085], [0.0125, -0.03], [0.007, 0]], 8)), gloss(cols[i % 5], 0.9), q, [p.x, p.y, p.z], [0.1 * Math.sin(i * 3), 0, 0.12 * Math.sin(i * 5)]);
+      mesh(once('trFringe' + (i % 5), () => striped(lathe([[0.001, -0.095], [0.017, -0.085], [0.0125, -0.03], [0.007, 0]], 8), 1, i % 5)), wool(), q, [p.x, p.y, p.z], [0.1 * Math.sin(i * 3), 0, 0.12 * Math.sin(i * 5)]);
     }
     return pack(q);
   };

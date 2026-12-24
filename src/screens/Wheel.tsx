@@ -209,7 +209,7 @@ export function WheelScreen() {
                     ? `${page.name} is complete!`
                     : `${page.name}: ${countIn(road, page)} of ${page.pictures.length}`
                   : turn.foods.length
-                    ? 'For Duddley, in the kitchen'
+                    ? 'For Dudley, in the kitchen'
                     : SLICES[turn.slice].kind === 'jackpot'
                       ? 'JACKPOT!'
                       : 'coins for you'}

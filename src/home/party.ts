@@ -1,5 +1,5 @@
 /**
- * The holidays in Duddley's house: snow in the garden and outside every
+ * The holidays in Dudley's house: snow in the garden and outside every
  * window, and around New Year garlands, balloons you can pop and the new year
  * in golden foil. Nothing here takes a place in the house: it hangs, floats or
  * lies underneath, so your own things stay where they are.

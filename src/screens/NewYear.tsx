@@ -1,4 +1,4 @@
-/** The last evening of the year, in the snow behind Duddley's house: you light the fireworks yourself. */
+/** The last evening of the year, in the snow behind Dudley's house: you light the fireworks yourself. */
 import { useEffect, useRef, useState } from 'react';
 import '../styles/newyear.css';
 import { useNav, usePlayerLook } from '../app/nav';

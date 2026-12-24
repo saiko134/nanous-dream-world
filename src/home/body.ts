@@ -17,7 +17,7 @@ export const STEP = 6.36;
 export const BACK = -2.6;
 export const FRONT = 14;
 export const HEIGHT = 6;
-/** in front of this line nothing stands: that is where Duddley walks from room to room */
+/** in front of this line nothing stands: that is where Dudley walks from room to room */
 export const LANE = 2.35;
 
 export type Mount = 'floor' | 'wall' | 'flat' | 'surface';
@@ -263,7 +263,7 @@ export function firstPlace(id: string, r: number, n: number, others: Thing[], v?
   let best: Thing | null = null;
   let least = 1e9;
   const { w } = footOf(t);
-  // small things do not hide at the back, and never behind Duddley
+  // small things do not hide at the back, and never behind Dudley
   const small = b.h < 1.15;
   const [sx, sz] = SPOT[ROOMS[r].id];
   for (let z = BACK; z <= LANE; z += 0.24)
@@ -287,7 +287,7 @@ export function firstPlace(id: string, r: number, n: number, others: Thing[], v?
   return best ?? nearestFree(t, others);
 }
 
-/* ---------------- Duddley finds his way ---------------- */
+/* ---------------- Dudley finds his way ---------------- */
 
 const CELL = 0.22;
 /** what he cannot walk through: things on the floor that are higher than a doorstep */

@@ -22,6 +22,9 @@ import { SafetyNet } from './ui/SafetyNet';
 import { registerServiceWorker } from './pwa/register';
 import { watchForUpdates } from './pwa/update';
 import { TAB, useNav } from './app/nav';
+import { fitScreen } from './app/screen';
+
+fitScreen();
 
 const root = createRoot(document.getElementById('root')!);
 root.render(
@@ -40,7 +43,7 @@ const hideBoot = () => {
 (document.fonts?.ready ?? Promise.resolve()).then(() => setTimeout(hideBoot, 60));
 
 registerServiceWorker();
-// not halfway something in Duddley's house: he is asked when you leave it
+// not halfway something in Dudley's house: he is asked when you leave it
 watchForUpdates(() => {
   const s = useNav.getState();
   return !!s.session || s.tab !== TAB.home;

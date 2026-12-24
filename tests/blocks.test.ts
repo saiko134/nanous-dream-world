@@ -123,20 +123,19 @@ test('bit boards agree with the game', () => {
 });
 
 describe('balance', () => {
-  // a level game gives about 35 trophies for two and a half to three and a half minutes
-  const LEVEL_TROPHIES_PER_MIN = [9, 15];
-  const PLACEMENTS_PER_MIN = 22;
+  // people think for a while: they score roughly 310 points a minute (worked out from the totals of real players),
+  // about nine pieces. How that compares to the other games: tests/trophies.test.ts
+  const PLACEMENTS_PER_MIN = 9.5;
 
-  test('trophies per minute sit in the same range as the level games', () => {
+  test('the automatic player at the pace of a person scores what people score', () => {
     const rows = Array.from({ length: 24 }, (_, i) => play(100 + i, 0.14, 700));
     const points = rows.reduce((n, g) => n + g.score, 0);
     const pieces = rows.reduce((n, g) => n + g.placed, 0);
     const perMin = (points / pieces) * PLACEMENTS_PER_MIN;
-    const trophies = perMin / POINTS_PER_TROPHY.dreamblocks;
     const sorted = rows.map((g) => g.score).sort((a, b) => a - b);
-    if (process.env.SHOW) console.log(`points/min ${perMin.toFixed(0)} → ${trophies.toFixed(1)} trophies/min · median run ${sorted[12]} pts, ${rows.map((g) => g.placed).sort((a, b) => a - b)[12]} pieces · range ${sorted[0]}–${sorted[23]}`);
-    expect(trophies).toBeGreaterThan(LEVEL_TROPHIES_PER_MIN[0]);
-    expect(trophies).toBeLessThan(LEVEL_TROPHIES_PER_MIN[1]);
+    if (process.env.SHOW) console.log(`points/min ${perMin.toFixed(0)} · median run ${sorted[12]} pts, ${rows.map((g) => g.placed).sort((a, b) => a - b)[12]} pieces · range ${sorted[0]}–${sorted[23]}`);
+    expect(perMin).toBeGreaterThan(260);
+    expect(perMin).toBeLessThan(360);
   });
 
   test('points go on for ever, trophies stop at the same maximum as the other games', () => {

@@ -12,7 +12,7 @@ export interface Owned {
   ownedStickers: readonly StickerId[];
 }
 
-/** everything there is to collect (Duddley's own fur does not count) */
+/** everything there is to collect (Dudley's own fur does not count) */
 export const COLLECTABLE = SKINS.length - 1 + ACCESSORIES.length + STICKERS.length;
 
 export interface Milestone {

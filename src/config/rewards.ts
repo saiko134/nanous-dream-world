@@ -28,10 +28,6 @@ export const CHALLENGES: Record<LevelGameId, [ChallengeDef, ChallengeDef]> = {
     { id: 'nomiss', label: 'Place everything without a single miss', short: 'No misses' },
     { id: 'streak', label: 'Place things right in a row', short: 'Dream streak' },
   ],
-  jeweldreams: [
-    { id: 'tidy', label: 'Never fill the storage completely', short: 'Tidy storage' },
-    { id: 'moves', label: 'Finish within the move goal', short: 'Clever moves' },
-  ],
   colorsort: [
     { id: 'pure', label: 'No undo and no extra tube', short: 'No take-backs' },
     { id: 'moves', label: 'Finish within the move goal', short: 'Clever pours' },
@@ -42,13 +38,18 @@ export const CHALLENGES: Record<LevelGameId, [ChallengeDef, ChallengeDef]> = {
   ],
 };
 
-/** Points → trophies: about as much per minute as the other games give (see tests/blocks and tests/wars). */
-export const POINTS_PER_TROPHY: Record<EndlessGameId, number> = { dreamblocks: 60, dreamwars: 250 };
+/**
+ * Points → trophies. All three endless games give about fifteen a minute, as
+ * much as four finished levels in ten minutes. (People score roughly 310 points
+ * a minute in Dream Blocks and 9,300 in Dream Wars; see tests/trophies.)
+ */
+export const POINTS_PER_TROPHY: Record<EndlessGameId, number> = { dreamblocks: 20, dreamwars: 600, dudleyjump: 500 };
 export const ENDLESS_MAX_TROPHIES = 5000;
 export const endlessTrophies = (game: EndlessGameId, lifetimePoints: number) => Math.min(ENDLESS_MAX_TROPHIES, Math.floor(Math.max(0, lifetimePoints) / POINTS_PER_TROPHY[game]));
 export const blocksTrophies = (lifetimePoints: number) => endlessTrophies('dreamblocks', lifetimePoints);
 /** Coins for one endless run: a thank-you for playing, a bonus for a new best. */
 export const blocksCoins = (points: number, newBest: boolean) => Math.min(150, Math.floor(points / 80)) + (newBest && points >= 500 ? 25 : 0);
+export const jumpCoins = (points: number, newBest: boolean) => Math.min(150, Math.floor(points / 250)) + (newBest && points >= 1500 ? 25 : 0);
 export const warsCoins = (points: number, newBest: boolean) => Math.min(150, Math.floor(points / 250)) + (newBest && points >= 1500 ? 25 : 0);
 
 export function trophiesFor(completed: boolean, challenges: [boolean, boolean]): number {

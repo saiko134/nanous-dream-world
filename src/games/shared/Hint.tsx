@@ -1,5 +1,5 @@
 /**
- * The hint button of the puzzle games: 250 coins for a look over Duddley's
+ * The hint button of the puzzle games: 250 coins for a look over Dudley's
  * shoulder. A card asks first, so nobody ever pays by accident, and when there
  * is nothing to show it says why and costs nothing.
  */

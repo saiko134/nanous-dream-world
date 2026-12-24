@@ -36,7 +36,7 @@ describe('the collector', () => {
     }
   });
 
-  test("Duddley's own fur does not count", () => {
+  test("Dudley's own fur does not count", () => {
     expect(collected(useGame.getState())).toBe(0);
     expect(waitingMilestones(useGame.getState())).toEqual([]);
   });

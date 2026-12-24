@@ -1,4 +1,4 @@
-/** Everything in Duddley's house that is not in the furniture library: tub, sponge, shower, towel, toys, windows. */
+/** Everything in Dudley's house that is not in the furniture library: tub, sponge, shower, towel, toys, windows. */
 import * as THREE from 'three';
 import { ModelBuilder, heartShape } from '../three/builder';
 import { tint } from '../games/dreamrooms/items/kit';

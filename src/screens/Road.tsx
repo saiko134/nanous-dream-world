@@ -199,7 +199,7 @@ function RoadView({ onOpen }: { onOpen: (w: 'road' | 'week') => void }) {
   const height = LEAD + count * BIG_EVERY * STEP + 40;
   const [away, setAway] = useState(false);
 
-  // since the last visit Duddley walked on: show it
+  // since the last visit Dudley walked on: show it
   const [shown, setShown] = useState(() => Math.max(chestTotal(base * BIG_EVERY), Math.min(road.steps, lastSeen ?? road.steps)));
   const at = roadProgress(shown);
   const me = along(at.next, at.part, size.w);
@@ -320,7 +320,7 @@ function RoadView({ onOpen }: { onOpen: (w: 'road' | 'week') => void }) {
             sfx('tap');
             goTo(meY, true);
           }}
-          aria-label="Back to Duddley"
+          aria-label="Back to Dudley"
         >
           <CatAvatar look={look} kind="head" size={44} />
         </button>
@@ -365,7 +365,7 @@ function RoadView({ onOpen }: { onOpen: (w: 'road' | 'week') => void }) {
     </>
   );
 }
-/** where Duddley stood when you last looked (this session) */
+/** where Dudley stood when you last looked (this session) */
 let lastSeen: number | null = null;
 
 const PAWS = 5;
@@ -527,7 +527,7 @@ function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => 
           <b>{fill.coins}</b> coins
         </li>
         <li>
-          <b>1</b> snack for Duddley
+          <b>1</b> snack for Dudley
         </li>
       </ul>
       <p className="pk-foot">
@@ -662,7 +662,7 @@ const LensIcon = () => (
 /** The painting, large enough to walk around in. */
 function CloseUp({ owned, onClose }: { owned: readonly string[]; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  // begin with Duddley, in the middle
+  // begin with Dudley, in the middle
   useLayoutEffect(() => {
     const el = box.current!;
     el.scrollTo((el.scrollWidth - el.clientWidth) / 2, (el.scrollHeight - el.clientHeight) / 2);

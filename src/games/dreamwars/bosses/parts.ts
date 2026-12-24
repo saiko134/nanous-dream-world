@@ -1,6 +1,6 @@
 /**
  * The bosses of Dream Wars are puppets: every one is cut into parts that move by
- * themselves (arms, jaws, eyes that follow Duddley …). This is the list of those
+ * themselves (arms, jaws, eyes that follow Dudley …). This is the list of those
  * parts: how big they are, and where they lie on the sheet of their boss. The
  * baker fills the sheets (models.ts), the game hangs the parts together (rigs.ts).
  */

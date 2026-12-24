@@ -77,7 +77,7 @@ export interface Pic {
   h: number;
   ax: number;
   ay: number;
-  /** which sheet it lies on: 0 = the big one, 1 = the boss */
+  /** which sheet it lies on: 0 = the big one, 1 = the boss (in Dudley Jump: the scenery) */
   tex?: number;
 }
 
@@ -90,7 +90,7 @@ export class Batch {
   private vao!: WebGLVertexArrayObject;
   private none!: WebGLVertexArrayObject;
   private buf!: WebGLBuffer;
-  private tex: (WebGLTexture | null)[] = [null, null];
+  private tex: (WebGLTexture | null)[] = [];
   /** the sheet of the pictures that are waiting */
   private on = 0;
   private data: Float32Array;

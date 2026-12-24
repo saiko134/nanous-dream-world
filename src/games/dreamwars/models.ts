@@ -157,7 +157,7 @@ function bat(b: ModelBuilder, up: boolean) {
   face(b, { y: 0.12, z: 0.8, s: 1.05, gap: 0.3, mood: 'angry', brow: '#2e1758', cheek: '#ff8fc0' });
 }
 
-/** the little toy plane; the big one gets its colours from Duddley's outfit */
+/** the little toy plane; the big one gets its colours from Dudley's outfit */
 export interface Paint {
   main: string;
   light: string;
@@ -479,7 +479,7 @@ export const MODELS: Record<SpriteName, Make> = {
   wool: (b) => wool(b, '#ffb0c8', '#e0246e'),
   zap: (b) => b.shape(boltShape(), 0.3, { color: '#ffae1c', top: '#fffbc0', finish: 'gloss', bevel: 0.1 }),
 
-  /* ---------------- Duddley's side ---------------- */
+  /* ---------------- Dudley's side ---------------- */
   salmon: (b) => {
     // a fish with a rocket in its tail
     b.lathe(

@@ -162,7 +162,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     sfx('chestLand', { important: true });
     haptic('slam');
     shake(13);
-    // for something to wear Duddley comes himself: he gets dressed in the wings
+    // for something to wear Dudley comes himself: he gets dressed in the wings
     if (kind === 'big') {
       const s = useGame.getState();
       const it = itemFor(number, { accessories: s.ownedAccessories, stickers: s.ownedStickers });

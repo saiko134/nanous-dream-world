@@ -1,5 +1,5 @@
 /**
- * The rules of looking after Duddley. Pure functions: what the save looks
+ * The rules of looking after Dudley. Pure functions: what the save looks
  * like, how time passes, and what every bit of care does. The store calls
  * them, the house (src/home) shows them.
  *
@@ -37,7 +37,7 @@ import {
 import { BOSSES, type BossKind } from '../config/bosses';
 import { cleanPost, freshPost, type PostState } from './visits';
 import type { AccessoryId } from '../config/cosmetics';
-import type { EndlessGameId, GameId, LevelGameId } from '../config/games';
+import { isLevelGame, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { HOUSE_MAP } from '../config/furniture';
 import { FIRST_PAPERS, cleanHouse, cosyOf, fromSlots, type Stuff } from './layout';
 
@@ -310,13 +310,13 @@ export function openGift(h: HomeState): { home: HomeState; gift: DayGift } | nul
 
 /** What a finished level or run puts in the pantry. */
 export function goodies(game: LevelGameId | EndlessGameId, o: { firstClear?: boolean; stars?: number; index?: number; points?: number; newBest?: boolean }): FoodId[] {
-  if (game === 'dreamblocks' || game === 'dreamwars') {
+  if (!isLevelGame(game)) {
     if ((o.points ?? 0) < RUN_WORTH[game]) return [];
-    const list: FoodId[] = game === 'dreamblocks' ? ['sushi'] : ['cookie'];
-    if (o.newBest || (o.points ?? 0) >= RUN_WORTH[game] * 6) list.push(game === 'dreamblocks' ? 'sushi' : 'cheese');
-    return list;
+    const by: Record<EndlessGameId, [FoodId, FoodId]> = { dreamblocks: ['sushi', 'sushi'], dreamwars: ['cookie', 'cheese'], dudleyjump: ['jelly', 'jelly'] };
+    const [some, more] = by[game];
+    return o.newBest || (o.points ?? 0) >= RUN_WORTH[game] * 6 ? [some, more] : [some];
   }
-  const by: Record<LevelGameId, [FoodId, FoodId]> = { fridgedreams: ['fish', 'milk'], dreamrooms: ['chicken', 'chicken'], jeweldreams: ['jelly', 'jelly'], colorsort: ['popsicle', 'popsicle'] };
+  const by: Record<LevelGameId, [FoodId, FoodId]> = { fridgedreams: ['fish', 'milk'], dreamrooms: ['chicken', 'chicken'], colorsort: ['popsicle', 'popsicle'] };
   const [a, b] = by[game];
   const first = (o.index ?? 0) % 2 ? b : a;
   // a level you had not finished before, or a perfect one, is worth two

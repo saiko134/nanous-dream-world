@@ -1,4 +1,4 @@
-/** Models for the painting: anything from the furniture library, and Duddley himself, seen from any side on a transparent ground. */
+/** Models for the painting: anything from the furniture library, and Dudley himself, seen from any side on a transparent ground. */
 import * as THREE from 'three';
 import { Cat, type CatPose } from '../cat/CatRig';
 import { ItemFactory } from '../games/dreamrooms/items';
@@ -79,7 +79,7 @@ export function thing(kind: string, v: number, yaw: number, pitch: number, px: n
   if (!s) seen.set(key, (s = photo(factory.make(kind, v), yaw, pitch, Math.min(1400, Math.round(px)), light)));
   return s;
 }
-export async function duddley(pose: CatPose, yaw: number, pitch: number, px: number, light: string) {
+export async function dudley(pose: CatPose, yaw: number, pitch: number, px: number, light: string) {
   const cat = new Cat({ skin: 'original' });
   cat.idle = false;
   cat.fx.voice = false;

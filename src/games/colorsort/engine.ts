@@ -3,7 +3,7 @@
  * rules are in logic.ts, everything that moves is in view.ts.
  */
 import { Sort, type SortSave } from './logic';
-import { search, solve, wayOut } from './solver';
+import { canGoOn, search, solve, wayOut } from './solver';
 import type { SortLevel } from './levels';
 import { COLORS } from './palette';
 import { SortView, type Area, type ViewEvent } from './view';
@@ -23,8 +23,10 @@ export interface SortSnapshot {
   /** an undo or the extra tube was used */
   helped: boolean;
   selected: number;
-  /** nothing more can be poured, or it can never work out any more */
-  stuck: '' | 'none' | 'lost';
+  /** nothing more can be poured, all that is left is pouring back and forth, or it can never work out any more */
+  stuck: '' | 'none' | 'circles' | 'lost';
+  /** no more moves: a card says so (every time with a number of its own), and knows after how many steps back it works again */
+  ask: { id: number; back: number } | null;
   /** how many pours the paw still points out (a bought hint) */
   help: number;
   toast: { id: number; text: string } | null;
@@ -68,6 +70,9 @@ export class SortGame {
   private stamp = performance.now();
   private toast: SortSnapshot['toast'] = null;
   private stuck: SortSnapshot['stuck'] = '';
+  private ask: SortSnapshot['ask'] = null;
+  /** he has been told that he is stuck, and wanted to look around some more */
+  private told = false;
   private ids = 1;
   private counted = new Set<number>();
   private check = 0;
@@ -142,7 +147,20 @@ export class SortGame {
   getSnapshot = () => this.snap;
   private look(): SortSnapshot {
     const s = this.sort;
-    return { phase: this.phase, finished: this.view.corks, goal: s.goal, moves: s.history.length, canUndo: this.phase === 'play' && s.history.length > 0, extra: s.extra, helped: s.helped, selected: this.view.sel, stuck: this.stuck, help: this.help, toast: this.toast };
+    return {
+      phase: this.phase,
+      finished: this.view.corks,
+      goal: s.goal,
+      moves: s.history.length,
+      canUndo: this.phase === 'play' && s.history.length > 0,
+      extra: s.extra,
+      helped: s.helped,
+      selected: this.view.sel,
+      stuck: this.stuck,
+      ask: this.ask,
+      help: this.help,
+      toast: this.toast,
+    };
   }
   private emit() {
     this.snap = this.look();
@@ -339,14 +357,8 @@ export class SortGame {
     if (this.phase !== 'play' || sort.solved) return 'Every colour is home already!';
     if (this.help) return null;
     if (!this.findWay()) {
-      // how far back does it work again?
-      const moves = sort.history.map((m) => [m.from, m.to] as const);
-      for (let n = 1; n <= moves.length; n++) {
-        const g = new Sort(this.level.tubes);
-        if (sort.extra) g.addTube();
-        for (const [a, b] of moves.slice(0, moves.length - n)) g.pour(a, b);
-        if (solve(g.tubes, 2500, 2).moves) return `This mix got stuck. ${n === 1 ? 'Undo one pour' : `Undo ${n} pours`} and it works again!`;
-      }
+      const n = this.wayBack();
+      if (n) return `This mix got stuck. ${n === 1 ? 'Undo one pour' : `Undo ${n} pours`} and it works again!`;
       return sort.extra ? 'This mix got stuck. Start again and I will help you!' : 'This mix got stuck. Add a tube, then ask me again!';
     }
     this.help = Math.min(HINT_POURS, this.way.length);
@@ -360,6 +372,31 @@ export class SortGame {
     this.emit();
     this.wake();
     return null;
+  }
+  /** After how many steps back does it work again? (0: not at all) What works after a pour also worked before it, so halving finds it quickly. */
+  private wayBack(): number {
+    const moves = this.sort.history.map((m) => [m.from, m.to] as const);
+    const works = (n: number) => {
+      const g = new Sort(this.level.tubes);
+      if (this.sort.extra) g.addTube();
+      for (const [a, b] of moves.slice(0, moves.length - n)) if (!g.pour(a, b)) return false;
+      return !!solve(g.tubes, 2500, 2).moves;
+    };
+    if (!moves.length || !works(moves.length)) return 0;
+    let lo = 0;
+    let hi = moves.length;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (works(mid)) hi = mid;
+      else lo = mid;
+    }
+    return hi;
+  }
+  /** back to where it still worked, one pour after the other */
+  goBack(n: number) {
+    if (this.gone || this.phase !== 'play' || n <= 0) return;
+    this.undo();
+    setTimeout(() => this.goBack(n - 1), 170);
   }
   private findWay() {
     this.way = wayOut(this.sort.tubes).moves ?? [];
@@ -377,6 +414,7 @@ export class SortGame {
   private moved() {
     clearTimeout(this.check);
     this.stuck = '';
+    this.ask = null;
     this.view.beckon = false;
     this.guide();
     if (!this.sort.solved) this.save();
@@ -409,6 +447,8 @@ export class SortGame {
     this.check = window.setTimeout(() => {
       if (this.gone || this.phase !== 'play' || this.sort.solved || !this.view.calm) return;
       if (!this.sort.useful().length) return this.dead('none');
+      if (canGoOn(this.sort.tubes, power.eco ? 2500 : 6000) === false) return this.dead('circles');
+      this.told = false;
       // looked at in small bites between two pictures
       const s = search(this.sort.tubes, power.eco ? 1500 : 4000, 1.6);
       const bite = () => {
@@ -424,11 +464,13 @@ export class SortGame {
       bite();
     }, 420);
   }
-  private dead(why: 'none' | 'lost') {
+  private dead(why: 'none' | 'circles' | 'lost') {
     this.stuck = why;
     this.view.beckon = !this.sort.extra;
-    if (why === 'none') {
-      this.say(this.sort.extra ? 'No more pours. Undo a few steps!' : 'No more pours. Undo, or add a tube!');
+    if (why !== 'lost') {
+      if (this.told) this.say(why === 'none' ? 'Still no more moves!' : 'Still going round in circles!');
+      else this.ask = { id: this.ids++, back: this.wayBack() };
+      this.told = true;
       sfx('csNo');
       this.hooks.onCat('surprised');
     }

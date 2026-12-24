@@ -1,7 +1,7 @@
 /**
  * The rules of decorating: what the save knows about every thing in the
  * house, what is still in the cupboard, how cosy it all is, and which wishes
- * of Duddley came true. Pure functions, without 3D; the sizes of things and
+ * of Dudley came true. Pure functions, without 3D; the sizes of things and
  * what fits where are the business of src/home.
  */
 import { DECOR_MAP, FIRST_DECOR, ROOMS, SLOTS, SLOT_MAP, isPaperSlot, roomOf, type RoomId } from '../config/home';
@@ -29,7 +29,7 @@ export interface Thing {
   off?: 1;
 }
 
-/** the part of Duddley's home that is about decorating */
+/** the part of Dudley's home that is about decorating */
 export interface Stuff {
   owned: string[];
   /** more of the same: copies on top of the one in `owned` */

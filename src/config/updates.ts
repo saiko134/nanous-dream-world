@@ -30,6 +30,12 @@ export interface UpdateEntry {
 
 export const UPDATES: UpdateEntry[] = [
   {
+    version: '2.4.1',
+    date: 'December 25, 2026',
+    title: 'Balance changes',
+    items: [{ tag: 'better', text: 'Balance changes.' }],
+  },
+  {
     version: '2.4.0',
     date: 'December 24, 2026',
     title: "Dudley's dressing room",

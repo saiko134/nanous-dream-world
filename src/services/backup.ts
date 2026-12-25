@@ -98,7 +98,7 @@ export function markOf(s: SaveState): number {
 export function cardOfDream(d: SavedDream | undefined): DreamCard | null {
   const s = d?.state;
   if (!s || typeof s !== 'object' || typeof s.profile?.name !== 'string' || typeof s.profile.id !== 'string') return null;
-  const got = { records: s.records ?? {}, blocks: s.blocks ?? { lifetime: 0 }, wars: s.wars ?? { lifetime: 0 }, jump: s.jump ?? { lifetime: 0 } } as SaveState;
+  const got = { pace: s.pace ?? null, records: s.records ?? {}, blocks: s.blocks ?? { lifetime: 0 }, wars: s.wars ?? { lifetime: 0 }, jump: s.jump ?? { lifetime: 0 } } as SaveState;
   return {
     name: s.profile.name,
     skin: s.equippedSkin && SKIN_MAP[s.equippedSkin] ? s.equippedSkin : 'original',

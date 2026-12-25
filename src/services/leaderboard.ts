@@ -14,7 +14,7 @@
  * of 250 levels at 10,000; the endless games turn points into trophies up to 5,000.
  */
 import { ENDLESS_GAMES, GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
-import { ENDLESS_MAX_TROPHIES, TROPHIES_MAX_PER_LEVEL } from '../config/rewards';
+import { ENDLESS_MAX_TROPHIES, TROPHIES_MAX_PER_LEVEL, type Pace } from '../config/rewards';
 import { SKIN_MAP, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { cleanPodium, type PlacedSticker } from '../config/stickers';
 import { completedCount, endlessOf, gameTrophies, useGame, type SaveState } from '../core/store';
@@ -179,6 +179,15 @@ export function payloadOf(save: BoardSave) {
   };
 }
 
+const SHORT: Record<string, GameId> = { dr: 'dreamrooms', cs: 'colorsort', fd: 'fridgedreams', db: 'dreamblocks', dw: 'dreamwars', dj: 'dudleyjump' };
+/** the pace of this player as the server sends it; null for nearly everybody */
+export function readPace(raw: any): Pace | null {
+  if (typeof raw?.rate !== 'number' || !raw.start) return null;
+  const start: Pace['start'] = {};
+  for (const [k, g] of Object.entries(SHORT)) start[g] = [Number(raw.start[k]?.[0]) || 0, Number(raw.start[k]?.[1]) || 0];
+  return { rate: raw.rate, start };
+}
+
 class OnlineLeaderboardService implements LeaderboardService {
   readonly mode = 'online' as const;
 
@@ -211,7 +220,13 @@ class OnlineLeaderboardService implements LeaderboardService {
 
   async submit(save: BoardSave) {
     // (when the dream is awake on another device the server leaves everything as it is; services/backup notices that too)
-    if (save.profile) await call('submit_score', { payload: payloadOf(save) });
+    if (!save.profile) return;
+    const r = await call<{ ok: boolean; player?: string; pace?: unknown }>('submit_score', { payload: payloadOf(save) });
+    // the game counts like the board does
+    if (r?.ok) {
+      const pace = readPace(r.pace);
+      if (JSON.stringify(pace) !== JSON.stringify(useGame.getState().pace)) useGame.setState({ pace });
+    }
   }
 }
 

@@ -90,7 +90,7 @@ test('the goals leave room above the fastest possible run', () => {
 
 test('the database turns points into the same trophies as the game', () => {
   const sql = readFileSync(path('../supabase/setup.sql'), 'utf8');
-  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, coalesce(b.points, 0) / ${POINTS_PER_TROPHY.dreamblocks})`);
-  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, coalesce(w.points, 0) / ${POINTS_PER_TROPHY.dreamwars})`);
-  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, coalesce(j.points, 0) / ${POINTS_PER_TROPHY.dudleyjump})`);
+  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, public.paced(p.id, 'db', coalesce(b.points, 0) / ${POINTS_PER_TROPHY.dreamblocks}))`);
+  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, public.paced(p.id, 'dw', coalesce(w.points, 0) / ${POINTS_PER_TROPHY.dreamwars}))`);
+  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, public.paced(p.id, 'dj', coalesce(j.points, 0) / ${POINTS_PER_TROPHY.dudleyjump}))`);
 });

@@ -262,6 +262,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
+  const rate = useGame((s) => s.pace?.rate ?? 1);
   const time = formatTime(summary.run.timeMs);
   return (
     <div className="results-scrim">
@@ -276,7 +277,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
             <div key={i} className={`rs-mark rs-mark-${i} ${step > i ? 'show' : ''} ${on ? 'on' : 'off'}`}>
               <div className="rs-mark-ico">{i === 0 ? <CrownIcon /> : on ? <StarIcon /> : <StarIcon />}</div>
               <span>{i === 0 ? 'Complete' : ch[i - 1].short}</span>
-              {!on && i > 0 && notes?.[i - 1] ? <b className="rs-note">{notes[i - 1]}</b> : <b>+{i === 0 ? TROPHIES_COMPLETE : TROPHIES_CHALLENGE}</b>}
+              {!on && i > 0 && notes?.[i - 1] ? <b className="rs-note">{notes[i - 1]}</b> : <b>+{(i === 0 ? TROPHIES_COMPLETE : TROPHIES_CHALLENGE) * rate}</b>}
             </div>
           ))}
         </div>

@@ -9,7 +9,7 @@
  * The endless games have no levels: every point you ever score there counts
  * towards trophies, with a ceiling of 5,000.
  */
-import { PER_WORLD, type EndlessGameId, type LevelGameId } from './games';
+import { PER_WORLD, type EndlessGameId, type GameId, type LevelGameId } from './games';
 
 /** what a hint costs in the puzzle games */
 export const HINT_PRICE = 250;
@@ -48,7 +48,28 @@ export const CHALLENGES: Record<LevelGameId, [ChallengeDef, ChallengeDef]> = {
  */
 export const POINTS_PER_TROPHY: Record<EndlessGameId, number> = { dreamblocks: 17, dreamwars: 350, dudleyjump: 295 };
 export const ENDLESS_MAX_TROPHIES = 5000;
-export const endlessTrophies = (game: EndlessGameId, lifetimePoints: number) => Math.min(ENDLESS_MAX_TROPHIES, Math.floor(Math.max(0, lifetimePoints) / POINTS_PER_TROPHY[game]));
+
+/**
+ * Trophies at another pace, as the server says (trophy_pace in setup.sql; nearly
+ * everybody has none). Per game: what was earned and what counted when it began.
+ */
+export interface Pace {
+  rate: number;
+  start: Partial<Record<GameId, [earned: number, counted: number]>>;
+}
+export function paced(pace: Pace | null | undefined, game: GameId, earned: number): number {
+  if (!pace) return earned;
+  const [from, counted] = pace.start[game] ?? [0, 0];
+  return earned <= from ? Math.min(earned, counted) : counted + Math.floor((earned - from) * pace.rate);
+}
+export const endlessTrophies = (game: EndlessGameId, lifetimePoints: number, pace?: Pace | null) =>
+  Math.min(ENDLESS_MAX_TROPHIES, paced(pace, game, Math.floor(Math.max(0, lifetimePoints) / POINTS_PER_TROPHY[game])));
+/** how far it is to the next trophy, 0 to 1 */
+export function endlessPart(game: EndlessGameId, lifetimePoints: number, pace?: Pace | null): number {
+  const earned = lifetimePoints / POINTS_PER_TROPHY[game];
+  const from = pace?.start[game]?.[0] ?? 0;
+  return pace && earned > from ? ((earned - from) * pace.rate) % 1 : earned % 1;
+}
 export const blocksTrophies = (lifetimePoints: number) => endlessTrophies('dreamblocks', lifetimePoints);
 /** Coins for one endless run: a thank-you for playing, a bonus for a new best. */
 export const blocksCoins = (points: number, newBest: boolean) => Math.min(150, Math.floor(points / 80)) + (newBest && points >= 500 ? 25 : 0);

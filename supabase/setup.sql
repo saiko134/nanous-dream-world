@@ -128,6 +128,66 @@ create table if not exists public.house_visits (
 );
 create index if not exists house_visits_guest on public.house_visits (guest, day);
 
+-- A player who earns trophies at another pace (added in 2.4.1). Only the owner
+-- sets this, in the SQL editor: select public.set_pace('name', 0.5);
+-- "start" holds, per game, what was earned and what the board showed at that
+-- moment, so only what comes after it counts at the new pace.
+create table if not exists public.trophy_pace (
+  player_id  uuid primary key references auth.users (id) on delete cascade,
+  rate       numeric not null check (rate > 0 and rate <= 1),
+  start      jsonb not null,
+  since      timestamptz not null default now()
+);
+
+create or replace function public.paced(player uuid, game text, earned bigint)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select case
+      when earned <= (t.start -> game ->> 0)::bigint then least(earned, (t.start -> game ->> 1)::bigint)
+      else (t.start -> game ->> 1)::bigint + floor((earned - (t.start -> game ->> 0)::bigint) * t.rate)::bigint
+    end
+    from public.trophy_pace t where t.player_id = player
+  ), earned);
+$$;
+revoke all on function public.paced(uuid, text, bigint) from public;
+grant execute on function public.paced(uuid, text, bigint) to anon, authenticated;
+
+create or replace function public.set_pace(who text, pace numeric)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  uid   uuid;
+  found_n integer;
+  now_at jsonb;
+begin
+  select count(*) into found_n from public.players p where p.name = who;
+  if found_n <> 1 then
+    raise exception '% players have this name', found_n;
+  end if;
+  select p.id into uid from public.players p where p.name = who;
+  select jsonb_object_agg(g.game, jsonb_build_array(g.earned, public.paced(uid, g.game, g.earned))) into now_at
+  from (
+    select 'dr' as game, coalesce(sum(trophies), 0)::bigint as earned from public.level_results where player_id = uid and level_id like 'dr-%'
+    union all select 'cs', coalesce(sum(trophies), 0)::bigint from public.level_results where player_id = uid and level_id like 'cs-%'
+    union all select 'fd', coalesce(sum(trophies), 0)::bigint from public.level_results where player_id = uid and level_id like 'fd-%'
+    union all select 'db', coalesce(max(points), 0) / 17 from public.blocks_results where player_id = uid
+    union all select 'dw', coalesce(max(points), 0) / 350 from public.wars_results where player_id = uid
+    union all select 'dj', coalesce(max(points), 0) / 295 from public.jump_results where player_id = uid
+  ) g;
+  insert into public.trophy_pace (player_id, rate, start) values (uid, pace, now_at)
+  on conflict (player_id) do update set rate = excluded.rate, start = excluded.start, since = now();
+  return jsonb_build_object('rate', pace, 'start', now_at);
+end;
+$$;
+revoke all on function public.set_pace(text, numeric) from public, anon, authenticated;
+
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
 -- (a view holds no data of its own: it is made afresh every time)
@@ -142,15 +202,13 @@ select
   p.podium,
   p.about,
   p.created_at                                                      as joined_at,
-  coalesce(r.dr, 0)::int                                            as dr_trophies,
-  coalesce(r.cs, 0)::int                                            as cs_trophies,
-  coalesce(r.fd, 0)::int                                            as fd_trophies,
-  least(5000, coalesce(b.points, 0) / 17)::int                      as db_trophies,
-  least(5000, coalesce(w.points, 0) / 350)::int                     as dw_trophies,
-  least(5000, coalesce(j.points, 0) / 295)::int                     as dj_trophies,
-  (coalesce(r.dr, 0) + coalesce(r.cs, 0) + coalesce(r.fd, 0)
-    + least(5000, coalesce(b.points, 0) / 17) + least(5000, coalesce(w.points, 0) / 350)
-    + least(5000, coalesce(j.points, 0) / 295))::int                as total_trophies,
+  t.dr::int                                                         as dr_trophies,
+  t.cs::int                                                         as cs_trophies,
+  t.fd::int                                                         as fd_trophies,
+  t.db::int                                                         as db_trophies,
+  t.dw::int                                                         as dw_trophies,
+  t.dj::int                                                         as dj_trophies,
+  (t.dr + t.cs + t.fd + t.db + t.dw + t.dj)::int                    as total_trophies,
   coalesce(b.best, 0)                                               as db_best,
   coalesce(w.best, 0)                                               as dw_best,
   coalesce(j.best, 0)                                               as dj_best,
@@ -172,7 +230,16 @@ left join (
 ) r on r.player_id = p.id
 left join public.blocks_results b on b.player_id = p.id
 left join public.wars_results w on w.player_id = p.id
-left join public.jump_results j on j.player_id = p.id;
+left join public.jump_results j on j.player_id = p.id
+cross join lateral (
+  select
+    public.paced(p.id, 'dr', coalesce(r.dr, 0)) as dr,
+    public.paced(p.id, 'cs', coalesce(r.cs, 0)) as cs,
+    public.paced(p.id, 'fd', coalesce(r.fd, 0)) as fd,
+    least(5000, public.paced(p.id, 'db', coalesce(b.points, 0) / 17)) as db,
+    least(5000, public.paced(p.id, 'dw', coalesce(w.points, 0) / 350)) as dw,
+    least(5000, public.paced(p.id, 'dj', coalesce(j.points, 0) / 295)) as dj
+) t;
 
 -- ---------------------------------------------------------------------------
 -- Everyone may read the board, nobody may write to a table directly.
@@ -183,7 +250,8 @@ alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
 alter table public.wars_results   enable row level security;
 alter table public.jump_results   enable row level security;
--- no rules at all for these five: closed to everybody
+-- no rules at all for these six: closed to everybody
+alter table public.trophy_pace    enable row level security;
 alter table public.dream_backups  enable row level security;
 alter table public.player_devices enable row level security;
 alter table public.code_misses    enable row level security;
@@ -202,7 +270,7 @@ drop policy if exists "jumps are public" on public.jump_results;
 create policy "jumps are public" on public.jump_results for select to anon, authenticated using (true);
 
 revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard from anon, authenticated;
-revoke all on public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
+revoke all on public.trophy_pace, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
 grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard to anon, authenticated;
 
 -- which player a device plays as: itself, unless it woke up a dream from another device
@@ -444,7 +512,9 @@ begin
     end if;
   end if;
 
-  return jsonb_build_object('ok', true, 'player', uid);
+  -- the game shows the same numbers as the board
+  return jsonb_build_object('ok', true, 'player', uid)
+    || coalesce((select jsonb_build_object('pace', jsonb_build_object('rate', t.rate, 'start', t.start)) from public.trophy_pace t where t.player_id = uid), '{}'::jsonb);
 end;
 $$;
 

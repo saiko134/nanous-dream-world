@@ -10,8 +10,8 @@ vi.hoisted(() => {
   const m = new Map<string, string>();
   (globalThis as any).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 });
-import { useGame, type SaveState } from '../src/core/store';
-import { entryFromRow, leaderboard, payloadOf, rank, scoreOf } from '../src/services/leaderboard';
+import { totalTrophies, useGame, type SaveState } from '../src/core/store';
+import { entryFromRow, leaderboard, payloadOf, rank, readPace, scoreOf } from '../src/services/leaderboard';
 import { cardOf } from '../src/services/playerCard';
 import { sortLevel } from '../src/games/colorsort/levels';
 
@@ -203,4 +203,63 @@ test('the game reads the rows: your own row is marked and the order is right', a
 test('without a server the board shows nobody but the player', async () => {
   expect(leaderboard.mode).toBe('offline');
   expect((await leaderboard.fetch('all', null)).entries).toEqual([]);
+});
+
+test('another pace: what is there stays, what comes after counts half, and nobody else notices', async () => {
+  const CAS = '00000000-0000-4000-8000-00000000000c';
+  await db.exec(`insert into auth.users values ('${CAS}')`);
+  const results = (n: number) => Array.from({ length: n }, (_, i) => ({ level_id: `dr-${String(i + 1).padStart(3, '0')}`, challenges: [true, true], time_ms: 3_000_000, moves: null }));
+  const play = (n: number, points: number) => ({ name: 'Cas', results: results(n), blocks: { points, best: 100 }, wars: { points: points * 4, best: 100 }, jump: { points: points * 4, best: 100 } });
+  const others = async () => (await as(null, () => db.query<any>('select * from public.leaderboard where player_id <> $1 order by name', [CAS]))).rows;
+  const everybody = await others();
+  await submit(CAS, play(3, 17_000));
+  const before = await row(CAS);
+  expect(before).toMatchObject({ dr_trophies: 120, db_trophies: 1000, dw_trophies: 194, dj_trophies: 230 });
+
+  // only the owner of the database can do it, and nobody can look who it is
+  await expect(as(CAS, () => db.query("select public.set_pace('Ann Lee', 0.5)"))).rejects.toThrow(/permission denied/);
+  await expect(as(BOB, () => db.query('select * from public.trophy_pace'))).rejects.toThrow(/permission denied/);
+  await expect(db.query("select public.set_pace('Nobody', 0.5)")).rejects.toThrow(/0 players/);
+  await db.query("select public.set_pace('Cas', 0.5)");
+  expect(await row(CAS)).toEqual(before);
+
+  // sending the same again changes nothing; new things count half
+  await later(CAS, 1000);
+  expect(((await submit(CAS, play(3, 17_000))).rows[0] as any).submit_score.pace).toMatchObject({ rate: 0.5, start: { dr: [120, 120], db: [1000, 1000] } });
+  expect((await row(CAS)).total_trophies).toBe(before.total_trophies);
+  await later(CAS, 1000);
+  const sent = (await submit(CAS, { ...play(5, 20_400), name: 'New name' })).rows[0] as any;
+  const after = await row(CAS);
+  expect(after).toMatchObject({ dr_trophies: 160, db_trophies: 1100, total_trophies: after.dr_trophies + after.db_trophies + after.dw_trophies + after.dj_trophies });
+  expect(await others()).toEqual(everybody);
+
+  // the game itself comes to the same numbers
+  const save = { ...useGame.getState(), pace: readPace(sent.submit_score.pace), blocks: { ...useGame.getState().blocks, lifetime: 20_400 }, wars: { ...useGame.getState().wars, lifetime: 81_600 }, jump: { ...useGame.getState().jump, lifetime: 81_600 } } as SaveState;
+  save.records = Object.fromEntries(results(5).map((r) => [r.level_id, { completed: true, trophies: 40, challenges: [true, true], plays: 1 }])) as SaveState['records'];
+  expect(totalTrophies(save)).toBe(after.total_trophies);
+
+  // back to normal: from now on whole again, and nothing is made up for
+  await db.query("select public.set_pace('New name', 1)");
+  expect((await row(CAS)).total_trophies).toBe(after.total_trophies);
+  await later(CAS, 1000);
+  await submit(CAS, { ...play(6, 20_400), name: 'New name' });
+  expect((await row(CAS)).dr_trophies).toBe(200);
+
+  // everybody else gets no pace at all
+  await later(ANN, 10);
+  expect(((await submit(ANN, { name: 'Ann Lee' })).rows[0] as any).submit_score).toEqual({ ok: true, player: ANN });
+  expect(readPace(undefined)).toBeNull();
+});
+
+test('a finished level shows what really counts', () => {
+  const g = () => useGame.getState();
+  g().resetAll();
+  const run = { challenges: [true, true] as [boolean, boolean], timeMs: 200_000, hintsUsed: 0 };
+  expect(g().completeLevel('dreamrooms', 0, run).trophiesGained).toBe(40);
+  useGame.setState({ pace: { rate: 0.5, start: { dreamrooms: [40, 40] } } });
+  expect(g().completeLevel('dreamrooms', 1, run).trophiesGained).toBe(20);
+  expect(totalTrophies(g())).toBe(60);
+  expect(g().completeLevel('dreamrooms', 1, run).trophiesGained).toBe(0);
+  g().resetAll();
+  expect(g().pace).toBeNull();
 });

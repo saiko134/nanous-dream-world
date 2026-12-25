@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePlayerLook } from '../../app/nav';
 import { usePortrait } from '../../cat/portraits';
 import type { EndlessGameId } from '../../config/games';
-import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY, endlessTrophies } from '../../config/rewards';
+import { ENDLESS_MAX_TROPHIES, endlessPart, endlessTrophies } from '../../config/rewards';
 import { haptic, sfx } from '../../core/feedback';
 import { endlessOf, gameTrophies, useGame, type EndlessSummary } from '../../core/store';
 import { formatNumber } from '../../core/util';
@@ -17,10 +17,10 @@ import { RoadGainRow } from '../../ui/road';
 export function TrophyRing({ game, points, kept = 0 }: { game: EndlessGameId; points: number; kept?: number }) {
   const [before] = useState(() => Math.max(0, endlessOf(useGame.getState(), game).lifetime - kept));
   const lifetime = before + points;
-  const n = Math.max(0, endlessTrophies(game, lifetime) - endlessTrophies(game, before));
-  const capped = endlessTrophies(game, lifetime) >= ENDLESS_MAX_TROPHIES;
-  const per = POINTS_PER_TROPHY[game];
-  const part = capped ? 1 : (lifetime % per) / per;
+  const pace = useGame((s) => s.pace);
+  const n = Math.max(0, endlessTrophies(game, lifetime, pace) - endlessTrophies(game, before, pace));
+  const capped = endlessTrophies(game, lifetime, pace) >= ENDLESS_MAX_TROPHIES;
+  const part = capped ? 1 : endlessPart(game, lifetime, pace);
   const [gain, setGain] = useState<{ id: number; n: number } | null>(null);
   const prev = useRef(n);
   useEffect(() => {
@@ -72,8 +72,9 @@ export function EndlessResults({
   const portrait = usePortrait(look, 'full', 256);
   const lifetime = useGame((s) => endlessOf(s, game).lifetime);
   const total = useGame((s) => gameTrophies(s, game));
+  const pace = useGame((s) => s.pace);
   const { points } = summary.run;
-  const gained = total - endlessTrophies(game, lifetime - points);
+  const gained = total - endlessTrophies(game, lifetime - points, pace);
   useEffect(() => {
     const t = [setTimeout(() => setStep(1), 300), setTimeout(() => setStep(2), 1150), setTimeout(() => setStep(3), 1750)];
     return () => t.forEach(clearTimeout);

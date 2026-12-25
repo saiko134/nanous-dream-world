@@ -7,7 +7,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { ACCESSORY_MAP, COLLECTIONS, MAX_LOOKS, SKIN_MAP, skinPrice, type AccessoryId, type AccessorySlot, type SavedLook, type SkinId } from '../config/cosmetics';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { wishCoins } from '../games/colorsort/special';
-import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, trophiesFor, warsCoins } from '../config/rewards';
+import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, paced, trophiesFor, warsCoins, type Pace } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
 import { milestoneFlag, waitingMilestones } from '../config/collector';
@@ -202,6 +202,8 @@ export interface SaveState {
   newItems: string[];
   /** outfits the player put together and kept, the newest first */
   looks: SavedLook[];
+  /** trophies at another pace; the server decides */
+  pace: Pace | null;
   pass: PassState;
   ownedStickers: StickerId[];
   /** the stickers on the player's own podium block */
@@ -407,6 +409,7 @@ const initialState = (): SaveState => ({
   flags: {},
   newItems: [],
   looks: [],
+  pace: null,
   pass: freshPass(),
   ownedStickers: [],
   podium: [],
@@ -447,13 +450,14 @@ export function cleanLooks(raw: unknown, s: Closet): SavedLook[] {
 export type Endless = Pick<SaveState, 'blocks' | 'wars' | 'jump'>;
 export const endlessOf = (s: Endless, game: EndlessGameId): { best: number; lifetime: number; runs: number } => (game === 'dreamwars' ? s.wars : game === 'dudleyjump' ? s.jump : s.blocks);
 
-export function gameTrophies(s: Pick<SaveState, 'records'> & Endless, game: GameId): number {
-  if (!isLevelGame(game)) return endlessTrophies(game, endlessOf(s, game)?.lifetime ?? 0);
+type Earned = Pick<SaveState, 'records'> & Partial<Pick<SaveState, 'pace'>> & Endless;
+export function gameTrophies(s: Earned, game: GameId): number {
+  if (!isLevelGame(game)) return endlessTrophies(game, endlessOf(s, game)?.lifetime ?? 0, s.pace);
   let t = 0;
   for (let i = 0; i < levelCount(game); i++) t += s.records[levelId(game, i)]?.trophies ?? 0;
-  return t;
+  return paced(s.pace, game, t);
 }
-export function totalTrophies(s: Pick<SaveState, 'records'> & Endless): number {
+export function totalTrophies(s: Earned): number {
   return GAME_IDS.reduce((n, g) => n + gameTrophies(s, g), 0);
 }
 export function completedCount(s: Pick<SaveState, 'records'>, game: LevelGameId): number {
@@ -631,7 +635,7 @@ export const useGame = create<SaveState & Actions>()(
           levelIndex: index,
           trophiesBefore: before,
           trophiesRun: runTrophies,
-          trophiesGained: best - before,
+          trophiesGained: gameTrophies(next, game) - gameTrophies(s, game),
           coins,
           firstClear,
           newRecord: runTrophies > before,
@@ -973,7 +977,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars, jump } = s;
-        const { profileBackground, settings, stats, flags, newItems, looks, pass, ownedStickers, podium, favs, home, road, wheel } = s;
+        const { profileBackground, settings, stats, flags, newItems, looks, pace, pass, ownedStickers, podium, favs, home, road, wheel } = s;
         return {
           saveVersion,
           profile,
@@ -992,6 +996,7 @@ export const useGame = create<SaveState & Actions>()(
           flags,
           newItems,
           looks,
+          pace,
           pass,
           ownedStickers,
           podium,

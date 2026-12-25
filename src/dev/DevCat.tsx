@@ -20,7 +20,7 @@ export function DevCat() {
       <CatStage env={env} look={look} pose={pose} turntable={env === 'pedestal'} style={{ flex: 1 }} onReady={(a) => (api.current = a)} />
       <div style={{ padding: 6, maxHeight: '42%', overflow: 'auto', background: '#0006' }}>
         <div>
-          {(['island', 'pedestal', 'cushion'] as EnvKind[]).map((e) => (
+          {(['garden', 'island', 'pedestal', 'cushion'] as EnvKind[]).map((e) => (
             <button key={e} style={btn} onClick={() => setEnv(e)}>
               {e}
             </button>

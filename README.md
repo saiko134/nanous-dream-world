@@ -67,7 +67,7 @@ npm run preview      # http://localhost:4173
 
 **Hub**
 - Bovenbalk met profiel, trophies, munten, leaderboard en instellingen.
-- Een geanimeerd zwevend eiland met de kat, met twee vlinders die eromheen fladderen. Op het eiland staat voor elk spel iets om aan te tikken: twee poorten, een rek met buisjes, een stapel quiltblokjes en een mini-koelkast. Het vliegtuigje van Dudley vliegt er rondjes omheen.
+- Een geanimeerde droomtuin bovenaan (`src/scenes/garden.ts`): Dudley zit in zijn eigen outfit op een fluwelen kussen boven de wolken, tussen bloesembomen, met een kasteel in de verte. Alles reageert op tikken: bomen verliezen blaadjes, de lantaarn gaat uit en aan, het kussen veert, de wolken deinen, het kasteel steekt vuurwerk af, en de blokjes en het vliegtuigje starten een spel. Bij een hoge hoed doet de camera vanzelf een stapje terug.
 - De banner van de gratis **Doomsday-pass**: de drie outfits, je tier, hoeveel beloningen er klaarliggen en hoe lang hij nog open is.
 - Zes spelkaarten met een geanimeerd voorbeeld, het huidige level (of je beste score), voortgang, een speelknop en een levelkaart. Met de ster op een kaart maak je een spel favoriet; favorieten staan bovenaan.
 - Onderbalk met vier tabs: **PLAY**, **HOME**, **LOCKER** en **SHOP**.

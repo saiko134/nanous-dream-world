@@ -1,6 +1,7 @@
 /**
  * 3D environments the cat lives in outside the games:
- *  - island:   the floating dream island of the main menu, with two portals
+ *  - garden:   the dream garden of the main menu (src/scenes/garden.ts)
+ *  - island:   the floating dream island of the very first visit, with two portals
  *  - pedestal: the velvet showroom pedestal of the Shop
  *  - closet:   Dudley's dressing room in the Locker (src/scenes/closet.ts)
  *  - cushion:  a small plush cushion (the companion corner of a game)
@@ -13,9 +14,10 @@ import { ModelBuilder, contactShadow, heartShape, starShape } from '../three/bui
 import { mulberry32 } from '../core/util';
 import { closet } from './closet';
 import { doom } from './doom';
+import { garden } from './garden';
 import { london } from './londonStage';
 
-export type EnvKind = 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom' | 'london' | 'closet';
+export type EnvKind = 'garden' | 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom' | 'london' | 'closet';
 
 export interface EnvBuild {
   group: THREE.Group;
@@ -32,6 +34,12 @@ export interface EnvBuild {
   strike?: () => void;
   /** he puts something on: all lights at once (closet only) */
   cheer?: () => void;
+  /** sets the camera by itself, for a picture of this size and a cat (with hat) this tall (garden only) */
+  frame?: (w: number, h: number, tall: number) => void;
+  /** one of its own toys was tapped; false when it is something else (garden only) */
+  poke?: (name: string) => boolean;
+  /** what he likes to look at when no finger is around (garden only) */
+  interest?: () => THREE.Vector3 | null;
 }
 
 function glowTexture(inner: string, outer: string) {
@@ -552,6 +560,8 @@ function podium(): EnvBuild {
 
 export function buildEnvironment(kind: EnvKind): EnvBuild {
   switch (kind) {
+    case 'garden':
+      return garden();
     case 'island':
       return island();
     case 'pedestal':

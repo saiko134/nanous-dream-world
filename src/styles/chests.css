@@ -164,10 +164,10 @@
 .hub-chest {
   position: absolute;
   z-index: 3;
-  left: 14px;
-  top: 0;
-  width: 78px;
-  height: 78px;
+  left: max(18px, calc(50% - 300px));
+  bottom: 8px;
+  width: 70px;
+  height: 70px;
   padding: 0;
   border: 0;
   background: none;
@@ -216,8 +216,14 @@
 }
 @media (max-height: 760px) {
   .hub-chest {
-    width: 64px;
-    height: 64px;
+    width: 54px;
+    height: 54px;
+  }
+}
+/* no room under the logo: the banner of the road, right below, has the same button */
+@media (max-height: 690px) {
+  .hub-chest {
+    display: none;
   }
 }
 .hub.is-still .hub-chest :is(i, img),

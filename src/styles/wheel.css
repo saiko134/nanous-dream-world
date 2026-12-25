@@ -268,10 +268,10 @@
 .wheel-btn {
   position: absolute;
   z-index: 3;
-  right: 18px;
+  right: max(10px, calc(50% - 310px));
   top: 4px;
-  width: 66px;
-  height: 66px;
+  width: 64px;
+  height: 64px;
   padding: 0;
   border: 0;
   border-radius: 50%;

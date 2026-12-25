@@ -79,6 +79,21 @@ interface Props {
   tint?: string;
 }
 
+/** how far his ears, or the hat on top of them, reach above his feet (before he is scaled) */
+function heightOf(cat: Cat): number {
+  cat.root.updateWorldMatrix(true, true);
+  const back = cat.root.matrixWorld.clone().invert();
+  const box = new THREE.Box3();
+  let top = 0;
+  cat.root.traverseVisible((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || m === cat.hitbox) return;
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    top = Math.max(top, box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).applyMatrix4(back).max.y);
+  });
+  return top;
+}
+
 export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onShown, onTapObject, tapToReact = true, zoom = 1, fade = 0, aside, tint }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const catRef = useRef<Cat | null>(null);
@@ -88,12 +103,13 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
   const spin = useRef({ angle: 0, vel: 0, dragging: false, lastX: 0, base: 0 });
   const burst = useRef(0);
   const paint = useRef<((c: string) => void) | undefined>(undefined);
+  const refit = useRef<(() => void) | undefined>(undefined);
 
   useEffect(() => {
     const container = ref.current!;
     const scene = new THREE.Scene();
     useEnv(scene, 0.5);
-    const lights = dreamyLights({ area: env === 'island' ? 5 : 3, shadowSize: env === 'island' ? 1024 : 1024 });
+    const lights = dreamyLights({ area: env === 'island' ? 5 : env === 'garden' ? 4.4 : 3, shadowSize: env === 'island' ? 1024 : 1024 });
     scene.add(lights.group);
     const e = buildEnvironment(env);
     scene.add(e.group);
@@ -106,6 +122,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     cat.root.rotation.y = e.catRotY;
     spin.current.base = e.catRotY;
     cat.setPose(pose, 0);
+    if (e.frame) cat.update(0.02);
     (env === 'island' ? e.group : scene).add(cat.root);
     catRef.current = cat;
     const baseFov = e.camera.fov / zoom;
@@ -114,7 +131,10 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     // keep the important part of the scene inside narrow (portrait) views
     const fitHalf = env === 'island' ? 4.3 : env === 'pedestal' || env === 'podium' ? 1.7 : env === 'doom' ? 1.95 : 0;
     const camDist = e.camera.position.length();
+    let size: [number, number] = [0, 0];
     const fitView = (w: number, h: number) => {
+      size = [w, h];
+      if (e.frame) return w && h ? e.frame(w, h, heightOf(cat)) : undefined;
       const aspect = w / Math.max(1, h);
       let fov = baseFov;
       if (fitHalf > 0) {
@@ -128,10 +148,13 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
       e.camera.updateProjectionMatrix();
     };
 
+    refit.current = () => e.frame && fitView(...size);
+
     const ring = e.group.getObjectByName('equipRing') as THREE.Mesh | undefined;
     const melt = fade ? bottomFade(fade) : null;
 
     let shown = false;
+    let near = false;
     const handle = stage.attach(container, {
       scene,
       camera: e.camera,
@@ -168,6 +191,8 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
             ring.scale.setScalar(0.6 + u * 0.7);
           }
         }
+        // nobody touches him: then there is a butterfly to look at
+        if (e.interest && !near) cat.lookAt(e.interest());
         cat.update(dt);
       },
       onActive: (on) => {
@@ -200,6 +225,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
 
     const onMove = (ev: PointerEvent) => {
       if (!stage.isActive(handle)) return;
+      near = true;
       stage.ndc(handle, ev.clientX, ev.clientY, ndc);
       ray.setFromCamera(ndc, e.camera);
       // look at a point on a plane in front of the cat
@@ -239,9 +265,20 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
           haptic('light');
         }
         onTapObject?.('cat');
+      } else if (e.poke?.(name)) {
+        haptic('light');
+        // he looks at what you did, and likes it
+        const at = hits[0].point;
+        near = true;
+        cat.lookAt(at);
+        if (name === 'cushion' || name === 'castle') cat.play(name === 'castle' ? 'happy' : 'surprised');
+        clearTimeout(rest);
+        rest = setTimeout(() => (near = false), 1600);
       } else onTapObject?.(name);
     };
+    let rest: ReturnType<typeof setTimeout> | undefined;
     const onLeave = () => {
+      near = false;
       cat.lookAt(null);
       spin.current.dragging = false;
     };
@@ -263,6 +300,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     });
 
     return () => {
+      clearTimeout(rest);
       container.removeEventListener('pointermove', onMove);
       container.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointerup', onUp);
@@ -279,6 +317,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
   const key = lookKey(look);
   useEffect(() => {
     catRef.current?.setLook(look);
+    refit.current?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 

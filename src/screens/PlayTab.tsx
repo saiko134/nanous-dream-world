@@ -1,4 +1,4 @@
-/** PLAY tab: the floating dream island with the cat, the banner of the pass and all the games. */
+/** PLAY tab: the dream garden with the cat, the banner of the pass and all the games. */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { useNav, usePlayerLook } from '../app/nav';
@@ -51,7 +51,7 @@ export function PlayTab({ active }: { active: boolean }) {
   const favs = useGame((s) => s.favs);
   const order = gameOrder(favs);
   const cards = useGlide(order);
-  // the island rests while it is scrolled out of sight
+  // the garden rests while it is scrolled out of sight
   const [seen, setSeen] = useState(true);
   const api = useRef<CatStageApi | null>(null);
   const startGame = useNav((s) => s.startGame);
@@ -69,7 +69,7 @@ export function PlayTab({ active }: { active: boolean }) {
   return (
     <div className="play-tab" onScroll={(e) => setSeen(e.currentTarget.scrollTop < e.currentTarget.clientHeight * 0.24)}>
       <div className="island-wrap">
-        <CatStage env="island" look={look} active={active && seen} fade={46} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
+        <CatStage env="garden" look={look} active={active && seen} fade={24} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
         <div className="island-logo">
           <MainLogo width={176} />
         </div>

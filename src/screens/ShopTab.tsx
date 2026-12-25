@@ -1,239 +1,304 @@
 /**
- * SHOP tab: cosmetics for coins earned in the games. No real money, no ads.
- * Featured item of the day (20% off), skins, accessories and collections.
- * Every purchase: preview on your own cat → confirm → animation → Locker.
+ * The dream shop. Every day at midnight there are other things on the shelves
+ * (config/shop.ts). For coins earned in the games: no real money, no ads.
+ * Tap something → try it on your own Dudley → buy it → Locker. What is too
+ * expensive today can be kept behind the counter.
  */
-import { useReducer, useRef, useState } from 'react';
-import { useGame } from '../core/store';
+import { useEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import '../styles/shop.css';
 import { useNav, usePlayerLook } from '../app/nav';
-import { DoomLogo, EnergyIcon } from '../ui/pass';
-import { Sticker } from '../ui/stickers';
-import { Countdown } from '../ui/useCountdown';
-import {
-  ACCESSORY_MAP,
-  SHOP_ACCESSORIES,
-  COLLECTIONS,
-  RARITIES,
-  SKINS,
-  SKIN_MAP,
-  skinPrice,
-  type AccessoryId,
-  type CollectionDef,
-  type Rarity,
-  type SkinId,
-} from '../config/cosmetics';
-import { Btn, CatAvatar, Modal, RarityChip, SectionTitle, burstAt, CountUp } from '../ui/components';
-import { CoinIcon, CheckIcon, HangerIcon, SparkleIcon } from '../ui/icons';
-import { ItemTile } from '../ui/ItemTile';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import type { CatLook } from '../cat/CatRig';
+import { useAccessoryPicture, usePortrait, type PortraitKind } from '../cat/portraits';
+import { HEADLINERS, TIERS } from '../config/battlepass';
+import type { StickerId } from '../config/stickers';
+import { ACCESSORY_MAP, COLLECTIONS, RARITIES, SKIN_OCCUPIES, type AccessoryId, type AccessorySlot, type CollectionDef, type Rarity } from '../config/cosmetics';
+import { about, discountOf, heldIn, keyOf, priceOf, shelves, shopDay, type Shelves, type ShopThing } from '../config/shop';
+import { KIND_NAME, STYLE_MAP, decodeStyle, encodeStyle, type StyleKind } from '../config/style';
 import { sfx, haptic } from '../core/feedback';
-import { hashString } from '../core/util';
-import type { ShopItem } from '../core/store';
+import { useGame, type ShopItem } from '../core/store';
+import { Btn, CatAvatar, CountUp, Modal, RarityChip, burstAt } from '../ui/components';
+import { CheckIcon, CoinIcon, HangerIcon, HeartIcon, SparkleIcon } from '../ui/icons';
+import { BackIcon, BowIcon, EyeIcon, GlassesIcon, HatIcon, PawsIcon, TailIcon } from '../ui/lockerIcons';
+import { EnergyIcon, PassLogo, RewardArt } from '../ui/pass';
+import { Sticker } from '../ui/stickers';
+import { Countdown } from '../ui/useCountdown';
 import { useSeason } from '../ui/useSeason';
 
-const FEATURED_DISCOUNT = 0.2;
-
-function dayKey(d = new Date()) {
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-}
-
-/** The featured skin of the day: deterministic per calendar day. */
-function featuredSkin(): SkinId {
-  const pool = SKINS.filter((s) => skinPrice(s) !== null);
-  return pool[hashString(dayKey()) % pool.length].id;
-}
-
-
-export function collectionPrice(c: CollectionDef, ownedSkins: SkinId[], ownedAcc: AccessoryId[]) {
+export function collectionPrice(c: CollectionDef, ownedAcc: AccessoryId[]) {
   let sum = 0;
-  for (const k of c.skins) if (!ownedSkins.includes(k)) sum += skinPrice(SKIN_MAP[k]) ?? 0;
   for (const a of c.accessories) if (!ownedAcc.includes(a)) sum += ACCESSORY_MAP[a].price ?? 0;
   return { full: sum, price: Math.round((sum * (1 - c.discount)) / 10) * 10 };
 }
 
+const PLACE: Record<AccessorySlot, typeof HatIcon> = { head: HatIcon, face: GlassesIcon, neck: BowIcon, back: BackIcon, paws: PawsIcon, tail: TailIcon };
+const VIEW: Record<StyleKind, PortraitKind> = { eyes: 'eyes', pupil: 'eyes', ears: 'head', tail: 'tail' };
+const rarityVars = (r: Rarity) => ({ '--rc': RARITIES[r].color, '--rd': RARITIES[r].deep, '--rg': RARITIES[r].glow }) as CSSProperties;
+
+type Save = ReturnType<typeof useGame.getState>;
+const isMine = (x: ShopThing, s: Save) => (x.kind === 'accessory' ? s.ownedAccessories.includes(x.id) : s.ownedStyle.includes(x.id));
+
+/** how it looks on your own Dudley; whatever would cover it goes off for a moment */
+function tryOn(x: ShopThing, mine: CatLook): CatLook {
+  const worn = mine.accessories ?? {};
+  const covered = SKIN_OCCUPIES[mine.skin] ?? [];
+  if (x.kind === 'accessory') {
+    const { slot } = ACCESSORY_MAP[x.id];
+    return { skin: covered.includes(slot) ? 'original' : mine.skin, accessories: { ...worn, [slot]: x.id } };
+  }
+  const { kind, key } = STYLE_MAP[x.id];
+  const style = { ...decodeStyle(worn.style), [kind]: key };
+  if (kind === 'eyes') delete style.eyes2;
+  const { face: _f, head: _h, ...rest } = worn;
+  const inTheWay = kind === 'tail' ? covered.includes('tail') : covered.includes('face') || covered.includes('head');
+  return { skin: inTheWay ? 'original' : mine.skin, accessories: { ...(kind === 'tail' ? worn : rest), style: encodeStyle(style) } };
+}
+
+/** what is on the price tag, and what it was yesterday */
 interface Offer {
   item: ShopItem;
+  thing?: ShopThing;
   name: string;
   rarity: Rarity;
   tagline: string;
   price: number;
   fullPrice?: number;
   look: CatLook;
+  kind?: ReactNode;
 }
 
 export function ShopTab({ active }: { active: boolean }) {
   const s = useGame();
-  const myLook = usePlayerLook();
+  const mine = usePlayerLook();
   const [offer, setOffer] = useState<Offer | null>(null);
   const [, newDay] = useReducer((n: number) => n + 1, 0);
-  const feat = featuredSkin();
-  const featDef = SKIN_MAP[feat];
-  const featFull = skinPrice(featDef) ?? 0;
-  const featPrice = Math.round((featFull * (1 - FEATURED_DISCOUNT)) / 10) * 10;
-  const featOwned = s.ownedSkins.includes(feat);
+  const today = shelves(shopDay());
+  const next = shelves(today.day + 1);
+  const held = heldIn(s.flags);
+  const { seeShop } = s;
+  useEffect(() => {
+    if (active) seeShop(today.day);
+  }, [active, today.day, seeShop]);
 
-  const skinOffer = (id: SkinId): Offer => {
-    const d = SKIN_MAP[id];
-    const full = skinPrice(d) ?? 0;
-    const isFeat = id === feat;
-    return {
-      item: { kind: 'skin', id },
-      name: d.name,
-      rarity: d.rarity,
-      tagline: d.tagline,
-      price: isFeat ? featPrice : full,
-      fullPrice: isFeat ? full : undefined,
-      look: { skin: id, accessories: myLook.accessories },
-    };
+  const open = (x: ShopThing) => {
+    const a = about(x);
+    const price = priceOf(x, today);
+    sfx('open');
+    setOffer({ item: x, thing: x, name: a.name, rarity: a.rarity, tagline: a.tagline, price, fullPrice: a.price ?? price, look: tryOn(x, mine), kind: <Where x={x} /> });
   };
+  const card = (x: ShopThing) => <ShopCard key={keyOf(x)} x={x} today={today} mine={isMine(x, s)} coins={s.coins} held={!!held && keyOf(held) === keyOf(x)} onOpen={() => open(x)} />;
 
   return (
     <div className="shop-tab">
-      <div className="shop-scroll hidden-scroll">
-        <div className="shop-head">
+      <div className="shop-scroll hidden-scroll" data-scroll>
+        <header className="sh-front">
+          <div className="sh-awning" aria-hidden />
           <h1 className="t-stroke">Dream Shop</h1>
-          <p>Spend the coins you earn in the games. Cosmetic only.</p>
-        </div>
-
-        {/* Featured */}
-        <button
-          className={`featured rar-${featDef.rarity}`}
-          style={{ ['--t1' as any]: featDef.theme[0], ['--t2' as any]: featDef.theme[1], ['--rc' as any]: RARITIES[featDef.rarity].color }}
-          onClick={() => {
-            sfx('open');
-            setOffer(skinOffer(feat));
-          }}
-        >
-          <span className="feat-rays" />
-          <span className="feat-label">
-            <SparkleIcon /> FEATURED TODAY
+          <span className="sh-clock">
+            New things in{' '}
+            <b>
+              <Countdown running={active} onNewDay={newDay} />
+            </b>
           </span>
-          <span className="feat-art">
-            <CatAvatar look={{ skin: feat, accessories: myLook.accessories }} size={150} kind="full" rarity={featDef.rarity} ring={false} />
-          </span>
-          <span className="feat-info">
-            <RarityChip rarity={featDef.rarity} />
-            <b className="t-stroke">{featDef.name}</b>
-            <small>{featDef.tagline}</small>
-            {featOwned ? (
-              <span className="feat-owned">
-                <CheckIcon /> Owned
-              </span>
-            ) : (
-              <span className="feat-price">
-                <s>{featFull.toLocaleString('en-US')}</s>
-                <span className="price-tag">
-                  <CoinIcon /> {featPrice.toLocaleString('en-US')}
+        </header>
+
+        <Window x={today.star} price={priceOf(today.star, today)} mine={isMine(today.star, s)} look={tryOn(today.star, mine)} onOpen={() => open(today.star)} />
+
+        <div className="sh-paper">
+          {held && !isMine(held, s) && <Saving x={held} price={priceOf(held, today)} coins={s.coins} onOpen={() => open(held)} />}
+
+          <Shelf title="To wear" icon={<HangerIcon />}>
+            {today.things.map(card)}
+          </Shelf>
+          <Shelf title="Eyes, ears & tail" icon={<EyeIcon />}>
+            {today.self.map(card)}
+          </Shelf>
+
+          <section className="sh-shelf">
+            <h2>
+              <SparkleIcon /> Set of the day
+            </h2>
+            <SetCard c={today.set} onOpen={setOffer} />
+          </section>
+
+          <section className="sh-shelf">
+            <h2>
+              <HeartIcon /> Coming tomorrow
+            </h2>
+            <div className="sh-peek">
+              {[next.star, next.things[5], next.self[2], next.things[4]].map((x) => (
+                <span key={keyOf(x)} style={rarityVars(about(x).rarity)}>
+                  <Pic x={x} />
                 </span>
-                <em>-{Math.round(FEATURED_DISCOUNT * 100)}%</em>
-              </span>
-            )}
-            <span className="feat-timer">New featured skin in <Countdown running={active} onNewDay={newDay} /></span>
-          </span>
-        </button>
+              ))}
+            </div>
+          </section>
 
-        <SectionTitle>Skins</SectionTitle>
-        <div className="item-grid">
-          {SKINS.filter((d) => skinPrice(d) !== null).map((d) => {
-            const own = s.ownedSkins.includes(d.id);
-            const o = skinOffer(d.id);
-            return (
-              <ItemTile
-                key={d.id}
-                look={{ skin: d.id }}
-                name={d.name}
-                rarity={d.rarity}
-                owned={own}
-                equipped={s.equippedSkin === d.id}
-                onClick={() => {
-                  sfx('open');
-                  setOffer(o);
-                }}
-                price={own ? <span className="owned-tag">Owned</span> : <PriceTag price={o.price} afford={s.coins >= o.price} />}
-              />
-            );
-          })}
+          <PassCard />
+          <p className="sh-foot">Coins are earned by playing the games. There are no real-money purchases.</p>
         </div>
-
-        <SectionTitle>Accessories</SectionTitle>
-        <div className="item-grid">
-          {SHOP_ACCESSORIES.map((d) => {
-            const own = s.ownedAccessories.includes(d.id);
-            return (
-              <ItemTile
-                key={d.id}
-                look={{ skin: 'original', accessories: { [d.slot]: d.id } }}
-                name={d.name}
-                rarity={d.rarity}
-                owned={own}
-                onClick={() => {
-                  sfx('open');
-                  setOffer({
-                    item: { kind: 'accessory', id: d.id },
-                    name: d.name,
-                    rarity: d.rarity,
-                    tagline: d.tagline,
-                    price: d.price,
-                    look: { skin: s.equippedSkin === 'royal' && d.slot !== 'face' ? 'original' : s.equippedSkin, accessories: { ...myLook.accessories, [d.slot]: d.id } },
-                  });
-                }}
-                price={own ? <span className="owned-tag">Owned</span> : <PriceTag price={d.price} afford={s.coins >= d.price} />}
-              />
-            );
-          })}
-        </div>
-
-        <PassCard />
-
-        <SectionTitle>Collections</SectionTitle>
-        <div className="collections">
-          {COLLECTIONS.map((c) => {
-            const { full, price } = collectionPrice(c, s.ownedSkins, s.ownedAccessories);
-            const complete = full === 0;
-            const look: CatLook = { skin: c.skins[0], accessories: Object.fromEntries(c.accessories.map((a) => [ACCESSORY_MAP[a].slot, a])) };
-            return (
-              <button
-                key={c.id}
-                className="collection-card"
-                style={{ ['--t1' as any]: c.theme[0], ['--t2' as any]: c.theme[1] }}
-                onClick={() => {
-                  sfx('open');
-                  setOffer({ item: { kind: 'collection', id: c.id }, name: c.name, rarity: 'epic', tagline: c.tagline, price, fullPrice: full, look });
-                }}
-              >
-                <span className="cc-art">
-                  <CatAvatar look={look} size={92} kind="full" rarity="epic" ring={false} />
-                </span>
-                <span className="cc-info">
-                  <b className="t-stroke-s">{c.name}</b>
-                  <small>{c.tagline}</small>
-                  <span className="cc-items">
-                    {c.skins.map((k) => (
-                      <i key={k}>{SKIN_MAP[k].name}</i>
-                    ))}
-                    {c.accessories.map((a) => (
-                      <i key={a}>{ACCESSORY_MAP[a].name}</i>
-                    ))}
-                  </span>
-                  {complete ? (
-                    <span className="owned-tag">Complete</span>
-                  ) : (
-                    <span className="cc-price">
-                      <s>{full.toLocaleString('en-US')}</s>
-                      <PriceTag price={price} afford={s.coins >= price} />
-                      <em>-{Math.round(c.discount * 100)}%</em>
-                    </span>
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="shop-foot">Coins are earned by playing the games. There are no real-money purchases.</p>
       </div>
-      {offer && <PurchaseModal offer={offer} onClose={() => setOffer(null)} active={active} />}
+      {offer && <PurchaseModal offer={offer} onClose={() => setOffer(null)} />}
     </div>
+  );
+}
+
+/* ---------------- on the shelves ---------------- */
+
+function Shelf({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+  return (
+    <section className="sh-shelf">
+      <h2>
+        {icon} {title}
+      </h2>
+      <div className="sh-grid">{children}</div>
+    </section>
+  );
+}
+
+/** the thing itself, or Dudley with it when it cannot be taken off */
+function Pic({ x }: { x: ShopThing }) {
+  if (x.kind === 'accessory') return <ThingPic id={x.id} />;
+  const { kind, key } = STYLE_MAP[x.id];
+  return <CatPic look={{ skin: 'original', accessories: { style: encodeStyle({ [kind]: key }) } }} kind={VIEW[kind]} />;
+}
+function ThingPic({ id }: { id: AccessoryId }) {
+  const url = useAccessoryPicture(id);
+  return url ? <img src={url} alt="" draggable={false} /> : <i className="lk-wait" />;
+}
+function CatPic({ look, kind }: { look: CatLook; kind: PortraitKind }) {
+  const url = usePortrait(look, kind, 256);
+  return url ? <img className="is-cat" src={url} alt="" draggable={false} /> : <i className="lk-wait" />;
+}
+/** where he wears it */
+function Where({ x }: { x: ShopThing }) {
+  if (x.kind === 'style') return <>{KIND_NAME[STYLE_MAP[x.id].kind]}</>;
+  return <>{{ head: 'On his head', face: 'On his face', neck: 'Around his neck', back: 'On his back', paws: 'On his paws', tail: 'On his tail' }[ACCESSORY_MAP[x.id].slot]}</>;
+}
+
+function ShopCard({ x, today, mine, coins, held, onOpen }: { x: ShopThing; today: Shelves; mine: boolean; coins: number; held: boolean; onOpen: () => void }) {
+  const a = about(x);
+  const price = priceOf(x, today);
+  const off = discountOf(x, today);
+  const Icon = x.kind === 'accessory' ? PLACE[ACCESSORY_MAP[x.id].slot] : null;
+  return (
+    <button className={`sh-card rar-${a.rarity} ${mine ? 'is-mine' : ''}`} style={rarityVars(a.rarity)} onClick={onOpen}>
+      <span className="sh-art">
+        <Pic x={x} />
+        {Icon && (
+          <i className="sh-place">
+            <Icon size={20} />
+          </i>
+        )}
+      </span>
+      <span className="sh-name">{a.name}</span>
+      {mine ? (
+        <span className="sh-mine">
+          <CheckIcon size={15} /> Yours
+        </span>
+      ) : (
+        <PriceTag price={price} afford={coins >= price} />
+      )}
+      {!mine && off > 0 && <em className="sh-off">-{Math.round(off * 100)}%</em>}
+      {held && !mine && (
+        <i className="sh-heart">
+          <HeartIcon size={20} />
+        </i>
+      )}
+    </button>
+  );
+}
+
+/** things at the back of him: he stands sideways, or you would not see what you buy */
+const sideways = (x: ShopThing) => (x.kind === 'accessory' ? ['tail', 'back'].includes(ACCESSORY_MAP[x.id].slot) : STYLE_MAP[x.id].kind === 'tail');
+
+/** the shop window: your own Dudley with the best of today, at a lower price */
+function Window({ x, price, mine, look, onOpen }: { x: ShopThing; price: number; mine: boolean; look: CatLook; onOpen: () => void }) {
+  const d = about(x);
+  const full = d.price ?? price;
+  return (
+    <button className={`sh-window rar-${d.rarity}`} style={rarityVars(d.rarity)} onClick={onOpen}>
+      <span className="feat-rays" />
+      <span className="sh-star">
+        <SparkleIcon size={16} /> STAR OF THE DAY
+      </span>
+      <span className="sh-doll">
+        <CatAvatar look={look} size={168} kind={sideways(x) ? 'tail' : 'full'} ring={false} first />
+      </span>
+      <span className="sh-tell">
+        <RarityChip rarity={d.rarity} />
+        <b className="t-stroke">{d.name}</b>
+        <small>{d.tagline}</small>
+        {mine ? (
+          <span className="sh-mine">
+            <CheckIcon size={16} /> Yours
+          </span>
+        ) : (
+          <span className="sh-deal">
+            <s>{full.toLocaleString('en-US')}</s>
+            <PriceTag price={price} />
+            <em>-30%</em>
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+/** what the shop keeps for you, and how far you are */
+function Saving({ x, price, coins, onOpen }: { x: ShopThing; price: number; coins: number; onOpen: () => void }) {
+  const a = about(x);
+  const part = Math.min(1, coins / price);
+  const ready = part >= 1;
+  return (
+    <button className={`sh-saving ${ready ? 'is-ready' : ''}`} style={rarityVars(a.rarity)} onClick={onOpen}>
+      <span className="sh-savepic">
+        <Pic x={x} />
+      </span>
+      <span className="sh-savetext">
+        <small>{ready ? 'You have enough!' : 'Kept for you'}</small>
+        <b>{a.name}</b>
+        <i className="lk-bar">
+          <i style={{ width: `${Math.max(4, part * 100)}%` }} />
+        </i>
+        <span>
+          {Math.min(coins, price).toLocaleString('en-US')} of {price.toLocaleString('en-US')} <CoinIcon size={16} />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function SetCard({ c, onOpen }: { c: CollectionDef; onOpen: (o: Offer) => void }) {
+  const s = useGame();
+  const { full, price } = collectionPrice(c, s.ownedAccessories);
+  const look: CatLook = { skin: 'original', accessories: Object.fromEntries(c.accessories.map((a) => [ACCESSORY_MAP[a].slot, a])) };
+  return (
+    <button
+      className="sh-set"
+      style={{ '--a': c.theme[0], '--b': c.theme[1] } as CSSProperties}
+      onClick={() => {
+        sfx('open');
+        onOpen({ item: { kind: 'collection', id: c.id }, name: c.name, rarity: 'epic', tagline: c.tagline, price, fullPrice: full, look, kind: 'Set' });
+      }}
+    >
+      <CatAvatar look={look} size={112} kind="full" ring={false} />
+      <span className="sh-settext">
+        <b className="t-stroke-s">{c.name}</b>
+        <small>{c.accessories.map((a) => ACCESSORY_MAP[a].name).join(' · ')}</small>
+        {full === 0 ? (
+          <span className="sh-mine">
+            <CheckIcon size={16} /> Complete
+          </span>
+        ) : (
+          <span className="sh-deal">
+            <s>{full.toLocaleString('en-US')}</s>
+            <PriceTag price={price} afford={s.coins >= price} />
+            <em>-{Math.round(c.discount * 100)}%</em>
+          </span>
+        )}
+      </span>
+    </button>
   );
 }
 
@@ -252,11 +317,11 @@ export function PassCard() {
       }}
     >
       <span className="pc-art">
-        <CatAvatar look={{ skin: 'original', accessories: { head: 'stormHelm' } }} size={74} kind="bust" ring={false} />
-        <Sticker id="badFish" size={56} />
+        <RewardArt reward={HEADLINERS.at(-1)!.reward} size={78} />
+        <Sticker id={(TIERS.find((t) => t.reward.kind === 'sticker')!.reward as { id: StickerId }).id} size={52} />
       </span>
       <span className="pc-text">
-        <DoomLogo width={150} />
+        <PassLogo width={150} />
         <small>Outfits, accessories and podium stickers you cannot buy. Earn them for free by playing: {clock.left} left.</small>
       </span>
       <EnergyIcon size={30} />
@@ -272,15 +337,15 @@ export function PriceTag({ price, afford = true }: { price: number; afford?: boo
   );
 }
 
+/* ---------------- trying on and buying ---------------- */
 
-function isOwned(item: ShopItem, s: ReturnType<typeof useGame.getState>) {
-  if (item.kind === 'skin') return s.ownedSkins.includes(item.id);
-  if (item.kind === 'accessory') return s.ownedAccessories.includes(item.id);
+function isOwned(item: ShopItem, s: Save) {
+  if (item.kind !== 'collection') return isMine(item, s);
   const c = COLLECTIONS.find((x) => x.id === item.id)!;
-  return c.skins.every((k) => s.ownedSkins.includes(k)) && c.accessories.every((a) => s.ownedAccessories.includes(a));
+  return c.accessories.every((a) => s.ownedAccessories.includes(a));
 }
 
-function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; active: boolean }) {
+function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void }) {
   const s = useGame();
   const [stage, setStage] = useState<'view' | 'confirm' | 'buying' | 'done'>(isOwned(offer.item, s) ? 'done' : 'view');
   const [error, setError] = useState<string | null>(null);
@@ -288,18 +353,21 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; 
   const buyRef = useRef<HTMLDivElement>(null);
   const owned = isOwned(offer.item, s);
   const short = Math.max(0, offer.price - s.coins);
-
+  const { item, thing } = offer;
+  const held = heldIn(s.flags);
+  const kept = !!thing && !!held && keyOf(held) === keyOf(thing);
 
   const confirm = () => {
     if (stage !== 'confirm') return;
     setStage('buying');
-    const r = s.buy(offer.item, offer.price);
+    const r = s.buy(item, offer.price);
     if (!r.ok) {
       setError(r.reason ?? 'Purchase failed.');
       sfx('error');
       setStage('view');
       return;
     }
+    if (kept) s.hold(null);
     sfx('purchase');
     haptic('success');
     burstAt(buyRef.current, 26, 140);
@@ -311,12 +379,11 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; 
   };
 
   const equipNow = () => {
-    const it = offer.item;
-    if (it.kind === 'skin') s.equipSkin(it.id);
-    else if (it.kind === 'accessory') s.equipAccessory(ACCESSORY_MAP[it.id].slot, it.id);
+    if (item.kind === 'accessory') s.equipAccessory(ACCESSORY_MAP[item.id].slot, item.id);
+    else if (item.kind === 'style') s.setStyle(decodeStyle(offer.look.accessories?.style));
     else {
-      const c = COLLECTIONS.find((x) => x.id === it.id)!;
-      s.equipSkin(c.skins[0]);
+      const c = COLLECTIONS.find((x) => x.id === item.id)!;
+      s.equipSkin('original');
       for (const a of c.accessories) s.equipAccessory(ACCESSORY_MAP[a].slot, a);
     }
     sfx('equip');
@@ -326,22 +393,20 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; 
   };
 
   const isEquipped =
-    offer.item.kind === 'skin'
-      ? s.equippedSkin === offer.item.id
-      : offer.item.kind === 'accessory'
-        ? s.equipped[ACCESSORY_MAP[offer.item.id].slot] === offer.item.id
-        : false;
+    item.kind === 'accessory' ? s.equipped[ACCESSORY_MAP[item.id].slot] === item.id : item.kind === 'style' ? decodeStyle(s.equipped.style)[STYLE_MAP[item.id].kind] === STYLE_MAP[item.id].key : false;
 
   return (
     <Modal title={offer.name} onClose={onClose} className="purchase-modal">
-      <div className="pm-stage" style={{ ['--rc' as any]: RARITIES[offer.rarity].color, ['--rg' as any]: RARITIES[offer.rarity].glow }}>
+      <div className="pm-stage" style={rarityVars(offer.rarity)}>
         <CatStage env="pedestal" look={offer.look} turntable onReady={(a) => (api.current = a)} />
-        <span className="pm-try">Preview on Dudley · drag to spin</span>
+        <span className="pm-try">On your own Dudley · drag to spin</span>
       </div>
       <div className="pm-info">
-        <RarityChip rarity={offer.rarity} />
+        <span className="pm-chips">
+          <RarityChip rarity={offer.rarity} />
+          {offer.kind && <i>{offer.kind}</i>}
+        </span>
         <p>{offer.tagline}</p>
-
       </div>
       <div className="pm-buy" ref={buyRef}>
         {stage === 'done' || owned ? (
@@ -349,13 +414,9 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; 
             <span className="pm-owned">
               <CheckIcon /> {stage === 'done' && !error ? 'Added to your Locker!' : 'In your Locker'}
             </span>
-            {!isEquipped && offer.item.kind !== 'collection' ? (
+            {!isEquipped ? (
               <Btn variant="gold" shine icon={<HangerIcon />} sound={null} onClick={equipNow}>
-                EQUIP NOW
-              </Btn>
-            ) : offer.item.kind === 'collection' ? (
-              <Btn variant="gold" shine icon={<HangerIcon />} sound={null} onClick={equipNow}>
-                WEAR SET
+                {item.kind === 'collection' ? 'WEAR SET' : 'WEAR IT NOW'}
               </Btn>
             ) : (
               <Btn variant="cream" onClick={onClose}>
@@ -382,23 +443,28 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void; 
             <div className="pm-balance">
               Your coins: <CoinIcon /> <CountUp value={s.coins} />
             </div>
-            {short > 0 ? (
-              <>
-                <Btn variant="gold" disabled icon={<CoinIcon />}>
-                  {offer.price.toLocaleString('en-US')}
+            <div className="pm-row">
+              {thing && (
+                <Btn
+                  variant={kept ? 'rose' : 'cream'}
+                  icon={<HeartIcon />}
+                  sound={null}
+                  onClick={() => {
+                    sfx(kept ? 'close' : 'select');
+                    s.hold(kept ? null : thing);
+                  }}
+                >
+                  {kept ? 'Kept' : 'Keep it'}
                 </Btn>
-                <small className="pm-short">You need {short.toLocaleString('en-US')} more coins — play a level to earn them!</small>
-              </>
-            ) : (
-              <Btn variant="gold" size="l" shine icon={<CoinIcon />} onClick={() => setStage('confirm')}>
-                {offer.fullPrice && offer.fullPrice > offer.price ? (
-                  <>
-                    <s className="pm-was">{offer.fullPrice.toLocaleString('en-US')}</s> {offer.price.toLocaleString('en-US')}
-                  </>
-                ) : (
-                  offer.price.toLocaleString('en-US')
-                )}
+              )}
+              <Btn variant="gold" shine={!short} disabled={!!short} icon={<CoinIcon />} onClick={() => setStage('confirm')}>
+                {offer.fullPrice && offer.fullPrice > offer.price ? <s className="pm-was">{offer.fullPrice.toLocaleString('en-US')}</s> : null} {offer.price.toLocaleString('en-US')}
               </Btn>
+            </div>
+            {short > 0 && (
+              <small className="pm-short">
+                {short.toLocaleString('en-US')} more coins to go. {thing && (kept ? 'The shop keeps it for you.' : 'Let the shop keep it until you have enough!')}
+              </small>
             )}
             {error && <small className="pm-short">{error}</small>}
           </div>

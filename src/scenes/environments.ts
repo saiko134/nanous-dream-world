@@ -6,14 +6,16 @@
  *  - cushion:  a small plush cushion (the companion corner of a game)
  *  - podium:   the celebratory results stage
  *  - doom:     the floating rock of the Doomsday pass (src/scenes/doom.ts)
+ *  - london:   the square above the river of the London pass (src/scenes/londonStage.ts)
  */
 import * as THREE from 'three';
 import { ModelBuilder, contactShadow, heartShape, starShape } from '../three/builder';
 import { mulberry32 } from '../core/util';
 import { closet } from './closet';
 import { doom } from './doom';
+import { london } from './londonStage';
 
-export type EnvKind = 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom' | 'closet';
+export type EnvKind = 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom' | 'london' | 'closet';
 
 export interface EnvBuild {
   group: THREE.Group;
@@ -562,6 +564,8 @@ export function buildEnvironment(kind: EnvKind): EnvBuild {
       return perch();
     case 'doom':
       return doom();
+    case 'london':
+      return london();
     case 'closet':
       return closet();
   }

@@ -4,7 +4,8 @@ vi.hoisted(() => {
   const m = new Map<string, string>();
   (globalThis as any).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 });
-import { PICTURES, SET_MAP } from '../src/config/album';
+import { PICTURES, SET_MAP, piecesOf } from '../src/config/album';
+import { have } from '../src/core/layout';
 import { freshRoad } from '../src/core/road';
 import { exportSave, importSave, useGame } from '../src/core/store';
 import { GOLDEN_EVERY, PIECE_COINS, SLICES, canTurn, cleanWheel, freshWheel, isGolden, sliceAt, turnWheel } from '../src/core/wheel';
@@ -43,22 +44,22 @@ describe('the Dream Wheel', () => {
   test('every seventh turn pays double', () => {
     expect(Array.from({ length: 15 }, (_, i) => isGolden(i)).flatMap((g, i) => (g ? [i + 1] : []))).toEqual([GOLDEN_EVERY, GOLDEN_EVERY * 2]);
     const gold = { date: '', turns: GOLDEN_EVERY - 1 };
-    expect(turnWheel(gold, freshRoad(), on('jackpot'), noon(23))!.turn).toMatchObject({ golden: true, coins: 2000 });
-    expect(turnWheel(gold, freshRoad(), on('cake'), noon(23))!.turn.foods).toEqual(['cake', 'cake']);
+    expect(turnWheel(gold, freshRoad(), on('jackpot'), noon(23))!.turn).toMatchObject({ golden: true, coins: 5000 });
+    expect(turnWheel(gold, freshRoad(), on('decor'), noon(23))!.turn.decor).toHaveLength(2);
     expect(new Set(turnWheel(gold, freshRoad(), on('piece'), noon(23))!.turn.pieces).size).toBe(2);
   });
 
-  test('a piece is always a new one, golden ones last, coins when the painting is done', () => {
+  test('a piece is always a new one and never a golden one, and coins when there are none left', () => {
     let road = { ...freshRoad(), focus: 'sea' in SET_MAP ? 'sea' : null };
-    const plain = PICTURES.filter((p) => !p.gold).length;
-    for (let i = 0; i < PICTURES.length; i++) {
+    const plain = piecesOf(1).filter((p) => !p.gold).length;
+    for (let i = 0; i < plain; i++) {
       const r = turnWheel(freshWheel(), road, on('piece'), noon(23))!;
       expect(r.turn.pieces).toHaveLength(1);
       expect(road.pics).not.toContain(r.turn.pieces[0]);
-      expect(!!PICTURES.find((p) => p.id === r.turn.pieces[0])!.gold).toBe(i >= plain);
+      expect(PICTURES.find((p) => p.id === r.turn.pieces[0])!.gold).toBe(false);
       road = r.road as typeof road;
     }
-    expect(road.pics).toHaveLength(PICTURES.length);
+    expect(road.pics).toHaveLength(plain);
     expect(turnWheel(freshWheel(), road, on('piece'), noon(23))!.turn).toMatchObject({ pieces: [], coins: PIECE_COINS });
   });
 
@@ -74,15 +75,17 @@ describe('the Dream Wheel', () => {
       useGame.getState().createProfile('Mila');
       return () => void vi.restoreAllMocks();
     });
-    test('snacks land in the kitchen, coins in the purse', () => {
-      vi.spyOn(Math, 'random').mockImplementation(on('cake'));
-      useGame.getState().turnWheel();
-      expect(useGame.getState().home.pantry.cake).toBe(1);
+    test('furniture lands in the cupboard, coins in the purse, and never any food', () => {
+      vi.spyOn(Math, 'random').mockImplementation(on('decor'));
+      const before = useGame.getState().home;
+      const turn = useGame.getState().turnWheel()!;
+      expect(have(useGame.getState().home, turn.decor[0])).toBe(have(before, turn.decor[0]) + 1);
+      expect(useGame.getState().home.pantry).toEqual(before.pantry);
       expect(useGame.getState().turnWheel()).toBeNull();
       useGame.setState({ wheel: freshWheel(), coins: 0 });
       vi.spyOn(Math, 'random').mockImplementation(on('jackpot'));
-      expect(useGame.getState().turnWheel()!.coins).toBe(1000);
-      expect(useGame.getState().coins).toBe(1000);
+      expect(useGame.getState().turnWheel()!.coins).toBe(2500);
+      expect(useGame.getState().coins).toBe(2500);
     });
     test('a backup does not give a second turn', () => {
       useGame.getState().turnWheel();

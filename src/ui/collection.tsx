@@ -4,13 +4,14 @@ import { TAB, useNav } from '../app/nav';
 import { ACCESSORIES, ACCESSORY_MAP, SKINS, type AccessorySlot } from '../config/cosmetics';
 import { COLLECTABLE, collected, collectorProgress } from '../config/collector';
 import { STICKERS } from '../config/stickers';
+import { STYLE_EXTRAS } from '../config/style';
 import { sfx } from '../core/feedback';
 import { useGame } from '../core/store';
 import { GiftIcon } from '../home/icons';
 import { useParcels } from './collect';
 import { Modal } from './components';
 import { CoinIcon, HangerIcon, StarIcon, TabShopIcon } from './icons';
-import { BowIcon, GlassesIcon, HatIcon } from './lockerIcons';
+import { BackIcon, BowIcon, EyeIcon, GlassesIcon, HatIcon, PawsIcon, TailIcon } from './lockerIcons';
 import { EnergyIcon } from './pass';
 import { ChestPic } from './road';
 import { useSeason } from './useSeason';
@@ -46,14 +47,19 @@ export function CollectionSheet({ onClose }: { onClose: () => void }) {
   const skins = useGame((s) => s.ownedSkins.length);
   const things = useGame((s) => s.ownedAccessories);
   const stickers = useGame((s) => s.ownedStickers.length);
+  const own = useGame((s) => s.ownedStyle.length);
   const { over } = useSeason();
   const p = collectorProgress(n);
   const of = (slot: AccessorySlot): [number, number] => [things.filter((id) => ACCESSORY_MAP[id].slot === slot).length, ACCESSORIES.filter((a) => a.slot === slot).length];
   const rows: [string, ReactNode, [number, number]][] = [
     ['Outfits', <HangerIcon size={30} />, [skins, SKINS.length]],
+    ['Eyes and more', <EyeIcon size={30} />, [own, STYLE_EXTRAS.length]],
     ['Head', <HatIcon size={30} />, of('head')],
     ['Face', <GlassesIcon size={30} />, of('face')],
     ['Neck', <BowIcon size={30} />, of('neck')],
+    ['Back', <BackIcon size={30} />, of('back')],
+    ['Paws', <PawsIcon size={30} />, of('paws')],
+    ['Tail', <TailIcon size={30} />, of('tail')],
     ['Stickers', <StarIcon size={30} />, [stickers, STICKERS.length]],
   ];
   const go = (f: () => void) => () => {

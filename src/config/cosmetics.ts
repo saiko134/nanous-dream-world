@@ -15,10 +15,11 @@ export const RARITIES: Record<Rarity, { label: string; order: number; color: str
   mythic: { label: 'Mythic', order: 4, color: '#ff9bd0', deep: '#7b2fa6', glow: 'rgba(255,155,208,.8)' },
 };
 
-/** An outfit is bought in the shop or claimed in the pass. Nothing ever turns up in the Locker by itself. */
+/** An outfit is always a prize: the shop sells loose things only. Nothing ever turns up in the Locker by itself. */
 export type UnlockRule =
   | { type: 'default' }
-  | { type: 'shop'; price: number }
+  /** a present for collecting (src/config/collector.ts) */
+  | { type: 'collector' }
   /** a reward of the pass (which tier: src/config/battlepass.ts); never for sale */
   | { type: 'pass' }
   /** the reward for a full set in the album (which set: src/config/album.ts); never for sale */
@@ -45,7 +46,18 @@ export type SkinId =
   | 'sunPharaoh'
   | 'captainBlackpaw'
   | 'moonwing'
-  | 'finalBoss';
+  | 'finalBoss'
+  | 'gardenGnome'
+  | 'bumblebee'
+  | 'rockStar'
+  | 'windUp'
+  | 'moonJelly'
+  | 'phoenix'
+  | 'herMeowjesty'
+  | 'palaceGuard'
+  | 'barnabyWick'
+  | 'juniperQuill'
+  | 'bigDudley';
 
 export interface SkinDef {
   id: SkinId;
@@ -71,7 +83,7 @@ export const SKINS: SkinDef[] = [
     name: 'Cozy',
     rarity: 'rare',
     tagline: 'An oversized knit hoodie for lazy Sundays.',
-    unlock: { type: 'shop', price: 500 },
+    unlock: { type: 'collector' },
     theme: ['#f7c6dc', '#b77fb5'],
   },
   {
@@ -79,7 +91,7 @@ export const SKINS: SkinDef[] = [
     name: 'Dreamer',
     rarity: 'rare',
     tagline: 'Starry pyjamas and a sleepy nightcap.',
-    unlock: { type: 'shop', price: 700 },
+    unlock: { type: 'collector' },
     theme: ['#b9cdfa', '#5a6bc4'],
   },
   {
@@ -87,7 +99,7 @@ export const SKINS: SkinDef[] = [
     name: 'Strawberry',
     rarity: 'epic',
     tagline: 'Sweet, juicy and a little bit cheeky.',
-    unlock: { type: 'shop', price: 900 },
+    unlock: { type: 'collector' },
     theme: ['#ffb3c1', '#d23e5c'],
   },
   {
@@ -95,24 +107,112 @@ export const SKINS: SkinDef[] = [
     name: 'Angel',
     rarity: 'epic',
     tagline: 'Tiny wings and a golden halo. Mostly innocent.',
-    unlock: { type: 'shop', price: 1200 },
+    unlock: { type: 'collector' },
     theme: ['#fff1d1', '#d7a85b'],
   },
   {
     id: 'royal',
-    name: 'Royal',
+    name: 'The Little King',
     rarity: 'legendary',
-    tagline: 'A golden crown and a velvet cape. Bow, humans.',
-    unlock: { type: 'shop', price: 2000 },
+    tagline: 'He takes the throne along, just in case. Bow, humans.',
+    unlock: { type: 'album' },
     theme: ['#e88aa2', '#7a1834'],
   },
   {
     id: 'celestial',
     name: 'Celestial',
     rarity: 'mythic',
-    tagline: 'Woven from moonlight and the quietest stars.',
-    unlock: { type: 'shop', price: 3500 },
+    tagline: 'Woven from moonlight. He hung up every star himself.',
+    unlock: { type: 'album' },
     theme: ['#9f8cff', '#22154f'],
+  },
+  {
+    id: 'gardenGnome',
+    name: 'Garden Gnome',
+    rarity: 'epic',
+    tagline: 'Guards the flower bed. Mostly asleep.',
+    unlock: { type: 'album' },
+    theme: ['#a8dc8f', '#2f6b46'],
+  },
+  {
+    id: 'bumblebee',
+    name: 'Bumblebee',
+    rarity: 'epic',
+    tagline: 'Busy, busy, busy. Nap. Busy.',
+    unlock: { type: 'album' },
+    theme: ['#ffe08a', '#c47a12'],
+  },
+  {
+    id: 'rockStar',
+    name: 'Rock Star',
+    rarity: 'legendary',
+    tagline: 'Loud, louder, meow.',
+    unlock: { type: 'album' },
+    theme: ['#ff7fae', '#3a1250'],
+  },
+  {
+    id: 'windUp',
+    name: 'Wind-Up Robot',
+    rarity: 'legendary',
+    tagline: 'Turn the key. Stand back.',
+    unlock: { type: 'album' },
+    theme: ['#9ff0e6', '#1d6f86'],
+  },
+  {
+    id: 'moonJelly',
+    name: 'Moon Jelly',
+    rarity: 'mythic',
+    tagline: 'Drifts through the night and glows all by himself.',
+    unlock: { type: 'album' },
+    theme: ['#c9b4ff', '#1b2a80'],
+  },
+  {
+    id: 'phoenix',
+    name: 'Phoenix',
+    rarity: 'mythic',
+    tagline: 'Burns down every evening. Fresh as a daisy by breakfast.',
+    unlock: { type: 'album' },
+    theme: ['#ffc45a', '#a8161e'],
+  },
+  {
+    id: 'palaceGuard',
+    name: 'Palace Guard',
+    rarity: 'epic',
+    tagline: 'Does not blink. Does not move. Does love tuna.',
+    unlock: { type: 'pass' },
+    theme: ['#ff8a8a', '#7a0f22'],
+  },
+  {
+    id: 'barnabyWick',
+    name: 'Barnaby Wick',
+    rarity: 'legendary',
+    tagline: 'Potions, year one. The ceiling will be fine.',
+    unlock: { type: 'pass' },
+    theme: ['#8fe6d8', '#0d4650'],
+  },
+  {
+    id: 'juniperQuill',
+    name: 'Juniper Quill',
+    rarity: 'legendary',
+    tagline: 'Top of her class in stars, moons and staying up late.',
+    unlock: { type: 'pass' },
+    theme: ['#f0c4f2', '#43205a'],
+  },
+  {
+    id: 'bigDudley',
+    name: 'Big Dudley',
+    rarity: 'mythic',
+    tagline: 'Always on time. Loudly.',
+    unlock: { type: 'pass' },
+    theme: ['#ffe3a8', '#2b3f7a'],
+  },
+  {
+    id: 'herMeowjesty',
+    name: 'Her Meowjesty',
+    rarity: 'mythic',
+    tagline: 'Long may she nap.',
+    unlock: { type: 'pass' },
+    theme: ['#d9c4f7', '#4a2288'],
   },
   {
     id: 'crimsonHex',
@@ -214,7 +314,8 @@ export const SKINS: SkinDef[] = [
 
 export const SKIN_MAP = Object.fromEntries(SKINS.map((s) => [s.id, s])) as Record<SkinId, SkinDef>;
 
-export type AccessorySlot = 'head' | 'face' | 'neck';
+export type AccessorySlot = 'head' | 'face' | 'neck' | 'back' | 'paws' | 'tail';
+export const ACCESSORY_SLOTS: AccessorySlot[] = ['head', 'face', 'neck', 'back', 'paws', 'tail'];
 export type AccessoryId =
   | 'pinkBow'
   | 'flowerCrown'
@@ -247,7 +348,58 @@ export type AccessoryId =
   | 'chefHat'
   | 'builderHat'
   | 'goldenKey'
-  | 'partyHat';
+  | 'partyHat'
+  | 'explorerPack'
+  | 'midnightCape'
+  | 'balloonBunch'
+  | 'dragonWings'
+  | 'rainBoots'
+  | 'legWarmers'
+  | 'goldBangles'
+  | 'rollerSkates'
+  | 'tailBow'
+  | 'tailRings'
+  | 'tailLight'
+  | 'sunHat'
+  | 'cactusHat'
+  | 'headphones'
+  | 'unicornHorn'
+  | 'littleUfo'
+  | 'starGlasses'
+  | 'grandMoustache'
+  | 'bubbleGum'
+  | 'flowerLei'
+  | 'holidayCamera'
+  | 'firstPlace'
+  | 'snailShell'
+  | 'ukulele'
+  | 'bunnySlippers'
+  | 'tailRocket'
+  | 'tailPinwheel'
+  | 'cucumberMask'
+  | 'boxingGloves'
+  | 'jesterCap'
+  | 'paperWings'
+  | 'lavaLamp'
+  | 'hourglass'
+  | 'cloudShoes'
+  | 'littleOctopus'
+  | 'flagTail'
+  | 'unionBoots'
+  | 'bowlerRose'
+  | 'unionScarf'
+  | 'unionShades'
+  | 'shinySpats'
+  | 'pocketWatch'
+  | 'timeForTea'
+  | 'magnifier'
+  | 'lampTail'
+  | 'percyPigeon'
+  | 'bagpipes'
+  | 'grandRuff'
+  | 'stormBrolly'
+  | 'crownJewels'
+  | 'topDeck';
 
 export interface AccessoryDef {
   id: AccessoryId;
@@ -256,8 +408,8 @@ export interface AccessoryDef {
   rarity: Rarity;
   /** null: a reward, never for sale */
   price: number | null;
-  /** where a reward comes from: the pass (when it says nothing), a big chest on the Dream Road, Dudley's house, or New Year's Eve */
-  from?: 'road' | 'home' | 'newyear';
+  /** where a reward comes from: the Doomsday pass (when it says nothing), the London pass, a chest on the Dream Road, Dudley's house, or New Year's Eve */
+  from?: 'london' | 'road' | 'home' | 'newyear';
   tagline: string;
 }
 
@@ -268,6 +420,32 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'heartGlasses', name: 'Heart Glasses', slot: 'face', rarity: 'rare', price: 450, tagline: 'Sees the world in pink.' },
   { id: 'flowerCrown', name: 'Flower Crown', slot: 'head', rarity: 'epic', price: 600, tagline: 'Picked in the dream meadow.' },
   { id: 'pearlNecklace', name: 'Pearl Necklace', slot: 'neck', rarity: 'epic', price: 700, tagline: 'Seven perfect moon pearls.' },
+  { id: 'legWarmers', name: 'Leg Warmers', slot: 'paws', rarity: 'rare', price: 1500, tagline: 'Step, turn, stretch, nap.' },
+  { id: 'tailBow', name: 'Tail Bow', slot: 'tail', rarity: 'rare', price: 1500, tagline: 'He will chase this one forever.' },
+  { id: 'rainBoots', name: 'Puddle Boots', slot: 'paws', rarity: 'epic', price: 3000, tagline: 'Every puddle is his.' },
+  { id: 'explorerPack', name: "Explorer's Pack", slot: 'back', rarity: 'epic', price: 3500, tagline: 'Packed for a trip to the kitchen.' },
+  { id: 'balloonBunch', name: 'Four Balloons', slot: 'back', rarity: 'epic', price: 4500, tagline: 'One more and he floats away.' },
+  { id: 'tailRings', name: 'Tail Rings', slot: 'tail', rarity: 'epic', price: 5000, tagline: 'Three rings, no fingers. Solved.' },
+  { id: 'goldBangles', name: 'Golden Bangles', slot: 'paws', rarity: 'epic', price: 6000, tagline: 'You hear him coming. On purpose.' },
+  { id: 'rollerSkates', name: 'Roller Skates', slot: 'paws', rarity: 'legendary', price: 9000, tagline: 'No brakes. No regrets.' },
+  { id: 'midnightCape', name: 'Midnight Cape', slot: 'back', rarity: 'legendary', price: 10000, tagline: 'The night sky, tailored to fit.' },
+  { id: 'tailLight', name: 'Bright Idea', slot: 'tail', rarity: 'legendary', price: 12000, tagline: 'It lights up when he thinks of food.' },
+  { id: 'dragonWings', name: 'Little Dragon Wings', slot: 'back', rarity: 'mythic', price: 20000, tagline: 'Take-off is a matter of time.' },
+  { id: 'sunHat', name: 'Sunflower Hat', slot: 'head', rarity: 'common', price: 800, tagline: 'Shade for two ears.' },
+  { id: 'grandMoustache', name: 'Grand Moustache', slot: 'face', rarity: 'rare', price: 900, tagline: 'Combed twice a day.' },
+  { id: 'flowerLei', name: 'Island Garland', slot: 'neck', rarity: 'rare', price: 900, tagline: 'Smells like holidays.' },
+  { id: 'cactusHat', name: 'Please Do Not Hug', slot: 'head', rarity: 'rare', price: 1300, tagline: 'He waters it. Sometimes.' },
+  { id: 'starGlasses', name: 'Superstar Shades', slot: 'face', rarity: 'rare', price: 1600, tagline: 'No photos. All right, one photo.' },
+  { id: 'firstPlace', name: 'First Place', slot: 'neck', rarity: 'epic', price: 2000, tagline: 'World champion in lying down.' },
+  { id: 'holidayCamera', name: 'Holiday Camera', slot: 'neck', rarity: 'epic', price: 2800, tagline: 'Four hundred photos of the same bird.' },
+  { id: 'bunnySlippers', name: 'Bunny Slippers', slot: 'paws', rarity: 'epic', price: 2800, tagline: 'They hop. He does not.' },
+  { id: 'bubbleGum', name: 'Bubble Gum', slot: 'face', rarity: 'epic', price: 3500, tagline: 'Bigger… bigger… pop!' },
+  { id: 'ukulele', name: 'Beach Ukulele', slot: 'back', rarity: 'epic', price: 4000, tagline: 'He knows one song. It is about fish.' },
+  { id: 'headphones', name: 'Beat Ears', slot: 'head', rarity: 'epic', price: 4800, tagline: 'Four ears, one great song.' },
+  { id: 'snailShell', name: 'Home Sweet Shell', slot: 'back', rarity: 'legendary', price: 7000, tagline: 'Never far from his bed.' },
+  { id: 'unicornHorn', name: 'Unicorn Horn', slot: 'head', rarity: 'legendary', price: 8000, tagline: 'He always knew it.' },
+  { id: 'tailRocket', name: 'Tail Rocket', slot: 'tail', rarity: 'legendary', price: 9500, tagline: 'Explains the zoomies.' },
+  { id: 'littleUfo', name: 'Close Encounter', slot: 'head', rarity: 'mythic', price: 16000, tagline: 'They came for him. He told them to wait.' },
   { id: 'villainMonocle', name: 'Villain Monocle', slot: 'face', rarity: 'rare', price: null, tagline: 'For reading evil plans. And menus.' },
   { id: 'emeraldCowl', name: 'Emerald Cowl', slot: 'neck', rarity: 'rare', price: null, tagline: 'Held together by two golden paws.' },
   { id: 'hexHalo', name: 'Hex Halo', slot: 'head', rarity: 'epic', price: null, tagline: 'Floating crystals, humming softly.' },
@@ -288,6 +466,31 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'rainCloud', name: 'Personal Weather', slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'Light showers, with a chance of naps.' },
   { id: 'goldenCatch', name: 'The Golden Catch', slot: 'neck', rarity: 'legendary', price: null, from: 'road', tagline: 'Eighteen carats. Zero calories.' },
   { id: 'captainHat', name: "Captain's Tricorn", slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'The terror of the seven sofas.' },
+  { id: 'tailPinwheel', name: 'Pinwheel Tail', slot: 'tail', rarity: 'rare', price: null, from: 'road', tagline: 'Powered by zoomies.' },
+  { id: 'cucumberMask', name: 'Spa Day', slot: 'face', rarity: 'rare', price: null, from: 'road', tagline: 'Do not disturb. Do not eat the slices.' },
+  { id: 'boxingGloves', name: 'Knockout Gloves', slot: 'paws', rarity: 'epic', price: null, from: 'road', tagline: 'Undefeated against cushions.' },
+  { id: 'jesterCap', name: 'Jingle Jester', slot: 'head', rarity: 'epic', price: null, from: 'road', tagline: 'Three bells. Zero sneaking up on mice.' },
+  { id: 'paperWings', name: 'Paper Wings', slot: 'back', rarity: 'epic', price: null, from: 'road', tagline: 'Folded a thousand times.' },
+  { id: 'lavaLamp', name: 'Groovy Lamp', slot: 'head', rarity: 'legendary', price: null, from: 'road', tagline: 'He could watch it for hours. He did.' },
+  { id: 'hourglass', name: 'Nap Timer', slot: 'neck', rarity: 'legendary', price: null, from: 'road', tagline: 'Always turned over just in time.' },
+  { id: 'cloudShoes', name: 'Cloud Walkers', slot: 'paws', rarity: 'mythic', price: null, from: 'road', tagline: 'Softer than soft. Forecast: sunny.' },
+  { id: 'littleOctopus', name: 'Olly the Octopus', slot: 'head', rarity: 'mythic', price: null, from: 'road', tagline: 'Eight arms, and all of them for hugging.' },
+  { id: 'flagTail', name: 'Little Patriot', slot: 'tail', rarity: 'rare', price: null, from: 'london', tagline: 'Waves at everybody.' },
+  { id: 'unionBoots', name: 'Rainy Day Boots', slot: 'paws', rarity: 'rare', price: null, from: 'london', tagline: 'Tested in eleven kinds of rain.' },
+  { id: 'bowlerRose', name: 'Bowler and Rose', slot: 'head', rarity: 'rare', price: null, from: 'london', tagline: 'Good morning. Good morning. Good morning.' },
+  { id: 'unionScarf', name: 'Match Day Scarf', slot: 'neck', rarity: 'rare', price: null, from: 'london', tagline: 'He does not know the rules. He shouts anyway.' },
+  { id: 'unionShades', name: 'Cool Britannia', slot: 'face', rarity: 'epic', price: null, from: 'london', tagline: 'The sun came out for four minutes.' },
+  { id: 'shinySpats', name: 'Shiny Shoes', slot: 'paws', rarity: 'epic', price: null, from: 'london', tagline: 'You can see your own whiskers in them.' },
+  { id: 'pocketWatch', name: 'Nap O’Clock', slot: 'neck', rarity: 'epic', price: null, from: 'london', tagline: 'Shows the real time. It is always nap time.' },
+  { id: 'timeForTea', name: 'Time for Tea', slot: 'head', rarity: 'epic', price: null, from: 'london', tagline: 'Two sugars, one biscuit, no spilling.' },
+  { id: 'magnifier', name: 'The Curious Case', slot: 'face', rarity: 'epic', price: null, from: 'london', tagline: 'The missing sausage. He has a suspect: himself.' },
+  { id: 'lampTail', name: 'Lamplighter', slot: 'tail', rarity: 'epic', price: null, from: 'london', tagline: 'Lights the whole street on his evening round.' },
+  { id: 'percyPigeon', name: 'Percy the Pigeon', slot: 'head', rarity: 'legendary', price: null, from: 'london', tagline: 'Best friends, as long as there are crumbs.' },
+  { id: 'bagpipes', name: 'Bagpipes', slot: 'back', rarity: 'legendary', price: null, from: 'london', tagline: 'The neighbours have moved.' },
+  { id: 'grandRuff', name: 'The Grand Ruff', slot: 'neck', rarity: 'legendary', price: null, from: 'london', tagline: 'Fashion from four hundred years ago. Still itches.' },
+  { id: 'stormBrolly', name: 'Storm Brolly', slot: 'back', rarity: 'legendary', price: null, from: 'london', tagline: 'The cloud follows him. The umbrella too.' },
+  { id: 'crownJewels', name: 'Crown Jewels', slot: 'head', rarity: 'mythic', price: null, from: 'london', tagline: 'Please return before closing time.' },
+  { id: 'topDeck', name: 'Top Deck', slot: 'head', rarity: 'mythic', price: null, from: 'london', tagline: 'Every seven minutes. Unless he shakes his head.' },
   { id: 'friendLocket', name: 'Best Friends Locket', slot: 'neck', rarity: 'epic', price: null, from: 'home', tagline: 'Wait for it… there you both are.' },
   { id: 'sleepMask', name: 'Five More Minutes', slot: 'face', rarity: 'epic', price: null, from: 'home', tagline: 'Awake? Barely.' },
   { id: 'chefHat', name: 'Chef Dudley', slot: 'head', rarity: 'legendary', price: null, from: 'home', tagline: 'Today on the menu: fish, with fish.' },
@@ -295,6 +498,9 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'goldenKey', name: 'The Golden Key', slot: 'neck', rarity: 'legendary', price: null, from: 'home', tagline: 'Opens every door. And every tin.' },
   { id: 'partyHat', name: 'Midnight Party Hat', slot: 'head', rarity: 'legendary', price: null, from: 'newyear', tagline: 'Three… two… one… MEOW!' },
 ];
+
+/** what he has on: one thing per place, and his own eyes, ears and tail (src/config/style.ts) written down as one short text */
+export type Worn = Partial<Record<AccessorySlot, AccessoryId>> & { style?: string };
 
 export const ACCESSORY_MAP = Object.fromEntries(ACCESSORIES.map((a) => [a.id, a])) as Record<AccessoryId, AccessoryDef>;
 
@@ -304,37 +510,47 @@ export const SHOP_ACCESSORIES = ACCESSORIES.filter((a): a is AccessoryDef & { pr
 /** a whole outfit the player wants to keep: everything he wore together */
 export interface SavedLook {
   skin: SkinId;
-  accessories: Partial<Record<AccessorySlot, AccessoryId>>;
+  accessories: Worn;
 }
 export const MAX_LOOKS = 12;
 
 /** Skins that occupy an accessory slot hide the accessory in that slot. */
 export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
-  royal: ['head', 'neck'],
+  royal: ['head', 'neck', 'back', 'paws'],
   strawberry: ['head'],
   dreamer: ['head'],
-  angel: [],
-  celestial: ['head'],
+  angel: ['back'],
+  celestial: ['head', 'neck', 'back', 'paws'],
   cozy: [],
-  crimsonHex: ['head', 'neck'],
-  pantherPrincess: ['head', 'face', 'neck'],
-  drDuddley: ['head', 'face', 'neck'],
-  sundaeBest: ['head', 'neck'],
-  tidalKing: ['head', 'neck'],
-  frostPrince: ['head', 'neck'],
-  captainCosmo: ['head', 'face', 'neck'],
-  sakuraShogun: ['head', 'neck'],
-  sunPharaoh: ['head', 'face', 'neck'],
-  captainBlackpaw: ['head', 'neck'],
-  moonwing: ['head', 'neck'],
-  finalBoss: ['head', 'neck'],
+  gardenGnome: ['head', 'face', 'neck', 'paws'],
+  bumblebee: ['head', 'neck', 'back', 'paws'],
+  rockStar: ['head', 'neck', 'back', 'paws'],
+  windUp: ['head', 'neck', 'back', 'paws'],
+  moonJelly: ['head', 'neck', 'back', 'paws'],
+  phoenix: ['head', 'neck', 'back', 'paws', 'tail'],
+  palaceGuard: ['head', 'neck', 'back', 'paws'],
+  barnabyWick: ['head', 'neck', 'back', 'paws'],
+  juniperQuill: ['head', 'neck', 'back', 'paws'],
+  bigDudley: ['head', 'neck', 'back', 'paws'],
+  herMeowjesty: ['head', 'neck', 'back', 'paws'],
+  crimsonHex: ['head', 'neck', 'back'],
+  pantherPrincess: ['head', 'face', 'neck', 'paws', 'tail'],
+  drDuddley: ['head', 'face', 'neck', 'back', 'paws', 'tail'],
+  sundaeBest: ['head', 'neck', 'back', 'paws', 'tail'],
+  tidalKing: ['head', 'neck', 'back', 'paws', 'tail'],
+  frostPrince: ['head', 'neck', 'back', 'paws'],
+  captainCosmo: ['head', 'face', 'neck', 'back', 'paws'],
+  sakuraShogun: ['head', 'neck', 'back', 'paws'],
+  sunPharaoh: ['head', 'face', 'neck', 'back', 'paws'],
+  captainBlackpaw: ['head', 'neck', 'back', 'paws'],
+  moonwing: ['head', 'neck', 'back', 'paws', 'tail'],
+  finalBoss: ['head', 'neck', 'back', 'paws', 'tail'],
 };
 
 export interface CollectionDef {
   id: string;
   name: string;
   tagline: string;
-  skins: SkinId[];
   accessories: AccessoryId[];
   /** Discount applied to the summed price of the items not yet owned. */
   discount: number;
@@ -342,35 +558,17 @@ export interface CollectionDef {
 }
 
 export const COLLECTIONS: CollectionDef[] = [
-  {
-    id: 'sweet-picnic',
-    name: 'Sweet Picnic',
-    tagline: 'Strawberries, ribbons and rose-tinted days.',
-    skins: ['strawberry'],
-    accessories: ['pinkBow', 'heartGlasses'],
-    discount: 0.25,
-    theme: ['#ffc2cf', '#d23e5c'],
-  },
-  {
-    id: 'royal-gala',
-    name: 'Royal Gala',
-    tagline: 'Everything a tiny monarch needs.',
-    skins: ['royal'],
-    accessories: ['pearlNecklace', 'bowTie'],
-    discount: 0.25,
-    theme: ['#f6cd6a', '#7a1834'],
-  },
-  {
-    id: 'slumber-party',
-    name: 'Slumber Party',
-    tagline: 'Pyjamas, hoodies and flower crowns till dawn.',
-    skins: ['dreamer', 'cozy'],
-    accessories: ['flowerCrown'],
-    discount: 0.25,
-    theme: ['#c9d7ff', '#6a58c4'],
-  },
+  { id: 'sweet-picnic', name: 'Sweet Picnic', tagline: 'Ribbons, stripes and rose-tinted days.', accessories: ['pinkBow', 'heartGlasses', 'legWarmers'], discount: 0.25, theme: ['#ffc2cf', '#d23e5c'] },
+  { id: 'beach-day', name: 'Beach Day', tagline: 'Sand between his toes. All eighteen of them.', accessories: ['sunHat', 'flowerLei', 'ukulele'], discount: 0.25, theme: ['#ffe08a', '#1f9fb4'] },
+  { id: 'gala-night', name: 'Gala Night', tagline: 'For very important cats.', accessories: ['bowTie', 'goldBangles', 'tailRings'], discount: 0.25, theme: ['#f6cd6a', '#7a1834'] },
+  { id: 'great-outdoors', name: 'Great Outdoors', tagline: 'To the end of the garden, and back for dinner.', accessories: ['explorerPack', 'rainBoots', 'holidayCamera'], discount: 0.25, theme: ['#a8dc8f', '#2f6b46'] },
+  { id: 'sleepover', name: 'Sleepover', tagline: 'Slippers on, blanket up, one more story.', accessories: ['flowerCrown', 'bunnySlippers', 'snailShell'], discount: 0.25, theme: ['#c9d7ff', '#6a58c4'] },
+  { id: 'roller-disco', name: 'Roller Disco', tagline: 'Round and round until the lights go on.', accessories: ['headphones', 'starGlasses', 'rollerSkates'], discount: 0.25, theme: ['#ff9ad0', '#5a2fb0'] },
+  { id: 'birthday-party', name: 'Birthday Party', tagline: 'It is always somebody’s birthday.', accessories: ['bubbleGum', 'balloonBunch', 'tailBow'], discount: 0.25, theme: ['#ffb3d9', '#c23f86'] },
+  { id: 'magic-show', name: 'The Magic Show', tagline: 'He made the fish disappear.', accessories: ['grandMoustache', 'midnightCape', 'tailLight'], discount: 0.25, theme: ['#8f7cf2', '#1c1450'] },
+  { id: 'fairy-tale', name: 'Fairy Tale', tagline: 'Half unicorn, half dragon, all cat.', accessories: ['unicornHorn', 'pearlNecklace', 'dragonWings'], discount: 0.25, theme: ['#ffc4ea', '#a8324f'] },
+  { id: 'space-trip', name: 'Space Trip', tagline: 'Back before breakfast.', accessories: ['littleUfo', 'bellCollar', 'tailRocket'], discount: 0.25, theme: ['#9ff0d8', '#2a2a78'] },
 ];
 
-export function skinPrice(skin: SkinDef): number | null {
-  return skin.unlock.type === 'shop' ? skin.unlock.price : null;
-}
+/** what the outfits cost that were in the shop before version 2.5.0 (only to read old saves) */
+export const ONCE_SOLD: Partial<Record<SkinId, number>> = { cozy: 500, dreamer: 700, strawberry: 900, angel: 1200, royal: 2000, celestial: 3500 };

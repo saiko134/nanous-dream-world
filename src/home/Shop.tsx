@@ -16,6 +16,7 @@ import { Btn, burstAt } from '../ui/components';
 import { HomePic } from '../ui/home';
 import { BackIcon, CheckIcon, CloseIcon, CoinIcon, LockIcon } from '../ui/icons';
 import { bodyOf, usualColour } from './body';
+import { Find, matches } from './Cupboard';
 import { Colours, costOf } from './decorate';
 
 export type Department = Cat | 'today' | 'wish';
@@ -51,6 +52,10 @@ export function FurnitureShop({
   const coins = useGame((s) => s.coins);
   const [dep, setDep] = useState<Department>(start);
   const [pick, setPick] = useState<string | null>(item ?? null);
+  const [query, setQuery] = useState('');
+  const q = query.trim();
+  // only what is not in your house yet
+  const [fresh, setFresh] = useState(false);
   const level = levelOf(home);
   const day = dayOf(Date.now());
   const offers = useMemo(() => offersOf(day, level), [day, level]);
@@ -60,7 +65,7 @@ export function FurnitureShop({
   useEffect(() => {
     rows.current?.scrollTo({ top: 0 });
     chips.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [dep]);
+  }, [dep, q, fresh]);
 
   // cheap things first, and what the shop does not sell yet at the end
   const sorted = (list: Furniture[]) =>
@@ -83,6 +88,25 @@ export function FurnitureShop({
     // the order stays as it is while you shop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dep, wish, level, offers]);
+  const inDep = !q && dep !== 'today' && dep !== 'wish';
+  const shown = q
+    ? CATS.map((c) => ({ title: c.name, note: undefined, list: sorted(FURNITURE.filter((f) => f.cat === c.id && matches(f.id, q))) })).filter((g) => g.list.length)
+    : inDep && fresh
+      ? groups.map((g) => ({ ...g, list: g.list.filter((f) => !have(home, f.id)) }))
+      : groups;
+  const departments = (
+    <section key="departments">
+      <h3>Departments</h3>
+      <div className="fs-deps">
+        {CATS.map((c) => (
+          <button key={c.id} onClick={() => (sfx('tap'), setDep(c.id))}>
+            <HomePic k={`decor|${c.pic}`} size={54} />
+            <b>{c.name}</b>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 
   return createPortal(
     <div className="fs" role="dialog" aria-modal="true" aria-label="Furniture shop">
@@ -94,7 +118,10 @@ export function FurnitureShop({
           {formatNumber(coins)}
         </span>
       </header>
-      <div className="fs-chips h-scroll" ref={chips}>
+      <div className="cb-tools">
+        <Find value={query} onChange={setQuery} hint="Find in the shop" />
+      </div>
+      <div className="fs-chips h-scroll" ref={chips} hidden={!!q}>
         {[...(wish ? [{ id: 'wish' as const, name: 'His wish', pic: '' }] : []), { id: 'today' as const, name: 'Today', pic: offers[0] }, ...CATS].map((c) => (
           <button
             key={c.id}
@@ -110,8 +137,23 @@ export function FurnitureShop({
         ))}
       </div>
       <div className="fs-rows" ref={rows}>
-        {groups.map((g) => (
-          <section key={g.title}>
+        {inDep && (
+          <div className="hd-seg fs-only">
+            {[false, true].map((x) => (
+              <button key={String(x)} className={fresh === x ? 'on' : ''} aria-pressed={fresh === x} onClick={() => (sfx('tap'), setFresh(x))}>
+                {x ? 'Not mine yet' : 'Everything'}
+              </button>
+            ))}
+          </div>
+        )}
+        {!shown.some((g) => g.list.length) && (
+          <div className="cb-none">
+            <b>{q ? `Nothing called “${q}”` : 'You have all of these!'}</b>
+            <small>{q ? 'Try another word, like lamp, plant or chair.' : 'Have a look in another department.'}</small>
+          </div>
+        )}
+        {shown.map((g, i) => [
+          !!g.list.length && <section key={g.title}>
             <h3>
               {g.title}
               {g.note && <small>{g.note}</small>}
@@ -121,8 +163,9 @@ export function FurnitureShop({
                 <Card key={f.id} f={f} home={home} level={level} offer={offers.includes(f.id)} onClick={() => setPick(f.id)} />
               ))}
             </div>
-          </section>
-        ))}
+          </section>,
+          !q && dep === 'today' && i === 0 && departments,
+        ])}
       </div>
       {pick && <Detail key={pick} f={FURN_MAP[pick]} home={home} level={level} offer={offers.includes(pick)} onClose={() => setPick(null)} onTry={onTry} onPlace={onPlace} />}
     </div>,

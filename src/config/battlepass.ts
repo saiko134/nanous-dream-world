@@ -1,20 +1,32 @@
 /**
- * The pass: thirty rewards for simply playing. There is one track and it is
- * free for everybody; nothing in it can be bought and nothing in it helps you
- * win. All games give energy, energy fills the tiers.
+ * The pass: rewards for simply playing. There is one track and it is free for
+ * everybody; nothing in it can be bought and nothing in it helps you win. All
+ * games give energy, energy fills the tiers.
  *
- * This file is the whole season: what is on which tier, what a tier costs,
- * what gives energy and which missions can come up. The screens only draw it.
+ * This file is the season that is on: what is on which tier, what a tier
+ * costs, what gives energy and which missions can come up. The screens only
+ * draw it. When a new season begins while the game is open, the game loads
+ * itself again (ui/useSeason.ts): everything here is decided once, at the start.
  */
 import { ACCESSORY_MAP, SKIN_MAP, type AccessoryId, type Rarity, type SkinId } from './cosmetics';
+import { FURN_MAP } from './furniture';
 import { STICKER_MAP, type StickerId } from './stickers';
+import { STYLE_MAP } from './style';
+import { LONDON_ENDS, LONDON_PREVIEW, LONDON_STARTS, seasonNow } from './seasons';
 import type { GameId } from './games';
+import type { ChestKind } from './road';
 
 export type PassReward =
   | { kind: 'skin'; id: SkinId }
   | { kind: 'accessory'; id: AccessoryId }
   | { kind: 'sticker'; id: StickerId }
-  | { kind: 'coins'; amount: number };
+  | { kind: 'coins'; amount: number }
+  /** eyes of his own */
+  | { kind: 'style'; id: string }
+  /** something for his house */
+  | { kind: 'decor'; id: string }
+  /** a chest of the Dream Road */
+  | { kind: 'chest'; chest: ChestKind };
 
 export interface PassTier {
   tier: number;
@@ -25,21 +37,18 @@ export interface PassTier {
   reward: PassReward;
 }
 
-export const PASS = {
-  id: 'doomsday',
-  name: 'Doomsday',
-  tagline: 'The end of the world never looked this cute.',
-  energy: 'Energy',
-  /** the moment it opened, and the moment it closes for good (nine in the evening in Amsterdam) */
-  starts: Date.parse('2026-12-23T09:00:00Z'),
-  ends: Date.parse('2026-12-28T20:00:00Z'),
-} as const;
-
-export const PASS_ENDS = PASS.ends;
-/** After this moment there is no more energy, there are no missions, and nothing can be claimed. */
-export const passOver = (now = Date.now()) => now >= PASS_ENDS;
-/** The banner says goodbye for a week, then the front page is free for the games. */
-export const passGone = (now = Date.now()) => now >= PASS_ENDS + 7 * 24 * 3600_000;
+export type SeasonId = 'doomsday' | 'london2027';
+export interface Season {
+  id: SeasonId;
+  name: string;
+  tagline: string;
+  energy: string;
+  /** the moment it opens, and the moment it closes for good (nine in the evening in Amsterdam) */
+  starts: number;
+  ends: number;
+  rewards: PassReward[];
+  cost: (tier: number) => number;
+}
 
 /** "4d 21h", on the last day "5h 12m", in the last hour "12m 08s" */
 export function timeLeft(ms: number): string {
@@ -49,15 +58,15 @@ export function timeLeft(ms: number): string {
   return d ? `${d}d ${h}h` : h ? `${h}h ${two(m)}m` : `${m}m ${two(s % 60)}s`;
 }
 
-/** set once a player has seen the announcement of this season */
-export const SEASON_FLAG = `season:${PASS.id}`;
-
 const skin = (id: SkinId): PassReward => ({ kind: 'skin', id });
 const wear = (id: AccessoryId): PassReward => ({ kind: 'accessory', id });
 const stick = (id: StickerId): PassReward => ({ kind: 'sticker', id });
 const coins = (amount: number): PassReward => ({ kind: 'coins', amount });
+const eyes = (id: string): PassReward => ({ kind: 'style', id: `eyes:${id}` });
+const home = (id: string): PassReward => ({ kind: 'decor', id });
+const chest = (kind: ChestKind): PassReward => ({ kind: 'chest', chest: kind });
 
-const REWARDS: PassReward[] = [
+const DOOMSDAY_REWARDS: PassReward[] = [
   stick('kaboom'),
   coins(100),
   wear('villainMonocle'),
@@ -90,21 +99,159 @@ const REWARDS: PassReward[] = [
   skin('drDuddley'), // 30
 ];
 
-/** The first tier falls after a single level; every next one asks a little more. */
-const tierCost = (tier: number) => (tier === 1 ? 100 : Math.round((180 + tier * 12) / 10) * 10);
+/** one hundred of them: an outfit on every twentieth, and something to look forward to on nearly every step */
+const LONDON_REWARDS: PassReward[] = [
+  stick('redBus'),
+  coins(150),
+  wear('flagTail'),
+  stick('teaPot'),
+  coins(200),
+  home('teaSet~london'),
+  stick('rainyDay'),
+  chest('week1'),
+  wear('unionBoots'),
+  coins(300), // 10
+  stick('cheerio'),
+  home('phoneBooth~london'),
+  coins(200),
+  wear('bowlerRose'),
+  stick('phoneBox'),
+  coins(250),
+  chest('week1'),
+  home('lampPost~london'),
+  coins(300),
+  skin('palaceGuard'), // 20
+  coins(250),
+  stick('nightBus'),
+  wear('unionScarf'),
+  coins(300),
+  home('armchair~london'),
+  stick('mindTheCat'),
+  chest('week2'),
+  coins(300),
+  wear('unionShades'),
+  coins(400), // 30
+  stick('fishAndChips'),
+  eyes('union'),
+  coins(300),
+  home('ukBus'),
+  coins(350),
+  wear('shinySpats'),
+  stick('percy'),
+  chest('week2'),
+  coins(500),
+  skin('barnabyWick'), // 40
+  stick('potion'),
+  coins(350),
+  wear('pocketWatch'),
+  home('cuckoo~london'),
+  coins(400),
+  stick('loveBus'),
+  chest('week2'),
+  wear('timeForTea'),
+  coins(400),
+  home('sofa~london'), // 50
+  coins(500),
+  stick('spellBook'),
+  coins(400),
+  wear('magnifier'),
+  coins(450),
+  chest('week2'),
+  home('bookcase~london'),
+  coins(450),
+  wear('lampTail'),
+  skin('juniperQuill'), // 60
+  coins(500),
+  stick('bigClock'),
+  coins(500),
+  wear('percyPigeon'),
+  chest('week3'),
+  home('piano~london'),
+  coins(500),
+  stick('riverBridge'),
+  coins(600),
+  wear('bagpipes'), // 70
+  coins(500),
+  stick('partyBus'),
+  home('ukWheel'),
+  coins(600),
+  chest('week3'),
+  wear('grandRuff'),
+  coins(600),
+  stick('guardCat'),
+  coins(750),
+  skin('bigDudley'), // 80
+  coins(700),
+  wear('stormBrolly'),
+  coins(700),
+  stick('royalBus'),
+  chest('week3'),
+  home('throne~london'),
+  coins(800),
+  eyes('crown'),
+  coins(800),
+  wear('crownJewels'), // 90
+  stick('crownPaw'),
+  coins(1000),
+  home('ukClock'),
+  chest('week3'),
+  coins(1200),
+  wear('topDeck'),
+  coins(1500),
+  stick('goldTicket'),
+  coins(3000),
+  skin('herMeowjesty'), // 100
+];
 
-export const TIERS: PassTier[] = (() => {
+/** the first tier falls after a single level; every next one asks a little more */
+export const SEASONS: Record<SeasonId, Season> = {
+  doomsday: {
+    id: 'doomsday',
+    name: 'Doomsday',
+    tagline: 'The end of the world never looked this cute.',
+    energy: 'Energy',
+    starts: Date.parse('2026-12-23T09:00:00Z'),
+    ends: LONDON_STARTS,
+    rewards: DOOMSDAY_REWARDS,
+    cost: (tier) => (tier === 1 ? 100 : Math.round((180 + tier * 12) / 10) * 10),
+  },
+  london2027: {
+    id: 'london2027',
+    name: 'London 2027',
+    tagline: 'One hundred rewards. Two sugars, please.',
+    energy: 'Energy',
+    starts: LONDON_STARTS,
+    ends: LONDON_ENDS,
+    rewards: LONDON_REWARDS,
+    // a month of playing: about eight levels and the daily missions every day
+    cost: (tier) => (tier === 1 ? 100 : Math.round((170 + tier * 1.7) / 10) * 10),
+  },
+};
+export const seasonAt = (now: number): SeasonId => (now >= LONDON_STARTS ? 'london2027' : 'doomsday');
+
+export const PASS = SEASONS[seasonAt(seasonNow())];
+const REWARDS = PASS.rewards;
+export const PASS_ENDS = PASS.ends;
+/** After this moment there is no more energy, there are no missions, and nothing can be claimed. */
+export const passOver = (now = seasonNow()) => now >= PASS_ENDS;
+/** The banner says goodbye for a week, then the front page is free for the games. */
+export const passGone = (now = seasonNow()) => now >= PASS_ENDS + 7 * 24 * 3600_000;
+/** set once a player has seen the announcement of this season */
+export const SEASON_FLAG = `season:${PASS.id}`;
+
+export const tiersOf = (s: Season): PassTier[] => {
   let total = 0;
-  return REWARDS.map((reward, i) => {
-    const cost = tierCost(i + 1);
+  return s.rewards.map((reward, i) => {
+    const cost = s.cost(i + 1);
     total += cost;
     return { tier: i + 1, cost, total, reward };
   });
-})();
+};
+export const TIERS: PassTier[] = tiersOf(PASS);
 
 export const LAST_TIER = TIERS.length;
 export const FULL_ENERGY = TIERS[LAST_TIER - 1].total;
-/** the three big ones, in the order you reach them */
+/** the outfits, in the order you reach them */
 export const HEADLINERS = TIERS.filter((t) => t.reward.kind === 'skin');
 
 /** Highest tier reached with this much energy (0 = none yet). */
@@ -128,25 +275,35 @@ export function rewardName(r: PassReward): string {
   if (r.kind === 'skin') return SKIN_MAP[r.id].name;
   if (r.kind === 'accessory') return ACCESSORY_MAP[r.id].name;
   if (r.kind === 'sticker') return STICKER_MAP[r.id].name;
-  return `${r.amount} coins`;
+  if (r.kind === 'style') return `${STYLE_MAP[r.id].name}${STYLE_MAP[r.id].kind === 'eyes' ? ' Eyes' : ''}`;
+  if (r.kind === 'decor') return FURN_MAP[r.id].name;
+  if (r.kind === 'chest') return CHEST_NAME[r.chest];
+  return `${r.amount.toLocaleString('en-US')} coins`;
 }
 export function rewardRarity(r: PassReward): Rarity {
   if (r.kind === 'skin') return SKIN_MAP[r.id].rarity;
   if (r.kind === 'accessory') return ACCESSORY_MAP[r.id].rarity;
   if (r.kind === 'sticker') return STICKER_MAP[r.id].rarity;
-  return r.amount >= 400 ? 'epic' : r.amount >= 200 ? 'rare' : 'common';
+  if (r.kind === 'style') return STYLE_MAP[r.id].rarity;
+  if (r.kind === 'decor') return r.id.startsWith('uk') || r.id.startsWith('throne') ? 'legendary' : 'epic';
+  if (r.kind === 'chest') return r.chest === 'week3' ? 'legendary' : r.chest === 'week2' ? 'epic' : 'rare';
+  return r.amount >= 1000 ? 'legendary' : r.amount >= 400 ? 'epic' : r.amount >= 200 ? 'rare' : 'common';
 }
 export function rewardTagline(r: PassReward): string {
   if (r.kind === 'skin') return SKIN_MAP[r.id].tagline;
   if (r.kind === 'accessory') return ACCESSORY_MAP[r.id].tagline;
   if (r.kind === 'sticker') return STICKER_MAP[r.id].tagline;
+  if (r.kind === 'style') return STYLE_MAP[r.id].tagline;
+  if (r.kind === 'decor') return "For Dudley's house. Only in this pass.";
+  if (r.kind === 'chest') return 'Opens on the Dream Road, right away.';
   return 'Spend them in the shop.';
 }
-export const REWARD_KIND: Record<PassReward['kind'], string> = { skin: 'Outfit', accessory: 'Accessory', sticker: 'Podium sticker', coins: 'Coins' };
+const CHEST_NAME: Record<ChestKind, string> = { small: 'Chest', big: 'Big Chest', week1: 'Bronze Chest', week2: 'Silver Chest', week3: 'Golden Chest' };
+export const REWARD_KIND: Record<PassReward['kind'], string> = { skin: 'Outfit', accessory: 'Accessory', sticker: 'Podium sticker', coins: 'Coins', style: 'Eyes', decor: 'Furniture', chest: 'Chest' };
 
 /** On which tier an item waits (null = not in the pass). */
 export function passTierOf(id: string): number | null {
-  const i = REWARDS.findIndex((r) => r.kind !== 'coins' && r.id === id);
+  const i = REWARDS.findIndex((r) => r.kind !== 'coins' && r.kind !== 'chest' && r.id === id);
   return i < 0 ? null : i + 1;
 }
 
@@ -216,7 +373,8 @@ export interface PassState {
   news: string[];
 }
 
-export const freshPass = (): PassState => ({ season: PASS.id, energy: 0, claimed: [], day: { date: '', counts: {}, done: [] }, news: [] });
+/** (the preview of a season starts with everything reached, so all of it can be collected) */
+export const freshPass = (): PassState => ({ season: PASS.id, energy: LONDON_PREVIEW ? FULL_ENERGY : 0, claimed: [], day: { date: '', counts: {}, done: [] }, news: [] });
 
 /** Counts something towards today's missions; a finished mission pays out at once. */
 export function countTowards(pass: PassState, delta: Partial<Record<Metric, number>>, date = dayKey()): PassState {

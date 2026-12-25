@@ -8,6 +8,7 @@ import { finishMaterial } from '../three/builder';
 import { FURN_MAP } from '../config/furniture';
 import { haptic, sfx } from '../core/feedback';
 import { clamp, damp, mulberry32 } from '../core/util';
+import type { CatLook } from '../cat/CatRig';
 import type { Wipe } from './coat';
 import type { Activity, Finger, House } from './house';
 import { TUB, makeShower, makeSponge, makeTowel, makeWater } from './props';
@@ -18,6 +19,8 @@ const V = new THREE.Vector3();
 const M = new THREE.Matrix4();
 const STEPS: Wipe[] = ['soap', 'rinse', 'towel'];
 const ISLES = 46;
+/** is there anything to take off? */
+const dressed = (l: CatLook) => l.skin !== 'original' || Object.entries(l.accessories ?? {}).some(([k, v]) => k !== 'style' && v);
 
 export class Washing implements Activity {
   /** 0 soap · 1 shower · 2 towel; -1: not washing */
@@ -98,8 +101,9 @@ export class Washing implements Activity {
     const { cat } = h;
     // the outfit comes off first
     this.bare = true;
-    if (h.look.skin !== 'original' || Object.values(h.look.accessories ?? {}).some(Boolean)) {
-      cat.setLook({ skin: 'original' });
+    if (dressed(h.look)) {
+      // (his eyes, ears and tail are his own: those stay on)
+      cat.setLook({ skin: 'original', accessories: { style: h.look.accessories?.style } });
       cat.fx.burst('sparkle', 12);
       sfx('equip');
     }
@@ -358,7 +362,7 @@ export class Washing implements Activity {
     if (!this.bare) return;
     this.bare = false;
     const { cat, look } = this.house;
-    if (look.skin !== 'original' || Object.values(look.accessories ?? {}).some(Boolean)) {
+    if (dressed(look)) {
       cat.setLook(look);
       cat.fx.burst('sparkle', 12);
     }

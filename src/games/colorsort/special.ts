@@ -4,6 +4,7 @@
  * four levels in every world colour in a painting for Dudley's gallery.
  */
 import { PER_WORLD } from '../../config/games';
+import type { PassReward } from '../../config/battlepass';
 
 /** the first world with paintings (from 0) */
 export const ART_FROM = 3;
@@ -31,6 +32,35 @@ export const roomFlag = (room: number) => `cs-room-${room}`;
 /** is there a full room whose coins are still waiting? */
 export const roomsReady = (flags: Flags) => Array.from({ length: ART_WORLDS }, (_, r) => r).filter((r) => !flags[roomFlag(r)] && ART_AT.every((_, k) => flags[artFlag(r * ART_AT.length + k)]));
 
-/** Dudley asks for so many colours in a wish level, and pays so much for each */
-export const WISHES = 3;
-export const wishCoins = (granted: number, firstClear: boolean) => granted * (firstClear ? 15 : 4);
+/* ---------------- Dudley's wishes ---------------- */
+
+/** the levels where he makes a wish (from 0) */
+export const WISH_LEVELS = [
+  10, 18, 29, 40, 51, 63, 71, 76, 81, 84, 89, 92, 95, 100, 105, 108, 112, 115, 119, 127, 131, 134, 138, 141, 145, 152, 155,
+  159, 163, 167, 170, 175, 181, 185, 189, 192, 196, 201, 205, 208, 212, 216, 220, 223, 226, 231, 235, 240, 244, 247,
+];
+/** so many in one level at most, and what each is worth */
+export const WISHES = 2;
+export const wishCoins = (granted: number, firstClear: boolean) => granted * (firstClear ? 60 : 12);
+
+/** The first time one of his wishes comes true in a level, a wishing star drops into the jar. */
+export const starFlag = (level: number) => `cs-star-${level}`;
+export const starsIn = (flags: Flags) => WISH_LEVELS.filter((i) => flags[starFlag(i)]).length;
+
+/** what the jar gives, by how many stars are in it */
+export const WISH_GIFTS: { at: number; reward: PassReward }[] = [
+  { at: 3, reward: { kind: 'coins', amount: 300 } },
+  { at: 6, reward: { kind: 'decor', id: 'wishStar~gold' } },
+  { at: 10, reward: { kind: 'coins', amount: 800 } },
+  { at: 15, reward: { kind: 'decor', id: 'starLamp~rainbow' } },
+  { at: 20, reward: { kind: 'coins', amount: 1500 } },
+  { at: 30, reward: { kind: 'style', id: 'eyes:starlight' } },
+  { at: 40, reward: { kind: 'coins', amount: 3000 } },
+  { at: 50, reward: { kind: 'decor', id: 'hLightTree~night' } },
+];
+export const giftFlag = (at: number) => `cs-jar-${at}`;
+/** presents that are earned and still in the jar */
+export const giftsReady = (flags: Flags) => {
+  const n = starsIn(flags);
+  return WISH_GIFTS.filter((g) => n >= g.at && !flags[giftFlag(g.at)]);
+};

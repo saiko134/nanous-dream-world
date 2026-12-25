@@ -7,6 +7,7 @@ import { CHESTS, type ChestKind } from '../config/road';
 import { chestPic } from '../scenes/chestPics';
 import { FURNITURE, PAPERS } from '../config/furniture';
 import { FOODS } from '../config/home';
+import { picturesReady } from '../home/paintings';
 import { homePic } from '../home/pics';
 import { accessoryPicture, catPortrait, type PortraitKind } from '../cat/portraits';
 import { cardItems } from '../games/dreamrooms/cardItems';
@@ -47,7 +48,8 @@ const list = (g: Group): string[] => {
       'cat|original||||loaf',
       'cat|original||||sleep',
       ...SKINS.flatMap((s) => [CAT(s.id, '', '', 'full'), CAT(s.id, '', '', 'head')]),
-      ...ACCESSORIES.map((a) => CAT('original', a.id, a.slot, 'bust')),
+      // (what he wears on his back, paws and tail is always shown by itself)
+      ...ACCESSORIES.filter((a) => a.slot === 'head' || a.slot === 'face' || a.slot === 'neck').map((a) => CAT('original', a.id, a.slot, 'bust')),
       ...ACCESSORIES.map((a) => `acc|${a.id}`),
     ];
   if (g === 'rooms')
@@ -107,19 +109,21 @@ async function make(key: string): Promise<{ name: string; data: string }> {
               : await drawLand(Number(p[0].slice(4)));
     return { name: `jump-${p.join('-')}`, data: lighter(cv).toDataURL('image/webp', p[0] === 'cat' ? 0.75 : 0.82) };
   }
-  if (type === 'art') return { name: `art-${p[0]}`, data: (await panel(SET_MAP[p[0]].at, ART_EDGE)).toDataURL('image/webp', 0.86) };
+  if (type === 'art') return { name: `art-${p[0]}`, data: (await panel(SET_MAP[p[0]].at, ART_EDGE, SET_MAP[p[0]].vol)).toDataURL('image/webp', 0.86) };
   // for looking at it in the workshop: the whole painting, before and after the brushes
   if (type === 'sketch') return { name: 'sketch', data: (await compose()).toDataURL('image/webp', 0.92) };
-  if (type === 'painting') return { name: 'painting', data: (await painting()).toDataURL('image/webp', 0.92) };
+  if (type === 'painting') return { name: 'painting', data: (await painting(p[0] === '2' ? 2 : 1)).toDataURL('image/webp', 0.92) };
+  if (type === 'sketch2') return { name: 'sketch2', data: (await (await import('../art/painting2')).compose2()).toDataURL('image/webp', 0.92) };
   if (type === 'chest') return { name: `chest-${p[0]}`, data: await shrink(chestPic(p[0]), 240, 240) };
   if (type === 'album') {
     const q = PICTURE_MAP[p[0]];
     return { name: `album-${q.id}`, data: await shrink(itemThumb(q.kind, q.v, 480), 176, 176) };
   }
+  if (type === 'decor') await picturesReady();
   if (type === 'food' || type === 'decor') return { name: `${type}-${p[0].toLowerCase()}`, data: await shrink(homePic(key, 320), 144, 144) };
   if (type === 'cat') {
     const [skin, head, face, neck, kind] = p as [SkinId, string, string, string, PortraitKind];
-    const size = { loaf: 384, sleep: 384, full: 288, bust: 192, head: 160 }[kind];
+    const size = { loaf: 384, sleep: 384, full: 288, bust: 192, head: 160, eyes: 192, tail: 192 }[kind];
     const accessories = Object.fromEntries(Object.entries({ head, face, neck }).filter(([, v]) => v)) as Partial<Record<'head' | 'face' | 'neck', AccessoryId>>;
     return { name: `cat-${skin}${head}${face}${neck ? neck : ''}-${kind}`, data: await shrink(catPortrait({ skin, accessories }, kind, size * 2), size, size) };
   }

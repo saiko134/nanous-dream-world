@@ -8,7 +8,7 @@
  */
 import { Sort, isDone, type Tube } from './logic';
 import { KIND, type Material } from './materials';
-import { COLORS, signPath } from './palette';
+import { colorIn, signPath } from './palette';
 import { TubeArt, type Seg, type TubeState } from './tubeArt';
 import { clamp, easeInOutCubic, easeOutBack } from '../../core/util';
 
@@ -161,6 +161,10 @@ export class SortView {
   where!: Plan;
   /** the tube that was tapped */
   sel = -1;
+  /** the colour Dudley wishes for has little stars on it (-1: none) */
+  want = -1;
+  /** … or he cannot stand it */
+  yuck = false;
   /** the paw points here */
   point = -1;
   /** a bought hint: pour from the first into the second */
@@ -279,6 +283,11 @@ export class SortView {
   }
   get corks() {
     return this.vis.reduce((n, v) => n + (v.cork >= 0 ? 1 : 0), 0);
+  }
+  /** where a tube is open: the middle of its edge on the screen, and how wide it is */
+  mouth(i: number) {
+    const s = this.where.spots[i] ?? this.where.spots[0];
+    return { x: s.x, y: s.y - this.art.height(this.vis[i]?.cap ?? 4), w: this.where.w };
   }
   /** middle of a tube on the screen */
   spot(i: number) {
@@ -801,7 +810,7 @@ export class SortView {
     const c = v.segs[0]?.c ?? 0;
     this.splash(v.x, y, c, this.o.eco ? 8 : 18, 1.7);
     this.sparks(v.x, y + art.height(v.cap) * 0.4, this.o.eco ? 5 : 10);
-    this.bits.push({ k: 'ring', x: v.x, y: y - w * 0.1, vx: 0, vy: 0, g: 0, t: 0, dur: 0.42, r: w * 1.5, a: 0, spin: 0, c: COLORS[c].hi });
+    this.bits.push({ k: 'ring', x: v.x, y: y - w * 0.1, vx: 0, vy: 0, g: 0, t: 0, dur: 0.42, r: w * 1.5, a: 0, spin: 0, c: colorIn(this.material, c).hi });
     this.tell({ e: 'cork', tube: i, count: this.corks });
   }
 
@@ -809,7 +818,7 @@ export class SortView {
 
   private splash(x: number, y: number, c: number, n: number, power: number, wide = 3.2 * power) {
     const w = this.where.w;
-    const k = COLORS[c];
+    const k = colorIn(this.material, c);
     for (let i = 0; i < n; i++) {
       if (this.bits.length > (this.o.eco ? 110 : 280)) return;
       this.bits.push({
@@ -870,7 +879,7 @@ export class SortView {
       // the little cats drop back on their tubes: a tidy last picture
       if (since > 0.72 && v.cork < 0) v.cork = w * 1.7;
       if (since < 0 || since > 0.5) return;
-      const col = COLORS[v.segs[0]?.c ?? 0];
+      const col = colorIn(this.material, v.segs[0]?.c ?? 0);
       for (let n = 0; n < (this.o.eco ? 1 : 2); n++) {
         if (this.bits.length > (this.o.eco ? 150 : 420)) return;
         const kind = Math.random() < 0.09 ? 'spark' : this.kind === 'sand' ? 'grain' : 'ball';
@@ -938,7 +947,7 @@ export class SortView {
     return (c: CanvasRenderingContext2D) => {
       const B = this.vis[i];
       for (const p of list) {
-        const col = COLORS[p.color];
+        const col = colorIn(this.material, p.color);
         const x0 = B.x - p.d * w * 0.12 - B.x;
         const y0 = -art.height(B.cap) - w * 0.26;
         const end = -art.floor - this.filled(B) * art.cell + w * 0.05;
@@ -1021,6 +1030,7 @@ export class SortView {
       const live = v.into > 0 || !!v.loose!.length || v.slope !== 0 || v.heap !== 0 || v.ripple !== 0 || v.segs.some((s) => s.dy || s.sq || (s.hid > 0 && s.hid < 1));
       if (live) v.dirty = true;
       this.body(c, v, i, live);
+      if (this.want >= 0 && v.cork < 0) this.stars(c, v);
       if (v.sweep >= 0) art.sweep(c, v.cap, v.sweep);
       if (v.cork >= 0) art.stamp(c, art.cork(), 0, -art.height(v.cap) - v.cork);
       if (v.sleep > 0) {
@@ -1062,10 +1072,21 @@ export class SortView {
     }
   }
 
+  /** a golden star on every layer of the colour he asks for */
+  private stars(c: CanvasRenderingContext2D, v: Vis) {
+    const { art } = this;
+    let f = 0;
+    for (const s of v.segs) {
+      const mid = -art.floor - (f + s.n / 2) * art.cell;
+      f += s.n;
+      if (s.c === this.want && s.hid < 0.5 && v.into <= 0) art.stamp(c, this.yuck ? art.yuck() : art.star(), this.o.signs ? art.ri * 0.62 : 0, mid - (s.dy ?? 0));
+    }
+  }
+
   /** a fat drop of paint with a tail of smaller ones */
   private blob(c: CanvasRenderingContext2D, f: Fling) {
     const w = this.where.w;
-    const col = COLORS[f.c];
+    const col = colorIn(this.material, f.c);
     const up = Math.min(f.y0, f.y1) - w * 1.1;
     for (let i = 5; i >= 0; i--) {
       const u = f.t - i * 0.055;

@@ -25,7 +25,7 @@ export function make(key: string, size: number, draw: (g: CanvasRenderingContext
   return t;
 }
 
-export type Iris = 'amber' | 'celestial' | 'crimson' | 'violet' | 'emerald' | 'blossom' | 'frost' | 'nova' | 'lagoon' | 'berry' | 'sun' | 'tide' | 'glade' | 'boss';
+export type Iris = 'amber' | 'celestial' | 'crimson' | 'violet' | 'emerald' | 'blossom' | 'frost' | 'nova' | 'lagoon' | 'berry' | 'sun' | 'tide' | 'glade' | 'boss' | 'moss' | 'sapphire' | 'sunset' | 'starlight' | 'union' | 'silver' | 'lava' | 'rainbow' | 'nebula' | 'crown';
 /** glowing eyes: dark centre, colour, bright ring, colour, dark edge */
 const GLOW_IRIS: Record<Exclude<Iris, 'amber'>, [string, string, string, string, string, string]> = {
   celestial: ['#120a2c', '#4a37a8', '#8f7cf2', '#e4c8ff', '#6f4bc4', '#1a0f3c'],
@@ -40,6 +40,16 @@ const GLOW_IRIS: Record<Exclude<Iris, 'amber'>, [string, string, string, string,
   sun: ['#1f0f02', '#94560a', '#f7b32b', '#fff6c8', '#d98a10', '#2d1803'],
   tide: ['#031417', '#0a5a66', '#1fc2b0', '#fff0a8', '#e39a2a', '#2a1404'],
   glade: ['#0c0a26', '#4a2fb0', '#5fd38a', '#f4ffc8', '#8f6bff', '#170c3a'],
+  moss: ['#141a06', '#4a6420', '#8fb84a', '#e6f3a8', '#6d9434', '#1e2a0c'],
+  sapphire: ['#020a24', '#0c2f8a', '#1f62e0', '#8fc4ff', '#1746b0', '#061238'],
+  sunset: ['#1c0630', '#7a1f86', '#ff6a3a', '#ffdf8a', '#f0407a', '#2c0a38'],
+  union: ['#081a4c', '#123a9c', '#e0203c', '#ffffff', '#2f5fd8', '#061034'],
+  starlight: ['#0a1030', '#22348a', '#ffcf3a', '#fffbe0', '#4a63d8', '#080d28'],
+  silver: ['#0c0e14', '#3c4252', '#98a2b6', '#e8edf6', '#687286', '#181b24'],
+  lava: ['#1a0400', '#8f1a04', '#ff5a14', '#ffe08a', '#d9300a', '#2a0600'],
+  rainbow: ['#1a0a24', '#7a35d6', '#ff5fae', '#fff3b0', '#22c8e0', '#180a2c'],
+  nebula: ['#070418', '#2a1a78', '#8a4be0', '#ffd0f4', '#3f6be8', '#0c0626'],
+  crown: ['#2a0610', '#a0122e', '#ffcf5a', '#fffbe0', '#1c4fc0', '#0a1436'],
   boss: ['#1c0212', '#a00f5e', '#ff3f98', '#ffeeb0', '#e8247f', '#2c041e'],
 };
 
@@ -66,6 +76,27 @@ export function irisTexture(variant: Iris = 'amber') {
     g.beginPath();
     g.arc(c, c, c, 0, Math.PI * 2);
     g.fill();
+    if (variant === 'rainbow') {
+      // all the way round
+      const wheel = g.createConicGradient(0, c, c);
+      ['#ff5a6e', '#ffb03a', '#ffe95a', '#5fe08a', '#3fc6ff', '#8f6bff', '#ff6fd0', '#ff5a6e'].forEach((x, i) => wheel.addColorStop(i / 7, x));
+      g.fillStyle = wheel;
+      g.beginPath();
+      g.arc(c, c, c * 0.93, 0, Math.PI * 2);
+      g.fill();
+    } else if (variant === 'nebula') {
+      const q = mulberry32(31);
+      for (let i = 0; i < 46; i++) {
+        const a = q() * Math.PI * 2;
+        const d = c * (0.5 + q() * 0.36);
+        g.globalAlpha = 0.5 + q() * 0.5;
+        g.fillStyle = i % 5 ? '#ffffff' : '#ffd0f4';
+        g.beginPath();
+        g.arc(c + Math.cos(a) * d, c + Math.sin(a) * d, 0.8 + q() * 2.4, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.globalAlpha = 1;
+    }
     const r = mulberry32(7);
     for (let i = 0; i < 220; i++) {
       const a = r() * Math.PI * 2;

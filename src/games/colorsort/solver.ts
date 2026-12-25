@@ -3,7 +3,7 @@
  * one can be solved, and its move goal is one that somebody really played) and
  * in the game to notice when a mix has become hopeless.
  */
-import { isDone, topRun, type Tube } from './logic';
+import type { Tube } from './logic';
 
 interface T {
   u: string;
@@ -164,19 +164,6 @@ export function* search(start: Tube[], limit = 60_000, greedy = 1): Generator<vo
       add({ tubes, g, path: { from, to, before: n.path } });
     });
   }
-}
-
-/** Which colour is full first when these pours are made? (-1: none) */
-export function firstFull(start: Tube[], moves: [number, number][]): number {
-  const ts = start.map((t) => ({ ...t, units: [...t.units], secret: 0 }));
-  for (const [i, j] of moves) {
-    const a = ts[i];
-    const b = ts[j];
-    const n = Math.min(topRun(a), b.cap - b.units.length);
-    b.units.push(...a.units.splice(a.units.length - n, n));
-    if (isDone(b)) return b.units[0];
-  }
-  return -1;
 }
 
 /** For the hint: a short way when that is quickly found, otherwise any way. */

@@ -705,7 +705,8 @@ canvas {
 /* a phone that cannot keep up (core/power.ts): nothing drifts, glitters or glows just for show */
 .eco .btn.btn-shine::after,
 .eco .rarity-mythic,
-.eco .item-tile.rar-mythic,
+.eco .sh-art::after,
+.eco .sh-doll,
 .eco .dr-sky::before,
 .eco .dr-sky::after,
 .eco .dr-tw,

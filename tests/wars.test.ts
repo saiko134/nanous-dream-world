@@ -3,7 +3,7 @@ import { ENDLESS_MAX_TROPHIES, endlessTrophies, warsCoins } from '../src/config/
 import { ENERGY, energyForWars } from '../src/config/battlepass';
 import { bossSheet } from '../src/games/dreamwars/bosses/parts';
 import { MOUTH, RIGS, STAND, STEAM, calmPose, type Hang } from '../src/games/dreamwars/bosses/rigs';
-import { BOSSES, BOSS_EVERY, MOODS, LASTS, MAX_HEARTS, MAX_MULT, MAX_WEAPON, RAGE_AT, SHOW_AT, W, World, type BossKind, type DropKind, type GameEvent } from '../src/games/dreamwars/world';
+import { AIM, BOSSES, BOSS_EVERY, MOODS, LASTS, MAX_HEARTS, MAX_MULT, MAX_WEAPON, RAGE_AT, SHOW_AT, W, World, type BossKind, type DropKind, type GameEvent } from '../src/games/dreamwars/world';
 import { PERKS, PERK_MAP, type Perk } from '../src/games/dreamwars/perks';
 import { SHEET } from '../src/games/dreamwars/sheet';
 import { SKILLS, flight } from './warsPilot';
@@ -517,6 +517,46 @@ describe('Dream Wars', () => {
     expect(quiet / time).toBeLessThan(0.28);
     expect(most).toBeLessThan(46);
     expect(captains).toBeGreaterThan(15);
+  });
+
+  test('a captain shows where he is going to shoot, and that is where it goes', () => {
+    const DT = 1 / 60;
+    for (const skin of [0, 1, 2, 3]) {
+      const g = new World(760, 5);
+      const w = g as any;
+      g.wave = 7;
+      w.captain();
+      const f = g.foes.at(-1)!;
+      f.skin = skin;
+      f.hp = f.max = 1e9;
+      let shown = 0;
+      let lanes: ReturnType<World['lanes']> = [];
+      let fired = false;
+      for (let i = 0; i < 60 * 9 && !fired; i++) {
+        // he keeps flying from one side to the other
+        g.pilot.x = 180 + Math.sin(i / 25) * 140;
+        g.pilot.safe = 9;
+        g.shots.length = 0;
+        g.foes = [f];
+        if (f.act === 'aim') {
+          shown += DT;
+          if (f.actT > AIM.hold - 0.05) lanes = g.lanes(f);
+        }
+        g.events.length = 0;
+        g.step(DT, { x: g.pilot.x, y: 600 });
+        fired = g.events.some((e) => e.e === 'salvo');
+      }
+      expect(fired, String(skin)).toBe(true);
+      // long enough to see it and get away
+      expect(shown).toBeGreaterThan(0.85);
+      const thrown = skin ? g.shots : g.foes.filter((o) => o.kind === 'bat');
+      expect(thrown).toHaveLength(lanes.length);
+      thrown.forEach((o, i) => {
+        if (skin) expect(Math.atan2(o.vy, o.vx)).toBeCloseTo(lanes[i].a, 5);
+        expect(Math.abs(o.x - lanes[i].x)).toBeLessThan(12);
+      });
+      if (skin) for (const s of g.shots) expect(s.by).toBe(skin);
+    }
   });
 
   test('every wave has a mood that is not the one before it', () => {

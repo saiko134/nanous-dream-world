@@ -1,6 +1,8 @@
 /** Twelve colours nobody mixes up, each with a sign of its own (Settings: symbols). */
 export type Sign = 'heart' | 'sun' | 'star' | 'clover' | 'square' | 'drop' | 'ring' | 'diamond' | 'moon' | 'flower' | 'cross' | 'triangle';
 
+import type { Material } from './materials';
+
 export interface SortColor {
   name: string;
   /** light, normal, deep */
@@ -24,6 +26,20 @@ export const COLORS: SortColor[] = [
   { name: 'cocoa', hi: '#c08a62', base: '#844a28', lo: '#54290f', sign: 'cross' },
   { name: 'milk', hi: '#ffffff', base: '#f6eee0', lo: '#c9b79d', sign: 'triangle' },
 ];
+
+/**
+ * White looks like empty glass in some fillings, so there it is something you
+ * can see from across the room: golden sand, silver glitter, vanilla syrup.
+ */
+const MILK: Partial<Record<Material, Partial<SortColor>>> = {
+  sand: { name: 'caramel', hi: '#ffe9bd', base: '#d9ab6c', lo: '#94602c' },
+  glitter: { name: 'silver', hi: '#f4f7ff', base: '#a3aec8', lo: '#5c6786' },
+  syrup: { name: 'vanilla', hi: '#fff6dd', base: '#ecd3a4', lo: '#a9834b' },
+  fizz: { name: 'vanilla', hi: '#fff6dd', base: '#ecd3a4', lo: '#a9834b' },
+};
+const MILK_AT = COLORS.findIndex((c) => c.name === 'milk');
+/** what a colour looks like in this filling, and what it is called there */
+export const colorIn = (m: Material, k: number): SortColor => (k === MILK_AT && MILK[m] ? { ...COLORS[k], ...MILK[m] } : COLORS[k]);
 
 /** which colours stand well next to each other: the first ones differ most */
 export const SETS: number[][] = [

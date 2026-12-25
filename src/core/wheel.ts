@@ -3,12 +3,10 @@
  * wide as its chance. Every seventh turn is a golden one, with everything double.
  */
 import { dayKey } from '../config/battlepass';
-import { PICTURES } from '../config/album';
-import { CHEST_SNACKS } from '../config/road';
-import type { FoodId } from '../config/home';
-import { followed, type RoadState } from './road';
+import { liveVolume, piecesOf } from '../config/album';
+import { decorFor, followed, type RoadState } from './road';
 
-export type SliceKind = 'coins' | 'snack' | 'cake' | 'piece' | 'jackpot';
+export type SliceKind = 'coins' | 'decor' | 'piece' | 'jackpot';
 export interface Slice {
   kind: SliceKind;
   /** coins, or how many */
@@ -19,14 +17,14 @@ export interface Slice {
 }
 /** clockwise, from the top */
 export const SLICES: Slice[] = [
-  { kind: 'jackpot', n: 1000, chance: 4, color: ['#ffe9a0', '#f0a92e'] },
-  { kind: 'snack', n: 1, chance: 14, color: ['#ff9fc4', '#f0629a'] },
+  { kind: 'jackpot', n: 2500, chance: 4, color: ['#ffe9a0', '#f0a92e'] },
+  { kind: 'decor', n: 1, chance: 14, color: ['#ff9fc4', '#f0629a'] },
   { kind: 'coins', n: 75, chance: 16, color: ['#b9a2ff', '#7f62e0'] },
-  { kind: 'piece', n: 1, chance: 12, color: ['#8fe6c8', '#3fb893'] },
-  { kind: 'coins', n: 150, chance: 13, color: ['#8fd0ff', '#4b93e8'] },
-  { kind: 'cake', n: 1, chance: 8, color: ['#ffc48f', '#f08a4a'] },
-  { kind: 'coins', n: 100, chance: 15, color: ['#c9a8ff', '#8f62e0'] },
-  { kind: 'snack', n: 2, chance: 10, color: ['#ffa8d0', '#e8569c'] },
+  { kind: 'piece', n: 1, chance: 8, color: ['#8fe6c8', '#3fb893'] },
+  { kind: 'coins', n: 200, chance: 13, color: ['#8fd0ff', '#4b93e8'] },
+  { kind: 'coins', n: 500, chance: 8, color: ['#ffc48f', '#f08a4a'] },
+  { kind: 'coins', n: 100, chance: 19, color: ['#c9a8ff', '#8f62e0'] },
+  { kind: 'decor', n: 1, chance: 10, color: ['#ffa8d0', '#e8569c'] },
   { kind: 'coins', n: 250, chance: 8, color: ['#7fdcff', '#3a9fe0'] },
 ];
 export const GOLDEN_EVERY = 7;
@@ -60,7 +58,8 @@ export interface Turn {
   at: number;
   golden: boolean;
   coins: number;
-  foods: FoodId[];
+  /** furniture for his house */
+  decor: string[];
   /** new pieces of the painting */
   pieces: string[];
 }
@@ -77,20 +76,18 @@ export function turnWheel(w: WheelState, road: RoadState, rnd: () => number = Ma
   const at = Math.min(to - 1.6, Math.max(from + 1.6, point * 3.6));
   const golden = isGolden(w.turns);
   const many = n * (golden ? 2 : 1);
-  const turn: Turn = { slice, at, golden, coins: 0, foods: [], pieces: [] };
+  const turn: Turn = { slice, at, golden, coins: 0, decor: [], pieces: [] };
   let next = road;
   if (kind === 'coins' || kind === 'jackpot') turn.coins = many;
-  else if (kind === 'cake') turn.foods = Array<FoodId>(many).fill('cake');
-  else if (kind === 'snack') {
-    const list = CHEST_SNACKS.filter((f) => f !== 'cake');
-    for (let i = 0; i < many; i++) turn.foods.push(list[Math.min(list.length - 1, Math.floor(rnd() * list.length))]);
-  } else
+  else if (kind === 'decor') for (let i = 0; i < many; i++) turn.decor.push(decorFor([60, 420], rnd).id);
+  else
     for (let i = 0; i < many; i++) {
-      // always one you do not have yet: from the page you follow first, golden pieces last
-      const open = PICTURES.filter((p) => !next.pics.includes(p.id));
+      // always one you do not have yet: from the page you follow first. The golden ones are only in chests
       const page = followed(next)?.pictures ?? [];
-      const plain = open.filter((p) => !p.gold);
-      const list = plain.filter((p) => page.includes(p)).length ? plain.filter((p) => page.includes(p)) : plain.length ? plain : open;
+      const vol = liveVolume();
+      const plain = vol ? piecesOf(vol).filter((p) => !p.gold && !next.pics.includes(p.id)) : [];
+      const mine = plain.filter((p) => page.includes(p));
+      const list = mine.length ? mine : plain;
       if (!list.length) {
         turn.coins += PIECE_COINS;
         continue;

@@ -314,15 +314,21 @@
   line-height: 1.2;
 }
 
-/* what he has on: five buttons that open their rail */
+/* what he has on: buttons that open their rail. The last one you see is cut in half, so it is clear there are more */
 .lk-rails {
+  position: relative;
   flex: none;
   display: flex;
-  gap: 6px;
-  padding: 23px 12px 0;
+  gap: 7px;
+  margin-bottom: -14px;
+  padding: 23px 12px 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
 }
 .lk-rail {
-  flex: 1 1 0;
+  flex: 0 0 calc((100% - 38px) / 5.5);
+  max-width: 78px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -405,6 +411,34 @@
 .lk-room .lk-scroll {
   margin-top: 9px;
   border-top: 2px solid rgba(200, 150, 190, 0.2);
+}
+
+/* ---------------- Dudley himself ---------------- */
+.lk-part + .lk-part {
+  margin-top: 20px;
+}
+.lk-sides {
+  display: flex;
+  gap: 5px;
+  margin: 0 0 11px;
+  padding: 3px;
+  border-radius: 17px;
+  background: #efe0f6;
+}
+.lk-sides button {
+  flex: 1;
+  height: 34px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: #8a7599;
+  font-size: 14px;
+  font-weight: 800;
+}
+.lk-sides button.on {
+  background: linear-gradient(180deg, #fff, #ffe6f0);
+  color: #b93468;
+  box-shadow: 0 2px 0 rgba(150, 90, 150, 0.35);
 }
 
 /* ---------------- the cards ---------------- */

@@ -14,7 +14,7 @@ export const SOURCES = {
   wars: [...LIGHT, ...CLOTHES, ...['sheet', 'models', 'studio', 'card', 'cardStrip', 'bosses/parts', 'bosses/models'].map((f) => `src/games/dreamwars/${f}.ts`)],
   jump: [...LIGHT, ...CLOTHES, ...['sheet', 'models', 'scenery', 'studio', 'card', 'cardStrip'].map((f) => `src/games/dudleyjump/${f}.ts`), 'src/games/dreamwars/models.ts', 'src/games/dreamwars/sheet.ts'],
   rooms: [...LIGHT, `${DR}/items`, `${DR}/levels`, `${DR}/places`, `${DR}/roomShell.ts`, `${DR}/roomScene.ts`, `${DR}/textures.ts`, `${DR}/thumbs.ts`, `${DR}/itemThumbs.ts`],
-  home: [...LIGHT, 'src/config/home.ts', 'src/config/furniture.ts', ...['food', 'props', 'rooms', 'pics', 'models', 'telly', 'body', 'outside', 'prizes', 'plush', 'snow'].map((f) => `src/home/${f}.ts`), `${DR}/items`, `${DR}/textures.ts`],
+  home: [...LIGHT, 'src/config/home.ts', 'src/config/furniture.ts', ...['food', 'props', 'rooms', 'pics', 'models', 'telly', 'body', 'outside', 'prizes', 'london', 'paintings', 'plush', 'snow'].map((f) => `src/home/${f}.ts`), `${DR}/items`, `${DR}/textures.ts`],
   fridges: [...LIGHT, ...['cabinets', 'cabinetParts', 'moreCabinets', 'fridgeScene', 'goods', 'models', 'moreModels', 'dryModels', 'homeModels', 'shopModels', 'petModels', 'parts', 'storages', 'levels', 'variants', 'thumbs'].map((f) => `${FD}/${f}.ts`)],
 };
 

@@ -8,15 +8,18 @@
 import type { Rarity } from './cosmetics';
 
 export type StickerId = 'kaboom' | 'portal' | 'hexHeart' | 'meow' | 'thunder' | 'clawMarks' | 'nightPaw' | 'doomPlanet' | 'badFish' | 'ironMask'
-  | 'blossom' | 'bigWave' | 'donut' | 'rocketCat' | 'snowGlobe' | 'goldenAnkh' | 'rainbow' | 'sushiCat' | 'ufo' | 'treasure' | 'ghostCat' | 'zoomies';
+  | 'blossom' | 'bigWave' | 'donut' | 'rocketCat' | 'snowGlobe' | 'goldenAnkh' | 'rainbow' | 'sushiCat' | 'ufo' | 'treasure' | 'ghostCat' | 'zoomies'
+  | 'redBus' | 'teaPot' | 'rainyDay' | 'cheerio' | 'phoneBox' | 'nightBus' | 'mindTheCat'
+  | 'fishAndChips' | 'percy' | 'potion' | 'loveBus' | 'spellBook' | 'bigClock' | 'riverBridge'
+  | 'partyBus' | 'guardCat' | 'royalBus' | 'crownPaw' | 'goldTicket';
 
 export interface StickerDef {
   id: StickerId;
   name: string;
   rarity: Rarity;
   tagline: string;
-  /** where it comes from: the pass, or a big chest on the Dream Road */
-  from?: 'road';
+  /** where it comes from: the Doomsday pass (when it says nothing), the London pass, or a big chest on the Dream Road */
+  from?: 'road' | 'london';
 }
 
 export const STICKERS: StickerDef[] = [
@@ -42,6 +45,25 @@ export const STICKERS: StickerDef[] = [
   { id: 'ufo', name: 'Fish Abduction', rarity: 'epic', from: 'road', tagline: 'They come in peace. For the fish.' },
   { id: 'goldenAnkh', name: 'The Golden Ankh', rarity: 'legendary', from: 'road', tagline: 'Nine lives, guaranteed.' },
   { id: 'treasure', name: 'Mine. All Mine.', rarity: 'legendary', from: 'road', tagline: 'If I fits, I sits.' },
+  { id: 'redBus', name: 'Red Double-Decker', rarity: 'common', from: 'london', tagline: 'Upstairs, front row. Always.' },
+  { id: 'teaPot', name: 'Granny’s Teapot', rarity: 'common', from: 'london', tagline: 'Good for eleven cups and one spill.' },
+  { id: 'rainyDay', name: 'Lovely Weather', rarity: 'common', from: 'london', tagline: 'It is only a drizzle.' },
+  { id: 'cheerio', name: 'Cheerio!', rarity: 'common', from: 'london', tagline: 'Leaves the room like a gentleman.' },
+  { id: 'phoneBox', name: 'Meowphone Box', rarity: 'rare', from: 'london', tagline: 'He called. He said nothing. He hung up.' },
+  { id: 'nightBus', name: 'Night Bus', rarity: 'rare', from: 'london', tagline: 'Next stop: bed.' },
+  { id: 'mindTheCat', name: 'Mind the Cat', rarity: 'rare', from: 'london', tagline: 'He lies exactly where you want to walk.' },
+  { id: 'fishAndChips', name: 'Fish, no Chips', rarity: 'rare', from: 'london', tagline: 'You may have the chips.' },
+  { id: 'percy', name: 'Percy in a Hat', rarity: 'rare', from: 'london', tagline: 'Coo, I say.' },
+  { id: 'potion', name: 'Homework Potion', rarity: 'epic', from: 'london', tagline: 'Shake well. Step back.' },
+  { id: 'loveBus', name: 'Love Bus', rarity: 'epic', from: 'london', tagline: 'Two seats, one blanket.' },
+  { id: 'spellBook', name: 'Book of Small Spells', rarity: 'epic', from: 'london', tagline: 'Chapter one: more dinner.' },
+  { id: 'bigClock', name: 'Bong!', rarity: 'epic', from: 'london', tagline: 'Every hour. On the hour. On your roof.' },
+  { id: 'riverBridge', name: 'Sunset at the Bridge', rarity: 'epic', from: 'london', tagline: 'Best seen from a small red boat.' },
+  { id: 'partyBus', name: 'Purrty Bus', rarity: 'legendary', from: 'london', tagline: 'Dance floor upstairs.' },
+  { id: 'guardCat', name: 'On Duty', rarity: 'legendary', from: 'london', tagline: 'Do not tickle.' },
+  { id: 'royalBus', name: 'The Royal Bus', rarity: 'legendary', from: 'london', tagline: 'It waves at you.' },
+  { id: 'crownPaw', name: 'By Royal Paw', rarity: 'mythic', from: 'london', tagline: 'Signed, sealed and slightly chewed.' },
+  { id: 'goldTicket', name: 'London 2027', rarity: 'mythic', from: 'london', tagline: 'I was there. All one hundred tiers.' },
 ];
 
 export const STICKER_MAP = Object.fromEntries(STICKERS.map((s) => [s.id, s])) as Record<StickerId, StickerDef>;

@@ -43,6 +43,7 @@ const LIGHT = {
   swirl: [176, 72, 80],
   drop: [22, 44, 8],
   thread: [32, 64, 12],
+  orb: [96, 96, 36],
 } satisfies Record<string, [number, number, number]>;
 export type LightName = keyof typeof LIGHT;
 
@@ -579,6 +580,27 @@ const DRAW: Record<LightName, (c: C, w: number, h: number) => void> = {
     c.fill();
   },
   /** a piece of yarn */
+  // something bad: dark, with a white edge, so it shows on every sky and between all the stars
+  orb: (c, w) => {
+    c.fillStyle = '#fff';
+    c.beginPath();
+    c.arc(w / 2, w / 2, w * 0.47, 0, 7);
+    c.fill();
+    const g = c.createRadialGradient(w * 0.5, w * 0.5, w * 0.08, w / 2, w / 2, w * 0.4);
+    g.addColorStop(0, '#5b2a9c');
+    g.addColorStop(0.62, '#2c0f5e');
+    g.addColorStop(1, '#140530');
+    c.fillStyle = g;
+    c.beginPath();
+    c.arc(w / 2, w / 2, w * 0.395, 0, 7);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.75)';
+    c.lineCap = 'round';
+    c.lineWidth = w * 0.045;
+    c.beginPath();
+    c.arc(w / 2, w / 2, w * 0.3, 3.5, 4.5);
+    c.stroke();
+  },
   thread: (c, w, h) => {
     c.strokeStyle = '#fff';
     c.lineWidth = w * 0.24;

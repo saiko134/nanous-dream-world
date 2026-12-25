@@ -7,6 +7,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/screens.css';
 import './styles/pass.css';
+import './styles/london.css';
 import './styles/road.css';
 import './styles/wheel.css';
 import './styles/chests.css';
@@ -17,6 +18,9 @@ import './styles/hint.css';
 import './styles/update.css';
 import './styles/backup.css';
 import { createRoot } from 'react-dom/client';
+import { PASS } from './config/battlepass';
+import { GIFT_PREVIEW, LONDON_PREVIEW } from './config/seasons';
+import { useGame } from './core/store';
 import { App } from './App';
 import { SafetyNet } from './ui/SafetyNet';
 import { registerServiceWorker } from './pwa/register';
@@ -26,6 +30,11 @@ import { fitScreen } from './app/screen';
 
 fitScreen();
 
+// a look at the next season: straight in, without the first questions
+if (LONDON_PREVIEW && !useGame.getState().profile) useGame.getState().createProfile('Visitor');
+if (GIFT_PREVIEW && !useGame.getState().present) useGame.setState({ present: { id: 'preview', open: true } });
+// the colours of the season (styles/london.css)
+document.documentElement.dataset.season = PASS.id;
 const root = createRoot(document.getElementById('root')!);
 root.render(
   <SafetyNet>

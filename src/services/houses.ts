@@ -4,7 +4,8 @@
  * two example houses, so that everything can be tried without a server.
  */
 import { create } from 'zustand';
-import { ACCESSORY_MAP, SKIN_MAP, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
+import { ACCESSORY_MAP, SKIN_MAP, type AccessoryId, type AccessorySlot, type SkinId, type Worn } from '../config/cosmetics';
+import { decodeStyle, encodeStyle } from '../config/style';
 import { dayOf } from '../core/care';
 import { SANDBOX, useGame } from '../core/store';
 import { cleanCard, houseCard, unopened, type Guest, type GuestLine, type HouseCard } from '../core/visits';
@@ -39,7 +40,9 @@ export interface HouseService {
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
 function guestOf(raw: any): Guest {
-  const accessories: Partial<Record<AccessorySlot, AccessoryId>> = {};
+  const accessories: Worn = {};
+  const style = encodeStyle(decodeStyle(raw?.accessories?.style));
+  if (style) accessories.style = style;
   for (const [slot, id] of Object.entries(raw?.accessories && typeof raw.accessories === 'object' ? raw.accessories : {}))
     if (typeof id === 'string' && Object.hasOwn(ACCESSORY_MAP, id) && ACCESSORY_MAP[id as AccessoryId].slot === slot) accessories[slot as AccessorySlot] = id as AccessoryId;
   return {

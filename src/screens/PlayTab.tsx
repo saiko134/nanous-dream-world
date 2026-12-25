@@ -1,5 +1,5 @@
 /** PLAY tab: the floating dream island with the cat, the banner of the pass and all the games. */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { useNav, usePlayerLook } from '../app/nav';
 import { useGame, completedCount, endlessOf, gameOrder, nextLevelIndex, gameTrophies, loadResume } from '../core/store';
@@ -15,9 +15,10 @@ import { useSeason } from '../ui/useSeason';
 import { GameLogo, MainLogo } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
 import { HEADLINERS, LAST_TIER, PASS, tierProgress, waitingTiers } from '../config/battlepass';
-import { DoomLogo, EnergyIcon, RewardArt } from '../ui/pass';
+import { EnergyIcon, PASS_TINT, PassLogo, RewardArt } from '../ui/pass';
 import { CollectBar } from '../ui/collect';
 import { HubChest, RoadBanner } from '../ui/road';
+import { percent, tally } from '../core/goals';
 import { roadCalls } from '../core/road';
 import { sfx, haptic } from '../core/feedback';
 import { GamePreview } from './GamePreview';
@@ -97,7 +98,8 @@ function SeasonBanner() {
   const clock = useSeason();
   const waiting = clock.over ? 0 : waitingTiers(pass).length;
   const p = tierProgress(pass.energy);
-  const [hex, panther, doctor] = HEADLINERS.map((t) => t.reward);
+  // the three best outfits, the very best one in front
+  const [left, right, front] = HEADLINERS.slice(-3).map((t) => t.reward);
   if (clock.gone) return null;
   return (
     <button
@@ -113,22 +115,22 @@ function SeasonBanner() {
         <i className="sb-swirl" />
         <i className="ds-flash" />
         {Array.from({ length: 6 }, (_, i) => (
-          <i key={i} className="ds-ember" style={{ left: `${40 + ((i * 23) % 58)}%`, animationDelay: `-${i * 1.1}s`, animationDuration: `${3.4 + (i % 3)}s`, ['--tint' as string]: '#35f07f' }} />
+          <i key={i} className="ds-ember" style={{ left: `${40 + ((i * 23) % 58)}%`, animationDelay: `-${i * 1.1}s`, animationDuration: `${3.4 + (i % 3)}s`, ['--tint' as string]: PASS_TINT }} />
         ))}
       </span>
       <span className="sb-cats" aria-hidden>
         <span className="c1">
-          <RewardArt reward={hex} size={84} />
+          <RewardArt reward={left} size={84} />
         </span>
         <span className="c2">
-          <RewardArt reward={panther} size={84} />
+          <RewardArt reward={right} size={84} />
         </span>
         <span className="c0">
-          <RewardArt reward={doctor} size={116} />
+          <RewardArt reward={front} size={116} />
         </span>
       </span>
       <span className="sb-text">
-        <DoomLogo width="100%" />
+        <PassLogo width="100%" />
         <span className="sb-state">
           <EnergyIcon size={18} />
           {clock.over ? (
@@ -165,6 +167,8 @@ function SeasonBanner() {
 /** what the card says: where you are, how far you are */
 function useCardFacts(game: GameId) {
   const save = useGame();
+  const { records, flags } = save;
+  const stars = useMemo(() => (isLevelGame(game) ? tally({ records, flags }, game) : null), [records, flags, game]);
   const trophies = gameTrophies(save, game);
   if (!isLevelGame(game)) {
     const resume = !!loadResume(game, 0);
@@ -181,17 +185,19 @@ function useCardFacts(game: GameId) {
   }
   const done = completedCount(save, game);
   const total = levelCount(game);
-  const level = nextLevelIndex(save, game);
-  const resume = !!loadResume(game, level);
   const all = done >= total;
+  // everything finished: on to the levels that still hold a star
+  const missed = all ? stars!.missing : [];
+  const level = missed[0] ?? nextLevelIndex(save, game);
+  const resume = !!loadResume(game, level);
   return {
     trophies,
     level,
     resume,
     fresh: !done && !resume,
-    small: all ? 'All clear!' : `Level ${level + 1}${resume ? ' · paused' : ''}`,
-    big: all ? GAMES[game].tagline : levelName(game, level),
-    part: done / total,
+    small: missed.length ? `${percent(stars!)}% · ${missed.length} left` : all ? '100%! You have it all' : `Level ${level + 1}${resume ? ' · paused' : ''}`,
+    big: all && !missed.length ? GAMES[game].tagline : levelName(game, level),
+    part: all ? stars!.stars / stars!.of : done / total,
   };
 }
 

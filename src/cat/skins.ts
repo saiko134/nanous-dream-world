@@ -5,11 +5,18 @@
  * appears in the hub, both games, Locker, Shop, leaderboard and results.
  */
 import * as THREE from 'three';
-import { SKIN_OCCUPIES, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
+import { ACCESSORY_SLOTS, SKIN_OCCUPIES, type AccessoryId } from '../config/cosmetics';
+import { PALACE } from './outfits/palace';
+import { BOUTIQUE } from './outfits/boutique';
+import { GEAR } from './outfits/gear';
+import { LONDON_SKINS } from './outfits/london';
+import { LONDONWEAR } from './outfits/londonwear';
+import { LUCKY } from './outfits/lucky';
+import { SHOPWEAR } from './outfits/shopwear';
 import type { Cat, CatLook } from './CatRig';
-import { ermineTexture, galaxyTexture, knitTexture, pyjamaTexture, strawberryTexture, velvetTexture } from './textures';
-import { heartShape, starShape } from '../three/builder';
-import { bodyShell, cape, cloth, gem, glowGold, gold, mesh, plain, satin, sleeves } from './parts';
+import { knitTexture, pyjamaTexture, strawberryTexture } from './textures';
+import { heartShape } from '../three/builder';
+import { bodyShell, cloth, glowGold, gold, mesh, plain, satin, sleeves } from './parts';
 import { DOOMSDAY_ACCESSORIES, DOOMSDAY_SKINS } from './doomsday';
 import { ALBUM_SKINS } from './outfits';
 import { HOME_ACCESSORIES } from './outfits/homewear';
@@ -23,43 +30,6 @@ export interface LookBuild {
 /* ================================================================== */
 /* Skins                                                                */
 /* ================================================================== */
-
-function royal(cat: Cat, parts: THREE.Object3D[]): LookBuild['update'] {
-  // crown
-  const crown = new THREE.Group();
-  crown.position.set(0.06, -0.03, 0.02);
-  crown.rotation.set(-0.12, 0, -0.14);
-  cat.anchors.headTop.add(crown);
-  parts.push(crown);
-  mesh(new THREE.CylinderGeometry(0.3, 0.27, 0.16, 40, 1, true), gold(), crown, [0, 0.05, 0]).material = gold();
-  mesh(new THREE.SphereGeometry(0.27, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), plain('#8a1f3d', 0.9), crown, [0, 0.06, 0], [0, 0, 0], [1, 0.6, 1]);
-  mesh(new THREE.TorusGeometry(0.275, 0.026, 8, 40), gold(), crown, [0, -0.03, 0], [Math.PI / 2, 0, 0]);
-  mesh(new THREE.TorusGeometry(0.3, 0.02, 8, 40), gold(), crown, [0, 0.13, 0], [Math.PI / 2, 0, 0]);
-  const pearl = new THREE.MeshPhysicalMaterial({ color: '#fff8ef', roughness: 0.2, iridescence: 0.8, clearcoat: 1 });
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + Math.PI / 2;
-    const x = Math.cos(a) * 0.29;
-    const z = Math.sin(a) * 0.29;
-    mesh(new THREE.ConeGeometry(0.06, 0.18, 12), gold(), crown, [x, 0.21, z]);
-    mesh(new THREE.SphereGeometry(0.034, 12, 8), pearl, crown, [x, 0.31, z]);
-    const gc = ['#e0244e', '#3c6df0', '#26b37a', '#e0244e', '#9b4cf0'][i];
-    const gm = mesh(new THREE.SphereGeometry(0.042, 14, 10), gem(gc), crown, [Math.cos(a + 0.63) * 0.3, 0.05, Math.sin(a + 0.63) * 0.3]);
-    gm.scale.set(1, 1, 0.55);
-    gm.lookAt(new THREE.Vector3(Math.cos(a + 0.63) * 2, 0.05, Math.sin(a + 0.63) * 2).add(crown.position));
-  }
-  mesh(new THREE.SphereGeometry(0.05, 14, 10), gold(), crown, [0, 0.27, 0]);
-  // velvet cape with ermine collar
-  const c = cape(cat, cloth(velvetTexture('#8a1f3d'), 0.8), gold());
-  parts.push(c.group);
-  const ermine = mesh(new THREE.TorusGeometry(0.36, 0.085, 12, 36), cloth(ermineTexture(), 0.95), cat.anchors.neck, [0, -0.02, -0.02], [Math.PI / 2 + 0.25, 0, 0]);
-  parts.push(ermine);
-  // gold clasp
-  parts.push(mesh(new THREE.SphereGeometry(0.06, 14, 10), gold(), cat.anchors.neck, [0, -0.08, 0.36], [0, 0, 0], [1, 1, 0.6]));
-  return (t) => {
-    c.group.rotation.x = Math.sin(t * 1.3) * 0.035;
-    c.group.rotation.z = Math.sin(t * 0.9) * 0.02;
-  };
-}
 
 function cozy(cat: Cat, parts: THREE.Object3D[]): LookBuild['update'] {
   const knit = cloth(knitTexture('#e7a9c8', '#f4c9de'));
@@ -246,50 +216,6 @@ function angel(cat: Cat, parts: THREE.Object3D[]): LookBuild['update'] {
   };
 }
 
-function celestial(cat: Cat, parts: THREE.Object3D[]): LookBuild['update'] {
-  const gtex = galaxyTexture();
-  const tex = gtex.clone();
-  tex.needsUpdate = true;
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  const cloak = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.45, roughness: 0.6, side: THREE.DoubleSide });
-  const c = cape(cat, cloak, glowGold());
-  parts.push(c.group);
-  // crescent diadem
-  const dia = new THREE.Group();
-  dia.position.set(0, -0.16, 0.44);
-  dia.rotation.set(-0.35, 0, 0);
-  cat.anchors.headTop.add(dia);
-  parts.push(dia);
-  mesh(new THREE.TorusGeometry(0.1, 0.028, 10, 24, Math.PI * 1.25), glowGold(), dia, [0, 0, 0], [0, 0, Math.PI * 0.12]);
-  mesh(new THREE.SphereGeometry(0.03, 10, 8), gem('#b9a4ff'), dia, [0, -0.02, 0.02]);
-  // orbiting stars
-  const orbit = new THREE.Group();
-  orbit.position.set(0, -0.35, 0);
-  cat.anchors.headTop.add(orbit);
-  parts.push(orbit);
-  const starGeo = new THREE.ExtrudeGeometry(starShape(0.07, 0.03), { depth: 0.02, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 1 });
-  const stars: THREE.Mesh[] = [];
-  for (let i = 0; i < 3; i++) stars.push(mesh(starGeo, glowGold(), orbit));
-  // collar of starlight
-  parts.push(mesh(new THREE.TorusGeometry(0.36, 0.04, 10, 36), glowGold(), cat.anchors.neck, [0, -0.02, -0.02], [Math.PI / 2 + 0.25, 0, 0]));
-  let acc = 0;
-  return (t, dt) => {
-    tex.offset.set(t * 0.01, t * 0.004);
-    cloak.emissiveIntensity = 0.4 + Math.sin(t * 2) * 0.12;
-    c.group.rotation.x = Math.sin(t * 1.2) * 0.03;
-    stars.forEach((s, i) => {
-      const a = t * 0.9 + (i / 3) * Math.PI * 2;
-      s.position.set(Math.cos(a) * 0.95, Math.sin(a * 2) * 0.12 + 0.25, Math.sin(a) * 0.95);
-      s.rotation.set(0, -a, t * 2);
-    });
-    acc += dt;
-    if (acc > 0.9) {
-      acc = 0;
-      cat.fx.burst('sparkle', 1);
-    }
-  };
-}
-
 /* ================================================================== */
 /* Accessories                                                          */
 /* ================================================================== */
@@ -430,9 +356,6 @@ export function buildLook(cat: Cat, look: CatLook): LookBuild {
   const parts: THREE.Object3D[] = [];
   let update: LookBuild['update'];
   switch (look.skin) {
-    case 'royal':
-      update = royal(cat, parts);
-      break;
     case 'cozy':
       update = cozy(cat, parts);
       break;
@@ -445,17 +368,15 @@ export function buildLook(cat: Cat, look: CatLook): LookBuild {
     case 'angel':
       update = angel(cat, parts);
       break;
-    case 'celestial':
-      update = celestial(cat, parts);
-      break;
     default:
-      update = (DOOMSDAY_SKINS[look.skin] ?? ALBUM_SKINS[look.skin])?.(cat, parts);
+      update = (DOOMSDAY_SKINS[look.skin] ?? ALBUM_SKINS[look.skin] ?? PALACE[look.skin] ?? BOUTIQUE[look.skin] ?? LONDON_SKINS[look.skin])?.(cat, parts);
   }
   const occupied = SKIN_OCCUPIES[look.skin] ?? [];
   const updates = update ? [update] : [];
-  for (const [slot, id] of Object.entries(look.accessories ?? {}) as [AccessorySlot, AccessoryId][]) {
+  for (const slot of ACCESSORY_SLOTS) {
+    const id = look.accessories?.[slot];
     if (!id || occupied.includes(slot)) continue;
-    const seasonal = DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id];
+    const seasonal = GEAR[id] ?? SHOPWEAR[id] ?? LUCKY[id] ?? LONDONWEAR[id] ?? DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id];
     if (!seasonal) accessory(cat, id, parts);
     else {
       const u = seasonal(cat, parts);

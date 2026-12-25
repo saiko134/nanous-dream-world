@@ -53,8 +53,8 @@ export interface SortSave {
   /** hints bought so far, and how many pours the last one still shows */
   hints?: number;
   help?: number;
-  /** the colour Dudley asks for, how many he asked for before, and how many of those he got */
-  wish?: [number, number, number];
+  /** what Dudley wishes for (wishes.ts reads it back) */
+  wish?: unknown;
 }
 
 /** how much one colour comes to: as much as the tubes hold that are full at the start */

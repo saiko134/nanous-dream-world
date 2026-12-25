@@ -5,26 +5,30 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
-import { lookKey, useAccessoryPicture, usePortrait } from '../cat/portraits';
+import { lookKey, useAccessoryPicture, usePortrait, type PortraitKind } from '../cat/portraits';
 import type { CatLook } from '../cat/CatRig';
-import { usePlayerLook } from '../app/nav';
+import { TAB, useNav, usePlayerLook } from '../app/nav';
 import { sameLook, useGame } from '../core/store';
-import { ACCESSORIES, ACCESSORY_MAP, MAX_LOOKS, RARITIES, SKINS, SKIN_MAP, SKIN_OCCUPIES, type AccessoryId, type AccessorySlot, type Rarity, type SavedLook, type SkinId } from '../config/cosmetics';
+import { ACCESSORIES, ACCESSORY_MAP, ACCESSORY_SLOTS, MAX_LOOKS, RARITIES, SKINS, SKIN_MAP, SKIN_OCCUPIES, type AccessoryId, type AccessorySlot, type Rarity, type SavedLook, type SkinId } from '../config/cosmetics';
+import { KIND_NAME, STYLE_MAP, decodeStyle, encodeStyle, isFree, ownsStyle, styleOf, type CatStyle, type StyleItem, type StyleKind } from '../config/style';
 import { sfx, haptic } from '../core/feedback';
 import { RarityChip, burstAt } from '../ui/components';
 import { CheckIcon, CloseIcon, HangerIcon, HeartIcon, PlusIcon } from '../ui/icons';
-import { BowIcon, DiceIcon, GlassesIcon, HatIcon, LooksIcon, NothingIcon } from '../ui/lockerIcons';
+import { BackIcon, BowIcon, DiceIcon, EyeIcon, GlassesIcon, HatIcon, LooksIcon, NothingIcon, PawsIcon, TailIcon } from '../ui/lockerIcons';
 import { CollectionButton, CollectionSheet } from '../ui/collection';
 
-type Rail = 'skin' | AccessorySlot | 'looks';
+type Rail = 'skin' | 'self' | AccessorySlot | 'looks';
 const RAILS: { id: Rail; label: string; title: string; Icon: typeof HatIcon }[] = [
   { id: 'skin', label: 'Outfit', title: 'Outfits', Icon: HangerIcon },
+  { id: 'self', label: 'Dudley', title: 'Dudley himself', Icon: EyeIcon },
   { id: 'head', label: 'Head', title: 'On his head', Icon: HatIcon },
   { id: 'face', label: 'Face', title: 'On his face', Icon: GlassesIcon },
   { id: 'neck', label: 'Neck', title: 'Around his neck', Icon: BowIcon },
+  { id: 'back', label: 'Back', title: 'On his back', Icon: BackIcon },
+  { id: 'paws', label: 'Paws', title: 'On his paws', Icon: PawsIcon },
+  { id: 'tail', label: 'Tail', title: 'On his tail', Icon: TailIcon },
   { id: 'looks', label: 'Looks', title: 'My looks', Icon: LooksIcon },
 ];
-const SLOTS: AccessorySlot[] = ['head', 'face', 'neck'];
 /** halfway through his turn, with his back to you, the clothes change */
 const TURN_MS = 250;
 
@@ -40,7 +44,7 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
   const [rail, setRail] = useState<Rail>('skin');
   const [sheet, setSheet] = useState(false);
   /** what the name plate is about: the last thing he put on */
-  const [last, setLast] = useState<{ kind: 'skin'; id: SkinId } | { kind: 'acc'; id: AccessoryId }>({ kind: 'skin', id: s.equippedSkin });
+  const [last, setLast] = useState<{ kind: 'skin'; id: SkinId } | { kind: 'acc'; id: AccessoryId } | { kind: 'style'; id: string }>({ kind: 'skin', id: s.equippedSkin });
   const api = useRef<CatStageApi | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -56,7 +60,7 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
   }, [key]);
 
   const covered = SKIN_OCCUPIES[s.equippedSkin] ?? [];
-  const plate = last.kind === 'acc' && s.equipped[ACCESSORY_MAP[last.id].slot] === last.id ? ACCESSORY_MAP[last.id] : SKIN_MAP[s.equippedSkin];
+  const plate = last.kind === 'style' ? STYLE_MAP[last.id] : last.kind === 'acc' && s.equipped[ACCESSORY_MAP[last.id].slot] === last.id ? ACCESSORY_MAP[last.id] : SKIN_MAP[s.equippedSkin];
 
   const twirl = () => {
     sfx('equip');
@@ -80,6 +84,13 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
       sfx('select');
       haptic('soft');
     } else twirl();
+  };
+  const restyle = (next: CatStyle, item: StyleItem) => {
+    if (s.newItems.includes(item.id)) s.clearNew(item.id);
+    if (encodeStyle(next) === (s.equipped.style ?? '')) return hello();
+    setLast({ kind: 'style', id: item.id });
+    s.setStyle(next);
+    twirl();
   };
   const takeOff = (slot: AccessorySlot) => {
     if (!s.equipped[slot]) return;
@@ -108,11 +119,18 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
     for (let i = 0; i < 12; i++) {
       const skin = pick(s.ownedSkins);
       const accessories: SavedLook['accessories'] = {};
-      for (const slot of SLOTS) {
+      for (const slot of ACCESSORY_SLOTS) {
         const fits = s.ownedAccessories.filter((id) => ACCESSORY_MAP[id].slot === slot);
         if (fits.length && !SKIN_OCCUPIES[skin]?.includes(slot) && Math.random() < 0.62) accessories[slot] = pick(fits);
       }
-      next = { skin, accessories };
+      // his own eyes change along, when there are any to choose from
+      const own: CatStyle = {};
+      for (const kind of ['eyes', 'pupil', 'ears', 'tail'] as const) {
+        const fits = s.ownedStyle.filter((id) => STYLE_MAP[id].kind === kind);
+        if (fits.length && Math.random() < 0.5) own[kind] = STYLE_MAP[pick(fits)].key;
+      }
+      const code = encodeStyle(own);
+      next = { skin, accessories: code ? { ...accessories, style: code } : accessories };
       if (!sameLook(next, wearing as SavedLook)) break;
     }
     wearLook(next);
@@ -127,7 +145,7 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
 
   const theme = SKIN_MAP[s.equippedSkin].theme;
   const fresh = (r: Rail) =>
-    r === 'skin' ? s.ownedSkins.some((id) => s.newItems.includes(id)) : r !== 'looks' && s.ownedAccessories.some((id) => ACCESSORY_MAP[id].slot === r && s.newItems.includes(id));
+    r === 'self' ? s.ownedStyle.some((id) => s.newItems.includes(id)) : r === 'skin' ? s.ownedSkins.some((id) => s.newItems.includes(id)) : r !== 'looks' && s.ownedAccessories.some((id) => ACCESSORY_MAP[id].slot === r && s.newItems.includes(id));
 
   return (
     <div className="lk-room" style={{ ...colours(s.equippedSkin), ...(hidden ? { visibility: 'hidden' } : null) }} aria-hidden={hidden || undefined}>
@@ -136,7 +154,7 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
         <div className="lk-corner is-left">
           <CollectionButton onOpen={() => setSheet(true)} />
         </div>
-        {s.ownedSkins.length + s.ownedAccessories.length > 2 && (
+        {s.ownedSkins.length + s.ownedAccessories.length + s.ownedStyle.length > 2 && (
           <div className="lk-corner is-right">
             <button className="lk-round" onClick={surprise} aria-label="Surprise me: a random outfit">
               <DiceIcon size={32} />
@@ -152,12 +170,19 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
       </div>
 
       <div className="lk-panel">
-        <div className="lk-rails" role="tablist" aria-label="What he is wearing">
+        <div className="lk-rails hidden-scroll" role="tablist" aria-label="What he is wearing" data-scroll>
           {RAILS.map(({ id, label, Icon }) => (
-            <button key={id} role="tab" aria-selected={rail === id} aria-label={label} className={`lk-rail ${rail === id ? 'on' : ''}`} onClick={() => open(id)}>
+            <button key={id} role="tab" aria-selected={rail === id} aria-label={label} className={`lk-rail ${rail === id ? 'on' : ''}`} onClick={(e) => {
+                const el = e.currentTarget;
+                const row = el.parentElement!;
+                row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
+                open(id);
+              }}>
               <span className="lk-pic">
                 {id === 'skin' ? (
                   <SkinPic look={{ skin: s.equippedSkin }} />
+                ) : id === 'self' ? (
+                  <StylePic code={s.equipped.style ?? ''} kind="eyes" />
                 ) : id !== 'looks' && s.equipped[id] ? (
                   <span className={covered.includes(id) ? 'is-covered' : undefined}>
                     <ThingPic id={s.equipped[id]} />
@@ -177,6 +202,8 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
         <div className="lk-scroll hidden-scroll" data-scroll ref={scroller} key={rail}>
           {rail === 'skin' ? (
             <Outfits worn={s.equippedSkin} onWear={wearSkin} onMore={() => setSheet(true)} />
+          ) : rail === 'self' ? (
+            <Himself code={s.equipped.style ?? ''} onChange={restyle} />
           ) : rail === 'looks' ? (
             <Looks onWear={wearLook} />
           ) : (
@@ -206,6 +233,14 @@ export function ThingPic({ id }: { id: AccessoryId }) {
   const url = useAccessoryPicture(id);
   return url ? <img src={url} alt="" draggable={false} /> : <i className="lk-wait" />;
 }
+
+/** Dudley without clothes, with these eyes, ears and tail */
+export function StylePic({ code, kind }: { code: string; kind: PortraitKind }) {
+  const url = usePortrait({ skin: 'original', accessories: code ? { style: code } : {} }, kind, 256);
+  return url ? <img className="is-cat" src={url} alt="" draggable={false} /> : <i className="lk-wait" />;
+}
+/** from where each part looks its best */
+export const STYLE_VIEW: Record<StyleKind, PortraitKind> = { eyes: 'eyes', pupil: 'eyes', ears: 'head', tail: 'tail' };
 
 /* ---------------- what hangs on the rail ---------------- */
 
@@ -297,6 +332,62 @@ function Outfits({ worn, onWear, onMore }: { worn: SkinId; onWear: (id: SkinId) 
         ))}
         {list.length < SKINS.length && <More onClick={onMore} />}
       </div>
+    </>
+  );
+}
+
+type Side = 'both' | 'left' | 'right';
+const PARTS: StyleKind[] = ['eyes', 'pupil', 'ears', 'tail'];
+
+/** his own eyes (two of the same, or each its own colour), pupils, ears and tail */
+function Himself({ code, onChange }: { code: string; onChange: (next: CatStyle, item: StyleItem) => void }) {
+  const owned = useGame((s) => s.ownedStyle);
+  const newItems = useGame((s) => s.newItems);
+  const { setTab } = useNav.getState();
+  const [side, setSide] = useState<Side>('both');
+  const now = decodeStyle(code);
+  // the key of an item: what he has on this place (amber is what he was born with)
+  const right = now.eyes ?? 'amber';
+  const left = now.eyes2 ?? right;
+  const worn = (d: StyleItem) => {
+    if (d.kind === 'eyes') return side === 'both' ? left === d.key && right === d.key : (side === 'left' ? left : right) === d.key;
+    return (now[d.kind] ?? (d.kind === 'pupil' ? 'round' : 'classic')) === d.key;
+  };
+  const put = (d: StyleItem) => {
+    if (d.kind !== 'eyes') return onChange({ ...now, [d.kind]: d.key }, d);
+    if (side === 'both') return onChange({ ...now, eyes: d.key === 'amber' ? undefined : d.key, eyes2: undefined }, d);
+    onChange(side === 'left' ? { ...now, eyes: right, eyes2: d.key } : { ...now, eyes: d.key, eyes2: left }, d);
+  };
+  return (
+    <>
+      {PARTS.map((kind) => {
+        const all = styleOf(kind);
+        const list = all.filter((d) => ownsStyle(owned, d.id));
+        return (
+          <section key={kind} className="lk-part">
+            <Head n={list.length} of={all.length}>
+              {KIND_NAME[kind]}
+            </Head>
+            {kind === 'eyes' && list.length > 1 && (
+              <div className="lk-sides" role="tablist" aria-label="Which eye">
+                {(['left', 'both', 'right'] as const).map((x) => (
+                  <button key={x} role="tab" aria-selected={side === x} className={side === x ? 'on' : ''} onClick={() => (sfx('tab'), setSide(x))}>
+                    {x === 'both' ? 'Both eyes' : x === 'left' ? 'Left eye' : 'Right eye'}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="lk-grid">
+              {list.map((d) => (
+                <Card key={d.id} name={d.name} rarity={d.rarity} worn={worn(d)} isNew={newItems.includes(d.id)} thing onClick={() => put(d)}>
+                  <StylePic code={isFree(d.id) && d.kind !== 'eyes' ? '' : encodeStyle({ [kind]: d.key })} kind={STYLE_VIEW[kind]} />
+                </Card>
+              ))}
+              {list.length < all.length && <More onClick={() => setTab(TAB.shop)} />}
+            </div>
+          </section>
+        );
+      })}
     </>
   );
 }

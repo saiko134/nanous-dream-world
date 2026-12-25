@@ -11,7 +11,7 @@ vi.hoisted(() => {
   (globalThis as any).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 });
 import { totalTrophies, useGame, type SaveState } from '../src/core/store';
-import { entryFromRow, leaderboard, payloadOf, rank, readPace, scoreOf } from '../src/services/leaderboard';
+import { COLUMN, byHighScore, entryFromRow, leaderboard, newPresent, payloadOf, rank, readPace, scoreOf, type BoardFilter } from '../src/services/leaderboard';
 import { cardOf } from '../src/services/playerCard';
 import { sortLevel } from '../src/games/colorsort/levels';
 
@@ -53,6 +53,20 @@ test('the script knows all 625 levels', async () => {
   expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(625);
 });
 
+test('the endless games rank the best run, everything else ranks trophies', () => {
+  const of = (name: string, more: object) => entryFromRow({ player_id: name, name, ...more }, null);
+  // many small runs, or one great one
+  const often = of('Sam', { db_trophies: 4000, db_best: 900, dw_trophies: 3000, dw_best: 12_000, dj_trophies: 50, dj_best: 7000, dr_trophies: 80, total_trophies: 7130 });
+  const great = of('Vera', { db_trophies: 60, db_best: 8800, dw_trophies: 90, dw_best: 64_500, dj_trophies: 900, dj_best: 6900, dr_trophies: 40, total_trophies: 1090 });
+  const first = (f: BoardFilter) => rank([often, great], f)[0];
+  expect(first('dreamblocks')).toMatchObject({ name: 'Vera', score: 8800, rank: 1 });
+  expect(first('dreamwars')).toMatchObject({ name: 'Vera', score: 64_500 });
+  expect(first('dudleyjump')).toMatchObject({ name: 'Sam', score: 7000 });
+  expect(first('dreamrooms')).toMatchObject({ name: 'Sam', score: 80 });
+  expect(first('all')).toMatchObject({ name: 'Sam', score: 7130 });
+  expect((Object.keys(COLUMN) as BoardFilter[]).filter(byHighScore).sort()).toEqual(['dreamblocks', 'dreamwars', 'dudleyjump']);
+});
+
 test('trophies are worked out by the server and impossible claims are ignored', async () => {
   await submit(ANN, {
     name: '  Ann   Lee ',
@@ -81,6 +95,8 @@ test('trophies are worked out by the server and impossible claims are ignored', 
   expect(r.total_trophies).toBe(r.dr_trophies + 122 + 352 + 75 + 143);
   // the game adds them up in the same way
   expect(scoreOf(entryFromRow(r, null), 'all')).toBe(r.total_trophies);
+  // the server sorts every list by exactly what the game shows in it
+  for (const [f, column] of Object.entries(COLUMN)) expect(scoreOf(entryFromRow(r, null), f as BoardFilter), f).toBe(r[column]);
 });
 
 test('only improvements count, and the points of the endless games cannot jump', async () => {
@@ -145,7 +161,7 @@ test('a profile shows collection and stats, and only real ones', async () => {
   await submit(ANN, {
     name: 'Ann Lee',
     about: {
-      tier: 99,
+      tier: 990,
       skins: ['royal', 'stolen', 'cozy', 'royal', { a: 1 }],
       wear: 'pinkBow',
       stickers: ['meow', 7],
@@ -155,7 +171,7 @@ test('a profile shows collection and stats, and only real ones', async () => {
   });
   const r = await row(ANN);
   expect(r.about).toEqual({
-    tier: 30,
+    tier: 100,
     skins: ['original', 'cozy', 'royal'],
     wear: [],
     stickers: ['meow'],
@@ -249,6 +265,37 @@ test('another pace: what is there stays, what comes after counts half, and nobod
   await later(ANN, 10);
   expect(((await submit(ANN, { name: 'Ann Lee' })).rows[0] as any).submit_score).toEqual({ ok: true, player: ANN });
   expect(readPace(undefined)).toBeNull();
+});
+
+test('a present for one player: the owner gives it, the game hears of it once, and nobody else does', async () => {
+  const DOT = '00000000-0000-4000-8000-00000000000d';
+  await db.exec(`insert into auth.users values ('${DOT}')`);
+  const sent = async (uid: string, name: string) => ((await submit(uid, { name })).rows[0] as any).submit_score;
+  expect(await sent(DOT, 'Dot')).toEqual({ ok: true, player: DOT });
+  const board = async () => (await as(null, () => db.query<any>('select * from public.leaderboard order by name'))).rows;
+  const before = await board();
+
+  await expect(as(DOT, () => db.query("select public.give_pieces('Dot')"))).rejects.toThrow(/permission denied/);
+  await expect(as(DOT, () => db.query('select * from public.chest_presents'))).rejects.toThrow(/permission denied/);
+  await expect(db.query("select public.give_pieces('Nobody')")).rejects.toThrow(/0 players/);
+  const give = async () => (await db.query<any>("select public.give_pieces('Dot') as id")).rows[0].id as string;
+  const id = await give();
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  // pressing the button twice is not a second present
+  expect(await give()).toBe(id);
+  expect((await db.query('select * from public.chest_presents')).rows).toHaveLength(1);
+  expect(await board()).toEqual(before);
+
+  await later(DOT, 10);
+  await later(ANN, 10);
+  expect(await sent(DOT, 'Dot')).toEqual({ ok: true, player: DOT, present: id });
+  expect(await sent(ANN, 'Ann Lee')).toEqual({ ok: true, player: ANN });
+
+  // the game: new, waiting, unpacked
+  expect(newPresent(id, null)).toEqual({ id, open: true });
+  expect(newPresent(id, { id, open: true })).toBeNull();
+  expect(newPresent(id, { id, open: false })).toBeNull();
+  for (const nothing of [undefined, null, '', 7]) expect(newPresent(nothing, null)).toBeNull();
 });
 
 test('a finished level shows what really counts', () => {

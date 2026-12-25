@@ -10,16 +10,15 @@
  * three taps are done, and goes straight to the table. A device that asks for
  * less motion gets the same show with softer flashes and less shaking.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
-import { ALBUM, PICTURE_MAP } from '../config/album';
+import { ALBUM, PAINTING, PICTURE_MAP } from '../config/album';
 import { ACCESSORY_MAP, RARITIES, SKIN_OCCUPIES } from '../config/cosmetics';
-import { FOOD_MAP } from '../config/home';
-import { SWAP, isBig, type ChestKind } from '../config/road';
+import { isBig, type ChestKind } from '../config/road';
 import { audio } from '../core/audio/engine';
 import { bestOf, gradeOf, showOrder } from '../core/chestOrder';
 import { haptic, sfx } from '../core/feedback';
-import { chestsToOpen, itemFor, waitingChests, waitingPrizes, type Loot } from '../core/road';
+import { chestsToOpen, isDone, itemFor, waitingChests, waitingPrizes, type Loot } from '../core/road';
 import { Script, Stopped } from '../core/script';
 import { useGame, type Opened } from '../core/store';
 import { prefersReducedMotion } from '../core/util';
@@ -28,12 +27,11 @@ import { ChestStage } from '../ui/ChestStage';
 import { Btn } from '../ui/components';
 import { confetti } from '../ui/confetti';
 import { FxLayer } from '../ui/fxLayer';
-import { FoodPic } from '../ui/home';
 import { CheckIcon, HangerIcon, PodiumIcon } from '../ui/icons';
 import { CARD_COUNT_MS, Letters, LootReveal, LootToken, moodOf, shineOf, type Step } from '../ui/LootReveal';
+import { PaintingArt, placeOf } from '../ui/painting';
 import { CoinPile } from '../ui/pass';
 import { ItemArt, PieceCard, chestTint, itemName, itemRarity, setStyle } from '../ui/road';
-import { DoublesIcon } from './Road';
 
 /** taps it takes */
 const HITS = 3;
@@ -71,7 +69,7 @@ export function ChestOpening({ which: first, onClose, onPage }: Props) {
 const pageOf = (id: string) => ALBUM.find((s) => s.pictures.some((p) => p.id === id))!;
 /** the pieces you have at this moment: without the ones that are still to come out of this chest */
 function ownedAt(list: readonly Loot[], i: number): string[] {
-  const later = list.slice(i + 1).flatMap((x) => (x.kind === 'picture' && x.isNew ? [x.id] : []));
+  const later = list.slice(i + 1).flatMap((x) => (x.kind === 'pieces' ? x.ids : x.kind === 'picture' && x.isNew ? [x.id] : []));
   return useGame.getState().road.pics.filter((id) => !later.includes(id));
 }
 const NONE: string[] = [];
@@ -88,6 +86,8 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
   const [now, setNow] = useState<{ i: number; step: Step } | null>(null);
   const [taken, setTaken] = useState(0);
   const [withCat, setWithCat] = useState(false);
+  /** a present: how many of its pieces are in the painting */
+  const [filled, setFilled] = useState(0);
   const [canSkip, setCanSkip] = useState(false);
   /** how many of the things on the table have landed */
   const [landed, setLanded] = useState(0);
@@ -179,6 +179,9 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       st.started = true;
       setGot(o);
       play.current = o;
+      // a lucky one: he gets dressed while you are still hitting it
+      const wear = kind !== 'big' && o.loot.find((l) => l.kind === 'accessory');
+      if (wear) void show.current?.bringCat({ skin: 'original', accessories: { [ACCESSORY_MAP[wear.id].slot]: wear.id } });
     }
     st.hits++;
     setHits(st.hits);
@@ -284,7 +287,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       step('show');
       sfx('chestOpen');
       haptic('success');
-      f.rain(['coin'], m.colors, CARD_COUNT_MS / 1000, { rate: 30, size: 30 });
+      f.rain(['coin'], m.colors, (CARD_COUNT_MS / 1000) * (l.jackpot ? 2.6 : 1), { rate: l.jackpot ? 60 : 30, size: l.jackpot ? 38 : 30 });
       for (let k = 0; k < 5; k++) {
         const [x, y] = from();
         f.burst(x, y, { n: 9, kinds: ['coin', 'spark'], colors: ['#ffc93c', '#fff0b8'], speed: 1150, size: 30, life: 1.5, g: 1500, drag: 0.7, up: 0.75 });
@@ -296,42 +299,33 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       c.slam(0.5);
       f.ring(...mid, m.c, 230, 0.6, 20);
       f.burst(...mid, { n: 26, kinds: ['star', 'spark'], colors: ['#ffd35c', '#ffffff'], speed: 620, size: 28, life: 0.8, g: 260, from: 60 });
+      if (l.jackpot) {
+        // five times as much: the whole sky joins in
+        sfx('fanfare', { pitch: 3, important: true });
+        haptic('success');
+        light(0.8, 520, '#fff0b0');
+        shake(20, 640);
+        c.slam(1.1);
+        confetti(70, ['#ffd35c', '#fff6cf', '#ffffff', '#ff86b6'], true);
+        for (let k = 0; k < 6; k++) {
+          const b = root.current!.getBoundingClientRect();
+          f.burst(b.width * (0.1 + 0.16 * k), b.height * (k % 2 ? 0.2 : 0.3), { n: 18, kinds: ['coin', 'star'], colors: ['#ffc93c', '#fff0b8', '#ffffff'], speed: 460, size: 30, life: 1.1, g: 420 });
+          sfx('confetti', { pitch: k });
+          await s.wait(240);
+        }
+      }
       await s.wait(1150);
       await fly(i);
       c.rest();
       return;
     }
 
-    if (l.kind === 'food') {
-      c.mood(m);
-      c.toss(m.c);
-      sfx('orbRise', { pitch: i, dur: 0.6 });
-      step('fly');
-      void f.orb(from(), mid, { ms: 620, colors: [m.c, '#ffffff', m.a], size: 40, turns: 1, wide: 60 });
-      await s.wait(620);
-      f.calm();
-      step('show');
-      sfx('cardSlam', { pitch: 0 });
-      haptic('medium');
-      c.slam(0.4);
-      f.ring(...mid, m.c, 190, 0.5, 16);
-      f.burst(...mid, { n: 24, kinds: m.bits, colors: m.colors, speed: 460, size: 22, life: 1.2, g: 620, up: 0.3, from: 50 });
-      await s.wait(1500);
-      step('out');
-      sfx('pawGrab');
-      await s.wait(230);
-      f.burst(mid[0] + 20, mid[1], { n: 10, kinds: ['crumb', 'heart'], colors: m.colors, speed: 300, size: 18, life: 0.8, g: 700 });
-      haptic('light');
-      await s.wait(430);
-      c.rest();
-      return;
-    }
-
     if (l.kind === 'accessory' || l.kind === 'sticker') return special(l, i);
+    if (l.kind === 'pieces') return present(l, i);
 
     // a picture, or a free choice: a comet, a card that spins, and a slam
-    c.mood(m, l.kind === 'wild');
-    c.toss(m.c, l.kind === 'wild');
+    c.mood(m, g >= 3);
+    c.toss(m.c, g >= 3);
     sfx('orbRise', { pitch: i, dur: 0.85 });
     step('fly');
     void f.orb(from(), mid, { ms: 860, colors: [m.c, '#ffffff', ...m.colors], size: g >= 3 ? 58 : 48, turns: g >= 3 ? 2.5 : 1.75, wide: 96 });
@@ -393,6 +387,104 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
       }
     }
     await s.wait(g >= 3 ? 2700 : g === 2 ? 2150 : 1500);
+    await fly(i);
+    c.rest();
+  };
+
+  /** Every missing piece of a painting: a swarm of comets, and then they rain into their places, the golden ones last. */
+  const present = async (l: Extract<Loot, { kind: 'pieces' }>, i: number) => {
+    const s = script.current;
+    const c = show.current!;
+    const f = fx.current!;
+    const m = moodOf(l);
+    const mid = middle();
+    c.hush();
+    c.mood({ a: m.a, b: '#07030f', c: m.c });
+    setNow({ i, step: 'hush' });
+    await s.wait(900);
+    for (const gap of [860, 660, 480, 340]) {
+      c.thump();
+      sfx('heartbeat', { important: true });
+      haptic('medium');
+      shake(8, 260);
+      const [x, y] = place(c.middle());
+      f.ring(x, y, m.c, 150, 0.5, 12);
+      f.burst(x, y, { n: 10, kinds: ['spark', 'star'], colors: m.colors, speed: 430, size: 24, life: 0.6, g: 500 });
+      await s.wait(gap);
+    }
+
+    c.toss(m.c, true);
+    c.mood(m, true);
+    sfx('orbRise', { pitch: 4, dur: 1.3 });
+    sfx('chestOpen', { pitch: 2 });
+    shake(14);
+    light(0.5, 420, m.c);
+    setNow({ i, step: 'fly' });
+    for (let k = 0; k < 5; k++) {
+      void f.orb(place(c.mouth()), mid, { ms: 860 + k * 110, colors: [m.colors[k], '#ffffff', m.c], size: 50, turns: k % 2 ? 2.2 : -2.2, wide: 70 + k * 22 });
+      await s.wait(90);
+    }
+    await s.wait(860);
+    f.calm();
+
+    setFilled(0);
+    setNow({ i, step: 'show' });
+    sfx('cardSlam', { pitch: 3, important: true });
+    haptic('slam');
+    c.slam(1);
+    light(0.6, 420, '#fff6d8');
+    shake(16, 420);
+    f.ring(...mid, m.c, 320, 0.7, 26);
+    f.rain(m.bits, m.colors, 5.5, { rate: 12, size: 22 });
+    await s.wait(850);
+
+    const wall = item.current?.querySelector('.pz-all')?.getBoundingClientRect();
+    const b = root.current!.getBoundingClientRect();
+    const sparks = (id: string, n: number, colors: string[]) => {
+      if (!wall) return;
+      const [x, y] = placeOf(id);
+      f.burst(wall.left - b.left + ((x + 0.5) / PAINTING.across) * wall.width, wall.top - b.top + ((y + 0.5) / PAINTING.down) * wall.height, { n, kinds: ['spark', 'star'], colors, speed: 260 + n * 10, size: 18, life: 0.55, g: 240 });
+    };
+    const plain = l.ids.filter((id) => !PICTURE_MAP[id].gold).length;
+    // never more than eighteen drops, however many there are
+    const many = Math.max(1, Math.ceil(plain / 18));
+    for (let k = 0, n = 0; k < plain; k += many, n++) {
+      const to = Math.min(plain, k + many);
+      setFilled(to);
+      sfx('pieceClick');
+      sfx('coinTick', { pitch: n });
+      haptic('light');
+      l.ids.slice(k, to).forEach((id) => sparks(id, 6, ['#ffffff', m.c, PICTURE_MAP[id].gold ? '#ffd35c' : '#ff86b6']));
+      await s.wait(Math.max(90, 260 - n * 14));
+    }
+    for (let k = plain; k < l.ids.length; k++) {
+      setFilled(k + 1);
+      sfx('stamp');
+      sfx('confetti', { pitch: k - plain });
+      haptic('medium');
+      shake(6, 200);
+      sparks(l.ids[k], 16, ['#ffd35c', '#fff6cf', '#ffffff']);
+      await s.wait(290);
+    }
+
+    // finished: the whole sky joins in
+    c.slam(1.25);
+    sfx('fanfare', { pitch: 3, important: true });
+    haptic('success');
+    light(0.85, 560, '#fff0b0');
+    shake(22, 640);
+    f.ring(...mid, m.c, 430, 0.9, 40);
+    f.ring(...mid, '#ffffff', 280, 0.7, 20);
+    f.burst(...mid, { n: 60, kinds: ['spark', 'star', 'petal'], colors: m.colors, speed: 1050, size: 34, life: 1.1, g: 240, from: 120 });
+    confetti(70, m.colors, true);
+    f.rain(m.bits, m.colors, 4, { rate: 16, size: 24 });
+    for (let k = 0; k < 7; k++) {
+      f.ring(b.width * (0.1 + 0.133 * k), b.height * (k % 2 ? 0.13 : 0.22), m.colors[k % 5], 90, 0.5, 8);
+      f.burst(b.width * (0.1 + 0.133 * k), b.height * (k % 2 ? 0.13 : 0.22), { n: 18, kinds: ['spark', 'star'], colors: [m.colors[k % 5], '#ffffff'], speed: 420, size: 24, life: 0.95, g: 260, drag: 2 });
+      sfx('confetti', { pitch: k });
+      await s.wait(340);
+    }
+    await s.wait(2300);
     await fly(i);
     c.rest();
   };
@@ -568,7 +660,10 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
   };
   const more = chestsToOpen(road);
   const settled = act === 'done' && landed >= (got?.loot.length ?? 99);
-  const full = settled ? waitingPrizes(road).find((s) => !before.includes(s.id)) : undefined;
+  const fulls = settled ? waitingPrizes(road).filter((s) => !before.includes(s.id)) : [];
+  const full = fulls[0];
+  /** the last page of a painting: it may hang in his house now */
+  const painting = !!full && isDone(road, full.vol);
   const special_ = got?.loot.find((l) => l.kind === 'accessory' || l.kind === 'sticker');
   const cur = now ? list[now.i] : null;
 
@@ -586,7 +681,7 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
     >
       <div className="co-shake" ref={shaker}>
         <ChestStage kind={kind} api={show} className="co-stage" events={{ onFall: () => sfx('chestFall'), onLand, onCat: () => catLands.current?.(), onFrame: (ms) => script.current.tick(ms) }} />
-        {cur && now && <LootReveal key={now.i} l={cur} step={now.step} itemRef={item} owned={owned} onCat={withCat} />}
+        {cur && now && <LootReveal key={now.i} l={cur} step={now.step} itemRef={item} owned={owned} onCat={withCat} filled={filled} />}
       </div>
       <canvas ref={canvas} className="co-fx" aria-hidden />
       <div ref={flash} className="co-flash" aria-hidden />
@@ -623,11 +718,11 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
         </button>
       )}
       {act === 'done' && got && (
-        <div className="co-table">
+        <Table>
           {got.loot.map((l, i) => (
             <LootCard key={i} l={l} i={i} />
           ))}
-        </div>
+        </Table>
       )}
       <div className="co-foot">
         {settled && (
@@ -643,8 +738,14 @@ function OneChest({ which, onNext, onClose, onPage }: Props & { onNext: () => vo
               >
                 <CheckIcon size={26} />
                 <span>
-                  <b>{full.name} is full!</b>
-                  <small>Come and get your present</small>
+                  <b>{painting ? 'The painting is finished!' : fulls.length > 1 ? `${fulls.length} pages are full!` : `${full.name} is full!`}</b>
+                  <small>
+                    {painting
+                      ? `Get your ${fulls.length > 1 ? `${fulls.length} outfits` : 'outfit'}, and hang it in Dudley's house`
+                      : fulls.length > 1
+                        ? `Come and get your ${fulls.length} outfits`
+                        : 'Come and get your present'}
+                  </small>
                 </span>
                 <i>›</i>
               </button>
@@ -718,6 +819,26 @@ function UseIt({ l, onPodium }: { l: Loot; onPodium: () => void }) {
   );
 }
 
+/** The table: on a small screen, or with a lot on it, everything gets a little smaller until it fits. */
+function Table({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const cloth = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const room = box.current!;
+    const el = cloth.current!;
+    for (let s = 1; s >= 0.45; s -= 0.05) {
+      el.style.width = `${room.clientWidth / s}px`;
+      el.style.transform = `translate(-50%, -50%) scale(${s})`;
+      if (el.offsetHeight * s <= room.clientHeight) break;
+    }
+  }, []);
+  return (
+    <div className="co-table" ref={box}>
+      <div ref={cloth}>{children}</div>
+    </div>
+  );
+}
+
 /** One thing on the table: it slams down from close by. */
 function LootCard({ l, i }: { l: Loot; i: number }) {
   const delay = { ['--d' as string]: `${i * BEAT}ms`, ['--tilt' as string]: `${((i * 37) % 9) - 4}deg` };
@@ -726,6 +847,14 @@ function LootCard({ l, i }: { l: Loot; i: number }) {
       const p = PICTURE_MAP[l.id];
       return <PieceCard p={p} tag={l.isNew ? <span className="lc-new">NEW</span> : <span className="lc-double">{l.coins ? `+${l.coins} coins` : 'DOUBLE'}</span>} />;
     }
+    if (l.kind === 'pieces')
+      return (
+        <span className="lc-wall">
+          <PaintingArt vol={l.vol} owned={useGame.getState().road.pics} />
+          <span className="lc-new">+{l.ids.length}</span>
+          <b className="t-stroke-s">Painting finished!</b>
+        </span>
+      );
     if (l.kind === 'accessory' || l.kind === 'sticker') {
       const r = RARITIES[itemRarity(l)];
       return (
@@ -737,25 +866,21 @@ function LootCard({ l, i }: { l: Loot; i: number }) {
         </span>
       );
     }
-    if (l.kind === 'wild')
+    if (l.kind === 'decor') {
+      const r = RARITIES[itemRarity(l)];
       return (
-        <span className="lc-small is-wild">
-          <DoublesIcon size={54} />
-          <b>+{SWAP}</b>
-          <small>pick one yourself</small>
+        <span className="lc-item is-decor" style={{ ['--rc' as string]: r.color, ['--rd' as string]: r.deep, ['--rg' as string]: r.glow }}>
+          <ItemArt item={l} size={92} />
+          <b>{itemName(l)}</b>
+          <small>For his house</small>
         </span>
       );
-    if (l.kind === 'food')
-      return (
-        <span className="lc-small">
-          <FoodPic id={l.id} size={56} />
-          <small>{FOOD_MAP[l.id].name}</small>
-        </span>
-      );
+    }
     return (
       <span className="lc-small is-coins">
         <CoinPile amount={l.amount} size={56} />
-        <b>+{l.amount}</b>
+        <b>+{l.amount.toLocaleString('en-US')}</b>
+        {l.jackpot && <small>JACKPOT!</small>}
       </span>
     );
   }, [l]);

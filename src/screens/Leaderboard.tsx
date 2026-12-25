@@ -1,10 +1,10 @@
-/** Trophy leaderboard with podium, filters and your own position. */
+/** Leaderboard with podium, filters and your own position: trophies, and high scores for the endless games. */
 import { useEffect, useState } from 'react';
 import { useNav } from '../app/nav';
 import { useGame } from '../core/store';
-import { leaderboard, myEntry, GAME_MAX_TROPHIES, type BoardFilter, type BoardResult, type RankedEntry } from '../services/leaderboard';
+import { byHighScore, leaderboard, myEntry, GAME_MAX_TROPHIES, type BoardFilter, type BoardResult, type RankedEntry } from '../services/leaderboard';
 import { Btn, CatAvatar } from '../ui/components';
-import { BackIcon, TrophyIcon, CrownIcon, InfoIcon, BrushIcon } from '../ui/icons';
+import { BackIcon, TrophyIcon, CrownIcon, InfoIcon, BrushIcon, StarIcon } from '../ui/icons';
 import { PodiumBlock } from '../ui/PodiumBlock';
 import { Sticker } from '../ui/stickers';
 import { SKIN_MAP } from '../config/cosmetics';
@@ -32,9 +32,10 @@ export function LeaderboardScreen() {
   // yourself: your own profile; somebody else: theirs
   const open = (e: RankedEntry) => {
     sfx('open');
-    push(e.isYou ? { kind: 'profile' } : { kind: 'player', entry: e, filter });
+    push(e.isYou ? { kind: 'profile' } : { kind: 'player', entry: e, filter: data?.of ?? filter });
   };
-  const [data, setData] = useState<BoardResult | null>(null);
+  // the list and what it counts belong together: while another one is on its way, the old one stays as it was
+  const [data, setData] = useState<(BoardResult & { of: BoardFilter }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
 
@@ -43,17 +44,18 @@ export function LeaderboardScreen() {
     setError(null);
     leaderboard
       .fetch(filter, myEntry(save), 50)
-      .then((d) => alive && setData(d))
+      .then((d) => alive && setData({ ...d, of: filter }))
       .catch(() => alive && setError('The leaderboard could not be loaded. Is your internet on?'));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, tries, save.records, save.blocks, save.equippedSkin, save.equipped, save.podium, save.profile?.name]);
+  }, [filter, tries, save.records, save.blocks, save.wars, save.jump, save.equippedSkin, save.equipped, save.podium, save.profile?.name]);
 
   const top = data?.entries.slice(0, 3) ?? [];
   const rest = data?.entries.slice(3) ?? [];
   const you = data?.you;
+  const shown = data?.of ?? filter;
   const youVisible = !!you && you.rank <= (data?.entries.length ?? 0);
 
   return (
@@ -87,6 +89,10 @@ export function LeaderboardScreen() {
             </button>
           ))}
         </div>
+        <p className="lb-what">
+          {byHighScore(filter) ? <StarIcon /> : <TrophyIcon />}
+          {byHighScore(filter) ? `High scores in ${GAMES[filter].name}` : filter === 'all' ? 'Trophies of all games' : `Trophies in ${GAMES[filter].name}`}
+        </p>
       </div>
 
       <div className="lb-scroll hidden-scroll">
@@ -99,7 +105,7 @@ export function LeaderboardScreen() {
           </div>
         )}
         {!data && !error && <div className="lb-loading">Loading…</div>}
-        {!error && data?.entries.length === 0 && <div className="lb-loading">Nobody has trophies here yet. Be the first!</div>}
+        {!error && data?.entries.length === 0 && <div className="lb-loading">Nobody has {byHighScore(shown) ? 'a high score' : 'trophies'} here yet. Be the first!</div>}
         {!error && !!data?.entries.length && (
           <>
             <div className="podium">
@@ -112,12 +118,12 @@ export function LeaderboardScreen() {
                 <CrownIcon />
               </span>
               {[1, 0, 2].map((i) =>
-                top[i] ? <PodiumSpot key={top[i].id} e={top[i]} place={(i + 1) as 1 | 2 | 3} filter={filter} onOpen={open} onDecorate={decorate} /> : <div key={i} className="podium-spot is-empty" />,
+                top[i] ? <PodiumSpot key={top[i].id} e={top[i]} place={(i + 1) as 1 | 2 | 3} filter={shown} onOpen={open} onDecorate={decorate} /> : <div key={i} className="podium-spot is-empty" />,
               )}
             </div>
             <ol className="lb-list">
               {rest.map((e, i) => (
-                <Row key={e.id} e={e} filter={filter} onOpen={open} at={i} />
+                <Row key={e.id} e={e} filter={shown} onOpen={open} at={i} />
               ))}
             </ol>
           </>
@@ -125,7 +131,7 @@ export function LeaderboardScreen() {
       </div>
       {!error && you && (
         <div className={`lb-you ${youVisible ? '' : 'is-outside'}`}>
-          <Row e={you} filter={filter} onOpen={open} />
+          <Row e={you} filter={shown} onOpen={open} />
         </div>
       )}
     </div>
@@ -159,7 +165,7 @@ function PodiumSpot({ e, place, filter, onOpen, onDecorate }: { e: RankedEntry; 
       <div className="podium-cat" data-cat={place - 1}>
         <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} kind="full" size={place === 1 ? 112 : 92} rarity={SKIN_MAP[e.skin]?.rarity ?? 'common'} ring={false} />
       </div>
-      <PodiumBlock place={place} score={e.score} sub={filter !== 'all' ? `/${formatNumber(GAME_MAX_TROPHIES(filter))}` : undefined} stickers={e.podium} />
+      <PodiumBlock place={place} score={e.score} points={byHighScore(filter)} sub={filter !== 'all' && isLevelGame(filter) ? `/${formatNumber(GAME_MAX_TROPHIES(filter))}` : undefined} stickers={e.podium} />
       <div className="podium-name">
         <b>{e.name}</b>
         {e.isYou && <span className="you-tag">YOU</span>}
@@ -199,12 +205,12 @@ function Row({ e, filter, onOpen, at = 99 }: { e: RankedEntry; filter: BoardFilt
           ) : isLevelGame(filter) ? (
             `${e.completed[filter]}/${levelCount(filter)} levels`
           ) : (
-            `Best score ${formatNumber(e.best[filter])}`
+            `${formatNumber(e.trophies[filter])} ${e.trophies[filter] === 1 ? 'trophy' : 'trophies'}`
           )}
         </small>
       </span>
       <span className="lb-score">
-        <TrophyIcon /> {formatNumber(e.score)}
+        {byHighScore(filter) ? <StarIcon /> : <TrophyIcon />} {formatNumber(e.score)}
       </span>
       <i className="lb-more" aria-hidden />
     </li>

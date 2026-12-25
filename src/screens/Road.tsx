@@ -6,16 +6,21 @@
 import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNav, usePlayerLook } from '../app/nav';
-import { ALBUM, PAINTING, PANELS, PICTURES, SET_MAP, prizeName, prizeRarity, type AlbumSet, type Picture } from '../config/album';
+import { SET_MAP, VOLUMES, liveVolume, panelsOf, piecesOf, prizeName, prizeRarity, wallVolume, type AlbumSet, type Picture, type Volume } from '../config/album';
+import { seasonNow } from '../config/seasons';
 import { dayKey } from '../config/battlepass';
 import { RARITIES } from '../config/cosmetics';
-import { BIG_EVERY, CHESTS, DOUBLE_COINS, GOLD_SWAP, ROAD, SWAP, WEEK_CHESTS, WEEK_GOALS, isBig, type ChestKind } from '../config/road';
+import { PAINTED } from '../config/furniture';
+import { ROOMS } from '../config/home';
+import { BIG_EVERY, CHESTS, DOUBLE_COINS, GOLD_SWAP, JACKPOT, ROAD, SWAP, WEEK_CHESTS, WEEK_GOALS, isBig, type ChestKind } from '../config/road';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { haptic, sfx } from '../core/feedback';
-import { bigItem, canSwap, chestAt, chestTotal, countIn, followed, isFull, itemFor, roadProgress, swapCost, swaps, waitingChests, waitingPrizes, weekOf } from '../core/road';
+import { albumOf, bigItem, canSwap, chestAt, chestTotal, countIn, followed, isDone, isFull, itemFor, roadProgress, swapCost, swaps, waitingChests, waitingPrizes, weekOf } from '../core/road';
 import { useGame } from '../core/store';
+import { HomePic } from '../ui/home';
 import { Btn, CatAvatar, CoinPill, Modal, RarityChip, burstAt } from '../ui/components';
 import { confetti } from '../ui/confetti';
+import { useCountdown } from '../ui/useSeason';
 import { BackIcon, CheckIcon, ClockIcon, HangerIcon, LockIcon, PlayIcon } from '../ui/icons';
 import { PageArt, PaintingArt, PieceArt } from '../ui/painting';
 import { AlbumPic, ChestPic, ItemArt, PawIcon, Secret, itemLine, itemName, itemRarity, setStyle, useWeekLeft, weekPart } from '../ui/road';
@@ -35,6 +40,7 @@ export function RoadScreen({ view: start = 'road', page: first, open }: { view?:
   const prizes = waitingPrizes(road).length;
   const free = swaps(road);
   const done = road.day.date === dayKey() ? road.day.done.length : 0;
+  const wall = piecesOf(wallVolume());
   const tab = (v: View) => {
     sfx('tab');
     setView(v);
@@ -52,7 +58,7 @@ export function RoadScreen({ view: start = 'road', page: first, open }: { view?:
           Road
         </button>
         <button className={view === 'album' ? 'on' : ''} onClick={() => tab('album')}>
-          Album {road.pics.length}/{PICTURES.length}
+          Album {wall.filter((p) => road.pics.includes(p.id)).length}/{wall.length}
           {(prizes > 0 || free.common + free.gold > 0) && <i className="tab-dot" />}
         </button>
         <button className={view === 'missions' ? 'on' : ''} onClick={() => tab('missions')}>
@@ -83,7 +89,7 @@ export function RoadScreen({ view: start = 'road', page: first, open }: { view?:
               </span>
             </li>
             <li>
-              <PieceArt id="fairy-8" size={42} />
+              <PieceArt id={`${panelsOf(wallVolume())[2].id}-8`} size={42} />
               <span>
                 <b>Every piece</b> belongs to one big painting. Eight pieces fill a page, and a full page is an outfit you cannot buy.
               </span>
@@ -97,6 +103,8 @@ export function RoadScreen({ view: start = 'road', page: first, open }: { view?:
           onClose={() => setOpening(null)}
           onPage={(id) => {
             setOpening(null);
+            // back from the page is to the album: more outfits may wait there
+            setView('album');
             setPage(id);
           }}
         />
@@ -378,10 +386,11 @@ function pawsIn(k: number, steps: number): number {
 
 const PRINT = 'M0-9.5a3 4 0 1 1 .1 0zM-7.6-5a2.6 3.6-20 1 1 .1 0zM7.6-5a2.6 3.6 20 1 1 .1 0zM0-1.5C4-1.5 7.6 3.6 7 7C6.4 10 2.6 9.8 0 8.8C-2.6 9.8-6.4 10-7 7C-7.6 3.6-4-1.5 0-1.5z';
 
-/** Five chests and the land they stand in: every page of the album has its own. */
+/** Five chests and the land they stand in: every page of the painting has its own. */
 const Stretch = memo(function Stretch({ k, base, w, at, opened, paws, onTap }: { k: number; base: number; w: number; at: number; opened: number; paws: number; onTap: (n: number) => void }) {
-  const set = ALBUM[k % ALBUM.length];
-  const after = ALBUM[(k + 1) % ALBUM.length];
+  const lands = panelsOf(wallVolume());
+  const set = lands[k % lands.length];
+  const after = lands[(k + 1) % lands.length];
   const start = k * BIG_EVERY;
   const H = STEP * BIG_EVERY;
   const nodes = Array.from({ length: BIG_EVERY }, (_, i) => start + i + 1);
@@ -518,17 +527,21 @@ function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => 
             <b>1</b> secret prize
           </li>
         )}
-        <li>
-          <b>{fill.pictures}</b> {fill.pictures > 1 ? 'pieces' : 'piece'} of the painting
-        </li>
-        {fill.gold > 0 && <li className="is-gold">Maybe a rare golden piece!</li>}
+        {liveVolume() && (
+          <li>
+            <b>{fill.pictures}</b> {fill.pictures > 1 ? 'pieces' : 'piece'} of the painting
+          </li>
+        )}
+        {liveVolume() && fill.gold > 0 && <li className="is-gold">Maybe a rare golden piece!</li>}
         {n === 1 && <li className="is-gold">The first chest is a present</li>}
         <li>
-          <b>{fill.coins}</b> coins
+          <b>
+            {fill.coins[0]}–{fill.coins[1]}
+          </b>{' '}
+          coins, or a jackpot of {JACKPOT} times that
         </li>
-        <li>
-          <b>1</b> snack for Dudley
-        </li>
+        <li>{fill.decor === 1 ? 'Something special for his house' : 'Often something for his house'}</li>
+        {fill.lucky > 0 && <li className="is-gold">With luck: something nobody can buy</li>}
       </ul>
       <p className="pk-foot">
         {opened ? (
@@ -549,12 +562,31 @@ function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => 
 
 export const PrizeArt = ({ set, size }: { set: AlbumSet; size: number }) => <CatAvatar look={{ skin: set.prize }} size={size} kind="full" ring={false} />;
 
+/** How long the pieces of this painting can still be found. */
+function Clock({ vol }: { vol: Volume }) {
+  const c = useCountdown(VOLUMES[vol].until);
+  if (!c) return null;
+  return (
+    <span className={`al-clock ${c.over ? 'is-over' : c.soon ? 'is-soon' : ''}`} role="timer">
+      <ClockIcon />
+      {c.over ? 'The time is up' : `Ends in ${c.left}`}
+    </span>
+  );
+}
+
 function AlbumView({ onPage }: { onPage: (id: string) => void }) {
   const road = useGame((s) => s.road);
   const now = followed(road);
   const free = swaps(road);
   const [close, setClose] = useState(false);
-  const done = road.pics.length === PICTURES.length;
+  const open = albumOf(road);
+  const [tab, setVol] = useState<Volume>(open[0]);
+  const vol = open.includes(tab) ? tab : open[0];
+  const pieces = piecesOf(vol);
+  const found = pieces.filter((p) => road.pics.includes(p.id)).length;
+  const done = found === pieces.length;
+  const over = !!useCountdown(VOLUMES[vol].until)?.over;
+  const waiting = waitingPrizes(road).filter((s) => s.vol === vol).length;
   const go = (id: string) => {
     sfx('open');
     haptic('soft');
@@ -562,8 +594,31 @@ function AlbumView({ onPage }: { onPage: (id: string) => void }) {
   };
   return (
     <div className="al-view hidden-scroll">
+      {open.length > 1 ? (
+        <div className="al-vols" role="tablist" aria-label="Which painting">
+          {open.map((v) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={vol === v}
+              className={vol === v ? 'on' : ''}
+              onClick={() => {
+                sfx('tab');
+                setVol(v);
+              }}
+            >
+              Painting {v}
+              {now?.vol === v && <PawIcon size={15} />}
+              {seasonNow() < VOLUMES[v].until && <ClockIcon className="al-tick" />}
+              {waitingPrizes(road).some((s) => s.vol === v) && <i className="tab-dot" />}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <NextPainting />
+      )}
       <div className="al-title">
-        <h2 className="t-stroke-s">{PAINTING.name}</h2>
+        <h2 className="t-stroke-s">{VOLUMES[vol].name}</h2>
         <button
           className="al-zoom"
           onClick={() => {
@@ -572,10 +627,12 @@ function AlbumView({ onPage }: { onPage: (id: string) => void }) {
           }}
           aria-label="Look at the painting up close"
         >
-          <LensIcon /> {done ? 'Finished!' : `${road.pics.length}/${PICTURES.length}`}
+          <LensIcon /> {done ? 'Finished!' : `${found}/${pieces.length}`}
         </button>
       </div>
+      <Clock vol={vol} />
       <PaintingArt
+        vol={vol}
         owned={road.pics}
         onPage={go}
         badge={(s) => {
@@ -589,9 +646,21 @@ function AlbumView({ onPage }: { onPage: (id: string) => void }) {
         }}
       />
       <p className="al-line">
-        {done ? (
+        {vol !== wallVolume() ? (
           <span>
-            The painting is finished! From now on every piece in a chest is <b>{DOUBLE_COINS} coins</b>.
+            This painting has made room for the next one. <b>{waiting > 1 ? `${waiting} outfits wait` : 'One outfit waits'} here for you!</b>
+          </span>
+        ) : done && over ? (
+          <span>
+            The painting is finished. <b>You did it!</b>
+          </span>
+        ) : done ? (
+          <span>
+            The painting is finished! Until the next one comes, every piece in a chest is <b>{DOUBLE_COINS} coins</b>.
+          </span>
+        ) : over ? (
+          <span>
+            There are no new pieces of this one any more. <b>All you have found stays yours.</b>
           </span>
         ) : free.gold > 0 ? (
           <span>
@@ -603,16 +672,17 @@ function AlbumView({ onPage }: { onPage: (id: string) => void }) {
           </span>
         ) : (
           <span>
-            {SWAP} doubles are 1 piece <b>of your choice</b>, {GOLD_SWAP} a <b>golden</b> one. Those are rare: only in big and weekly chests.
+            {SWAP} doubles are 1 piece <b>of your choice</b>, {GOLD_SWAP} a <b>golden</b> one. Those are very rare: only in big and weekly chests.
           </span>
         )}
         <span className="al-doubles">
           <DoublesIcon /> {road.doubles}
         </span>
       </p>
+      {(done || !over) && <Frame vol={vol} done={done} />}
       <h2 className="al-sub t-stroke-s">Eight parts, eight outfits</h2>
       <div className="al-grid">
-        {PANELS.map((s) => {
+        {panelsOf(vol).map((s) => {
           const have = countIn(road, s);
           const got = road.prizes.includes(s.id);
           const ready = have === s.pictures.length && !got;
@@ -645,8 +715,59 @@ function AlbumView({ onPage }: { onPage: (id: string) => void }) {
           );
         })}
       </div>
-      {close && <CloseUp owned={road.pics} onClose={() => setClose(false)} />}
+      {close && <CloseUp vol={vol} owned={road.pics} onClose={() => setClose(false)} />}
     </div>
+  );
+}
+
+/** Who finishes a painting gets it in a golden frame, for a wall in Dudley's house. */
+function Frame({ vol, done }: { vol: Volume; done: boolean }) {
+  const id = PAINTED[vol];
+  const place = useGame((s) => s.home.stuff.find((t) => t.id === id)?.r);
+  const closeAll = useNav((s) => s.closeAll);
+  const goHome = useNav((s) => s.goHome);
+  const hangs = place !== undefined;
+  return (
+    <div className={`al-frame ${done ? 'is-mine' : ''}`}>
+      <HomePic k={`decor|${id}`} size={82} />
+      <span>
+        <b>{!done ? 'Finish it for his wall!' : hangs ? "It hangs in Dudley's house" : 'Yours, in a golden frame'}</b>
+        <small>{!done ? "A finished painting may hang in Dudley's house for ever." : hangs ? 'Come and have a look at it.' : "Give it the best place in Dudley's house. It stays yours for ever."}</small>
+      </span>
+      {done && (
+        <Btn
+          size="s"
+          variant={hangs ? 'cream' : 'gold'}
+          shine={!hangs}
+          sound="open"
+          onClick={() => {
+            closeAll();
+            if (hangs) goHome(ROOMS[place].id);
+            else goHome('living', id);
+          }}
+        >
+          {hangs ? 'LOOK' : 'HANG IT'}
+        </Btn>
+      )}
+    </div>
+  );
+}
+
+/** the next painting is not there yet: how long it takes */
+function NextPainting() {
+  const next = ([2] as Volume[]).find((v) => seasonNow() < VOLUMES[v].from);
+  if (!next) return null;
+  const h = Math.max(1, Math.ceil((VOLUMES[next].from - seasonNow()) / 3600_000));
+  return (
+    <p className="al-next">
+      <i aria-hidden>?</i>
+      <span>
+        <b>A new painting is drying…</b>
+        <small>
+          It takes the place of this one in {h >= 48 ? `${Math.ceil(h / 24)} days` : `${h} ${h > 1 ? 'hours' : 'hour'}`}, with eight new outfits.
+        </small>
+      </span>
+    </p>
   );
 }
 
@@ -660,7 +781,7 @@ const LensIcon = () => (
 );
 
 /** The painting, large enough to walk around in. */
-function CloseUp({ owned, onClose }: { owned: readonly string[]; onClose: () => void }) {
+function CloseUp({ vol, owned, onClose }: { vol: Volume; owned: readonly string[]; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   // begin with Dudley, in the middle
   useLayoutEffect(() => {
@@ -668,10 +789,10 @@ function CloseUp({ owned, onClose }: { owned: readonly string[]; onClose: () => 
     el.scrollTo((el.scrollWidth - el.clientWidth) / 2, (el.scrollHeight - el.clientHeight) / 2);
   }, []);
   return createPortal(
-    <div className="cu is-abs" role="dialog" aria-label={PAINTING.name}>
+    <div className="cu is-abs" role="dialog" aria-label={VOLUMES[vol].name}>
       <div className="cu-scroll hidden-scroll" ref={box}>
         <div className="cu-wall">
-          <PaintingArt owned={owned} />
+          <PaintingArt vol={vol} owned={owned} />
         </div>
       </div>
       <Btn round variant="lav" icon={<BackIcon />} sound="close" onClick={onClose} ariaLabel="Back to the album" className="cu-back" />
@@ -704,11 +825,16 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
   const full = isFull(road, set);
   const got = road.prizes.includes(set.id);
   const following = followed(road)?.id === set.id;
+  const clock = useCountdown(VOLUMES[set.vol].until);
+  const over = !!clock?.over;
+  /** another outfit that waits */
+  const next = waitingPrizes(road).filter((s) => s.id !== set.id);
   const { prize } = set;
-  const index = PANELS.indexOf(set);
+  const panels = panelsOf(set.vol);
+  const index = panels.indexOf(set);
   const turn = (d: number) => {
     sfx('cardFlip');
-    onPage(PANELS[(index + d + PANELS.length) % PANELS.length].id);
+    onPage(panels[(index + d + panels.length) % panels.length].id);
   };
   const claim = () => {
     if (!claimPage(set.id)) return;
@@ -759,7 +885,14 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
           ›
         </button>
         <span className="pg-name">
-          <small>{got ? 'Yours!' : `${RARITIES[prizeRarity(set)].label} outfit for all 8 pieces`}</small>
+          {got || full || !clock ? (
+            <small>{got ? 'Yours!' : `${RARITIES[prizeRarity(set)].label} outfit for all 8 pieces`}</small>
+          ) : (
+            <small className={`has-clock ${over ? 'is-over' : clock.soon ? 'is-soon' : ''}`} role="timer">
+              <ClockIcon />
+              {RARITIES[prizeRarity(set)].label} outfit, {over ? 'the time is up' : `ends in ${clock.left}`}
+            </small>
+          )}
           <b className="t-stroke-s">{prizeName(set)}</b>
         </span>
       </div>
@@ -782,15 +915,32 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
             CLAIM
           </Btn>
         ) : got ? (
-          inUse ? (
-            <span className="equipped-badge">
-              <CheckIcon /> WEARING IT
-            </span>
-          ) : (
-            <Btn variant="mint" shine icon={<HangerIcon />} sound={null} onClick={use}>
-              WEAR IT
-            </Btn>
-          )
+          <>
+            {inUse ? (
+              <span className="equipped-badge">
+                <CheckIcon /> WEARING IT
+              </span>
+            ) : (
+              <Btn variant="mint" shine={!next.length} icon={<HangerIcon />} sound={null} onClick={use}>
+                WEAR IT
+              </Btn>
+            )}
+            {next.length > 0 && (
+              <Btn
+                variant="gold"
+                shine
+                sound={null}
+                onClick={() => {
+                  sfx('cardFlip');
+                  onPage(next[0].id);
+                }}
+              >
+                NEXT ONE{next.length > 1 ? ` (${next.length})` : ''}
+              </Btn>
+            )}
+          </>
+        ) : over ? (
+          <span className="pg-follow">There are no new pieces of this painting any more</span>
         ) : (
           <>
             <span className="pg-doubles">
@@ -850,6 +1000,8 @@ function PageView({ set, live, onBack, onPage }: { set: AlbumSet; live: boolean;
                   YES, THIS ONE
                 </Btn>
               </>
+            ) : over ? (
+              <p>The time of this painting is up: nobody finds new pieces of it any more. All you have stays yours.</p>
             ) : (
               <p>
                 {look.gold ? 'It is rare: only big chests and chests of the week can hold it. Or you pick it' : 'It is in one of the chests, or you pick it'} for {swapCost(look)} doubles (you have{' '}

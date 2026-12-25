@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { setOf } from '../config/album';
-import { FOOD_MAP } from '../config/home';
+import { FURN_MAP } from '../config/furniture';
 import { haptic, sfx } from '../core/feedback';
 import { countIn, isFull } from '../core/road';
 import { useGame } from '../core/store';
 import { GOLDEN_EVERY, SLICES, canTurn, isGolden, type Turn } from '../core/wheel';
 import { Btn, CountUp, burstAt, coinShower } from '../ui/components';
 import { confetti } from '../ui/confetti';
-import { FoodPic } from '../ui/home';
+import { HomePic } from '../ui/home';
 import { BackIcon, CoinIcon } from '../ui/icons';
 import { PieceArt } from '../ui/painting';
 import { useCountdown } from '../ui/useCountdown';
@@ -191,8 +191,8 @@ export function WheelScreen() {
               {turn.pieces.map((id) => (
                 <PieceArt key={id} id={id} size={92} />
               ))}
-              {turn.foods.slice(0, 4).map((id, i) => (
-                <FoodPic key={i} id={id} size={turn.foods.length > 2 ? 52 : 70} />
+              {turn.decor.map((id, i) => (
+                <HomePic key={i} k={`decor|${id}`} size={turn.decor.length > 1 ? 66 : 88} />
               ))}
               {turn.coins > 0 && <CoinIcon size={58} />}
             </span>
@@ -202,14 +202,14 @@ export function WheelScreen() {
                   +<CountUp value={turn.coins} />
                 </b>
               )}
-              {!turn.coins && <b>{piece ? (turn.pieces.length > 1 ? '2 new pieces!' : 'A new piece!') : turn.foods.length > 1 ? `${turn.foods.length} snacks` : FOOD_MAP[turn.foods[0]].name}</b>}
+              {!turn.coins && <b>{piece ? (turn.pieces.length > 1 ? '2 new pieces!' : 'A new piece!') : turn.decor.length > 1 ? `${turn.decor.length} for his house` : FURN_MAP[turn.decor[0]].name}</b>}
               <small>
                 {piece && page
                   ? isFull(road, page)
                     ? `${page.name} is complete!`
                     : `${page.name}: ${countIn(road, page)} of ${page.pictures.length}`
-                  : turn.foods.length
-                    ? 'For Dudley, in the kitchen'
+                  : turn.decor.length
+                    ? "For Dudley's house"
                     : SLICES[turn.slice].kind === 'jackpot'
                       ? 'JACKPOT!'
                       : 'coins for you'}

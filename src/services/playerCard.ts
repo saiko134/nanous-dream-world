@@ -5,7 +5,7 @@
  */
 import { ACCESSORIES, SKINS, type AccessoryId, type SkinId } from '../config/cosmetics';
 import { STICKERS, type StickerId } from '../config/stickers';
-import { LAST_TIER, tierAt } from '../config/battlepass';
+import { tierAt } from '../config/battlepass';
 import type { SaveState } from '../core/store';
 
 /** also listed in supabase/setup.sql (checked by tests/server-facts) */
@@ -54,7 +54,8 @@ export function cleanCard(raw: unknown): PlayerCard | null {
   const pick = <T extends string>(v: unknown, all: readonly { id: T }[]) => all.filter((x) => Array.isArray(v) && v.includes(x.id)).map((x) => x.id);
   const stats = (c.stats && typeof c.stats === 'object' ? c.stats : {}) as Record<string, unknown>;
   return {
-    tier: num(c.tier, LAST_TIER),
+    // (the longest season there is: a card may come from another one)
+    tier: num(c.tier, 100),
     skins: pick(c.skins, SKINS),
     wear: pick(c.wear, ACCESSORIES),
     stickers: pick(c.stickers, STICKERS),

@@ -4,7 +4,7 @@ import { useGame, gameTrophies } from '../core/store';
 import { GAMES, GAME_IDS, type GameId } from '../config/games';
 import { RARITIES, SKIN_MAP } from '../config/cosmetics';
 import { LAST_TIER, PASS } from '../config/battlepass';
-import { scoreOf, type BoardFilter, type RankedEntry } from '../services/leaderboard';
+import { byHighScore, scoreOf, type BoardFilter, type RankedEntry } from '../services/leaderboard';
 import { Btn, CatAvatar, RarityChip } from '../ui/components';
 import { BackIcon, CrownIcon, InfoIcon, SparkleIcon, TrophyIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
@@ -52,7 +52,7 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
             <div className="podium-cat" data-cat={0}>
               <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} kind="full" size={150} rarity={skin.rarity} ring={false} />
             </div>
-            <PodiumBlock place={place} num={placed ? e.rank : 0} score={e.score} stickers={e.podium} />
+            <PodiumBlock place={place} num={placed ? e.rank : 0} score={e.score} points={byHighScore(filter)} stickers={e.podium} />
           </div>
           <div className="pl-side">
             <h2 className="t-stroke">{e.name}</h2>
@@ -69,7 +69,7 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
                 <CrownIcon />
                 <span>
                   <b>{placed ? `Number ${e.rank}` : 'No place yet'}</b>
-                  <small>{filter === 'all' ? 'on the leaderboard' : `in ${GAMES[filter].name}`}</small>
+                  <small>{filter === 'all' ? 'on the leaderboard' : `${byHighScore(filter) ? 'high score ' : ''}in ${GAMES[filter].name}`}</small>
                 </span>
               </li>
               {total > 0 && (

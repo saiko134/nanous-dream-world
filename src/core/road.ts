@@ -8,11 +8,11 @@
  * are missing. The golden one of a page is rare: it only comes from big chests
  * and chests of the week, so an outfit is something to work towards.
  */
-import { ALBUM, PICTURES, PICTURE_MAP, SET_MAP, type AlbumSet, type Picture } from '../config/album';
+import { ALBUM, PICTURE_MAP, SET_MAP, liveVolume, panelsOf, piecesOf, setOf, wallVolume, type AlbumSet, type Picture, type Volume } from '../config/album';
 import { ENERGY, dayKey, missionsFor, type Metric, type PassState } from '../config/battlepass';
-import type { AccessoryId, AccessorySlot, SkinId } from '../config/cosmetics';
-import type { FoodId } from '../config/home';
-import { BIG_AFTER, BIG_EVERY, BIG_ITEMS, CHESTS, CHEST_SNACKS, DOUBLE_COINS, GOLD_SWAP, ODDS, ROUND, ROUND_1_DECOR, SWAP, WEEK_CHESTS, WEEK_GOALS, chestCost, isBig, type ChestKind, type RoadItem } from '../config/road';
+import type { AccessoryId, SkinId, Worn } from '../config/cosmetics';
+import { FURNITURE } from '../config/furniture';
+import { BIG_AFTER, BIG_EVERY, BIG_ITEMS, CHESTS, DOUBLE_COINS, GOLD_SWAP, JACKPOT, LUCKY_COINS, LUCKY_ITEMS, ODDS, ROUND, ROUND_1_DECOR, SWAP, WEEK_CHESTS, WEEK_GOALS, chestCost, isBig, type ChestKind, type RoadItem } from '../config/road';
 import type { StickerId } from '../config/stickers';
 
 export interface RoadState {
@@ -52,11 +52,11 @@ export interface RoadGain {
 
 export type Loot =
   | RoadItem
-  | { kind: 'coins'; amount: number }
-  | { kind: 'food'; id: FoodId }
-  | { kind: 'wild' }
+  | { kind: 'coins'; amount: number; jackpot?: boolean }
   /** isNew false: a double · coins: the album is full and it was paid out */
-  | { kind: 'picture'; id: string; isNew: boolean; coins?: number };
+  | { kind: 'picture'; id: string; isNew: boolean; coins?: number }
+  /** a present: all the pieces of a painting that were still missing, the golden ones last */
+  | { kind: 'pieces'; vol: Volume; ids: string[] };
 
 /* ---------------- how far along ---------------- */
 
@@ -108,11 +108,22 @@ export const isFull = (r: RoadState, s: AlbumSet) => s.pictures.every((p) => r.p
 export const countIn = (r: RoadState, s: AlbumSet) => s.pictures.filter((p) => r.pics.includes(p.id)).length;
 /** the page whose pictures come more often */
 export function followed(r: RoadState): AlbumSet | null {
+  const live = liveVolume();
+  if (!live) return null;
   const mine = r.focus ? SET_MAP[r.focus] : null;
-  if (mine && !isFull(r, mine)) return mine;
-  // otherwise the one that is nearly there
-  return ALBUM.filter((s) => !isFull(r, s)).sort((a, b) => countIn(r, b) - countIn(r, a))[0] ?? null;
+  if (mine && mine.vol === live && !isFull(r, mine)) return mine;
+  // otherwise the page that is nearly there
+  return (
+    panelsOf(live)
+      .filter((s) => !isFull(r, s))
+      .sort((a, b) => countIn(r, b) - countIn(r, a))[0] ?? null
+  );
 }
+/** The paintings of your album: the one on the wall, and an older one for as long as an outfit of it waits for you. */
+export const albumOf = (r: RoadState): Volume[] => Array.from(new Set([...waitingPrizes(r).map((s) => s.vol), wallVolume()])).sort();
+export const isDone = (r: RoadState, vol: Volume) => piecesOf(vol).every((p) => r.pics.includes(p.id));
+/** the paintings you have finished: they hang in Dudley's house if you like */
+export const finished = (r: RoadState): Volume[] => ([1, 2] as const).filter((v) => isDone(r, v));
 /** everything that asks for attention on the road */
 export const roadCalls = (r: RoadState) => chestsToOpen(r) + waitingPrizes(r).length;
 
@@ -146,18 +157,18 @@ export function feedRoad(r: RoadState, steps: number, delta: Partial<Record<Metr
 
 /* ---------------- opening ---------------- */
 
-const COMMON = PICTURES.filter((p) => !p.gold);
-
 /**
- * One picture out of a chest: often from the page you follow, sometimes a
- * double. `gold` is the chance that it is a golden one you do not have.
+ * One picture of this painting out of a chest: often from the page you follow,
+ * sometimes a double. `gold` is the chance that it is a golden one you do not have.
  */
-export function drawPicture(r: RoadState, rnd: () => number, gold = 0): { road: RoadState; loot: Loot } {
+export function drawPicture(r: RoadState, vol: Volume, rnd: () => number, gold = 0): { road: RoadState; loot: Loot } {
   const missing = (list: Picture[]) => list.filter((p) => !r.pics.includes(p.id));
   const pick = <T>(list: T[]) => list[Math.min(list.length - 1, Math.floor(rnd() * list.length))];
   const found = (p: Picture): { road: RoadState; loot: Loot } => ({ road: { ...r, pics: [...r.pics, p.id] }, loot: { kind: 'picture', id: p.id, isNew: true } });
-  const open = missing(PICTURES);
-  if (!open.length) return { road: r, loot: { kind: 'picture', id: pick(PICTURES).id, isNew: false, coins: DOUBLE_COINS } };
+  const all = piecesOf(vol);
+  const common = all.filter((p) => !p.gold);
+  const open = missing(all);
+  if (!open.length) return { road: r, loot: { kind: 'picture', id: pick(all).id, isNew: false, coins: DOUBLE_COINS } };
   const page = followed(r);
   const golden = open.filter((p) => p.gold);
   if (gold > 0 && golden.length && rnd() < gold) {
@@ -166,8 +177,8 @@ export function drawPicture(r: RoadState, rnd: () => number, gold = 0): { road: 
   }
   const luck = rnd();
   const mine = page ? missing(page.pictures).filter((p) => !p.gold) : [];
-  const fresh = missing(COMMON);
-  const p = pick(luck < ODDS.followed && mine.length ? mine : luck < ODDS.followed + ODDS.fresh && fresh.length ? fresh : COMMON);
+  const fresh = missing(common);
+  const p = pick(luck < ODDS.followed && mine.length ? mine : luck < ODDS.followed + ODDS.fresh && fresh.length ? fresh : common);
   if (!r.pics.includes(p.id)) return found(p);
   return { road: { ...r, doubles: r.doubles + 1 }, loot: { kind: 'picture', id: p.id, isNew: false } };
 }
@@ -178,9 +189,14 @@ export interface Owned {
 }
 /** The item in the big chest with this number, or the next one you do not have; null = you have them all. */
 export function itemFor(number: number, owned: Owned): RoadItem | null {
-  const has = (x: RoadItem) => (x.kind === 'accessory' ? owned.accessories.includes(x.id) : owned.stickers.includes(x.id));
+  const has = (x: RoadItem) => (x.kind === 'accessory' ? owned.accessories.includes(x.id) : x.kind === 'sticker' && owned.stickers.includes(x.id));
   const own = bigItem(number);
   return own && !has(own) ? own : (BIG_ITEMS.find((x) => !has(x)) ?? null);
+}
+/** Something for his house that is worth this much (it may come twice: more of the same is useful there). */
+export function decorFor([from, to]: [number, number], rnd: () => number): RoadItem {
+  const list = FURNITURE.filter((f) => f.price !== null && f.price >= from && f.price <= to);
+  return { kind: 'decor', id: list[Math.min(list.length - 1, Math.floor(rnd() * list.length))].id };
 }
 /** What opening it does: the chest of the road (the oldest one first) or one of the week. */
 export function openChest(r: RoadState, which: 'road' | 'week', owned: Owned, rnd: () => number): { road: RoadState; chest: ChestKind; number: number; loot: Loot[] } | null {
@@ -190,29 +206,40 @@ export function openChest(r: RoadState, which: 'road' | 'week', owned: Owned, rn
   let road: RoadState = which === 'road' ? { ...r, opened: number } : { ...r, gifts: r.gifts.slice(1) };
   const fill = CHESTS[chest];
   const loot: Loot[] = [];
-  let coins = fill.coins;
-  let wild = fill.wild;
+  let coins = Math.round((fill.coins[0] + (fill.coins[1] - fill.coins[0]) * rnd()) / 10) * 10;
   if (chest === 'big') {
     const item = itemFor(number, owned);
     if (item) loot.push(item);
-    else {
-      coins = BIG_AFTER.coins;
-      wild += BIG_AFTER.wild;
+    else coins += BIG_AFTER;
+  }
+  if (fill.lucky && rnd() < fill.lucky) {
+    const open = LUCKY_ITEMS.filter((id) => !owned.accessories.includes(id));
+    // the ones at the end of the list are the rarest
+    if (open.length) loot.push({ kind: 'accessory', id: open[Math.min(open.length - 1, Math.floor(rnd() ** 1.6 * open.length))] });
+    else coins += LUCKY_COINS;
+  }
+  const vol = liveVolume();
+  // between two paintings there are coins in their place
+  if (!vol) coins += fill.pictures * DOUBLE_COINS;
+  else
+    for (let i = 0; i < fill.pictures; i++) {
+      const d = drawPicture(road, vol, rnd, i ? 0 : fill.gold);
+      road = d.road;
+      loot.push(d.loot);
     }
-  }
-  for (let i = 0; i < fill.pictures; i++) {
-    const d = drawPicture(road, rnd, i ? 0 : fill.gold);
-    road = d.road;
-    loot.push(d.loot);
-  }
-  const everything = road.pics.length >= PICTURES.length;
-  if (wild && !everything) {
-    road = { ...road, doubles: road.doubles + wild * SWAP };
-    for (let i = 0; i < wild; i++) loot.push({ kind: 'wild' });
-  } else coins += wild * SWAP * DOUBLE_COINS;
-  for (let i = 0; i < fill.snacks; i++) loot.push({ kind: 'food', id: CHEST_SNACKS[Math.min(CHEST_SNACKS.length - 1, Math.floor(rnd() * CHEST_SNACKS.length))] });
-  loot.push({ kind: 'coins', amount: coins });
+  if (rnd() < fill.decor) loot.push(decorFor(fill.worth, rnd));
+  const jackpot = rnd() < fill.jackpot;
+  loot.push(jackpot ? { kind: 'coins', amount: coins * JACKPOT, jackpot } : { kind: 'coins', amount: coins });
   return { road, chest, number, loot };
+}
+/** All the pieces of a painting you do not have yet, at once; null when there are none. */
+export function giveMissing(r: RoadState, vol: Volume, rnd: () => number): { road: RoadState; loot: Extract<Loot, { kind: 'pieces' }> } | null {
+  const order = piecesOf(vol)
+    .filter((p) => !r.pics.includes(p.id))
+    .map((p) => ({ id: p.id, at: rnd() + (p.gold ? 1 : 0) }));
+  if (!order.length) return null;
+  const ids = order.sort((a, b) => a.at - b.at).map((x) => x.id);
+  return { road: { ...r, pics: [...r.pics, ...ids] }, loot: { kind: 'pieces', vol, ids } };
 }
 /** all coins in it, doubles that were paid out included */
 export const lootCoins = (loot: Loot[]) => loot.reduce((n, l) => n + (l.kind === 'coins' ? l.amount : l.kind === 'picture' ? (l.coins ?? 0) : 0), 0);
@@ -221,11 +248,13 @@ export const lootCoins = (loot: Loot[]) => loot.reduce((n, l) => n + (l.kind ===
 
 /** what a missing picture costs in doubles */
 export const swapCost = (p: Picture) => (p.gold ? GOLD_SWAP : SWAP);
-/** you have the doubles for this one, and not the picture */
-export const canSwap = (r: RoadState, p: Picture) => !r.pics.includes(p.id) && r.doubles >= swapCost(p);
+/** you have the doubles for this one, not the picture, and it can still be found */
+export const canSwap = (r: RoadState, p: Picture) => !r.pics.includes(p.id) && r.doubles >= swapCost(p) && setOf(p.id).vol === liveVolume();
 /** how many missing pictures you may pick right now: ordinary ones, and golden ones */
 export function swaps(r: RoadState): { common: number; gold: number } {
-  const left = (gold: boolean) => PICTURES.filter((p) => p.gold === gold && !r.pics.includes(p.id)).length;
+  const vol = liveVolume();
+  if (!vol) return { common: 0, gold: 0 };
+  const left = (gold: boolean) => piecesOf(vol).filter((p) => p.gold === gold && !r.pics.includes(p.id)).length;
   return { common: Math.min(left(false), Math.floor(r.doubles / SWAP)), gold: Math.min(left(true), Math.floor(r.doubles / GOLD_SWAP)) };
 }
 /** Hands in doubles for a picture you choose yourself. */
@@ -255,7 +284,7 @@ interface Wardrobe {
   ownedSkins: SkinId[];
   ownedAccessories: AccessoryId[];
   ownedStickers: StickerId[];
-  equipped: Partial<Record<AccessorySlot, AccessoryId>>;
+  equipped: Worn;
   newItems: string[];
   home: { owned: string[] };
 }

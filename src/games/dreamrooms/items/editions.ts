@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { finishMaterial, isShared, type Finish } from '../../../three/builder';
 
-export type Edition = 'gold' | 'rose' | 'crystal' | 'night' | 'rainbow' | 'jade' | 'choco' | 'sakura';
+export type Edition = 'gold' | 'rose' | 'crystal' | 'night' | 'rainbow' | 'jade' | 'choco' | 'sakura' | 'london';
 interface Look {
   /** from the darkest part to the lightest */
   ramp: string[];
@@ -20,6 +20,7 @@ export const EDITIONS: Record<Edition, Look> = {
   jade: { ramp: ['#0c4d3d', '#2f9c7d', '#8be2c2', '#f2fff9'], finish: 'gloss' },
   choco: { ramp: ['#341a12', '#6b3922', '#a5643b', '#ffedd4'], finish: 'satin' },
   sakura: { ramp: ['#8e2f57', '#ee86ae', '#ffc6da', '#fffafc'], finish: 'gloss' },
+  london: { ramp: ['#0f2468', '#2747a8', '#d8182f', '#f05a55', '#fff6e8'], finish: 'gloss' },
   rainbow: { ramp: [], finish: 'gloss' },
 };
 

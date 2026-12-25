@@ -9,6 +9,7 @@ import { eveFlag, newYear } from '../config/newyear';
 import { canTurn } from '../core/wheel';
 import { fetchPost } from '../services/houses';
 import { SEEN_FLAG } from '../config/updates';
+import { seasonNow } from '../config/seasons';
 import { PASS_ENDS, SEASON_FLAG, dayKey, passOver, waitingTiers } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
@@ -25,6 +26,7 @@ import { mustUpdate } from '../pwa/update';
 import { CODE_SEEN, HAS_BACKUP } from '../services/backup';
 import { PlayTab } from './PlayTab';
 import { LockerTab } from './LockerTab';
+import { seenFlag, shopDay } from '../config/shop';
 import { ShopTab } from './ShopTab';
 
 /** the 3D house comes along only when somebody opens it (or in a quiet moment) */
@@ -86,6 +88,8 @@ export function BottomNav() {
   const tab = useNav((s) => s.tab);
   const setTab = useNav((s) => s.setTab);
   const badges: Record<number, number> = { [TAB.play]: useParcels().length + useGame((s) => roadCalls(s.road) + (canTurn(s.wheel) ? 1 : 0)), [TAB.locker]: useGame((s) => s.newItems.length), [TAB.home]: useHomeCalls() };
+  // other things on the shelves today
+  const newShop = useGame((s) => !s.flags[seenFlag(shopDay())]);
   const [bounce, setBounce] = useState(-1);
   return (
     <nav className="bottomnav" role="tablist">
@@ -109,6 +113,7 @@ export function BottomNav() {
           </span>
           <span className="bn-label">{t.label}</span>
           {badges[i] > 0 && <span className="bn-badge">{badges[i]}</span>}
+          {i === TAB.shop && newShop && <span className="bn-badge is-new">NEW</span>}
         </button>
       ))}
     </nav>
@@ -292,7 +297,7 @@ export function Hub({ hidden }: { hidden: boolean }) {
     const played = Object.keys(s.records).length > 0 || s.blocks.best > 0 || s.wars.best > 0 || s.jump.best > 0;
     // rewards nobody picks up are lost when the pass closes: bring them along when there are two, or time is running out
     const waiting = passOver() ? 0 : waitingTiers(s.pass).length;
-    const pile = waiting > reminded && (waiting > 1 || PASS_ENDS - Date.now() < 2 * 86400_000);
+    const pile = waiting > reminded && (waiting > 1 || PASS_ENDS - seasonNow() < 2 * 86400_000);
     const chests = chestsToOpen(s.road);
     const what = ny.eve && !s.flags[eveFlag(ny.year)] ? 'newyear' : !s.flags[SEASON_FLAG] && played && !passOver() ? 'season' : !s.flags[SEEN_FLAG] ? 'updates' : pile ? 'collect' : played && chests > told ? 'chests' : played && offered !== dayKey() && canTurn(s.wheel) ? 'wheel' : null;
     // opened chests make room for a new reminder

@@ -472,7 +472,7 @@ export default function HomeTab({ active }: { active: boolean }) {
     setShop({ dep, wish });
   };
   /** out of the shop, straight into the room */
-  const bring = (id: string, v: number | undefined, buy: boolean) => {
+  const bring = (id: string, v: number | undefined, buy: boolean, swap = false) => {
     setShop(null);
     setPrize(null);
     setDeco(true);
@@ -491,9 +491,9 @@ export default function HomeTab({ active }: { active: boolean }) {
       return;
     }
     if (!buy && !spare(s.home, id)) return;
-    setAsk({ id, v, buy, at: Date.now() });
+    setAsk({ id, v, buy, swap, at: Date.now() });
   };
-  bringRef.current = (id) => bring(id, undefined, false);
+  bringRef.current = (id) => bring(id, undefined, false, true);
 
   // the first visit after this came to the house: he shows it himself
   useEffect(() => {

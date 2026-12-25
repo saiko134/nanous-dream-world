@@ -201,6 +201,78 @@
   padding: 0 11px;
   font-size: 14px;
 }
+/* one kind at a time */
+.hd-kinds {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 0 0 10px;
+}
+.cb-all {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px 0 7px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #8d6bd8, #6a47b4);
+  box-shadow: 0 2.5px 0 #472a86;
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.cb-all:active {
+  transform: translateY(2px);
+}
+.hd-cats {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 1px 10px 1px 0;
+  scrollbar-width: none;
+}
+.hd-cats::-webkit-scrollbar {
+  display: none;
+}
+.hd-cats button {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px 0 5px;
+  border: 0;
+  border-radius: 14px;
+  background: #f3e6f1;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.hd-cats button:not(:has(img)) {
+  padding-left: 11px;
+}
+.hd-cats button em,
+.cb-where em {
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+}
+.hd-cats button.on {
+  background: linear-gradient(180deg, #ffa9c6, #e4638f);
+  box-shadow: inset 0 -2px 0 rgba(140, 40, 90, 0.4);
+  color: #fff;
+}
+.hd-cats button.on em {
+  color: #fff;
+}
 .hd-things {
   min-height: 86px;
 }
@@ -233,6 +305,64 @@
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1.2;
+}
+
+/* a low screen: SEE ALL stands next to the things, or there is no room left to look at */
+@media (max-height: 640px) {
+  .hd-cup {
+    display: flex;
+    align-items: center;
+  }
+  .hd-cup .hd-cats {
+    display: none;
+  }
+  .hd-kinds {
+    flex: none;
+    padding: 0 0 0 9px;
+  }
+  .hd-cup .cb-all {
+    width: 62px;
+    height: 74px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+    border-radius: 17px;
+    font-size: 13.5px;
+  }
+  .hd-cup .hd-things,
+  .hd-cup .hd-empty {
+    flex: 1;
+    min-width: 0;
+  }
+  .cb-where button {
+    height: 34px;
+  }
+  .cb-find {
+    height: 40px;
+  }
+}
+@media (max-width: 345px) {
+  .fs-head h2 {
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  .fs-grid {
+    gap: 7px;
+  }
+  .hd-seg:not(.cb-where, .fs-only) button {
+    gap: 3px;
+    padding: 0 9px 0 5px;
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  .hd-head {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .hd-shopbtn {
+    padding-inline: 9px !important;
+  }
 }
 
 /* let go here: back into the cupboard */
@@ -699,7 +829,8 @@
 }
 .fs-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  /* never less than three next to each other, also on the smallest phone */
+  grid-template-columns: repeat(auto-fill, minmax(clamp(90px, 27vw, 104px), 1fr));
   gap: 9px;
 }
 .fs-card {
@@ -781,6 +912,165 @@
   font-size: 13px;
   font-style: normal;
   font-weight: 800;
+}
+.fs-only {
+  margin-top: 6px;
+}
+.fs-only button {
+  flex: 1;
+  justify-content: center;
+  height: 36px;
+  padding: 0 8px;
+}
+.fs-chips[hidden] {
+  display: none;
+}
+/* all the departments at a glance */
+.fs-deps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: 8px;
+}
+.fs-deps button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  min-height: 92px;
+  padding: 5px 3px 6px;
+  border: 2.5px solid #fff;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+}
+.fs-deps button:active {
+  transform: scale(0.96);
+}
+.fs-deps b {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.08;
+  text-align: center;
+}
+
+/* everything you have */
+.cb-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 12px 5px;
+}
+.cb-where {
+  flex: 1 1 250px;
+}
+.cb-where button {
+  flex: 1;
+  justify-content: center;
+  height: 40px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.cb-find {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 46px;
+  padding: 0 6px 0 11px;
+  border: 2.5px solid #fff;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.78);
+}
+.cb-find:focus-within {
+  border-color: #e4638f;
+  background: #fff;
+}
+.cb-find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  /* smaller, and an iPhone zooms in on it */
+  font-size: 16px;
+  font-weight: 700;
+}
+.cb-find input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+.cb-find button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+}
+.cb-note {
+  margin: 2px 0 0;
+  padding: 7px 12px 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+.cb-note.is-no {
+  background: #ffdbe5;
+  color: #96204a;
+}
+
+.cb .fs-card {
+  padding-bottom: 6px;
+  contain-intrinsic-size: 104px 120px;
+}
+.cb-n {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  min-width: 26px;
+  padding: 1px 6px 2px;
+  border-radius: 11px;
+  background: var(--rose-500);
+  color: #fff;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+}
+.cb-dot {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(70, 30, 80, 0.45);
+}
+.cb-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 44px 24px;
+  color: var(--ink);
+  text-align: center;
+}
+.cb-none b {
+  font-size: 19px;
+  font-weight: 800;
+}
+.cb-none small {
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 700;
 }
 .fs-scrim {
   position: fixed;

@@ -129,6 +129,17 @@ const PAINT: Record<SkinId, Paint> = {
   captainBlackpaw: { main: '#7a1428', light: '#ff9a6a', trim: '#f4c867', nose: '#1fb6a6' },
   moonwing: { main: '#5b3fc4', light: '#a9f5b0', trim: '#fff0b8', nose: '#ff8fd0' },
   finalBoss: { main: '#33225f', light: '#ff6fb0', trim: '#f4c867', nose: '#ff2f8f' },
+  gardenGnome: { main: '#2f6fc4', light: '#a8dc8f', trim: '#fff6ea', nose: '#e5343c' },
+  bumblebee: { main: '#f2b01c', light: '#fff0a0', trim: '#2a1c14', nose: '#e98a2b' },
+  rockStar: { main: '#2a2036', light: '#ff7fae', trim: '#e8ebf4', nose: '#ff2f6d' },
+  windUp: { main: '#2db6bd', light: '#c4fff6', trim: '#ffd65a', nose: '#ff7a45' },
+  moonJelly: { main: '#3b3bb0', light: '#c9b4ff', trim: '#8ffff2', nose: '#ff8fe0' },
+  phoenix: { main: '#c4261c', light: '#ffc45a', trim: '#ffe27a', nose: '#ff7a1c' },
+  herMeowjesty: { main: '#5b3c9c', light: '#d9c4f7', trim: '#f4c867', nose: '#ff9fc4' },
+  palaceGuard: { main: '#c8102e', light: '#ff8a8a', trim: '#f4c867', nose: '#1b2340' },
+  barnabyWick: { main: '#12707a', light: '#8fe6d8', trim: '#d98a4a', nose: '#b6ff6a' },
+  juniperQuill: { main: '#7a3f8f', light: '#f0c4f2', trim: '#dfe4ff', nose: '#ffd76a' },
+  bigDudley: { main: '#c9a56a', light: '#fff0cf', trim: '#f4c867', nose: '#2b3f7a' },
 };
 
 /** Three pictures next to each other: Dudley flying straight, leaning, leaning far. */

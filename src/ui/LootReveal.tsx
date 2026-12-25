@@ -1,21 +1,18 @@
 /**
  * One thing out of a chest, in the middle of the screen. Every kind has its
- * own way of arriving: coins pour, a snack bounces until a paw takes it, a
+ * own way of arriving: coins pour, a
  * picture spins and slams down, and something special first shows its shadow.
  */
-import { useEffect, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
-import { ALBUM, PICTURE_MAP, type AlbumSet } from '../config/album';
+import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { ALBUM, PICTURE_MAP, VOLUMES, type AlbumSet } from '../config/album';
 import { RARITIES, type Rarity } from '../config/cosmetics';
-import { FOOD_MAP } from '../config/home';
 import { SWAP, type RoadItem } from '../config/road';
 import { gradeOf } from '../core/chestOrder';
 import { haptic, sfx } from '../core/feedback';
 import type { Loot } from '../core/road';
-import { DoublesIcon } from '../screens/Road';
 import type { Bit } from './fxLayer';
-import { FoodPic } from './home';
 import { CoinPile } from './pass';
-import { PageArt, PieceArt } from './painting';
+import { PageArt, PaintingArt, PieceArt } from './painting';
 import { ItemArt, itemLine, itemName, itemRarity, setStyle } from './road';
 
 export type Step = 'fly' | 'spin' | 'hush' | 'shadow' | 'show' | 'out';
@@ -51,6 +48,14 @@ const PAGE_BITS: Record<string, { bits: Bit[]; rise?: boolean; colors?: string[]
   desert: { bits: ['glow', 'coin', 'star'], colors: ['#ffd35c', '#ffb03a', '#fff2b8'] },
   pirate: { bits: ['coin', 'bubble'], colors: ['#ffc93c', '#bff6ff'] },
   fairy: { bits: ['glow', 'petal', 'star'], rise: true, colors: ['#d7ff9c', '#ffb3e4', '#c9a6ff'] },
+  garden: { bits: ['petal', 'glow'], colors: ['#ff9ac0', '#ffffff', '#c8f08a'] },
+  honey: { bits: ['petal', 'glow', 'star'], colors: ['#ffc83a', '#fff0a0', '#ffffff'] },
+  concert: { bits: ['note', 'paper', 'star'], rise: true, colors: ['#ff7fc0', '#8fe8ff', '#ffe27a', '#c9a6ff'] },
+  toys: { bits: ['paper', 'star'], colors: ['#7fe0dc', '#ffb54a', '#ff8a7a', '#ffffff'] },
+  lagoon: { bits: ['bubble', 'glow'], rise: true, colors: ['#c8f4ff', '#ffb0f0', '#a8fff0'] },
+  palace: { bits: ['petal', 'coin', 'star'], colors: ['#ffb0c8', '#ffd35c', '#ffffff'] },
+  stars: { bits: ['star', 'glow', 'star'], colors: ['#ffffff', '#ffe27a', '#ffb8e8'] },
+  volcano: { bits: ['glow', 'spark', 'glow'], rise: true, colors: ['#ff8a2a', '#ffd84a', '#ff4a2a'] },
 };
 /** the sky behind something special: the colour of how rare it is, but much deeper */
 const RARE_SKY: Record<Rarity, { a: string; b: string; c: string }> = {
@@ -61,16 +66,15 @@ const RARE_SKY: Record<Rarity, { a: string; b: string; c: string }> = {
   mythic: { a: '#ff2f94', b: '#36084f', c: '#ffb0e4' },
 };
 export function moodOf(l: Loot): Mood {
+  if (l.kind === 'pieces') return { a: '#ff9a3c', b: '#4a1052', c: '#ffe48a', bits: ['star', 'petal', 'glow', 'heart'], colors: ['#ffd35c', '#ff86b6', '#ffffff', '#8fd8ff', '#c9a6ff'] };
   if (l.kind === 'picture') {
     const s = setOf(l.id);
     const own = PAGE_BITS[s.id];
     return { a: s.color, b: mix(s.deep, 0, 0.45), c: s.sky[0], bits: own?.bits ?? ['star'], rise: own?.rise, colors: own?.colors ?? [s.color, s.sky[0], '#ffffff'] };
   }
-  if (l.kind === 'accessory' || l.kind === 'sticker') {
+  if (l.kind !== 'coins') {
     return { ...RARE_SKY[itemRarity(l)], bits: ['paper', 'star', 'paper', 'heart'], colors: [shineOf(l).color, '#ffffff', '#ffd35c', '#ff86b6', '#8fd8ff'] };
   }
-  if (l.kind === 'wild') return { a: '#b48cf6', b: '#2c1560', c: '#ffd0ee', bits: ['star', 'paper'], colors: ['#ff86b6', '#8fd8ff', '#ffd35c', '#c9a6ff'] };
-  if (l.kind === 'food') return { a: '#ffa45c', b: '#6b2145', c: '#ffe2b0', bits: ['heart', 'crumb', 'note'], colors: ['#ff86b6', '#ffd9a0', '#ffffff'] };
   return { a: '#f0a21c', b: '#5a2408', c: '#ffe07a', bits: ['coin'], colors: ['#ffc93c', '#fff0b8'] };
 }
 
@@ -125,41 +129,6 @@ function CoinCount({ to, ms }: { to: number; ms: number }) {
   return <b className="rv-count" ref={ref} />;
 }
 
-const ARM = 'M426 40C340 38 262 40 184 30 150 8 96 10 74 34c-18 20-18 64 0 84 24 24 76 24 110 2 78-10 156-8 242-10z';
-const TOES = [
-  [66, 28, 22],
-  [36, 57, 23],
-  [36, 95, 23],
-  [66, 124, 22],
-];
-/** Dudley's paw comes to fetch his snack. */
-const PawArm = () => (
-  <svg className="rv-paw" viewBox="0 0 420 150" aria-hidden>
-    <g stroke="#b9a4ff" strokeWidth="9" strokeLinejoin="round" fill="#221b2e">
-      <path d={ARM} />
-      {TOES.map(([x, y, r]) => (
-        <circle key={y} cx={x} cy={y} r={r} />
-      ))}
-    </g>
-    <g fill="#221b2e">
-      <path d={ARM} />
-      {TOES.map(([x, y, r]) => (
-        <circle key={y} cx={x} cy={y} r={r} />
-      ))}
-    </g>
-    <path d="M420 57C330 54 240 52 172 40c-20-8-46-14-66-10" fill="none" stroke="#54476e" strokeWidth="8" strokeLinecap="round" />
-    <path d="M240 110l12 14 6-13 12 13 6-13 13 12 5-13" fill="none" stroke="#3a3050" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M78 76c0-19 16-30 34-28 20 2 34 13 34 28s-14 27-34 29c-18 2-34-10-34-29z" fill="#ff8fb6" />
-    <path d="M92 66c4-8 14-11 24-9" fill="none" stroke="#ffd0e0" strokeWidth="6" strokeLinecap="round" />
-    {TOES.map(([x, y, r]) => (
-      <g key={y}>
-        <ellipse cx={x + 1} cy={y} rx={r * 0.56} ry={r * 0.5} fill="#ff8fb6" />
-        <circle cx={x - 3} cy={y - 4} r={r * 0.15} fill="#ffd9e6" />
-      </g>
-    ))}
-  </svg>
-);
-
 export const CARD_COUNT_MS = 1500;
 
 export function LootReveal({
@@ -168,13 +137,16 @@ export function LootReveal({
   itemRef,
   owned,
   onCat,
+  filled,
 }: {
   l: Loot;
   step: Step;
   itemRef: Ref<HTMLSpanElement>;
   /** the pieces so far, this one included */ owned: readonly string[];
   /** Dudley himself shows it */ onCat: boolean;
+  /** how many pieces of a present have dropped into the painting */ filled: number;
 }) {
+  if (l.kind === 'pieces') return <Present l={l} step={step} itemRef={itemRef} owned={owned} filled={filled} />;
   const g = gradeOf(l);
   const m = moodOf(l);
   const style = { '--c': m.c, '--a': m.a, '--b': m.b } as CSSProperties;
@@ -186,15 +158,13 @@ export function LootReveal({
           <Special l={l} step={step} onCat={onCat} />
         ) : l.kind === 'coins' ? (
           <Coins amount={l.amount} shown={shown} />
-        ) : l.kind === 'food' ? (
-          shown && <Snack id={l.id} />
         ) : (
           (step === 'spin' || shown) && <Card l={l} />
         )}
       </span>
-      {shown && (l.kind === 'picture' || l.kind === 'wild') && g >= 3 && (
+      {shown && l.kind !== 'accessory' && l.kind !== 'sticker' && g >= 3 && (
         <b className="rv-shout" aria-hidden>
-          <Letters text={l.kind === 'wild' ? 'Lucky you!' : 'Golden!'} className="t-stroke" from={240} each={52} />
+          <Letters text={l.kind === 'coins' ? 'JACKPOT!' : l.kind === 'decor' ? 'Wow!' : 'Golden!'} className="t-stroke" from={240} each={52} />
         </b>
       )}
       {shown && l.kind !== 'accessory' && l.kind !== 'sticker' && <Words l={l} owned={owned} />}
@@ -204,16 +174,12 @@ export function LootReveal({
     </div>
   );
 }
-const spoken = (l: Loot) =>
+const spoken = (l: Exclude<Loot, { kind: 'pieces' }>) =>
   l.kind === 'coins'
     ? `${l.amount} coins`
-    : l.kind === 'food'
-      ? FOOD_MAP[l.id].name
-      : l.kind === 'wild'
-        ? 'A piece of your choice'
-        : l.kind === 'picture'
-          ? `${PICTURE_MAP[l.id].name}, ${l.isNew ? 'new' : 'a double'}`
-          : itemName(l);
+    : l.kind === 'picture'
+      ? `${PICTURE_MAP[l.id].name}, ${l.isNew ? 'new' : 'a double'}`
+      : itemName(l);
 
 const Coins = ({ amount, shown }: { amount: number; shown: boolean }) =>
   shown ? (
@@ -222,16 +188,9 @@ const Coins = ({ amount, shown }: { amount: number; shown: boolean }) =>
       <CoinCount to={amount} ms={CARD_COUNT_MS} />
     </span>
   ) : null;
-const Snack = ({ id }: { id: Extract<Loot, { kind: 'food' }>['id'] }) => (
-  <span className="rv-snack">
-    <i className="rv-plate" />
-    <FoodPic id={id} size={190} />
-    <PawArm />
-  </span>
-);
 
 /** A card: the back while it spins, then its picture. */
-function Card({ l }: { l: Extract<Loot, { kind: 'picture' | 'wild' }> }) {
+function Card({ l }: { l: Extract<Loot, { kind: 'picture' | 'decor' }> }) {
   let front: ReactNode;
   if (l.kind === 'picture') {
     const p = PICTURE_MAP[l.id];
@@ -250,13 +209,13 @@ function Card({ l }: { l: Extract<Loot, { kind: 'picture' | 'wild' }> }) {
     );
   } else
     front = (
-      <span className="rv-front is-wild">
-        <em>Free choice</em>
+      <span className={`rv-front is-decor ${gradeOf(l) >= 3 ? 'is-gold' : ''}`} style={{ '--pc': shineOf(l).color, '--pd': shineOf(l).deep, '--s0': '#ffffff', '--s1': shineOf(l).color } as CSSProperties}>
+        <em>{RARITIES[itemRarity(l)].label}</em>
         <span className="rv-art">
           <i className="rv-burst" />
-          <DoublesIcon size={120} />
+          <ItemArt item={l} size={190} />
         </span>
-        <b>A piece you pick</b>
+        <b>{itemName(l)}</b>
         <i className="rv-foil" />
         <i className="rv-veil" />
       </span>
@@ -289,25 +248,18 @@ function NewPiece({ id, owned }: { id: string; owned: readonly string[] }) {
 }
 
 /** What is written under it. */
-function Words({ l, owned }: { l: Exclude<Loot, RoadItem>; owned: readonly string[] }) {
+function Words({ l, owned }: { l: Exclude<Loot, { kind: 'accessory' | 'sticker' | 'pieces' }>; owned: readonly string[] }) {
   if (l.kind === 'coins')
     return (
       <span className="rv-words">
         <Letters text="Coins!" className="t-stroke" from={CARD_COUNT_MS - 200} />
       </span>
     );
-  if (l.kind === 'food')
+  if (l.kind === 'decor')
     return (
       <span className="rv-words">
-        <Letters text={FOOD_MAP[l.id].name} className="t-stroke" from={160} />
-        <small>A snack for Dudley</small>
-      </span>
-    );
-  if (l.kind === 'wild')
-    return (
-      <span className="rv-words">
-        <Letters text="Pick one yourself!" className="t-stroke" from={260} />
-        <small>{SWAP} doubles: good for any piece that is not golden</small>
+        <Letters text={itemName(l)} className="t-stroke" from={260} />
+        <small>{itemLine(l)}</small>
       </span>
     );
   const s = setOf(l.id);
@@ -327,6 +279,56 @@ function Words({ l, owned }: { l: Exclude<Loot, RoadItem>; owned: readonly strin
         <small>{l.coins ? `Your painting is finished: +${l.coins} coins` : `${SWAP} doubles are 1 piece of your choice`}</small>
       )}
     </span>
+  );
+}
+
+/** The present: the whole painting, and every piece that was missing drops into its place. */
+function Present({ l, step, itemRef, owned, filled }: { l: Extract<Loot, { kind: 'pieces' }>; step: Step; itemRef: Ref<HTMLSpanElement>; owned: readonly string[]; filled: number }) {
+  const m = moodOf(l);
+  const before = useMemo(() => owned.filter((id) => !l.ids.includes(id)), [owned, l]);
+  const now = useMemo(() => [...before, ...l.ids.slice(0, filled)], [before, l, filled]);
+  const shown = step === 'show' || step === 'out';
+  const full = filled >= l.ids.length;
+  return (
+    <div className={`rv is-${step} rv-pieces g4`} style={{ '--c': m.c, '--a': m.a, '--b': m.b } as CSSProperties}>
+      <span className="rv-item" ref={itemRef}>
+        {step === 'hush' && (
+          <span className="rv-special">
+            <span className="rv-wait">
+              <Letters text="Wait…" className="t-stroke" each={90} />
+              <Letters text="something big is in there!" className="t-stroke-s" from={700} each={34} />
+            </span>
+          </span>
+        )}
+        {shown && (
+          <span className={`rv-wall ${full ? 'is-full' : ''}`}>
+            <PaintingArt vol={l.vol} owned={now} fresh={l.ids.slice(0, filled)} />
+          </span>
+        )}
+      </span>
+      {shown && filled > 0 && (
+        <b className={`rv-tally ${full ? 'is-full' : ''}`} aria-hidden>
+          <span className="t-stroke">+{filled}</span>
+        </b>
+      )}
+      {shown && full && (
+        <span className="rv-done">
+          <span className="rv-special" style={{ '--rc': '#ff9a3c', '--rd': '#a3341c' } as CSSProperties}>
+            <span className="rv-ribbon">
+              <i />
+              <Letters text="FINISHED!" from={120} each={52} />
+            </span>
+            <span className="rv-name">
+              <Letters text={VOLUMES[l.vol].name} className="t-stroke" from={420} each={36} />
+              <small style={{ animationDelay: '1100ms' }}>{l.ids.length === 1 ? 'The last missing piece is yours' : `All ${l.ids.length} missing pieces are yours`}</small>
+            </span>
+          </span>
+        </span>
+      )}
+      <span className="rv-say" role="status">
+        {shown && full && `${VOLUMES[l.vol].name} is finished: ${l.ids.length} new pieces`}
+      </span>
+    </div>
   );
 }
 
@@ -375,9 +377,8 @@ function Special({ l, step, onCat }: { l: RoadItem; step: Step; onCat: boolean }
 
 /** What a thing looks like as a little token on the tray. */
 export function LootToken({ l }: { l: Loot }) {
+  if (l.kind === 'pieces') return <PieceArt id={l.ids[l.ids.length - 1]} size={38} />;
   if (l.kind === 'picture') return <PieceArt id={l.id} size={38} />;
-  if (l.kind === 'food') return <FoodPic id={l.id} size={34} />;
-  if (l.kind === 'wild') return <DoublesIcon size={30} />;
   if (l.kind === 'coins') return <CoinPile amount={200} size={34} />;
   return <ItemArt item={l} size={36} />;
 }

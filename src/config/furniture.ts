@@ -4,6 +4,7 @@
  * here is what it is called, what it costs and when the shop sells it.
  */
 import { BOSS_NAMES, type BossKind } from './bosses';
+import { VOLUMES, type Volume } from './album';
 import type { SkinId } from './cosmetics';
 import { DECOR, FRIEND_TOP, friendReward, type Decor, type FriendReward, type RoomId } from './home';
 
@@ -178,6 +179,32 @@ const PRIZES: [kind: string, name: string][] = [
   ['hCanopy~night', 'Bed of the Night Sky'],
   ['eiffelBig~rose', 'Rose Gold Tower'],
 ];
+/** only in the pass of London 2027 (config/battlepass.ts; the three showpieces: src/home/london.ts) */
+export const LONDON_DECOR: [kind: string, name: string][] = [
+  ['teaSet~london', 'Royal Tea Set'],
+  ['phoneBooth~london', 'Palace Phone Box'],
+  ['lampPost~london', 'Embankment Lamp'],
+  ['armchair~london', 'Club Armchair'],
+  ['ukBus', 'Big Red Bus'],
+  ['cuckoo~london', 'Station Clock'],
+  ['sofa~london', 'Union Sofa'],
+  ['bookcase~london', 'Library of Mysteries'],
+  ['piano~london', 'Proms Piano'],
+  ['ukWheel', 'The Big Wheel'],
+  ['throne~london', 'The Other Throne'],
+  ['ukClock', 'Little Clock Tower'],
+];
+
+/** a finished painting of the album, in a golden frame for his wall (src/home/paintings.ts) */
+export const PAINTED: Record<Volume, string> = { 1: 'bigDream', 2: 'wildDream' };
+const lastDay = (vol: Volume) => new Date(VOLUMES[vol].until).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'Europe/Amsterdam' });
+
+/** out of the Wish Jar of Color Sort (src/games/colorsort/special.ts) */
+export const WISH_DECOR: [kind: string, name: string][] = [
+  ['wishStar~gold', 'Golden Wishing Star'],
+  ['starLamp~rainbow', 'Rainbow Star Lamp'],
+  ['hLightTree~night', 'Tree of Wishes'],
+];
 
 export interface Furniture extends Decor {
   cat: Cat;
@@ -245,6 +272,9 @@ export const FURNITURE: Furniture[] = [
     }),
   ),
   ...PRIZES.map(([id, name]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: fromOf(id), pieces: [[id, 0, 0]], need: /^(hCloudBed|hCanopy~)/.test(id) ? 'bed' : undefined })),
+  ...LONDON_DECOR.map(([id, name]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: 'London 2027 pass', pieces: [[id, 0, 0]] })),
+  ...([1, 2] as const).map((v): Furniture => ({ id: PAINTED[v], slot: '', name: VOLUMES[v].name, price: null, cat: 'prize', from: `Finish this painting in the album before ${lastDay(v)}`, pieces: [[PAINTED[v], 0, 1.4]] })),
+  ...WISH_DECOR.map(([id, name]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: 'The Wish Jar in Color Sort', pieces: [[id, 0, 0]] })),
   ...PLUSHES.map((x): Furniture => ({ id: x.id, slot: '', name: x.name, price: null, cat: 'prize', from: `Beat ${BOSS_NAMES[x.boss]} in Dream Wars`, pieces: [[x.id, 0, 0]] })),
 ];
 export const FURN_MAP = Object.fromEntries(FURNITURE.map((f) => [f.id, f])) as Record<string, Furniture>;

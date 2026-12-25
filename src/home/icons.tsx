@@ -4,6 +4,19 @@ import { Svg } from '../ui/icons';
 const OUT = '#3a2560';
 type P = { size?: number; className?: string };
 
+export const GridIcon = (p: P) => (
+  <Svg {...p}>
+    {[8, 26].flatMap((x) => [8, 26].map((y) => <rect key={`${x}${y}`} x={x} y={y} width="14" height="14" rx="4.5" fill={x === y ? 'url(#g-rose)' : 'url(#g-gold)'} stroke={OUT} strokeWidth="2.6" />))}
+  </Svg>
+);
+export const SearchIcon = (p: P) => (
+  <Svg {...p}>
+    <path d="M30 30l10 10" stroke={OUT} strokeWidth="8" strokeLinecap="round" />
+    <path d="M30 30l10 10" stroke="#ffb7cf" strokeWidth="3.6" strokeLinecap="round" />
+    <circle cx="20" cy="20" r="12.500" fill="#dff2ff" stroke={OUT} strokeWidth="3" />
+    <path d="M13 18c1-3 3-5 6-5.500" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+  </Svg>
+);
 export const SpongeIcon = (p: P) => (
   <Svg {...p}>
     <rect x="7" y="18" width="34" height="20" rx="7" fill="url(#g-gold)" stroke={OUT} strokeWidth="2.4" />

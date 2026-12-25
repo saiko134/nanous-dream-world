@@ -9,7 +9,7 @@ const at = (x: number, y: number, s = 1, r = 0) => `translate(${x} ${y}) rotate(
 const EAR = 'M-19 -6 L-18 -28 Q-17 -30 -15 -28.5 L-3 -16 Z';
 
 /** the outline of Dudley's head, for the white border */
-const headEdge = (x: number, y: number, s: number, r = 0) => (
+export const headEdge = (x: number, y: number, s: number, r = 0) => (
   <g transform={at(x, y, s, r)}>
     <path d={EAR} strokeWidth={12 / s} />
     <path d={EAR} transform="scale(-1 1)" strokeWidth={12 / s} />
@@ -17,7 +17,7 @@ const headEdge = (x: number, y: number, s: number, r = 0) => (
   </g>
 );
 /** Dudley's head; mood: awake, asleep or thrilled */
-function Head({ x, y, s, r = 0, mood = 'awake' }: { x: number; y: number; s: number; r?: number; mood?: 'awake' | 'asleep' | 'wild' }) {
+export function Head({ x, y, s, r = 0, mood = 'awake' }: { x: number; y: number; s: number; r?: number; mood?: 'awake' | 'asleep' | 'wild' }) {
   return (
     <g transform={at(x, y, s, r)} strokeLinecap="round" strokeLinejoin="round">
       {[1, -1].map((m) => (
@@ -48,7 +48,7 @@ function Head({ x, y, s, r = 0, mood = 'awake' }: { x: number; y: number; s: num
     </g>
   );
 }
-const star = (x: number, y: number, r: number, fill = '#ffe27a', key?: string | number): ReactNode => (
+export const star = (x: number, y: number, r: number, fill = '#ffe27a', key?: string | number): ReactNode => (
   <path key={key ?? `${x}${y}`} d={`M${x} ${y - r} Q${x + r * 0.16} ${y - r * 0.16} ${x + r} ${y} Q${x + r * 0.16} ${y + r * 0.16} ${x} ${y + r} Q${x - r * 0.16} ${y + r * 0.16} ${x - r} ${y} Q${x - r * 0.16} ${y - r * 0.16} ${x} ${y - r} Z`} fill={fill} />
 );
 

@@ -6,6 +6,7 @@ import { GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, type GameId } from '../
 import { GAME_MAX_TROPHIES, type BoardEntry } from '../services/leaderboard';
 import type { PlayerCard } from '../services/playerCard';
 import { formatLongTime, formatNumber } from '../core/util';
+import { KIND_OF } from '../cat/portraits';
 import { CatAvatar, SectionTitle } from './components';
 import { BoxIcon, CoinIcon, CrownIcon, HeartIcon, MoonIcon, PlayIcon, SparkleIcon, StarIcon, TrophyIcon, TubeIcon } from './icons';
 import { GAME_LOOK } from './gameLook';
@@ -67,7 +68,7 @@ export function CollectionSection({ card, own }: { card: PlayerCard; own?: boole
       <div className="pc-skins pc-accs">
         {ACCESSORIES.filter((a) => card.wear.includes(a.id)).map((a) => (
           <span key={a.id} className="pc-skin" title={a.name}>
-            <CatAvatar look={{ skin: 'original', accessories: { [a.slot]: a.id } }} size={46} rarity={a.rarity} kind="bust" />
+            <CatAvatar look={{ skin: 'original', accessories: { [a.slot]: a.id } }} size={46} rarity={a.rarity} kind={KIND_OF[a.slot]} />
           </span>
         ))}
       </div>

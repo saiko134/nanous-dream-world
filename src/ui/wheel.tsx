@@ -46,20 +46,12 @@ function SliceIcon({ kind, n }: { kind: string; n: number }) {
     );
   if (kind === 'piece')
     return <path d="M-8-7h5.200c-.900-3.700 5.900-3.700 5 0H8v5.200c3.500-.900 3.500 5.600 0 4.800V8.500H-8z" fill="#fff" stroke="#1d5c48" strokeWidth="1.900" strokeLinejoin="round" />;
-  if (kind === 'cake')
-    return (
-      <g stroke="#7a3512" strokeWidth="1.700" strokeLinejoin="round">
-        <path d="M-9 1h18v7.500H-9z" fill="#fff0dc" />
-        <path d="M-9 2.500V-1.500c0-3 18-3 18 0v4c-2 2.300-3.500 2.300-5 0-2 2.300-4 2.300-5.500 0C-3.500 4.800-6 4.800-9 2.500z" fill="#ff9fc4" />
-        <path d="M0-4v-5" stroke="#5f3fd0" strokeWidth="2.200" />
-        <circle cy="-10.500" r="1.900" fill="#ffd257" stroke="none" />
-      </g>
-    );
+  // a little sofa
   return (
     <g stroke="#7a1a48" strokeWidth="1.700" strokeLinejoin="round">
-      <path d="M-10.500 0C-7-6.500 3-6.500 6 0 3 6.500-7 6.500-10.500 0z" fill="#fff" />
-      <path d="M5 0l6-5.200C10-1.500 10 1.500 11 5.200z" fill="#fff" />
-      <circle cx="-5.500" cy="-1.200" r="1.300" fill="#7a1a48" stroke="none" />
+      <path d="M-7-7.500h14c1.600 0 2.500 1 2.500 2.500V3h-19v-8c0-1.500.900-2.500 2.500-2.500z" fill="#fff" />
+      <path d="M-10.500-1.500c2.400 0 3.200 1.300 3.200 3V3H7.300V1.500c0-1.700.8-3 3.200-3 1.300 0 2 .9 2 2.200V7c0 1-.6 1.600-1.600 1.600h-21.800c-1 0-1.600-.6-1.600-1.600V.7c0-1.300.7-2.200 2-2.200z" fill="#ffe3ef" />
+      <path d="M0-7.500V3" />
     </g>
   );
 }
@@ -104,7 +96,7 @@ export function WheelArt({ golden, won }: { golden: boolean; won?: number | null
             </g>
             <g transform={`rotate(${mid})`}>
               <text className="wh-num" transform={thin ? 'translate(-3.600 -70) rotate(90)' : 'translate(0 -54)'} textAnchor={thin ? 'start' : 'middle'} fontSize={thin ? 11.5 : 13}>
-                {s.kind === 'coins' || s.kind === 'jackpot' ? formatNumber(s.n * (golden ? 2 : 1)) : s.kind === 'piece' ? (golden ? '×2' : 'piece') : `×${s.n * (golden ? 2 : 1)}`}
+                {s.kind === 'coins' || s.kind === 'jackpot' ? formatNumber(s.n * (golden ? 2 : 1)) : s.kind === 'piece' ? (golden ? '×2' : 'piece') : golden ? '×2' : 'home'}
               </text>
             </g>
           </g>

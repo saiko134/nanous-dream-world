@@ -1,4 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// before London 2027 begins: one painting, and the Doomsday pass
+vi.hoisted(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.UTC(2026, 11, 25, 12));
+});
 import { ALBUM, PICTURES } from '../src/config/album';
 import { BIG_ITEMS, isBig } from '../src/config/road';
 import { bestOf, gradeOf, showOrder } from '../src/core/chestOrder';
@@ -10,10 +15,10 @@ const plain = PICTURES.find((p) => !p.gold)!;
 const none = { accessories: [], stickers: [] };
 
 describe('the order of the chest show', () => {
-  const loot: Loot[] = [BIG_ITEMS[0], { kind: 'picture', id: gold.id, isNew: true }, { kind: 'wild' }, { kind: 'picture', id: plain.id, isNew: true }, { kind: 'picture', id: plain.id, isNew: false }, { kind: 'food', id: 'iceCream' as never }, { kind: 'coins', amount: 40 }];
+  const loot: Loot[] = [BIG_ITEMS[0], { kind: 'picture', id: gold.id, isNew: true }, { kind: 'coins', amount: 900, jackpot: true }, { kind: 'decor', id: 'cactus' }, { kind: 'picture', id: plain.id, isNew: true }, { kind: 'picture', id: plain.id, isNew: false }, { kind: 'coins', amount: 40 }];
 
   it('keeps the best for last', () => {
-    expect(showOrder(loot).map((l) => (l.kind === 'picture' ? (l.isNew ? (l.id === gold.id ? 'gold' : 'new') : 'double') : l.kind))).toEqual(['food', 'coins', 'double', 'new', 'gold', 'wild', BIG_ITEMS[0].kind]);
+    expect(showOrder(loot).map((l) => (l.kind === 'picture' ? (l.isNew ? (l.id === gold.id ? 'gold' : 'new') : 'double') : l.kind))).toEqual(['coins', 'double', 'new', 'decor', 'gold', 'coins', BIG_ITEMS[0].kind]);
     expect(bestOf(loot)).toBe(4);
     expect(bestOf([{ kind: 'coins', amount: 1 }])).toBe(0);
   });

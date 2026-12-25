@@ -1,18 +1,20 @@
-/** Level overview per game: worlds of 25 levels, with trophies and challenges. */
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+/** Level overview per game: worlds of 25 levels, their stars, and what you still miss. */
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
 import { useGame, isLevelUnlocked, nextLevelIndex, loadResume } from '../core/store';
 import { GAMES, PER_WORLD, difficultyOf, levelId, levelName, worldIndex, worldOf, type LevelGameId } from '../config/games';
 import { CHALLENGES, TROPHIES_MAX_PER_LEVEL } from '../config/rewards';
 import { prepareLevelInfo, useLevelInfo } from '../games/registry';
 import { Btn, CatAvatar, Modal } from '../ui/components';
-import { BackIcon, LockIcon, TrophyIcon, CheckIcon, ClockIcon, PlayIcon, CrownIcon, BrushIcon } from '../ui/icons';
+import { BackIcon, LockIcon, TrophyIcon, ClockIcon, PlayIcon, CrownIcon, BrushIcon, StarIcon } from '../ui/icons';
 import { GameLogo, SkyBackdrop } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
 import { formatTime } from '../core/util';
+import { goalsOf, percent, stateOf, tally, type Goal, type Tally } from '../core/goals';
 import { sfx } from '../core/feedback';
 import { useThumbnail } from '../games/registry';
-import { artFlag, artOf, roomsReady } from '../games/colorsort/special';
+import { WISH_LEVELS, artFlag, artOf, giftsReady, roomsReady, starFlag } from '../games/colorsort/special';
+import { WishJar, WishStar } from './WishJar';
 
 const ArtPicture = lazy(() => import('../games/colorsort/ArtPicture').then((m) => ({ default: m.ArtPicture })));
 
@@ -40,6 +42,82 @@ function twoLines(name: string) {
   );
 }
 
+/** One star of a level; the wish and the painting of Color Sort have a sign of their own. */
+function GoalStar({ goal, size }: { goal: Goal; size: number }) {
+  if (goal.kind === 'art') return <BrushIcon size={size} className={goal.got ? '' : 'is-empty'} />;
+  if (goal.kind === 'wish') return <WishStar size={size} className={goal.got ? '' : 'is-empty'} />;
+  return <StarIcon size={size} empty={!goal.got} className={goal.got ? '' : 'is-empty'} />;
+}
+
+/** A world at a glance, a piece for every level: gold is all of it, half gold misses something. */
+const Strip = ({ t }: { t: Tally }) => (
+  <span className="lm-strip" aria-hidden>
+    {t.levels.map((s, i) => (
+      <i key={i} className={`is-${s}`} />
+    ))}
+  </span>
+);
+
+/** Every finished level that still holds a star, and which one it is. */
+function MissingList({ game, all, onOpen }: { game: LevelGameId; all: Tally; onOpen: (level: number) => void }) {
+  const records = useGame((s) => s.records);
+  const flags = useGame((s) => s.flags);
+  const todo = all.levels.filter((s) => s === 'open').length;
+  if (!all.missing.length)
+    return (
+      <div className="ms-none">
+        <CrownIcon size={54} />
+        <b className="t-stroke-s">{todo ? 'Nothing missed so far!' : 'You have it all!'}</b>
+        <p>{todo ? `You have every star of the levels you finished. ${todo} ${todo === 1 ? 'level is' : 'levels are'} still waiting for you.` : `Every star of ${GAMES[game].name} is yours. Dudley is very proud of you.`}</p>
+      </div>
+    );
+  return (
+    <>
+      <p className="ms-intro">
+        {all.missing.length === 1 ? 'One level you finished still holds a star.' : `${all.missing.length} levels you finished still hold stars.`} Tap one to go and get {all.missing.length === 1 ? 'it' : 'them'}!
+      </p>
+      {GAMES[game].worlds.map((w) => {
+        const list = all.missing.filter((i) => worldIndex(i) === w.index);
+        if (!list.length) return null;
+        return (
+          <section key={w.index} className="ms-world" style={{ ['--w1' as any]: w.colors[0], ['--w2' as any]: w.colors[1] }}>
+            <h2>
+              <span className="lm-world-num">World {w.index + 1}</span>
+              <b className="t-stroke-s">{w.name}</b>
+              <em>{list.length}</em>
+            </h2>
+            {list.map((i) => (
+              <button
+                key={i}
+                className="ms-row"
+                onClick={() => {
+                  sfx('open');
+                  onOpen(i);
+                }}
+              >
+                <span className="ms-num">{i + 1}</span>
+                <span className="ms-text">
+                  <b>{levelName(game, i)}</b>
+                  <span>
+                    {goalsOf({ records, flags }, game, i)
+                      .filter((g) => !g.got)
+                      .map((g) => (
+                        <small key={g.kind}>
+                          <GoalStar goal={g} size={15} /> {g.short}
+                        </small>
+                      ))}
+                  </span>
+                </span>
+                <i aria-hidden>›</i>
+              </button>
+            ))}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
 export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: number }) {
   const pop = useNav((s) => s.pop);
   const push = useNav((s) => s.push);
@@ -48,8 +126,18 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
   const next = useGame((s) => nextLevelIndex(s, game));
   const look = usePlayerLook();
   const [open, setOpen] = useState<number | null>(null);
+  const [jar, setJar] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const meta = GAMES[game];
+  const all = useMemo(() => tally({ records, flags }, game), [records, flags, game]);
+  const [view, setView] = useState<'all' | 'missing'>('all');
+  const pct = percent(all);
+  const tab = (v: 'all' | 'missing') => {
+    if (v === view) return;
+    sfx('tab');
+    setView(v);
+    scroller.current?.scrollTo(0, 0);
+  };
   // the world you are playing is open; the others fold away until tapped
   const [shown, setShown] = useState<Set<number>>(() => new Set([worldIndex(focus ?? next)]));
   const toggle = (w: number) => {
@@ -78,18 +166,45 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
           <GameLogo game={game} width={150} />
         </div>
         {game === 'colorsort' ? (
-          <span className="lm-gallery">
-            <Btn round variant="rose" icon={<BrushIcon />} sound="open" onClick={() => push({ kind: 'paintings' })} ariaLabel="Dudley's gallery" />
-            {roomsReady(flags).length > 0 && <i />}
+          <span className="lm-tools">
+            <span className="lm-gallery">
+              <Btn round variant="gold" icon={<WishStar size={30} />} sound="open" onClick={() => setJar(true)} ariaLabel="The Wish Jar" />
+              {giftsReady(flags).length > 0 && <i />}
+            </span>
+            <span className="lm-gallery">
+              <Btn round variant="rose" icon={<BrushIcon />} sound="open" onClick={() => push({ kind: 'paintings' })} ariaLabel="Dudley's gallery" />
+              {roomsReady(flags).length > 0 && <i />}
+            </span>
           </span>
         ) : (
           <span style={{ width: 46 }} />
         )}
       </header>
-      <div className="lm-scroll hidden-scroll" ref={scroller}>
-        {meta.worlds.map((w) => {
+      <div className="lm-total">
+        <span className={`lm-sum ${pct === 100 ? 'is-full' : ''}`} aria-label={`${all.stars} of ${all.of} stars, ${pct} percent`}>
+          {pct === 100 ? <CrownIcon size={24} /> : <StarIcon size={24} />}
+          <span>
+            <b>{pct}%</b>
+            <small>
+              {all.stars}/{all.of}
+            </small>
+          </span>
+        </span>
+        <div className="chip-tabs">
+          <button className={view === 'all' ? 'on' : ''} aria-pressed={view === 'all'} onClick={() => tab('all')}>
+            All levels
+          </button>
+          <button className={view === 'missing' ? 'on' : ''} aria-pressed={view === 'missing'} onClick={() => tab('missing')}>
+            Missed {all.missing.length > 0 && <em>{all.missing.length}</em>}
+          </button>
+        </div>
+      </div>
+      <div className="lm-scroll hidden-scroll" ref={scroller} key={view}>
+        {view === 'missing' && <MissingList game={game} all={all} onOpen={setOpen} />}
+        {view === 'all' && meta.worlds.map((w) => {
           const first = w.index * PER_WORLD;
-          const done = w.levels.filter((_, k) => records[levelId(game, first + k)]?.completed).length;
+          const t = tally({ records, flags }, game, first, first + w.levels.length);
+          const whole = t.stars === t.of;
           const isOpen = shown.has(w.index);
           const reachable = isLevelUnlocked({ records }, game, first);
           return (
@@ -100,13 +215,11 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
                 <span className="lm-diff">{difficultyOf(first, game)}</span>
                 <span className={`lm-chev ${isOpen ? 'up' : ''}`} aria-hidden />
               </button>
-              <div className="lm-progress" aria-label={`${done} of ${w.levels.length} finished`}>
-                <span className="lm-bar">
-                  <i style={{ width: `${(done / w.levels.length) * 100}%` }} />
-                </span>
+              <div className={`lm-progress ${whole ? 'is-full' : ''}`} aria-label={`${t.stars} of ${t.of} stars`}>
+                <Strip t={t} />
                 <b>
-                  {reachable ? '' : <LockIcon />}
-                  {done}/{w.levels.length}
+                  {!reachable ? <LockIcon /> : whole ? <CrownIcon /> : <StarIcon />}
+                  {whole ? '100%' : `${t.stars}/${t.of}`}
                 </b>
               </div>
               {isOpen && (
@@ -123,12 +236,15 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
                     const i = first + k;
                     const rec = records[levelId(game, i)];
                     const unlocked = isLevelUnlocked({ records }, game, i);
+                    const goals = goalsOf({ records, flags }, game, i);
+                    const state = stateOf(goals);
+                    const left = goals.filter((g) => !g.got);
                     return (
                       <button
                         key={i}
                         data-level={i}
                         style={{ marginLeft: `${nodeX(k).toFixed(1)}%` }}
-                        className={`lm-node ${rec?.completed ? 'is-done' : ''} ${unlocked ? '' : 'is-locked'} ${i === next ? 'is-next' : ''} ${k === w.levels.length - 1 ? 'is-last' : ''}`}
+                        className={`lm-node ${rec?.completed ? 'is-done' : ''} is-${state} ${unlocked ? '' : 'is-locked'} ${i === next ? 'is-next' : ''} ${k === w.levels.length - 1 ? 'is-last' : ''}`}
                         onClick={() => {
                           sfx(unlocked ? 'open' : 'error');
                           setOpen(i);
@@ -147,18 +263,42 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
                             <BrushIcon size={24} />
                           </span>
                         )}
+                        {/* here Dudley makes a wish; the star is bright until it is in the jar */}
+                        {game === 'colorsort' && WISH_LEVELS.includes(i) && artOf(i) < 0 && (
+                          <span className={`lm-crown lm-wish ${flags[starFlag(i)] ? 'is-in' : ''}`} aria-hidden>
+                            <WishStar size={25} />
+                          </span>
+                        )}
                         {/* "you are here": the player's cat waits on the next level */}
                         {i === next && unlocked && (
                           <span className="lm-you" aria-hidden>
                             <CatAvatar look={look} size={36} />
                           </span>
                         )}
-                        <span className="lm-marks">
-                          <i className={rec?.completed ? 'on' : ''} />
-                          <i className={rec?.challenges[0] ? 'on' : ''} />
-                          <i className={rec?.challenges[1] ? 'on' : ''} />
+                        {unlocked && (
+                          <span className="lm-marks" aria-hidden>
+                            {goals.slice(0, 3).map((g) => (
+                              <GoalStar key={g.kind} goal={g} size={19} />
+                            ))}
+                          </span>
+                        )}
+                        <span className="lm-label">
+                          <span className="lm-name">{twoLines(levelName(game, i))}</span>
+                          {/* finished, but not all of it: what is still there to get */}
+                          {state === 'part' && (
+                            <small className="lm-left">
+                              {left.length === 1 ? (
+                                <>
+                                  <GoalStar goal={left[0]} size={14} /> {left[0].short}
+                                </>
+                              ) : (
+                                <>
+                                  <StarIcon size={14} empty className="is-empty" /> {left.length} stars missed
+                                </>
+                              )}
+                            </small>
+                          )}
                         </span>
-                        <span className="lm-name">{twoLines(levelName(game, i))}</span>
                       </button>
                     );
                   })}
@@ -168,6 +308,7 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
           );
         })}
       </div>
+      {jar && <WishJar onClose={() => setJar(false)} />}
       {open !== null && <LevelSheet game={game} index={open} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -184,6 +325,7 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
   // the goal of a colour level is no spoiler; a finished room or fridge is
   const art = game === 'colorsort' ? artOf(index) : -1;
   const painted = useGame((s) => !!s.flags[artFlag(art)]);
+  const inJar = useGame((s) => !!s.flags[starFlag(index)]);
   const thumb = useThumbnail(game, index, art < 0 && (game === 'colorsort' || !!rec?.completed));
 
   const play = () => {
@@ -213,15 +355,20 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
         {info?.detail && ` · ${info.detail}`}
       </p>
 
+      {game === 'colorsort' && WISH_LEVELS.includes(index) && (
+        <p className="ls-wish">
+          <WishStar size={22} /> {inJar ? 'His wish came true here: the star is in the jar' : 'Dudley makes a wish here: a star for his jar'}
+        </p>
+      )}
       <div className="ls-goals">
         <div className={`ls-goal ${rec?.completed ? 'on' : ''}`}>
-          <span className="ls-check">{rec?.completed ? <CheckIcon /> : null}</span>
+          <StarIcon className="ls-star" empty={!rec?.completed} />
           <span>Complete the level</span>
           <b>+30</b>
         </div>
         {ch.map((c, k) => (
           <div key={c.id} className={`ls-goal ${rec?.challenges[k] ? 'on' : ''}`}>
-            <span className="ls-check">{rec?.challenges[k] ? <CheckIcon /> : null}</span>
+            <StarIcon className="ls-star" empty={!rec?.challenges[k]} />
             <span>
               {c.label}
               {c.id === 'moves' && info?.parMoves ? ` (${info.parMoves})` : ''}

@@ -1,27 +1,30 @@
 /**
- * The announcement of a new season, shown once: lightning, the logo, and the
- * three outfits taking turns on the stage.
+ * The announcement of a new season, shown once: the logo, and the outfits
+ * taking turns on the stage.
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNav } from '../app/nav';
-import { HEADLINERS, LAST_TIER, PASS, SEASON_FLAG, type PassReward } from '../config/battlepass';
-import { ACCESSORIES, SKIN_MAP } from '../config/cosmetics';
-import { STICKERS } from '../config/stickers';
+import { HEADLINERS, LAST_TIER, PASS, SEASON_FLAG, TIERS, type PassReward } from '../config/battlepass';
+import { SKIN_MAP } from '../config/cosmetics';
 import { useGame } from '../core/store';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import { sfx, haptic } from '../core/feedback';
 import { Btn, RarityChip } from '../ui/components';
 import { ClockIcon, CloseIcon } from '../ui/icons';
 import { useSeason } from '../ui/useSeason';
-import { DoomLogo, DoomSky, RewardArt, rewardTint } from '../ui/pass';
+import { PassLogo, PASS_ENV, PassSky, RewardArt, rewardTint } from '../ui/pass';
 
 /** the big prize opens and closes the show */
 const SHOW = [...HEADLINERS].reverse();
-const FACTS: { reward: PassReward; big: string; small: string }[] = [
-  { reward: { kind: 'skin', id: 'crimsonHex' }, big: String(HEADLINERS.length), small: 'outfits' },
-  { reward: { kind: 'accessory', id: 'portalGoggles' }, big: String(ACCESSORIES.filter((a) => a.price === null && !a.from).length), small: 'accessories' },
-  { reward: { kind: 'sticker', id: 'portal' }, big: String(STICKERS.filter((s) => !s.from).length), small: 'podium stickers' },
-];
+const count = (kind: PassReward['kind']) => String(TIERS.filter((t) => t.reward.kind === kind).length);
+/** one of each kind to show, and how many there are */
+const FACTS: { reward: PassReward; big: string; small: string }[] = (
+  [
+    ['skin', 'outfits'],
+    ['accessory', 'accessories'],
+    ['sticker', 'podium stickers'],
+  ] as const
+).map(([kind, small]) => ({ reward: TIERS.filter((t) => t.reward.kind === kind).at(kind === 'accessory' ? 7 : 0)!.reward, big: count(kind), small }));
 
 export function SeasonScreen() {
   const pop = useNav((s) => s.pop);
@@ -64,15 +67,15 @@ export function SeasonScreen() {
 
   return (
     <div className="full-screen ss-screen" style={{ ['--tint' as string]: tint }}>
-      <DoomSky tint={tint} embers={16} />
+      <PassSky tint={tint} embers={16} />
       <Btn round size="s" variant="lav" className="ss-close is-abs" icon={<CloseIcon />} sound="close" onClick={pop} ariaLabel="Close" />
       <div className="ss-title">
         <span className="ss-new">NEW SEASON</span>
-        <DoomLogo width="100%" />
+        <PassLogo width="100%" />
         <p>{PASS.tagline}</p>
       </div>
       <div className="ss-stage">
-        <CatStage env="doom" look={{ skin: id }} tint={tint} fade={44} active={top} turntable onReady={(a) => (api.current = a)} />
+        <CatStage env={PASS_ENV} look={{ skin: id }} tint={tint} fade={44} active={top} turntable onReady={(a) => (api.current = a)} />
         <i className="ps-flash" key={i} />
         <div className="ss-who" key={`w${i}`}>
           <span>

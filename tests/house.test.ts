@@ -18,6 +18,9 @@ import {
   priceOf,
   worthOf,
   PLUSHES,
+  LONDON_DECOR,
+  WISH_DECOR,
+  PAINTED,
 } from '../src/config/furniture';
 import { DECOR_MAP, FIRST_DECOR, ROOMS, STAMP_PRIZES, friendReward } from '../src/config/home';
 import { cleanHome, freshHome } from '../src/core/care';
@@ -172,7 +175,9 @@ describe('cosy points and house levels', () => {
       .flatMap((p) => (p.kind === 'decor' ? [p.id] : []));
     expect(new Set(prizes).size).toBe(prizes.length);
     for (const id of prizes) expect(fromOf(id), id).toMatch(/level \d+/);
-    for (const f of FURNITURE) if (f.price === null) expect(prizes.includes(f.id) || STAMP_PRIZES.includes(f.id) || PLUSHES.some((p) => p.id === f.id), f.id).toBe(true);
+    // (tests/london and tests/wishjar look after the ones of the pass and the jar)
+    const elsewhere = new Set([...LONDON_DECOR, ...WISH_DECOR, ...Object.values(PAINTED).map((id) => [id])].map(([id]) => id));
+    for (const f of FURNITURE) if (f.price === null) expect(prizes.includes(f.id) || STAMP_PRIZES.includes(f.id) || PLUSHES.some((p) => p.id === f.id) || elsewhere.has(f.id), f.id).toBe(true);
     // the whole shop is far more than enough for the last level
     expect(FURNITURE.reduce((s, f) => s + worthOf(f), 0)).toBeGreaterThan(cosyFor(TOP_LEVEL) * 1.5);
     // and there is room for it: a house full of nice things gets there without the giants of the garden

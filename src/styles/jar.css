@@ -1,0 +1,143 @@
+/* The Wish Jar of Color Sort */
+.jar-top {
+  display: grid;
+  grid-template-columns: 138px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.jar-art {
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 8px rgba(80, 40, 120, 0.25));
+}
+.jar-star {
+  transform-box: fill-box;
+  animation: fadeIn 420ms both;
+}
+.jar-text > b {
+  color: var(--ink);
+  font-size: 42px;
+  font-weight: 800;
+  line-height: 0.95;
+}
+.jar-text > b small {
+  color: #9a86ac;
+  font-size: 22px;
+}
+.jar-text p {
+  margin: 4px 0 7px;
+  color: var(--ink-soft);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.jar-where {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #92799f;
+  font-size: 13px;
+  font-weight: 700;
+}
+.jar-gifts {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.jar-gifts li {
+  display: grid;
+  grid-template-columns: 50px 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  padding: 3px 11px 3px 9px;
+  border: 2.5px solid #ead9ee;
+  border-radius: 18px;
+  background: #fff;
+}
+.jar-gifts li.is-ready {
+  border-color: #ffc23c;
+  background: linear-gradient(180deg, #fffdf2, #fff0c4);
+}
+.jar-gifts li.is-got {
+  background: #f1fbf6;
+  border-color: #bfe6d8;
+}
+.jar-gifts li.is-got .jar-pic {
+  opacity: 0.6;
+}
+.jar-gifts b {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.jar-gifts i {
+  color: #92799f;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 700;
+}
+.jar-at {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: #7a4a08;
+  font-size: 16px;
+  font-weight: 800;
+}
+.jar-pic {
+  display: grid;
+  place-items: center;
+}
+.jar-pic .cat-avatar {
+  background: none;
+}
+.jar-got {
+  margin: 10px 0 0;
+  color: #1f8a6c;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+}
+/* on the level map */
+.lm-wish {
+  left: 36px;
+  top: -8px;
+  rotate: 8deg;
+}
+.lm-tools {
+  display: flex;
+  gap: 7px;
+}
+.lm-node.is-done .lm-wish:not(.is-in) svg {
+  animation: none;
+  filter: grayscale(0.7) opacity(0.75);
+}
+.ls-wish {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 5px 12px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff6d0, #ffe7a0);
+  color: #7a4a08;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+@media (max-width: 345px) {
+  /* room for two buttons next to the name of the game */
+  .lm-tools { gap: 4px; }
+  .lm-colorsort .screen-head { gap: 6px; padding-inline: 8px; }
+  .lm-colorsort .lm-logo { min-width: 0; }
+  .lm-colorsort .lm-logo > * { max-width: 100%; }
+  .lm-colorsort .screen-head .btn-round { zoom: 0.88; }
+  .jar-gifts li { grid-template-columns: 40px 42px minmax(0, 1fr) auto; gap: 6px; padding-inline: 7px; }
+  .jar-gifts .btn { min-height: 38px; padding-inline: 9px; font-size: 13px; }
+  .jar-gifts b { font-size: 13.5px; }
+  .jar-pic > * { zoom: 0.8; }
+}

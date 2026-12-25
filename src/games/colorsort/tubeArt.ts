@@ -6,7 +6,7 @@
  * All sizes hang on one number: w, how wide a tube is on the screen.
  * A tube stands on 0,0 and goes up (so y is negative).
  */
-import { COLORS, signPath } from './palette';
+import { COLORS, colorIn, signPath, type SortColor } from './palette';
 import { KIND, type Material } from './materials';
 import { mulberry32 } from '../../core/util';
 
@@ -77,6 +77,9 @@ export class TubeArt {
   get kind() {
     return KIND[this.material];
   }
+  private color(k: number): SortColor {
+    return colorIn(this.material, k);
+  }
   /** from the floor inside to the edge */
   depth = (cap: number) => cap * this.cell + this.neck;
   height = (cap: number) => this.floor + this.depth(cap);
@@ -146,7 +149,7 @@ export class TubeArt {
       c.fill(this.tube('out', cap));
       if (only >= 0) {
         c.globalAlpha = 0.24;
-        c.fillStyle = COLORS[only].base;
+        c.fillStyle = this.color(only).base;
         c.fill(this.tube('in', cap));
         c.globalAlpha = 1;
       }
@@ -357,7 +360,7 @@ export class TubeArt {
   /** a tube that only takes one colour wears a bow of it */
   bow(only: number) {
     const { w } = this;
-    const k = COLORS[only];
+    const k = this.color(only);
     return this.pic(`bow${only}`, -w * 0.72, -w * 0.32, w * 1.44, w * 0.8, (c) => {
       c.strokeStyle = INK;
       c.lineJoin = 'round';
@@ -606,7 +609,7 @@ export class TubeArt {
     const r = this.ri * 0.985;
     const m = r * 1.08;
     return this.pic(`pearl${k}`, -m, -m, m * 2, m * 2, (c) => {
-      const col = k < 0 ? { hi: '#a292cc', base: '#6d5b9c', lo: '#3f3168' } : COLORS[k];
+      const col = k < 0 ? { hi: '#a292cc', base: '#6d5b9c', lo: '#3f3168' } : this.color(k);
       if (this.material !== 'pearl') {
         BEADS[this.material as keyof typeof BEADS]?.(c, r, col, k);
         if (k < 0) this.question(c, 0, r * 0.06, r * 1.25);
@@ -647,6 +650,71 @@ export class TubeArt {
     });
   }
 
+  /** Dudley would like this colour */
+  star() {
+    const r = this.w * 0.17;
+    return this.pic('star', -r * 1.4, -r * 1.4, r * 2.8, r * 2.8, (c) => {
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const q = i % 2 ? r * 0.52 : r;
+        c.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+      }
+      c.closePath();
+      c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(90,40,10,.8)';
+      c.lineWidth = r * 0.52;
+      c.stroke();
+      c.strokeStyle = '#fff';
+      c.lineWidth = r * 0.24;
+      c.stroke();
+      const g = c.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, '#fff3a6');
+      g.addColorStop(0.5, '#ffd23f');
+      g.addColorStop(1, '#ff9e1b');
+      c.fillStyle = g;
+      c.fill();
+    });
+  }
+
+  /** … and this one not: a face with its tongue out */
+  yuck() {
+    const r = this.w * 0.17;
+    return this.pic('yuck', -r * 1.4, -r * 1.4, r * 2.8, r * 2.8, (c) => {
+      c.beginPath();
+      c.arc(0, 0, r * 1.08, 0, TAU);
+      c.lineWidth = r * 0.42;
+      c.strokeStyle = 'rgba(40,60,20,.8)';
+      c.stroke();
+      c.lineWidth = r * 0.2;
+      c.strokeStyle = '#fff';
+      c.stroke();
+      const g = c.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, '#d6f29a');
+      g.addColorStop(1, '#8cc63f');
+      c.fillStyle = g;
+      c.fill();
+      c.strokeStyle = '#33521a';
+      c.lineCap = 'round';
+      c.lineWidth = r * 0.17;
+      for (const s of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(s * r * 0.62, -r * 0.42);
+        c.lineTo(s * r * 0.26, -r * 0.2);
+        c.lineTo(s * r * 0.62, -r * 0.04);
+        c.stroke();
+      }
+      c.beginPath();
+      c.moveTo(-r * 0.46, r * 0.36);
+      c.quadraticCurveTo(0, r * 0.16, r * 0.46, r * 0.36);
+      c.stroke();
+      c.fillStyle = '#ff6f91';
+      c.beginPath();
+      c.ellipse(r * 0.12, r * 0.52, r * 0.2, r * 0.3, 0, 0, TAU);
+      c.fill();
+    });
+  }
+
   private question(c: CanvasRenderingContext2D, x: number, y: number, size: number) {
     c.font = `800 ${size}px ${FONT}`;
     c.textAlign = 'center';
@@ -677,7 +745,7 @@ export class TubeArt {
   private fill(c: CanvasRenderingContext2D, k: number): CanvasPattern {
     let p = this.fills.get(k);
     if (p) return p;
-    const col = k < 0 ? { hi: '#8d7cbc', base: '#5f4e90', lo: '#42336c' } : COLORS[k];
+    const col = k < 0 ? { hi: '#8d7cbc', base: '#5f4e90', lo: '#42336c' } : this.color(k);
     const w = this.ri * 2 + 4;
     const h = Math.ceil(this.cell * 3.7);
     const img = document.createElement('canvas');
@@ -828,7 +896,7 @@ export class TubeArt {
         // you look a little down on it: a lens of lighter colour
         for (let i = pts.length - 2; i >= 0; i -= 2) c.lineTo(pts[i], pts[i + 1] - (last ? 0.13 : 0.06) * w * Math.sqrt(Math.max(0, 1 - (pts[i] / ri) ** 2)));
         c.closePath();
-        c.fillStyle = s.hid > 0.5 ? '#9f8fd0' : COLORS[s.c].hi;
+        c.fillStyle = s.hid > 0.5 ? '#9f8fd0' : this.color(s.c).hi;
         c.globalAlpha = last ? 1 : 0.55;
         c.fill();
         // a head of foam
@@ -844,7 +912,7 @@ export class TubeArt {
           c.fill();
         }
       } else {
-        c.strokeStyle = s.hid > 0.5 ? '#a596d4' : COLORS[s.c].hi;
+        c.strokeStyle = s.hid > 0.5 ? '#a596d4' : this.color(s.c).hi;
         c.globalAlpha = last ? 0.9 : 0.5;
         c.lineWidth = w * (last ? 0.05 : 0.035);
         c.stroke();

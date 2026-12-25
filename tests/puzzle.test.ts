@@ -1,21 +1,23 @@
-/** The painting of the album: 64 pieces that fit, each in a place of its own. */
+/** The paintings of the album: 64 pieces that fit, each in a place of its own. */
 import { describe, expect, test } from 'vitest';
-import { ALBUM, ART_EDGE, PAINTING, PANELS, PICTURES, placeOf } from '../src/config/album';
+import { ALBUM, ART_EDGE, PAINTING, PICTURES, panelsOf, piecesOf, placeOf } from '../src/config/album';
 import { pieceSides } from '../src/ui/puzzle';
 
 const { across, down, cols, rows, tall } = PAINTING;
 
 describe('the big painting', () => {
-  test('every page fills its part, and together they are the whole painting', () => {
-    expect(PICTURES).toHaveLength(across * down);
+  test.each([1, 2] as const)('painting %i: every page fills its part, and together they are all of it', (vol) => {
+    expect(PICTURES).toHaveLength(across * down * 2);
+    const pieces = piecesOf(vol);
+    expect(pieces).toHaveLength(across * down);
     for (const s of ALBUM) expect(s.pictures.map((p) => p.cell).sort()).toEqual([...Array(cols * rows).keys()]);
-    const places = PICTURES.map((p) => placeOf(p).join());
+    const places = pieces.map((p) => placeOf(p).join());
     expect(new Set(places).size).toBe(across * down);
-    for (const p of PICTURES) {
+    for (const p of pieces) {
       const [c, r] = placeOf(p);
       expect(c >= 0 && c < across && r >= 0 && r < down, p.id).toBe(true);
     }
-    expect(PANELS.map((s) => s.at)).toEqual([
+    expect(panelsOf(vol).map((s) => s.at)).toEqual([
       [0, 0],
       [1, 0],
       [0, 1],

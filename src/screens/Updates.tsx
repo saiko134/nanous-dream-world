@@ -65,6 +65,7 @@ export function UpdatesScreen() {
                 pop();
                 if (show.to === 'home') goHome();
                 else if (show.to === 'locker') setTab(TAB.locker);
+                else if (show.to === 'shop') setTab(TAB.shop);
                 else if (typeof show.to === 'string') startGame(show.to);
                 else push(show.to);
               }}

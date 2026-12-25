@@ -184,6 +184,7 @@
   position: absolute;
   inset: 0 0 74px;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   animation: popIn 420ms var(--ease-spring);
 }
@@ -1072,7 +1073,7 @@
   color: #dcd8f7;
 }
 @media (max-height: 740px) {
-  .ss-title { width: min(70vw, 300px); }
+  .ss-screen > .ss-title { width: min(70vw, 300px); }
   .ss-who h2 { font-size: 28px; }
   .ss-facts .cat-avatar, .ss-facts .sticker { zoom: 0.8; }
 }
@@ -1083,13 +1084,31 @@
   .ps-track, .ps-missions { height: 160px; }
   .ps-box { height: 90px; margin-top: 3px; }
   .is-big .ps-box { height: 104px; }
-  .ss-title { width: min(62vw, 260px); }
+  /* the clock hangs into the picture here: it stays below that, and above the name */
+  .ps-show { inset: 26px 0 70px; }
+  .ps-stage { inset: -2px 0 34px; }
+  .ss-screen > .ss-title { width: min(60vw, 250px); }
+  .ss-title p { font-size: var(--fs-s); margin-top: 2px; }
+  .ss-stage { min-height: 170px; }
+  .ss-stage .cat-stage { inset: -34px 0 -16px; }
+  .ss-dots { margin: 0 0 3px; }
   .ss-facts > span { padding: 2px 4px; }
   .ss-go { margin-top: 7px; }
   .ss-go small { margin-top: 6px; }
   .pe-podium { min-width: 150px; }
   .pe-podium .podium-num { font-size: 30px; }
   .pe-podium .podium-top { padding: 6px 6px 4px; }
+}
+@media (max-width: 345px) {
+  .ps-action { gap: 6px; padding: 4px 6px; }
+  .ps-action .ps-locked { gap: 4px; padding: 6px 9px 7px; letter-spacing: -0.2px; }
+  .ps-action .ps-locked > svg:first-child { display: none; }
+  .ps-action .ps-all { padding-inline: 13px; font-size: var(--fs-s); }
+  .ps-claim { min-width: 150px; }
+  .ss-facts { gap: 4px; padding: 0 6px; }
+  .ss-facts > span { min-width: 0; gap: 3px; padding-inline: 2px; }
+  .ss-facts small { font-size: 10px; letter-spacing: -0.2px; }
+  .ss-facts .cat-avatar, .ss-facts .sticker { zoom: 0.62; }
 }
 @media (max-height: 540px) {
   /* tiny: let the whole page scroll instead of squeezing it */
@@ -1254,7 +1273,8 @@
 .chip-tabs button {
   position: relative;
 }
-.chip-tabs .tab-dot {
+.chip-tabs .tab-dot,
+.al-vols .tab-dot {
   position: absolute;
   top: 5px;
   right: 7px;

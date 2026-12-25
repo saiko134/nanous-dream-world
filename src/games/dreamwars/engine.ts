@@ -10,13 +10,13 @@ import type { MusicTheme } from '../../core/audio/engine';
 import { clamp } from '../../core/util';
 import { bossArt, warsArt, type Art, type BossArt, type LightName } from './art';
 import { Batch, type Ink, type Pic, type RGB } from './batch';
-import { drawMarks, drawThrown } from './bosses/attacks';
+import { CAPTAIN, drawAim, drawMarks, drawOrb, drawThrown } from './bosses/attacks';
 import { paintBoss } from './bosses/portrait';
 import { calmPose } from './bosses/rigs';
 import { BossShow } from './bosses/show';
 import { PERK_MAP, type Perk } from './perks';
 import { SHEET, type SpriteName } from './sheet';
-import { BOSSES, BOSS_EVERY, BOSS_NAMES, CHAIN_STEP, LASTS, MAX_MULT, MAX_WEAPON, MOODS, W, World, type BossKind, type DropKind, type Foe, type GameEvent, type ShotKind, type Timed } from './world';
+import { AIM, BOSSES, BOSS_EVERY, BOSS_NAMES, CHAIN_STEP, LASTS, MAX_MULT, MAX_WEAPON, MOODS, W, World, type BossKind, type DropKind, type Foe, type GameEvent, type ShotKind, type Timed } from './world';
 
 export interface WarsResult {
   points: number;
@@ -904,6 +904,7 @@ export class WarsGame {
         const at = (boss && this.show?.mouth) || { x: e.foe.x, y: e.foe.y + 8 };
         this.ring(at.x, at.y, boss ? 2.6 : 0.9, 0.1, boss ? hex('#ff6f8f') : GOLD, 0.55, 0.9, 'wave');
         if (boss) sfx('warsCharge', { pitch: e.act.endsWith('big') ? 1 : 1.4 });
+        else if (e.act === 'captain') sfx('warsCharge', { pitch: 1.9, gain: 0.7 });
         if (boss && e.act.endsWith('big')) {
           this.special = { id: this.ids++, text: SPECIAL[BOSSES[e.foe.skin]] };
           this.specialT = 1.7;
@@ -989,6 +990,14 @@ export class WarsGame {
       case 'captain':
         sfx('warsWarn', { important: true });
         break;
+      case 'salvo': {
+        const tint = CAPTAIN[e.foe.skin];
+        this.ring(e.foe.x, e.foe.y + 20, 0.3, 1.5, tint, 0.35, 0.95, 'wave');
+        this.flash(e.foe.x, e.foe.y + 22, 2.4, tint, 0.2);
+        this.shake(0.1);
+        sfx('warsThrow', { pitch: 1.2 });
+        break;
+      }
       case 'wave':
         if (e.n > 1) sfx('warsWave', { pitch: Math.min(7, e.n - 1) });
         this.enter(Math.floor((e.n - 1) / BOSS_EVERY) % ZONES.length, e.n);
@@ -1298,12 +1307,18 @@ export class WarsGame {
 
     /* what the nightmares throw: always on top, or it would not be fair */
     for (const o of w.shots) {
+      if (o.kind === 'bubble' || o.kind === 'zap') {
+        drawOrb(b, s, l, ink, o, t);
+        continue;
+      }
+      // a shadow behind everything: it has to stand out on a bright sky too
+      if (o.kind !== 'bark' && o.kind !== 'twister') b.put(l.core, o.x, o.y, o.r / 6.5, o.r / 6.5, ink({ a: 0.6, tint: hex('#1c0840') }));
       if (drawThrown(o, b, s, l, ink, t)) continue;
       const tint = SHOT_GLOW[o.kind] ?? PINK;
       const g = 1 + Math.sin(t * 14 + o.x) * 0.08;
       b.put(l.glow, o.x, o.y, (o.r / 13) * g, (o.r / 13) * g, ink({ a: 0.85, add: 0.75, tint }));
       const sp = SHOT_SPRITE[o.kind];
-      if (sp) b.put(s[sp], o.x, o.y, 1, 1, ink({ rot: o.kind === 'zap' ? 0 : o.kind === 'shard' ? Math.atan2(o.vy, o.vx) + Math.PI : o.kind === 'bunny' ? Math.sin(o.t * 9) * 0.25 : o.rot }));
+      if (sp) b.put(s[sp], o.x, o.y, 1, 1, ink({ rot: o.kind === 'shard' ? Math.atan2(o.vy, o.vx) + Math.PI : o.kind === 'bunny' ? Math.sin(o.t * 9) * 0.25 : o.rot }));
       else {
         b.put(l.core, o.x, o.y, 0.62 * g, 0.62 * g, ink({ tint: hex('#ff5fb4') }));
         b.put(l.core, o.x - 1.5, o.y - 2, 0.26, 0.26, ink({ add: 0.6 }));
@@ -1366,7 +1381,14 @@ export class WarsGame {
         break;
       case 'bat': {
         const up = Math.sin(f.t * 15 + f.a) > 0;
-        b.put(s[up ? 'bat0' : 'bat1'], f.x, f.y + (up ? 0 : -2), 1.08 * sx, 1.08 * sy, ink({ rot: Math.cos(f.t * 2.6) * 0.16, flash }));
+        // sent by a captain: red hot, with a tail
+        const sent = f.skin === 1;
+        if (sent) {
+          b.put(l.streak, f.x, f.y - 26, 3.2, 0.8, ink({ a: 0.6, tint: hex('#2a0838') }));
+          b.put(l.streak, f.x, f.y - 24, 2.2, 0.7, ink({ a: 0.95, add: 0.7, tint: CAPTAIN[0] }));
+          b.put(l.glow, f.x, f.y, 1.5, 1.5, ink({ a: 0.8, add: 0.8, tint: CAPTAIN[0] }));
+        }
+        b.put(s[up ? 'bat0' : 'bat1'], f.x, f.y + (up ? 0 : -2), 1.08 * sx, 1.08 * sy, ink({ rot: Math.cos(f.t * 2.6) * 0.16, flash, tint: sent ? hex('#ffb3b8') : undefined }));
         break;
       }
       case 'ghost':
@@ -1377,7 +1399,7 @@ export class WarsGame {
         const aim = f.act === 'aim';
         if (aim) {
           b.put(l.glow, f.x, f.y + 20, 1.7, 1.7, ink({ a: 0.5 + 0.4 * Math.sin(t * 40), add: 1, tint: GOLD }));
-          b.put(l.streak, f.x, f.y + 170, 0.8, 2.6, ink({ a: 0.24, add: 1, tint: GOLD }));
+          drawAim(b, l, ink, [{ x: f.x, y: f.y + 22, a: Math.PI / 2 }], CAPTAIN[3], f.actT, this.world.h - f.y, t);
         }
         b.put(s.cloud, f.x + (aim ? Math.sin(t * 60) * 1.6 : 0), f.y + Math.sin(f.t * 2) * 3, 1.06 * sx, 1.06 * sy, ink({ flash }));
         break;
@@ -1403,13 +1425,26 @@ export class WarsGame {
         const pic = ([up ? 'bat0' : 'bat1', 'ghost', 'ufo', 'cloud'] as const)[f.skin];
         const g = [2.05, 2.05, 1.5, 1.42][f.skin];
         const top = [27, 33, 39, 38][f.skin];
+        const own = CAPTAIN[f.skin];
+        if (aim) drawAim(b, l, ink, this.world.lanes(f), own, f.actT, this.world.h - f.y, t);
         b.put(l.glow, f.x, f.y, 3.3, 3.3, ink({ a: 0.42 + 0.14 * Math.sin(t * 5), add: 1, tint: aim ? hex('#ff7a5c') : hex('#c58bff') }));
         const x = f.x + (aim ? Math.sin(t * 60) * 2 : 0);
         const rot = Math.sin(f.t * 1.9) * 0.1;
         b.put(s[pic], x, f.y, g * sx, g * sy, ink({ rot, flash }));
         // his crown, a little too big for him
         b.put(l.crown, x + Math.sin(rot) * top, f.y - Math.cos(rot) * top * sy - Math.abs(Math.sin(f.t * 4)) * 1.6, 1, 1, ink({ rot: rot * 1.6 - 0.06, flash: flash * 0.5 }));
-        if (aim) b.put(l.glow, f.x, f.y + 22, 1.5, 1.5, ink({ a: 0.6 + 0.35 * Math.sin(t * 40), add: 1, tint: GOLD }));
+        if (aim) {
+          // he fills up: rings close in on what he is about to throw
+          const u = 1 - f.actT / AIM.time;
+          for (const k of [0, 0.5]) {
+            const v = (u * 2 + k) % 1;
+            b.put(l.ring, f.x, f.y + 8, 1.7 - v * 1.1, 1.7 - v * 1.1, ink({ a: v, tint: WHITE }));
+          }
+          b.put(l.glow, f.x, f.y + 24, 0.7 + u * 1.5, 0.7 + u * 1.5, ink({ a: 0.7 + 0.3 * Math.sin(t * 40), add: 0.9, tint: own }));
+          b.put(l.core, f.x, f.y + 24, 0.2 + u * 0.4, 0.2 + u * 0.4, ink({ a: 0.9 }));
+          const g2 = 0.8 + 0.12 * Math.sin(t * 26);
+          b.put(l.warn, f.x + f.r + 22, f.y - f.r * 0.7, g2, g2, ink({ a: Math.min(1, u * 6) }));
+        }
         break;
       }
       case 'gold':

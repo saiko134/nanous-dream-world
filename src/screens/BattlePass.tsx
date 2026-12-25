@@ -1,10 +1,10 @@
 /**
- * The pass: thirty free tiers. The chosen reward stands on the stage (outfits
+ * The pass: free tiers. The chosen reward stands on the stage (outfits
  * and accessories on Dudley himself, stickers on a podium block), below it the
  * energy bar, the track with all tiers and today's missions.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNav, usePlayerLook } from '../app/nav';
+import { TAB, useNav, usePlayerLook } from '../app/nav';
 import {
   ENERGY,
   LAST_TIER,
@@ -30,7 +30,7 @@ import { nextLevelIndex, useGame } from '../core/store';
 import { sfx, haptic } from '../core/feedback';
 import { Btn, CountUp, RarityChip, burstAt, coinShower } from '../ui/components';
 import { BackIcon, CheckIcon, ClockIcon, HangerIcon, LockIcon, PlayIcon, PodiumIcon } from '../ui/icons';
-import { CoinPile, DoomLogo, DoomSky, EnergyIcon, RewardArt, isWorn, rewardLook, rewardTint, wearReward } from '../ui/pass';
+import { CoinPile, PassLogo, PASS_ENV, PassSky, EnergyIcon, RewardArt, isWorn, rewardLook, rewardTint, wearReward } from '../ui/pass';
 import { Sticker } from '../ui/stickers';
 import { useCountdown } from '../ui/useCountdown';
 import { useSeason } from '../ui/useSeason';
@@ -60,7 +60,7 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
   const t = TIERS[sel - 1];
   const r = t.reward;
   const tint = rewardTint(r);
-  const onCat = r.kind === 'skin' || r.kind === 'accessory';
+  const onCat = r.kind === 'skin' || r.kind === 'accessory' || r.kind === 'style';
   const missionsDone = pass.day.date === dayKey() ? pass.day.done.length : 0;
 
   useEffect(() => clearPassNews(), [clearPassNews]);
@@ -99,7 +99,7 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
       sfx('confetti');
       confetti();
     }
-    if (got.kind === 'sticker') burstAt(hero.current, 22, 130);
+    if (got.kind === 'sticker' || got.kind === 'decor' || got.kind === 'chest') burstAt(hero.current, 22, 130);
     else api.current?.equipBurst();
   };
   const claim = () => {
@@ -122,11 +122,11 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
 
   return (
     <div className="full-screen ps-screen" style={{ ['--tint' as string]: tint }}>
-      <DoomSky tint={tint} />
+      <PassSky tint={tint} />
       <header className="screen-head ps-head">
         <Btn round variant="lav" icon={<BackIcon />} sound="close" onClick={pop} ariaLabel="Back" />
         <div className="ps-logo">
-          <DoomLogo width="100%" />
+          <PassLogo width="100%" />
         </div>
         <span className="ps-free">FREE</span>
         <span className={`ps-time ${over ? 'is-over' : clock.soon ? 'is-soon' : ''}`} role="timer">
@@ -137,7 +137,7 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
 
       <div className="ps-hero" ref={hero}>
         <div className={`ps-stage ${onCat ? '' : 'is-off'}`}>
-          <CatStage env="doom" look={rewardLook(r, mine, hides)} tint={tint} fade={44} active={onTop && onCat} turntable onReady={(a) => (api.current = a)} />
+          <CatStage env={PASS_ENV} look={rewardLook(r, mine, hides)} tint={tint} fade={44} active={onTop && onCat} turntable onReady={(a) => (api.current = a)} />
         </div>
         {r.kind === 'sticker' && (
           <div className="ps-show" key={sel}>
@@ -150,6 +150,14 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
             <i className="ps-halo" />
             <span className="ps-bigcoins">
               <CoinPile amount={r.amount} size={170} />
+            </span>
+          </div>
+        )}
+        {(r.kind === 'decor' || r.kind === 'chest') && (
+          <div className="ps-show" key={sel}>
+            <i className="ps-halo" />
+            <span className="ps-bigthing">
+              <RewardArt reward={r} size={210} />
             </span>
           </div>
         )}
@@ -224,6 +232,9 @@ function TierAction({
   onWorn: () => void;
 }) {
   const push = useNav((s) => s.push);
+  const closeAll = useNav((s) => s.closeAll);
+  const setTab = useNav((s) => s.setTab);
+  const chests = useGame((s) => s.road.gifts.length);
   const r = t.reward;
   const worn = useGame((s) => isWorn(r, s));
   const all =
@@ -273,6 +284,22 @@ function TierAction({
         <span className="equipped-badge">
           <CheckIcon /> COLLECTED
         </span>
+      ) : r.kind === 'chest' ? (
+        <Btn variant="mint" shine sound="open" onClick={() => push({ kind: 'road', open: chests ? 'week' : undefined })}>
+          {chests ? 'OPEN IT' : 'To the Dream Road'}
+        </Btn>
+      ) : r.kind === 'decor' ? (
+        <Btn
+          variant="mint"
+          shine
+          sound="open"
+          onClick={() => {
+            closeAll();
+            setTab(TAB.home);
+          }}
+        >
+          Put it in his house
+        </Btn>
       ) : r.kind === 'sticker' ? (
         <Btn variant="mint" shine icon={<PodiumIcon />} sound="open" onClick={() => push({ kind: 'podium' })}>
           Stick it on my podium
@@ -301,7 +328,7 @@ export function EnergyBar({ energy }: { energy: number }) {
         <span>
           <EnergyIcon size={18} />
           {p.done ? (
-            'All thirty tiers reached!'
+            `All ${LAST_TIER} tiers reached!`
           ) : (
             <>
               <CountUp value={p.have} /> / {p.need} {PASS.energy.toLowerCase()}
@@ -392,7 +419,7 @@ const TierCard = memo(function TierCard({
       </span>
       <span className="ps-box">
         <RewardArt reward={t.reward} size={big ? 86 : 62} />
-        <small>{t.reward.kind === 'coins' ? t.reward.amount : rewardName(t.reward)}</small>
+        <small>{t.reward.kind === 'coins' ? t.reward.amount.toLocaleString('en-US') : rewardName(t.reward)}</small>
         {state === 'got' && <CheckIcon className="ps-mark" />}
         {state === 'locked' && <LockIcon className="ps-mark is-lock" />}
         {state === 'ready' && <span className="ps-ready">CLAIM</span>}
@@ -475,7 +502,7 @@ export function Missions({ day: kept, unit, word }: { day: PassState['day']; uni
 function Haul({ list, onClose }: { list: PassTier[]; onClose: () => void }) {
   return (
     <div className="ps-haul is-abs" role="dialog" aria-label="Rewards collected">
-      <DoomSky embers={10} />
+      <PassSky embers={10} />
       <h2 className="t-stroke">All yours!</h2>
       <div className="ps-haul-grid hidden-scroll">
         {list.map((t, i) => {

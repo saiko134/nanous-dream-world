@@ -1,20 +1,45 @@
 /**
- * The album: one big painting, "Dudley's Big Dream", cut into 64 pieces.
- * Every page is one of its eight worlds, eight pieces each, and a full page is
- * worth an outfit you cannot buy anywhere. The painting itself is made by
- * scripts/bake-pics.mjs (src/art); ui/puzzle.ts cuts it into pieces.
+ * The album: big paintings, cut into 64 pieces each. Every page is one of the
+ * eight worlds of a painting, eight pieces each, and a full page is worth an
+ * outfit you cannot buy anywhere. The paintings themselves are made by
+ * scripts/bake-pics.mjs (src/art); ui/puzzle.ts cuts them into pieces.
+ *
+ * The first one, "Dudley's Big Dream":
  *
  *   space   winter
  *   fairy   blossom
  *   candy   desert
  *   sea     pirate      and Dudley sleeps in the middle, on four of them
  *
+ * It leaves on the day the pass of London 2027 begins, and the second one,
+ * "Dudley's Wildest Dream", takes its place. Its pieces can be found for as
+ * long as that pass lasts. Who finishes a painting gets it in a golden frame,
+ * for a wall in Dudley's house (PAINTED in config/furniture.ts):
+ *
+ *   stars    volcano
+ *   garden   honey
+ *   concert  toys
+ *   lagoon   palace     and Dudley sits in the middle, on the moon
+ *
  * The ids travel in the save, so they never change.
  */
+import { LONDON_ENDS, LONDON_STARTS, seasonNow } from './seasons';
 import { SKIN_MAP, type Rarity, type SkinId } from './cosmetics';
 
-/** the painting in pieces: across and down; a page is COLS by ROWS of them */
-export const PAINTING = { name: "Dudley's Big Dream", across: 8, down: 8, cols: 4, rows: 2, /** height of a piece when it is 1 wide */ tall: 1.25 } as const;
+export type Volume = 1 | 2;
+/** until: from then on nobody finds pieces of it any more */
+export const VOLUMES: Record<Volume, { name: string; from: number; until: number }> = {
+  1: { name: "Dudley's Big Dream", from: 0, until: LONDON_STARTS },
+  2: { name: "Dudley's Wildest Dream", from: LONDON_STARTS, until: LONDON_ENDS },
+};
+const ALL: Volume[] = [1, 2];
+/** the painting whose pieces can be found right now; null when there is none */
+export const liveVolume = (now = seasonNow()): Volume | null => ALL.find((v) => now >= VOLUMES[v].from && now < VOLUMES[v].until) ?? null;
+/** the painting of the album: it hangs there until the next one comes, also when its time is up */
+export const wallVolume = (now = seasonNow()): Volume => ALL.filter((v) => now >= VOLUMES[v].from).at(-1)!;
+
+/** a painting in pieces: across and down; a page is COLS by ROWS of them */
+export const PAINTING = { across: 8, down: 8, cols: 4, rows: 2, /** height of a piece when it is 1 wide */ tall: 1.25 } as const;
 
 /** the knobs of a piece stick out this far; the picture of a page has a margin of the same size */
 export const ART_EDGE = 0.25;
@@ -34,6 +59,8 @@ export interface Picture {
 }
 export interface AlbumSet {
   id: string;
+  /** which painting it is a part of */
+  vol: Volume;
   name: string;
   tagline: string;
   /** the sky behind the pieces (top, bottom) and the colour of the page */
@@ -48,8 +75,9 @@ export interface AlbumSet {
 }
 
 type Item = [cell: number, name: string, kind: string, v?: number];
-const page = (id: string, name: string, tagline: string, at: [number, number], color: string, deep: string, sky: [string, string], prize: SkinId, list: Item[]): AlbumSet => ({
+const page = (id: string, name: string, tagline: string, at: [number, number], color: string, deep: string, sky: [string, string], prize: SkinId, list: Item[], vol: Volume = 1): AlbumSet => ({
   id,
+  vol,
   name,
   tagline,
   at,
@@ -141,12 +169,97 @@ export const ALBUM: AlbumSet[] = [
     [5, 'Unicorn', 'unicorn', 1],
     [1, 'Mushroom House', 'mushroomHouse'],
   ]),
+  page('garden', 'Behind the Garden Gate', 'Somebody has been digging. Again.', [0, 1], '#58b05a', '#1f6a3a', ['#d8f5c8', '#8fd08a'], 'gardenGnome', [
+    [5, 'Wheelbarrow', 'wheelbarrow'],
+    [7, "Dudley's Ear", 'flowerBed'],
+    [3, 'Bird Bath', 'birdBath'],
+    [6, 'Scarecrow', 'scarecrow'],
+    [0, 'Garden Gate', 'gardenArch'],
+    [2, 'Apple Tree', 'appleTree'],
+    [1, 'Windmill', 'windmill'],
+    [4, 'Garden Gnome', 'gnome'],
+  ], 2),
+  page('honey', 'Honey Meadow', 'It hums. All day long.', [1, 1], '#f2b01c', '#9c5a08', ['#fff3c0', '#ffd46a'], 'bumblebee', [
+    [7, 'Hay Bales', 'hayBale'],
+    [4, "Dudley's Smile", 'flowerBucket'],
+    [0, 'Sunflowers', 'sunflowerRow'],
+    [6, 'Cow', 'cow'],
+    [2, 'Old Oak', 'tree'],
+    [5, 'Honey Pot', 'honeyPot'],
+    [3, 'Little Tractor', 'tractor'],
+    [1, 'Beehive', 'beehive'],
+  ], 2),
+  page('concert', 'Midnight Concert', 'The neighbours are dancing too.', [0, 2], '#f0408a', '#7a1254', ['#ff9ad0', '#6a2fb8'], 'rockStar', [
+    [0, 'Big Speaker', 'amplifier'],
+    [3, "Dudley's Paws", 'headphones'],
+    [7, 'Microphone', 'micStand'],
+    [2, 'Neon Heart', 'neonHeart'],
+    [4, 'Jukebox', 'hJukebox'],
+    [5, 'Guitar', 'guitar'],
+    [1, 'Drum Kit', 'drumKit'],
+    [6, 'Grand Piano', 'piano'],
+  ], 2),
+  page('toys', 'The Toy Workshop', 'Tick, tock, wind, whirr.', [1, 2], '#2fb0ba', '#0f5f70', ['#d4fbf4', '#7fd8d4'], 'windUp', [
+    [4, 'Building Blocks', 'toyBlocks'],
+    [0, "Dudley's Tail", 'yarn'],
+    [5, 'Spinning Top', 'spinningTop'],
+    [3, 'Toy Train', 'toyTrain'],
+    [6, 'Sewing Machine', 'sewingMachine'],
+    [7, 'Music Box', 'musicBox'],
+    [2, "Doll's House", 'dollhouse'],
+    [1, 'Tin Robot', 'robot'],
+  ], 2),
+  page('palace', 'The Palace Ball', 'Dress code: whiskers.', [1, 3], '#c8385e', '#6d1230', ['#ffe0b8', '#f0a08a'], 'royal', [
+    [6, 'Swan', 'swan'],
+    [0, 'Candelabra', 'candelabra'],
+    [4, 'Royal Cake', 'weddingCake'],
+    [5, 'Ball Gown', 'dressForm'],
+    [3, 'Golden Fountain', 'fountain'],
+    [2, 'Brave Knight', 'knight'],
+    [7, 'The Crown', 'crownCushion'],
+    [1, 'The Throne', 'throne'],
+  ], 2),
+  page('lagoon', 'Moonlit Lagoon', 'The water is awake at night.', [0, 3], '#5b62e8', '#25267e', ['#b8c4ff', '#4a4fc4'], 'moonJelly', [
+    [7, 'Shells', 'shells'],
+    [5, 'Sea Grass', 'seaweed'],
+    [4, 'Glowing Coral', 'coral'],
+    [3, 'Sailing Boat', 'sailboat'],
+    [6, 'Old Anchor', 'anchorBig'],
+    [1, 'Little Whale', 'whale'],
+    [2, 'Lighthouse', 'lighthouse'],
+    [0, 'Moon Jelly', 'jellyfish', 1],
+  ], 2),
+  page('stars', 'Castle in the Clouds', 'Mind the last step. It is a cloud.', [0, 0], '#8a7cf0', '#3a2a94', ['#ffd8f0', '#8f86f0'], 'celestial', [
+    [4, 'Star Gazer', 'telescope'],
+    [7, 'Rocking Horse', 'carouselHorse'],
+    [1, 'Wishing Star', 'wishStar'],
+    [6, 'Moon Harp', 'harp'],
+    [5, 'Cloud Bed', 'cloudSeat'],
+    [3, 'Rainbow', 'rainbowArch'],
+    [0, 'Hot Air Balloon', 'hotAirBalloon'],
+    [2, 'Cloud Castle', 'crystals'],
+  ], 2),
+  page('volcano', 'Mountain of Fire', 'Warm paws guaranteed.', [1, 0], '#ff6a2a', '#8f1a10', ['#ffd08a', '#ff7a4a'], 'phoenix', [
+    [6, 'Torches', 'tikiTorch'],
+    [5, 'Fire Crystals', 'crystals'],
+    [4, 'Triceratops', 'tricera'],
+    [7, 'Bubbling Cauldron', 'cauldronBig'],
+    [0, 'Dragon Egg', 'dragonEgg'],
+    [3, 'T-Rex', 'trex'],
+    [1, 'The Volcano', 'campfire'],
+    [2, 'The Phoenix', 'lantern'],
+  ], 2),
 ];
 
-/** the pages in the order in which they hang: row by row */
-export const PANELS = [...ALBUM].sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0]);
+/** the pages of one painting in the order in which they hang: row by row */
+const HANG: Record<Volume, AlbumSet[]> = { 1: [], 2: [] };
+for (const v of ALL) HANG[v] = ALBUM.filter((s) => s.vol === v).sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0]);
+export const panelsOf = (vol: Volume) => HANG[vol];
 export const SET_MAP = Object.fromEntries(ALBUM.map((s) => [s.id, s])) as Record<string, AlbumSet>;
 export const PICTURES: Picture[] = ALBUM.flatMap((s) => s.pictures);
+const LOOSE: Record<Volume, Picture[]> = { 1: HANG[1].flatMap((s) => s.pictures), 2: HANG[2].flatMap((s) => s.pictures) };
+/** the 64 pieces of one painting */
+export const piecesOf = (vol: Volume) => LOOSE[vol];
 export const PICTURE_MAP = Object.fromEntries(PICTURES.map((p) => [p.id, p])) as Record<string, Picture>;
 export const setOf = (picture: string) => SET_MAP[picture.slice(0, picture.lastIndexOf('-'))];
 /** where a piece belongs in the whole painting: column and row, from 0 */

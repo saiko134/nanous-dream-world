@@ -25,7 +25,8 @@ const bakedKey = (key: string) => (/^(cat|item|acc)\|/.test(key) ? key.slice(0, 
 
 function baked(key: string): string | undefined {
   const k = bakedKey(key);
-  const file = DRAW || lost.has(k) ? undefined : (PICS.pics as Record<string, string>)[k];
+  // (a painting is only ever painted for its own picture: the frames for his house are made with what is there)
+  const file = (DRAW && !k.startsWith('art|')) || lost.has(k) ? undefined : (PICS.pics as Record<string, string>)[k];
   return file && `${FOLDER}${file}.webp`;
 }
 

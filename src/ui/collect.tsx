@@ -31,7 +31,7 @@ function parcels(): Parcel[] {
   const s = useGame.getState();
   return [
     ...(passOver() ? [] : waitingTiers(s.pass)).map((t) => ({ key: `t${t.tier}`, tier: t.tier, reward: t.reward })),
-    ...waitingMilestones(s).map((m) => ({ key: `m${m.at}`, at: m.at, reward: { kind: 'coins', amount: m.coins } as PassReward })),
+    ...waitingMilestones(s).map((m) => ({ key: `m${m.at}`, at: m.at, reward: (m.skin && !s.ownedSkins.includes(m.skin) ? { kind: 'skin', id: m.skin } : { kind: 'coins', amount: m.coins }) as PassReward })),
   ];
 }
 /** what waits to be picked up right now */

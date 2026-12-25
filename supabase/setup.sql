@@ -188,6 +188,38 @@ end;
 $$;
 revoke all on function public.set_pace(text, numeric) from public, anon, authenticated;
 
+-- A present for one player (added in 2.5.0): every piece of the first painting
+-- that is still missing, in the next chest that is opened. Only the owner gives
+-- it, in the SQL editor: select public.give_pieces('name');
+-- Every player gets it once at most: the game remembers the id of the present
+-- it has unpacked, and giving it again gives the same present.
+create table if not exists public.chest_presents (
+  player_id  uuid primary key references auth.users (id) on delete cascade,
+  id         uuid not null default gen_random_uuid(),
+  since      timestamptz not null default now()
+);
+
+create or replace function public.give_pieces(who text)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  found_n integer;
+  present uuid;
+begin
+  select count(*) into found_n from public.players p where p.name = who;
+  if found_n <> 1 then
+    raise exception '% players have this name', found_n;
+  end if;
+  insert into public.chest_presents (player_id) select p.id from public.players p where p.name = who
+  on conflict (player_id) do nothing;
+  select c.id into present from public.chest_presents c join public.players p on p.id = c.player_id where p.name = who;
+  return present;
+end;
+$$;
+revoke all on function public.give_pieces(text) from public, anon, authenticated;
+
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
 -- (a view holds no data of its own: it is made afresh every time)
@@ -250,8 +282,9 @@ alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
 alter table public.wars_results   enable row level security;
 alter table public.jump_results   enable row level security;
--- no rules at all for these six: closed to everybody
+-- no rules at all for these seven: closed to everybody
 alter table public.trophy_pace    enable row level security;
+alter table public.chest_presents enable row level security;
 alter table public.dream_backups  enable row level security;
 alter table public.player_devices enable row level security;
 alter table public.code_misses    enable row level security;
@@ -270,7 +303,7 @@ drop policy if exists "jumps are public" on public.jump_results;
 create policy "jumps are public" on public.jump_results for select to anon, authenticated using (true);
 
 revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard from anon, authenticated;
-revoke all on public.trophy_pace, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
+revoke all on public.trophy_pace, public.chest_presents, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
 grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard to anon, authenticated;
 
 -- which player a device plays as: itself, unless it woke up a dream from another device
@@ -297,16 +330,25 @@ set search_path = ''
 as $$
 declare
   -- everything there is to wear and to stick (tests/server-facts checks these)
-  all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'crimsonHex', 'pantherPrincess', 'drDuddley',
-                                        'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh', 'captainBlackpaw', 'moonwing', 'finalBoss'];
-  all_wear     constant text[] := array['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace',
-                                        'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles', 'stormHelm', 'moonclaw', 'starVisor', 'ironCrown',
-                                        'propellerCap', 'rubberDuck', 'butterflies', 'captainHat', 'toadstool', 'rainCloud', 'pixelShades', 'snorkel',
-                                        'roseForYou', 'rainbowScarf', 'goldenCatch', 'fairyLights', 'partyHat',
-                                        'friendLocket', 'goldenKey', 'sleepMask', 'chefHat', 'builderHat'];
-  all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish', 'ironMask',
-                                        'blossom', 'bigWave', 'donut', 'rocketCat', 'snowGlobe', 'goldenAnkh', 'rainbow', 'sushiCat', 'ufo', 'treasure',
-                                        'ghostCat', 'zoomies'];
+  all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'gardenGnome', 'bumblebee',
+                                        'rockStar', 'windUp', 'moonJelly', 'phoenix', 'palaceGuard', 'barnabyWick', 'juniperQuill', 'bigDudley', 'herMeowjesty',
+                                        'crimsonHex', 'pantherPrincess', 'drDuddley', 'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh',
+                                        'captainBlackpaw', 'moonwing', 'finalBoss'];
+  all_wear     constant text[] := array['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace', 'legWarmers', 'tailBow', 'rainBoots',
+                                        'explorerPack', 'balloonBunch', 'tailRings', 'goldBangles', 'rollerSkates', 'midnightCape', 'tailLight', 'dragonWings', 'sunHat',
+                                        'grandMoustache', 'flowerLei', 'cactusHat', 'starGlasses', 'firstPlace', 'holidayCamera', 'bunnySlippers', 'bubbleGum', 'ukulele',
+                                        'headphones', 'snailShell', 'unicornHorn', 'tailRocket', 'littleUfo', 'villainMonocle', 'emeraldCowl', 'hexHalo', 'portalGoggles',
+                                        'stormHelm', 'moonclaw', 'starVisor', 'ironCrown', 'propellerCap', 'pixelShades', 'rainbowScarf', 'toadstool', 'roseForYou',
+                                        'rubberDuck', 'fairyLights', 'snorkel', 'butterflies', 'rainCloud', 'goldenCatch', 'captainHat', 'tailPinwheel', 'cucumberMask',
+                                        'boxingGloves', 'jesterCap', 'paperWings', 'lavaLamp', 'hourglass', 'cloudShoes', 'littleOctopus', 'flagTail', 'unionBoots',
+                                        'bowlerRose', 'unionScarf', 'unionShades', 'shinySpats', 'pocketWatch', 'timeForTea', 'magnifier', 'lampTail', 'percyPigeon',
+                                        'bagpipes', 'grandRuff', 'stormBrolly', 'crownJewels', 'topDeck', 'friendLocket', 'sleepMask', 'chefHat', 'builderHat',
+                                        'goldenKey', 'partyHat'];
+  all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish',
+                                        'ironMask', 'donut', 'rainbow', 'blossom', 'ghostCat', 'zoomies', 'bigWave', 'sushiCat', 'snowGlobe',
+                                        'rocketCat', 'ufo', 'goldenAnkh', 'treasure', 'redBus', 'teaPot', 'rainyDay', 'cheerio', 'phoneBox',
+                                        'nightBus', 'mindTheCat', 'fishAndChips', 'percy', 'potion', 'loveBus', 'spellBook', 'bigClock', 'riverBridge',
+                                        'partyBus', 'guardCat', 'royalBus', 'crownPaw', 'goldTicket'];
   all_stats    constant text[] := array['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
                                         'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'];
   card       jsonb;
@@ -361,8 +403,9 @@ begin
   end if;
   select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into extras
   from jsonb_each_text(case when jsonb_typeof(payload -> 'accessories') = 'object' then payload -> 'accessories' else '{}'::jsonb end) e
-  where e.key in ('head', 'neck', 'face')
-    and e.value = any (all_wear);
+  where (e.key in ('head', 'neck', 'face', 'back', 'paws', 'tail') and e.value = any (all_wear))
+    -- his own eyes, ears and tail: five short words with dots in between
+    or (e.key = 'style' and e.value ~ '^[A-Za-z0-9]{0,14}([.][A-Za-z0-9]{0,14}){0,4}$' and e.value <> '');
 
   -- the podium: at most six known stickers, each on the block and of a normal
   -- size. An older version of the game does not send it: then nothing changes.
@@ -389,7 +432,7 @@ begin
   if jsonb_typeof(payload -> 'about') = 'object' then
     card := payload -> 'about';
     select jsonb_build_object(
-      'tier', case when jsonb_typeof(card -> 'tier') = 'number' then trunc(least(30, greatest(0, (card ->> 'tier')::numeric))) else 0 end,
+      'tier', case when jsonb_typeof(card -> 'tier') = 'number' then trunc(least(100, greatest(0, (card ->> 'tier')::numeric))) else 0 end,
       'skins', (
         select coalesce(jsonb_agg(k order by n), '[]'::jsonb) from unnest(all_skins) with ordinality as a(k, n)
         where k = 'original' or (jsonb_typeof(card -> 'skins') = 'array' and card -> 'skins' ? k)
@@ -514,7 +557,8 @@ begin
 
   -- the game shows the same numbers as the board
   return jsonb_build_object('ok', true, 'player', uid)
-    || coalesce((select jsonb_build_object('pace', jsonb_build_object('rate', t.rate, 'start', t.start)) from public.trophy_pace t where t.player_id = uid), '{}'::jsonb);
+    || coalesce((select jsonb_build_object('pace', jsonb_build_object('rate', t.rate, 'start', t.start)) from public.trophy_pace t where t.player_id = uid), '{}'::jsonb)
+    || coalesce((select jsonb_build_object('present', c.id) from public.chest_presents c where c.player_id = uid), '{}'::jsonb);
 end;
 $$;
 

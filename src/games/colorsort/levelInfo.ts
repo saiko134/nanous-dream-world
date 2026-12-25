@@ -7,7 +7,7 @@ export function csLevelInfo(i: number): LevelInfo {
   return {
     pieces: l.colors,
     unit: 'colours',
-    detail: `${STUFF[l.material]}${l.art >= 0 ? ' · a painting' : l.wishes ? ' · three wishes' : l.tubes.some((t) => t.cup) ? ' · the mixing cup' : l.secret ? ' · secrets' : ''}`,
+    detail: `${STUFF[l.material]}${l.art >= 0 ? ' · a painting' : l.wishes ? ' · Dudley makes a wish' : l.tubes.some((t) => t.cup) ? ' · the mixing cup' : l.secret ? ' · secrets' : ''}`,
     parMoves: l.par,
   };
 }

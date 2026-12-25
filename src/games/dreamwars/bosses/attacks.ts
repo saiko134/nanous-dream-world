@@ -5,7 +5,7 @@
  */
 import type { Art } from '../art';
 import type { Batch, Ink, Pic, RGB } from '../batch';
-import type { Beam, Shot, World } from '../world';
+import { AIM, type Beam, type Lane, type Shot, type World } from '../world';
 
 const { sin, cos, PI, min, max, abs } = Math;
 type Dip = (o: Ink) => Ink;
@@ -151,6 +151,58 @@ export function drawMarks(b: Batch, shots: Shot[], l: Light, ink: Dip, t: number
     const g = 0.75 + (1 - u) * 0.9 + sin(t * 20) * 0.05;
     b.put(l.glow, x, o.b, 1.9, 1.9, ink({ a: 0.3 + u * 0.5, add: 1, tint: RED }));
     b.put(l.target, x, o.b, g, g, ink({ a: 0.5 + u * 0.5, tint: u > 0.65 && sin(t * 40) > 0 ? WHITE : [1, 0.42, 0.52], rot: t * 2.4 }));
+  }
+}
+
+/** the colour of what a captain throws: the ghost, the ufo, the cloud */
+export const CAPTAIN: Record<number, RGB> = { 0: [1, 0.42, 0.5], 1: [0.36, 0.94, 1], 2: [0.72, 1, 0.24], 3: [1, 0.88, 0.2] };
+
+/** A captain is about to let go: every road it will take lights up, with arrows running along it. */
+export function drawAim(b: Batch, l: Light, ink: Dip, lanes: Lane[], tint: RGB, left: number, far: number, t: number) {
+  const u = min(1, 1 - (left - AIM.hold) / (AIM.time - AIM.hold));
+  // the last moment: it is decided now
+  const sure = left < AIM.hold;
+  const blink = sure ? 0.6 + 0.4 * sin(t * 48) : 0.5;
+  for (const q of lanes) {
+    const rot = q.a - PI / 2;
+    const dx = cos(q.a);
+    const dy = sin(q.a);
+    const at = (d: number): [number, number] => [q.x + dx * d, q.y + dy * d];
+    const long = far * ease(min(1, u + 0.15));
+    const [mx, my] = at(16 + long / 2);
+    const half = 11;
+    b.put(l.flat, mx, my, (half * 2) / l.flat.w, long / l.flat.h, ink({ rot, a: 0.3 + 0.16 * blink, tint: [0.1, 0.02, 0.24] }));
+    b.put(l.flat, mx, my, (half * 2) / l.flat.w, long / l.flat.h, ink({ rot, a: sure ? 0.42 * blink : 0.16, add: 1, tint }));
+    for (const k of [-1, 1]) b.put(l.flat, mx - dy * half * k, my + dx * half * k, 1.7 / l.flat.w, long / l.flat.h, ink({ rot, a: 0.55 + 0.4 * blink, tint: sure ? WHITE : tint }));
+    const n = max(2, Math.round(long / 62));
+    for (let i = 0; i < n; i++) {
+      const v = (t * 1.5 + i / n) % 1;
+      const [x, y] = at(26 + v * (long - 20));
+      b.put(l.arrow, x, y, 0.62, 0.62, ink({ rot, a: min(1, sin(v * PI) * 1.8), tint: sure ? WHITE : tint }));
+    }
+  }
+}
+
+/** The shots that everybody knows, from a small ufo or a captain: a dark ball with a white edge and a burning heart. */
+export function drawOrb(b: Batch, s: Art['s'], l: Light, ink: Dip, o: Shot, t: number) {
+  const zap = o.kind === 'zap';
+  const tint = o.by ? CAPTAIN[o.by] : zap ? CAPTAIN[3] : ([1, 0.36, 0.66] as RGB);
+  const beat = 1 + sin(t * 13 + o.x) * 0.07;
+  // it comes out small, and is there at once
+  const g = (o.by ? 0.98 : 0.7) * beat * min(1, 0.45 + o.t * 6);
+  const speed = Math.hypot(o.vx, o.vy) || 1;
+  const rot = Math.atan2(o.vy, o.vx) - PI / 2;
+  // a tail of its own colour, on a dark one: also bright skies show it
+  const tail = 30 * g;
+  const [tx, ty] = [o.x - (o.vx / speed) * tail, o.y - (o.vy / speed) * tail];
+  b.put(l.streak, tx, ty, 2.7 * g, 0.72 * g, ink({ rot, a: 0.55, tint: [0.12, 0.02, 0.28] }));
+  b.put(l.streak, tx, ty, 1.7 * g, 0.62 * g, ink({ rot, a: 0.95, add: 0.6, tint }));
+  b.put(l.glow, o.x, o.y, 1.5 * g, 1.5 * g, ink({ a: 0.9, add: 0.55, tint }));
+  b.put(l.orb, o.x, o.y, g, g, ink({}));
+  if (zap) b.put(s.zap, o.x, o.y, 1.02 * g, 1.02 * g, ink({ rot: sin(t * 30 + o.x) * 0.12 }));
+  else {
+    b.put(l.core, o.x, o.y, 0.72 * g, 0.72 * g, ink({ tint }));
+    b.put(l.core, o.x, o.y, 0.34 * g, 0.34 * g, ink({ a: 0.95 }));
   }
 }
 

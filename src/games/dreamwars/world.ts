@@ -60,6 +60,8 @@ export const CHAIN_STEP = 25;
 export const MAX_MULT = 4;
 /** a captain leads his own kind: big, with a crown, and always carrying a present */
 export const CAPTAINS = ['bat', 'ghost', 'ufo', 'cloud'] as const;
+/** how long a captain shows where he is going to shoot, and how long of that he holds his aim */
+export const AIM = { time: 0.95, hold: 0.32 };
 /** What a wave is about. From the second one on every wave has a mood of its own: more of one kind, and a name. */
 export const MOODS: { name: string; from: number; more: string[]; captain: number }[] = [
   { name: 'Bat party!', from: 2, more: ['bats'], captain: 0 },
@@ -108,7 +110,15 @@ export interface Foe {
   /** bosses: nothing can hurt him for this long, and how far the fight is (1: he has shown his showpiece) */
   guard: number;
   stage: number;
+  /** captains: the way he points. He follows the plane, and holds it still just before he lets go */
+  aim: number;
   dead: boolean;
+}
+/** where something is about to fly: from here, in this direction */
+export interface Lane {
+  x: number;
+  y: number;
+  a: number;
 }
 
 export interface Shot {
@@ -124,6 +134,8 @@ export interface Shot {
   /** its own path: the line it wanders around and how far, or the fuse and where it lands */
   a: number;
   b: number;
+  /** a captain threw it: which one (his skin). It is drawn a lot bigger; it is as easy to dodge as ever */
+  by: number;
   dead: boolean;
 }
 export interface Beam {
@@ -193,6 +205,8 @@ export type GameEvent =
   /** something thrown bursts into pieces */
   | { e: 'split'; x: number; y: number; kind: ShotKind }
   | { e: 'captain'; foe: Foe }
+  /** a captain lets go of everything at once */
+  | { e: 'salvo'; foe: Foe }
   | { e: 'warn'; x: number }
   | { e: 'bang'; x: number; y: number; r: number }
   | { e: 'meow'; x: number; y: number }
@@ -777,6 +791,7 @@ export class World {
       shots: 0,
       guard: 0,
       stage: 0,
+      aim: Math.PI / 2,
       dead: false,
       ...o,
       hp,
@@ -891,23 +906,26 @@ export class World {
           break;
         case 'captain': {
           f.y += (f.a + Math.sin(f.t * 1.7) * 12 - f.y) * (1 - Math.exp(-dt * 2));
-          f.x += (W / 2 + Math.sin(f.t * 0.75 + f.b) * 116 - f.x) * (1 - Math.exp(-dt * 1.7));
+          // he hangs still while he aims: what he points at is what he hits
+          if (f.act !== 'aim') f.x += (W / 2 + Math.sin(f.t * 0.75 + f.b) * 116 - f.x) * (1 - Math.exp(-dt * 1.7));
+          else if (f.actT > AIM.hold) f.aim = Math.atan2(this.pilot.y - f.y - 24, this.pilot.x - f.x);
           f.actT -= dt;
           if (f.actT <= 0 && f.t < 16) {
             if (f.act !== 'aim') {
               f.act = 'aim';
-              f.actT = 0.65;
+              f.actT = AIM.time;
               this.events.push({ e: 'charge', foe: f, act: 'captain' });
             } else {
               f.act = '';
-              f.actT = Math.max(1.25, 2.6 - this.heat * 0.13);
-              const v = Math.min(230, 128 + this.heat * 10);
-              const n = this.heat >= 5 ? 5 : 3;
-              if (f.skin === 0) {
+              // (he aims longer than he used to, and rests that much shorter)
+              f.actT = Math.max(1.25, 2.6 - this.heat * 0.13) - (AIM.time - 0.65);
+              const v = f.skin === 3 ? 293 : Math.min(230, 128 + this.heat * 10);
+              this.lanes(f).forEach((q, i) => {
                 // two of his bats dive at the plane
-                for (const s of [-1, 1]) this.add('bat', f.x + s * 34, f.y + 6, { vy: 150, a: f.x, b: 0.5 * s, r: 15, hp: 1.6 });
-              } else if (f.skin === 3) for (const o of [-1, 0, 1]) this.fire('zap', f.x + o * 34, f.y + 26, o * 42, 290);
-              else for (let i = 0; i < n; i++) this.aim('bubble', f.x, f.y + 24, v, (i - (n - 1) / 2) * 0.27);
+                if (f.skin === 0) this.add('bat', q.x, q.y, { skin: 1, vy: 150, a: f.x, b: i ? 0.5 : -0.5, r: 15, hp: 1.6 });
+                else this.fire(f.skin === 3 ? 'zap' : 'bubble', q.x, q.y, Math.cos(q.a) * v, Math.sin(q.a) * v).by = f.skin;
+              });
+              this.events.push({ e: 'salvo', foe: f });
             }
           }
           // he is bored: up and away
@@ -930,6 +948,14 @@ export class World {
       // gone is gone: a boss only comes when the sky is empty
       if (f.y > this.h + 60 || f.y < -200 || f.x < -90 || f.x > W + 90) f.dead = true;
     }
+  }
+
+  /** what a captain is about to let go of, and where it will fly */
+  lanes(f: Foe): Lane[] {
+    if (f.skin === 0) return [-1, 1].map((s) => ({ x: f.x + s * 34, y: f.y + 6, a: Math.PI / 2 }));
+    if (f.skin === 3) return [-1, 0, 1].map((o) => ({ x: f.x + o * 34, y: f.y + 26, a: Math.atan2(290, o * 42) }));
+    const n = this.heat >= 5 ? 5 : 3;
+    return Array.from({ length: n }, (_, i) => ({ x: f.x, y: f.y + 24, a: f.aim + (i - (n - 1) / 2) * 0.27 }));
   }
 
   /** Six bosses, each with two tricks and a showpiece, in an order he makes up on the spot. */
@@ -1192,7 +1218,7 @@ export class World {
 
   private fire(kind: ShotKind, x: number, y: number, vx: number, vy: number): Shot {
     const r = { bubble: 8, zap: 9, slice: 10, bone: 11, bunny: 12, shard: 9, ball: 9, twister: 21, pickle: 13, bark: 9, wool: 10, duckling: 12, soap: 11 }[kind];
-    const s: Shot = { kind, x, y, vx, vy, r, t: 0, rot: 0, spin: kind === 'slice' || kind === 'ball' ? 4 : 0, a: 0, b: 0, dead: false };
+    const s: Shot = { kind, x, y, vx, vy, r, t: 0, rot: 0, spin: kind === 'slice' || kind === 'ball' ? 4 : 0, a: 0, b: 0, by: 0, dead: false };
     this.shots.push(s);
     return s;
   }

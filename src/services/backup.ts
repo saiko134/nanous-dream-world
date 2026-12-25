@@ -9,7 +9,7 @@
  */
 import { create } from 'zustand';
 import { LEVEL_GAMES } from '../config/games';
-import { SKIN_MAP, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
+import { SKIN_MAP, type SkinId, type Worn } from '../config/cosmetics';
 import { isCode, makeCode } from '../core/dreamCode';
 import { SAVE_VERSION, completedCount, exportSave, importSave, saveStorage, totalTrophies, useGame, type SaveState, type SavedDream } from '../core/store';
 import { hashString } from '../core/util';
@@ -29,7 +29,7 @@ interface Memo {
 export interface DreamCard {
   name: string;
   skin: SkinId;
-  accessories: Partial<Record<AccessorySlot, AccessoryId>>;
+  accessories: Worn;
   levels: number;
   trophies: number;
   coins: number;
@@ -88,8 +88,8 @@ function memo(): Memo | null {
 
 /** Everything of value in a save as one number: is there something the server does not have? */
 export function markOf(s: SaveState): number {
-  const { profile, coins, records, blocks, wars, jump, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, looks, podium, favs, pass, road, home, profileBackground } = s;
-  const parts = [profile, coins, records, blocks, wars, jump, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, podium, favs, profileBackground, ...(looks?.length ? [looks] : [])];
+  const { profile, coins, records, blocks, wars, jump, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, ownedStyle, looks, podium, favs, pass, road, home, profileBackground } = s;
+  const parts = [profile, coins, records, blocks, wars, jump, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, podium, favs, profileBackground, ...(looks?.length ? [looks] : []), ...(ownedStyle?.length ? [ownedStyle] : [])];
   // (not what changes by itself when a new day begins)
   return hashString(JSON.stringify([...parts, pass.energy, pass.claimed, road.steps, road.opened, road.pics, road.prizes, home.owned, home.extra, home.stuff, home.placed, home.house, home.wishes, home.hearts, home.pantry, home.stamps]));
 }

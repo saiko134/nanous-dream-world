@@ -5,13 +5,17 @@ import { setOf, PICTURE_MAP, type AlbumSet, type Picture } from '../config/album
 import { ENERGY, passOver } from '../config/battlepass';
 import { ACCESSORY_MAP } from '../config/cosmetics';
 import { CHEST_LOOK } from '../config/chestLook';
+import { FURN_MAP } from '../config/furniture';
 import { ROAD, WEEK_GOALS, type ChestKind, type RoadItem } from '../config/road';
 import { STICKER_MAP } from '../config/stickers';
+import { decorRarity } from '../core/chestOrder';
 import { haptic, sfx } from '../core/feedback';
 import { checkImage, getImage, putImage } from '../core/imageCache';
 import { bigItem, chestAt, chestsToOpen, chestsWaiting, nextWeek, roadProgress, swaps, waitingPrizes, type RoadGain } from '../core/road';
 import { useGame } from '../core/store';
+import { KIND_OF } from '../cat/portraits';
 import { CatAvatar, burstAt } from './components';
+import { HomePic } from './home';
 import { CheckIcon } from './icons';
 import { PieceArt } from './painting';
 import { Sticker } from './stickers';
@@ -83,9 +87,11 @@ export const PieceCard = ({ p, tag }: { p: Picture; tag?: React.ReactNode }) => 
 
 /* ---------------- items of the big chests ---------------- */
 
-export const itemName = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].name : STICKER_MAP[r.id].name);
-export const itemLine = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].tagline : STICKER_MAP[r.id].tagline);
-export const itemRarity = (r: RoadItem) => (r.kind === 'accessory' ? ACCESSORY_MAP[r.id].rarity : STICKER_MAP[r.id].rarity);
+const facts = (r: RoadItem) =>
+  r.kind === 'accessory' ? ACCESSORY_MAP[r.id] : r.kind === 'sticker' ? STICKER_MAP[r.id] : { name: FURN_MAP[r.id]?.name ?? 'A surprise', tagline: "For Dudley's house", rarity: decorRarity(r.id) };
+export const itemName = (r: RoadItem) => facts(r).name;
+export const itemLine = (r: RoadItem) => facts(r).tagline;
+export const itemRarity = (r: RoadItem) => facts(r).rarity;
 /** What is in a big chest nobody tells: a night full of stars with a question mark. */
 export const Secret = ({ size, className = '' }: { size: number; className?: string }) => (
   <span className={`secret ${className}`} style={{ width: size, height: size, fontSize: size }} aria-hidden>
@@ -98,7 +104,9 @@ export const Secret = ({ size, className = '' }: { size: number; className?: str
 );
 export function ItemArt({ item, size }: { item: RoadItem; size: number }) {
   if (item.kind === 'sticker') return <Sticker id={item.id} size={size} />;
-  return <CatAvatar look={{ skin: 'original', accessories: { [ACCESSORY_MAP[item.id].slot]: item.id } }} size={size} kind="bust" ring={false} />;
+  if (item.kind === 'decor') return <HomePic k={`decor|${item.id}`} size={size} />;
+  const { slot } = ACCESSORY_MAP[item.id];
+  return <CatAvatar look={{ skin: 'original', accessories: { [slot]: item.id } }} size={size} kind={KIND_OF[slot]} ring={false} />;
 }
 
 /* ---------------- the week ---------------- */

@@ -6,13 +6,14 @@
 import type { ReactNode, Ref } from 'react';
 import type { PlacedSticker } from '../config/stickers';
 import { formatNumber } from '../core/util';
-import { TrophyIcon } from './icons';
+import { StarIcon, TrophyIcon } from './icons';
 import { StickerLayer } from './stickers';
 
 export function PodiumBlock({
   place,
   num = place,
   score,
+  points,
   sub,
   stickers,
   faceRef,
@@ -24,6 +25,8 @@ export function PodiumBlock({
   /** the number on it (0: no place yet) */
   num?: number;
   score: number;
+  /** the score is a high score, not trophies */
+  points?: boolean;
   sub?: ReactNode;
   stickers: readonly PlacedSticker[];
   /** the face itself (the editor measures it) */
@@ -37,7 +40,7 @@ export function PodiumBlock({
       <div className="podium-top">
         <span className="podium-num">{num || '–'}</span>
         <span className="podium-score">
-          <TrophyIcon /> {formatNumber(score)}
+          {points ? <StarIcon /> : <TrophyIcon />} {score < 1e6 ? formatNumber(score) : `${(Math.floor(score / 1e4) / 100).toFixed(2)}M`}
           {sub && <small>{sub}</small>}
         </span>
       </div>

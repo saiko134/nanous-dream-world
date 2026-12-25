@@ -259,6 +259,93 @@
   opacity: 0;
 }
 
+/* a present: the whole painting */
+.rv-pieces {
+  --pw: min(64vw, 30vh, 300px);
+}
+.rv-wall {
+  width: var(--pw);
+  animation: rvWall 620ms both;
+}
+@keyframes rvWall {
+  0% { transform: scale(3.4) rotate(-18deg); opacity: 0; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
+  45% { transform: scale(0.9) rotate(3deg); opacity: 1; }
+  72% { transform: scale(1.06) rotate(-1.4deg); }
+  100% { transform: none; }
+}
+.rv-wall.is-full {
+  animation: rvProud 760ms both;
+}
+@keyframes rvProud {
+  30% { transform: scale(1.13) rotate(-2deg); }
+  60% { transform: scale(0.97) rotate(1deg); }
+}
+.rv-wall .pz-frame,
+.lc-wall .pz-frame {
+  margin: 0;
+}
+.rv-wall .pz-frame {
+  padding: 12px;
+}
+.rv-tally {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--at) - var(--pw) * 0.63 - 62px);
+  text-align: center;
+  font-size: 46px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff3b0;
+  transition: opacity 200ms;
+}
+.rv-tally .t-stroke {
+  --st: #8a2a4a;
+}
+.rv.is-out .rv-tally,
+.rv.is-out .rv-done {
+  opacity: 0;
+}
+.rv-done {
+  position: absolute;
+  left: 50%;
+  top: var(--at);
+  width: 0;
+  height: 0;
+  transition: opacity 200ms;
+}
+.rv-done .rv-special {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% 0;
+}
+.rv-pieces .rv-ribbon {
+  top: calc(var(--pw) * 0.63 + 8px);
+}
+.rv-pieces .rv-name {
+  top: calc(var(--pw) * 0.63 + 78px);
+  font-size: 29px;
+}
+/* a piece that has just landed lights up */
+.pz-pop {
+  position: absolute;
+  border-radius: 22%;
+  background: radial-gradient(closest-side, #fff, rgba(255, 255, 255, 0.85) 55%, transparent);
+  opacity: 0;
+  animation: pzPop 520ms ease-out;
+  pointer-events: none;
+}
+.pz-pop.is-gold {
+  background: radial-gradient(closest-side, #fffbe0, #ffd35c 60%, transparent);
+  animation-duration: 800ms;
+}
+@keyframes pzPop {
+  0% { transform: scale(2.4); opacity: 0; }
+  30% { transform: scale(1.35); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
 /* shouted from above the card */
 .rv-shout {
   position: absolute;
@@ -737,13 +824,23 @@
   right: 10px;
   top: calc(var(--safe-top) + 72px);
   height: 42%;
+  pointer-events: none;
+}
+.co-table > div {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   align-content: center;
   justify-content: center;
   gap: 12px 11px;
-  pointer-events: none;
+}
+@media (max-width: 345px) {
+  .co-row {
+    zoom: 0.86;
+  }
 }
 .lc {
   display: block;
@@ -840,6 +937,36 @@
   font-weight: 700;
   line-height: 1.05;
 }
+.lc-wall {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 148px;
+}
+.lc-wall .pz-frame {
+  width: 100%;
+  padding: 8px;
+}
+.lc-wall .pz-corner {
+  width: 26px;
+  height: 26px;
+}
+.lc-wall .lc-new {
+  font-size: 16px;
+}
+.lc-wall b {
+  margin-top: -13px;
+  padding: 2px 9px 3px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff9ad8, #c24fc0);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  z-index: 1;
+}
 .lc-small.is-wild {
   background: linear-gradient(135deg, #ffe0ef, #e2dcff 50%, #d3f5ff);
 }
@@ -928,7 +1055,8 @@
 }
 
 @media (max-height: 740px) {
-  .co-table { gap: 10px 9px; }
+  .co-table > div { gap: 10px 9px; }
+  .lc-wall { width: 128px; }
   .lc.is-picture { width: 88px; }
   .lc-item { width: 138px; }
   .co-hint b { font-size: 33px; }

@@ -14,14 +14,14 @@ import { oil } from './oil';
 
 /** pixels to a piece in the picture that phones get */
 const OUT = 280;
-const W = PAINTING.across;
-const H = PAINTING.down * PAINTING.tall;
+export const W = PAINTING.across;
+export const H = PAINTING.down * PAINTING.tall;
 const PW = PAINTING.cols;
 const PH = PAINTING.rows * PAINTING.tall;
 
 /* ---------------- the eight worlds ---------------- */
 
-interface World {
+export interface World {
   at: [number, number];
   /** the light in it: colour of the sun or moon, and what its shadows look like */
   sun: string;
@@ -29,7 +29,7 @@ interface World {
   back: (c: C) => void;
 }
 
-function pine(c: C, x: number, y: number, h: number, row: string[], snow: string | null, seed: number) {
+export function pine(c: C, x: number, y: number, h: number, row: string[], snow: string | null, seed: number) {
   const rnd = mulberry32(seed);
   oval(c, x, y, h * 0.05, h * 0.07, '#4a2c3c');
   const tiers = 7;
@@ -58,7 +58,7 @@ function pine(c: C, x: number, y: number, h: number, row: string[], snow: string
       }
   }
 }
-function trunk(c: C, x: number, y0: number, y1: number, w: number, lean: number, row: string[], seed: number) {
+export function trunk(c: C, x: number, y0: number, y1: number, w: number, lean: number, row: string[], seed: number) {
   const rnd = mulberry32(seed);
   const at = (k: number): P => [x + lean * k + Math.sin(k * 5 + seed) * w * 0.35, y1 + (y0 - y1) * k];
   for (let i = 0; i < 46; i++) {
@@ -72,7 +72,7 @@ function trunk(c: C, x: number, y0: number, y1: number, w: number, lean: number,
     stroke(c, pts, w * 0.13, tone(row, 0.55 - u * 0.5 + (rnd() - 0.5) * 0.25));
   }
 }
-function grass(c: C, pts: P[], n: number, h: number, row: string[], seed: number, depth = 0.05) {
+export function grass(c: C, pts: P[], n: number, h: number, row: string[], seed: number, depth = 0.05) {
   const rnd = mulberry32(seed);
   const [a, b] = [pts[0][0], pts[pts.length - 1][0]];
   for (let i = 0; i < n; i++) {
@@ -91,14 +91,14 @@ function grass(c: C, pts: P[], n: number, h: number, row: string[], seed: number
     );
   }
 }
-function flowers(c: C, seed: number, n: number, x: number, y: number, w: number, h: number, colors: string[], s = 0.022) {
+export function flowers(c: C, seed: number, n: number, x: number, y: number, w: number, h: number, colors: string[], s = 0.022) {
   sow(seed, n, x, y, w, h, (px, py, r) => {
     const col = colors[Math.floor(r() * colors.length)];
     for (let i = 0; i < 5; i++) dot(c, px + Math.cos((i / 5) * TAU) * s * 0.8, py + Math.sin((i / 5) * TAU) * s * 0.55, s * 0.6, mix(col, '#ffffff', i < 2 ? 0.3 : 0));
     dot(c, px, py, s * 0.42, '#ffe27a');
   });
 }
-const mushroom = (c: C, x: number, y: number, s: number, color: string) => {
+export const mushroom = (c: C, x: number, y: number, s: number, color: string) => {
   oval(c, x, y - s * 0.4, s * 0.2, s * 0.45, '#fbe9d2');
   oval(c, x + s * 0.06, y - s * 0.4, s * 0.1, s * 0.42, '#dcbfae');
   c.fillStyle = color;
@@ -1088,7 +1088,7 @@ const WORLDS: World[] = [
 
 /* ---------------- everything that stands in it ---------------- */
 
-interface Put {
+export interface Put {
   kind: string;
   v?: number;
   /** where its foot is, and how high it is */
@@ -1105,7 +1105,7 @@ interface Put {
   /** drawn before the others, whatever its place */
   behind?: boolean;
 }
-const p = (kind: string, v: number, x: number, y: number, h: number, o: Partial<Put> = {}): Put => ({ kind, v, x, y, h, ...o });
+export const p = (kind: string, v: number, x: number, y: number, h: number, o: Partial<Put> = {}): Put => ({ kind, v, x, y, h, ...o });
 
 const THINGS: Put[] = [
   /* space */
@@ -1188,10 +1188,10 @@ const THINGS: Put[] = [
   p('crab', 0, 5.02, 9.86, 0.18, { yaw: 20, pitch: 20 }),
 ];
 
-const worldAt = (x: number, y: number) => WORLDS.find((w) => w.at[0] === (x < PW ? 0 : 1) && w.at[1] === Math.min(3, Math.floor(y / PH)))!;
+const worldAt = (x: number, y: number, worlds: World[]) => worlds.find((w) => w.at[0] === (x < PW ? 0 : 1) && w.at[1] === Math.min(3, Math.floor(y / PH)))!;
 
 /** a cut-out in the light of its world: tinted, darker at the foot, a bright edge on the upper left */
-function inLight(s: Sprite, w: World, px: number): HTMLCanvasElement {
+export function inLight(s: Sprite, w: World, px: number): HTMLCanvasElement {
   const wd = Math.max(1, Math.round((s.w / s.h) * px));
   const g = sheet(wd, Math.round(px));
   g.imageSmoothingQuality = 'high';
@@ -1216,8 +1216,8 @@ function inLight(s: Sprite, w: World, px: number): HTMLCanvasElement {
   return g.canvas;
 }
 
-async function place(c: C, q: Put) {
-  const w = worldAt(q.x, q.y - 0.02);
+export async function place(c: C, q: Put, worlds: World[] = WORLDS) {
+  const w = worldAt(q.x, q.y - 0.02, worlds);
   const s = await thing(q.kind, q.v ?? 0, q.yaw ?? 24, q.pitch ?? 10, q.h * S * 1.9, mix('#fff0dc', w.sun, 0.6));
   const im = inLight(s, w, q.h * S);
   const wide = (im.width / im.height) * q.h;
@@ -1247,6 +1247,36 @@ async function place(c: C, q: Put) {
   c.filter = `drop-shadow(0 0 ${0.007 * S}px ${see(w.dusk, 0.85)}) drop-shadow(0 0 ${0.016 * S}px ${see(w.dusk, 0.45)})`;
   c.drawImage(im, -wide / 2, -q.h, wide, q.h);
   c.restore();
+}
+
+/** Eight worlds that melt into each other. */
+export function blend(c: C, worlds: World[]) {
+  for (const w of worlds) {
+    const l = sheet(W * S, H * S);
+    l.scale(S, S);
+    w.back(l);
+    // soft, wandering edges where the next world begins
+    const m = sheet(W * 20, H * 20);
+    const im = m.createImageData(W * 20, H * 20);
+    const soft = 0.34;
+    for (let y = 0; y < H * 20; y++)
+      for (let x = 0; x < W * 20; x++) {
+        const [u, v] = [(x + 0.5) / 20, (y + 0.5) / 20];
+        const wob = Math.sin(u * 3.1 + v * 2.2) * 0.13 + Math.sin(u * 7.3 - v * 5.1) * 0.06;
+        const l0 = w.at[0] ? u - PW + wob : 9;
+        const r0 = w.at[0] ? 9 : PW - u - wob;
+        const t0 = w.at[1] ? v - w.at[1] * PH + wob * 0.8 : 9;
+        const b0 = w.at[1] < 3 ? (w.at[1] + 1) * PH - v - wob * 0.8 : 9;
+        const k = Math.min(1, Math.max(0, (Math.min(l0, r0, t0, b0) + soft) / (soft * 2)));
+        im.data[(y * W * 20 + x) * 4 + 3] = 255 * k * k * (3 - 2 * k);
+      }
+    m.putImageData(im, 0, 0);
+    l.globalCompositeOperation = 'destination-in';
+    l.imageSmoothingQuality = 'high';
+    l.drawImage(m.canvas, 0, 0, W, H);
+    // the first worlds lie below: whatever is thin at an edge shows the one before it
+    c.drawImage(l.canvas, 0, 0, W, H);
+  }
 }
 
 /* ---------------- the dream itself ---------------- */
@@ -1287,32 +1317,7 @@ export async function compose(): Promise<HTMLCanvasElement> {
   const c = sheet(W * S, H * S);
   c.scale(S, S);
   c.imageSmoothingQuality = 'high';
-  for (const w of WORLDS) {
-    const l = sheet(W * S, H * S);
-    l.scale(S, S);
-    w.back(l);
-    // soft, wandering edges where the next world begins
-    const m = sheet(W * 20, H * 20);
-    const im = m.createImageData(W * 20, H * 20);
-    const soft = 0.34;
-    for (let y = 0; y < H * 20; y++)
-      for (let x = 0; x < W * 20; x++) {
-        const [u, v] = [(x + 0.5) / 20, (y + 0.5) / 20];
-        const wob = Math.sin(u * 3.1 + v * 2.2) * 0.13 + Math.sin(u * 7.3 - v * 5.1) * 0.06;
-        const l0 = w.at[0] ? u - PW + wob : 9;
-        const r0 = w.at[0] ? 9 : PW - u - wob;
-        const t0 = w.at[1] ? v - w.at[1] * PH + wob * 0.8 : 9;
-        const b0 = w.at[1] < 3 ? (w.at[1] + 1) * PH - v - wob * 0.8 : 9;
-        const k = Math.min(1, Math.max(0, (Math.min(l0, r0, t0, b0) + soft) / (soft * 2)));
-        im.data[(y * W * 20 + x) * 4 + 3] = 255 * k * k * (3 - 2 * k);
-      }
-    m.putImageData(im, 0, 0);
-    l.globalCompositeOperation = 'destination-in';
-    l.imageSmoothingQuality = 'high';
-    l.drawImage(m.canvas, 0, 0, W, H);
-    // the first worlds lie below: whatever is thin at an edge shows the one before it
-    c.drawImage(l.canvas, 0, 0, W, H);
-  }
+  blend(c, WORLDS);
   // clouds hide where one world ends
   for (const [x, y, w, h, a, b, s] of [
     [0.5, 2.62, 1.5, 0.3, '#b9a8f0', '#4a3a9c', 1],
@@ -1492,12 +1497,12 @@ export async function compose(): Promise<HTMLCanvasElement> {
   return c.canvas;
 }
 
-let done: Promise<HTMLCanvasElement> | null = null;
-export const painting = () => (done ??= compose().then((c) => oil(c)));
+const done: Partial<Record<1 | 2, Promise<HTMLCanvasElement>>> = {};
+export const painting = (vol: 1 | 2 = 1) => (done[vol] ??= (vol === 1 ? compose() : import('./painting2').then((m) => m.compose2())).then((c) => oil(c)));
 
 /** One page of it with a margin all around, because the knobs of the pieces stick out: `edge` is a part of a piece. */
-export async function panel(at: [number, number], edge: number): Promise<HTMLCanvasElement> {
-  const all = await painting();
+export async function panel(at: [number, number], edge: number, vol: 1 | 2 = 1): Promise<HTMLCanvasElement> {
+  const all = await painting(vol);
   const m = Math.round(edge * OUT);
   const g = sheet(PW * OUT + m * 2, PH * OUT + m * 2);
   g.fillStyle = '#3a2560';

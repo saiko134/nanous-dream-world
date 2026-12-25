@@ -12,10 +12,11 @@
  * Ranking is by trophies (never coins). Per level only the best result
  * counts (max 40), so a game of 125 levels is capped at 5,000 trophies and one
  * of 250 levels at 10,000; the endless games turn points into trophies up to 5,000.
+ * The list of an endless game by itself is about something else: the high score.
  */
 import { ENDLESS_GAMES, GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { ENDLESS_MAX_TROPHIES, TROPHIES_MAX_PER_LEVEL, type Pace } from '../config/rewards';
-import { SKIN_MAP, type AccessoryId, type AccessorySlot, type SkinId } from '../config/cosmetics';
+import { SKIN_MAP, type SkinId, type Worn } from '../config/cosmetics';
 import { cleanPodium, type PlacedSticker } from '../config/stickers';
 import { completedCount, endlessOf, gameTrophies, useGame, type SaveState } from '../core/store';
 import { cardOf, cleanCard, type PlayerCard } from './playerCard';
@@ -28,7 +29,7 @@ export interface BoardEntry {
   name: string;
   tag: string;
   skin: SkinId;
-  accessories: Partial<Record<AccessorySlot, AccessoryId>>;
+  accessories: Worn;
   trophies: Record<GameId, number>;
   completed: Record<LevelGameId, number>;
   /** high scores of the endless games */
@@ -65,8 +66,12 @@ type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'ju
 
 export const GAME_MAX_TROPHIES = (g: GameId) => (isLevelGame(g) ? levelCount(g) * TROPHIES_MAX_PER_LEVEL : ENDLESS_MAX_TROPHIES);
 
+/** the lists that rank the best run instead of the trophies */
+export const byHighScore = (filter: BoardFilter): filter is EndlessGameId => filter !== 'all' && !isLevelGame(filter);
+
 export function scoreOf(e: BoardEntry, filter: BoardFilter) {
   if (filter === 'all') return GAME_IDS.reduce((n, g) => n + Math.min(GAME_MAX_TROPHIES(g), e.trophies[g]), 0);
+  if (byHighScore(filter)) return e.best[filter];
   return Math.min(GAME_MAX_TROPHIES(filter), e.trophies[filter]);
 }
 
@@ -123,13 +128,14 @@ class OfflineLeaderboardService implements LeaderboardService {
 /* Online board (Supabase) — inactive until explicitly configured       */
 /* ------------------------------------------------------------------ */
 
-const COLUMN: Record<BoardFilter, string> = {
+/** what every list is sorted by, on the server */
+export const COLUMN: Record<BoardFilter, string> = {
   all: 'total_trophies',
   dreamrooms: 'dr_trophies',
-  dudleyjump: 'dj_trophies',
-  dreamwars: 'dw_trophies',
+  dudleyjump: 'dj_best',
+  dreamwars: 'dw_best',
   colorsort: 'cs_trophies',
-  dreamblocks: 'db_trophies',
+  dreamblocks: 'db_best',
   fridgedreams: 'fd_trophies',
 };
 
@@ -188,6 +194,9 @@ export function readPace(raw: any): Pace | null {
   return { rate: raw.rate, start };
 }
 
+/** a present from the server that this dream has not heard of yet; one it knows, unpacked or not, never comes again */
+export const newPresent = (id: unknown, had: SaveState['present']): SaveState['present'] => (typeof id === 'string' && id && had?.id !== id ? { id, open: true } : null);
+
 class OnlineLeaderboardService implements LeaderboardService {
   readonly mode = 'online' as const;
 
@@ -221,11 +230,13 @@ class OnlineLeaderboardService implements LeaderboardService {
   async submit(save: BoardSave) {
     // (when the dream is awake on another device the server leaves everything as it is; services/backup notices that too)
     if (!save.profile) return;
-    const r = await call<{ ok: boolean; player?: string; pace?: unknown }>('submit_score', { payload: payloadOf(save) });
+    const r = await call<{ ok: boolean; player?: string; pace?: unknown; present?: unknown }>('submit_score', { payload: payloadOf(save) });
     // the game counts like the board does
     if (r?.ok) {
       const pace = readPace(r.pace);
       if (JSON.stringify(pace) !== JSON.stringify(useGame.getState().pace)) useGame.setState({ pace });
+      const present = newPresent(r.present, useGame.getState().present);
+      if (present) useGame.setState({ present });
     }
   }
 }

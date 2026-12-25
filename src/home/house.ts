@@ -9,7 +9,7 @@ import { Cat, type CatLook } from '../cat/CatRig';
 import { disposeObject } from '../three/builder';
 import { useEnv } from '../three/env';
 import { dreamyLights, shadowMapSize, stage, type StageHandle } from '../three/stage';
-import { FURN_MAP, PLUSHES } from '../config/furniture';
+import { FURN_MAP, PAINTED, PLUSHES } from '../config/furniture';
 import { ROOMS, type FoodId, type RoomId, type ToyId } from '../config/home';
 import type { Thing } from '../core/layout';
 import { haptic, sfx } from '../core/feedback';
@@ -118,6 +118,11 @@ const SAYS: Record<string, string[]> = {
   fight: ['Remember me, boss?', 'Who is the boss now?', 'He is much softer than I thought'],
 };
 const PLUSH_IDS = new Set(PLUSHES.map((p) => p.id));
+/** what he thinks of his own portrait */
+const PORTRAIT: Record<string, string[]> = {
+  [PAINTED[1]]: ['Shh! I am asleep in that one', 'What a handsome cat. Oh, it is me!', 'We made that together, piece by piece'],
+  [PAINTED[2]]: ['I sat on the moon for that one', 'My wildest dream, and it was real!', 'We made that together, piece by piece'],
+};
 /** on these he climbs, when they are not too high */
 const LIES = new Set(['bed', 'bigBed', 'hCanopy', 'hCloudBed']);
 const SPARKS: Record<Touch, string[]> = {
@@ -576,6 +581,8 @@ export class House {
     else if (it === this.bedItem()) this.hooks.use('bed', f);
     else if (!this.useThing(it, true)) {
       this.cat.lookAt(at);
+      const lines = PORTRAIT[it.t.id];
+      if (lines) this.hooks.says(lines[Math.floor(Math.random() * lines.length)]);
       setTimeout(() => !this.act && this.cat.lookAt(null), 1500);
     }
   }

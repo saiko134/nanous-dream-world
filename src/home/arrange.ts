@@ -10,7 +10,7 @@ import { haptic, sfx } from '../core/feedback';
 import type { Thing } from '../core/layout';
 import { clamp, damp } from '../core/util';
 import { itemDef } from '../games/dreamrooms/items';
-import { BACK, ROOM_W, STEP, allowed, blocked, bodyOf, covers, firstPlace, footOf, growth, keepIn, nearestFree, riders, topsOf } from './body';
+import { BACK, ROOM_W, STEP, allowed, blocked, bodyOf, covers, firstPlace, footOf, growth, keepIn, makeRoom, nearestFree, riders, topsOf } from './body';
 import type { Activity, Finger, House } from './house';
 
 /** what you did, for the save and for the tutorial */
@@ -496,12 +496,21 @@ export class Arrange implements Activity {
     this.keep('store');
     return true;
   }
-  /** Finds a good place by itself. */
-  add(id: string, v?: number, trial = false): Thing | null {
+  /** Finds a good place by itself. `swap`: when the wall is full, an ordinary picture makes room for it. */
+  add(id: string, v?: number, trial = false, swap = false): Thing | null {
     const h = this.house;
     this.settleAll();
     const why = allowed(id, h.room);
-    const t = why ? null : firstPlace(id, h.room, this.free(), h.rooms.all, v);
+    let t = why ? null : firstPlace(id, h.room, this.free(), h.rooms.all, v);
+    // (low on the wall it would hang behind Dudley: that is no place for something to be proud of)
+    if (swap && !why && bodyOf(id).mount === 'wall' && (!t || t.y < 3)) {
+      const made = makeRoom(id, h.room, this.free(), h.rooms.all, v);
+      if (made && made.t.y > (t?.y ?? 0)) {
+        t = made.t;
+        h.rooms.remove(made.away.n);
+        this.hooks?.tell(`${FURN_MAP[made.away.id].name} is in your cupboard now`);
+      }
+    }
     if (!t) {
       sfx('error');
       this.hooks?.tell(why ?? 'This room is full. Put something away first');

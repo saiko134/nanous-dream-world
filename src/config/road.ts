@@ -5,7 +5,6 @@
  * expires. Facts only; the rules live in core/road.ts.
  */
 import type { AccessoryId } from './cosmetics';
-import type { FoodId } from './home';
 import type { StickerId } from './stickers';
 
 export const ROAD = { name: 'Dream Road', tagline: 'It goes on and on. So do the presents.' } as const;
@@ -24,7 +23,7 @@ export const chestCost = (n: number) => (n <= 1 ? 0 : Math.min(300, 140 + n * 20
 export const BIG_EVERY = 5;
 export const isBig = (n: number) => n > 0 && n % BIG_EVERY === 0;
 
-export type RoadItem = { kind: 'accessory'; id: AccessoryId } | { kind: 'sticker'; id: StickerId };
+export type RoadItem = { kind: 'accessory'; id: AccessoryId } | { kind: 'sticker'; id: StickerId } | { kind: 'decor'; id: string };
 const wear = (id: AccessoryId): RoadItem => ({ kind: 'accessory', id });
 const stick = (id: StickerId): RoadItem => ({ kind: 'sticker', id });
 
@@ -55,6 +54,12 @@ export const BIG_ITEMS: RoadItem[] = [
   wear('captainHat'),
   stick('treasure'),
 ];
+/**
+ * Only from chests, and with some luck from any of them: you cannot buy these,
+ * and nobody tells you when one comes.
+ */
+export const LUCKY_ITEMS: AccessoryId[] = ['tailPinwheel', 'cucumberMask', 'boxingGloves', 'jesterCap', 'paperWings', 'lavaLamp', 'hourglass', 'cloudShoes', 'littleOctopus'];
+
 /** The road chest in which an item waits (null = not on the road). */
 export function chestOf(id: string): number | null {
   const i = BIG_ITEMS.findIndex((r) => r.id === id);
@@ -68,35 +73,44 @@ export interface ChestFill {
   pictures: number;
   /** the chance (0 to 1) that the first of them is a golden one: they come from nowhere else */
   gold: number;
-  coins: number;
-  /** a wild card: any missing picture you like */
-  wild: number;
-  snacks: number;
+  /** from, to */
+  coins: [number, number];
+  /** the chance that the coins are a jackpot */
+  jackpot: number;
+  /** the chance of one of the LUCKY_ITEMS */
+  lucky: number;
+  /** the chance of something for Dudley's house, and what it is worth there: from, to */
+  decor: number;
+  worth: [number, number];
 }
 export const CHESTS: Record<ChestKind, ChestFill> = {
-  small: { pictures: 1, gold: 0, coins: 40, wild: 0, snacks: 1 },
-  big: { pictures: 2, gold: 0.2, coins: 150, wild: 0, snacks: 1 },
-  week1: { pictures: 1, gold: 0, coins: 100, wild: 0, snacks: 1 },
-  week2: { pictures: 2, gold: 0.1, coins: 200, wild: 0, snacks: 2 },
-  week3: { pictures: 2, gold: 0.4, coins: 400, wild: 1, snacks: 2 },
+  small: { pictures: 1, gold: 0, coins: [80, 240], jackpot: 0.05, lucky: 0.05, decor: 0.6, worth: [40, 260] },
+  big: { pictures: 2, gold: 0.08, coins: [500, 900], jackpot: 0.1, lucky: 0, decor: 1, worth: [250, 900] },
+  week1: { pictures: 1, gold: 0, coins: [250, 450], jackpot: 0.06, lucky: 0.1, decor: 1, worth: [80, 320] },
+  week2: { pictures: 2, gold: 0.04, coins: [500, 900], jackpot: 0.1, lucky: 0.25, decor: 1, worth: [200, 640] },
+  week3: { pictures: 2, gold: 0.15, coins: [1200, 2000], jackpot: 0.15, lucky: 1, decor: 1, worth: [600, 1400] },
 };
-/** once you have everything from the big chests, they hold a wild card and more coins */
-export const BIG_AFTER = { coins: 300, wild: 1 } as const;
-export const CHEST_SNACKS: FoodId[] = ['fish', 'cookie', 'chicken', 'jelly', 'sushi', 'popsicle', 'cheese', 'cake'];
+/** how much more a jackpot is */
+export const JACKPOT = 5;
+/** once you have everything from the big chests, they hold far more coins */
+export const BIG_AFTER = 1500;
+/** a lucky item when you have them all already */
+export const LUCKY_COINS = 1500;
 
 /* ---------------- the album ---------------- */
 
 /** doubles you hand in for one missing picture of your own choice, and for a golden one */
-export const SWAP = 4;
-export const GOLD_SWAP = 20;
+export const SWAP = 6;
+export const GOLD_SWAP = 45;
 /** a double when there is nothing left to swap for */
 export const DOUBLE_COINS = 30;
 /**
  * How often a picture comes from the page you follow, how often it is certainly
  * a new one, and how often a golden picture is the one of the page you follow.
- * An outfit takes about 25 chests, the whole album about 100 (tests/road).
+ * An outfit takes about 60 chests, a whole painting about 200 (tests/road):
+ * whoever wears one has really travelled.
  */
-export const ODDS = { followed: 0.3, fresh: 0.1, goldFollowed: 0.7 } as const;
+export const ODDS = { followed: 0.24, fresh: 0.05, goldFollowed: 0.6 } as const;
 
 /* ---------------- every week ---------------- */
 

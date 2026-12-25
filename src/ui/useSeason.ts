@@ -1,6 +1,15 @@
-/** The clock of the pass: how long it still runs, and whether it is over. */
+/** The clocks of a season: of the pass, and of whatever else goes away with it. */
 import { useEffect, useState } from 'react';
-import { PASS_ENDS, passGone, passOver, timeLeft } from '../config/battlepass';
+import { PASS, PASS_ENDS, passGone, passOver, seasonAt, timeLeft } from '../config/battlepass';
+import { seasonNow } from '../config/seasons';
+import { useNav } from '../app/nav';
+
+/** The next season has begun while the game was open: it starts again, as soon as nobody is in the middle of something. */
+function turnOver() {
+  if (seasonAt(seasonNow()) === PASS.id) return;
+  const n = useNav.getState();
+  if (n.phase === 'hub' && !n.session && !n.overlays.length) location.reload();
+}
 
 export interface SeasonClock {
   over: boolean;
@@ -13,8 +22,40 @@ export interface SeasonClock {
 }
 
 function read(): SeasonClock {
-  const ms = PASS_ENDS - Date.now();
+  const ms = PASS_ENDS - seasonNow();
   return { over: passOver(), gone: passGone(), left: timeLeft(ms), soon: ms < 2 * 86400_000 };
+}
+
+export interface Countdown {
+  /** "13d 21h" */
+  left: string;
+  /** the last two days */
+  soon: boolean;
+  over: boolean;
+}
+/** How long something is still there; null when it stays (no `until`). */
+export function useCountdown(until: number | undefined): Countdown | null {
+  const [, again] = useState('');
+  useEffect(() => {
+    if (until === undefined) return;
+    let timer = 0;
+    const tick = () => {
+      clearTimeout(timer);
+      const ms = until - seasonNow();
+      // renders only when the text really changes
+      again(ms > 0 ? timeLeft(ms) : 'over');
+      if (ms > 0) timer = window.setTimeout(tick, ms < 3600_000 ? 1000 : 15_000);
+    };
+    tick();
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [until]);
+  if (until === undefined) return null;
+  const ms = until - seasonNow();
+  return { left: timeLeft(ms), soon: ms < 2 * 86400_000, over: ms <= 0 };
 }
 
 export function useSeason(): SeasonClock {
@@ -22,12 +63,13 @@ export function useSeason(): SeasonClock {
   useEffect(() => {
     let timer = 0;
     const tick = () => {
+      turnOver();
       // renders only when the text really changes
       setClock((c) => {
         const n = read();
         return n.left === c.left && n.over === c.over && n.gone === c.gone && n.soon === c.soon ? c : n;
       });
-      const ms = PASS_ENDS - Date.now();
+      const ms = PASS_ENDS - seasonNow();
       timer = window.setTimeout(tick, ms > 0 && ms < 3600_000 ? 1000 : 15_000);
     };
     tick();

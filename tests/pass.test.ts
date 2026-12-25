@@ -1,11 +1,14 @@
 /** The free pass: what is on it, what it costs, and that a reward is handed out exactly once. */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { FULL_ENERGY, HEADLINERS, LAST_TIER, PASS, PASS_ENDS, TIERS, cleanPass, countTowards, freshPass, missionsFor, passGone, passOver, tierAt, tierProgress, timeLeft, waitingTiers } from '../src/config/battlepass';
+import { FULL_ENERGY, HEADLINERS, LAST_TIER, PASS, PASS_ENDS, SEASONS, TIERS, cleanPass, countTowards, freshPass, missionsFor, passGone, passOver, tierAt, tierProgress, timeLeft, waitingTiers } from '../src/config/battlepass';
 import { ACCESSORIES, SHOP_ACCESSORIES, SKINS } from '../src/config/cosmetics';
 import { STICKERS, cleanPodium } from '../src/config/stickers';
 
 // the save lives in localStorage: give it one before the store wakes up
 vi.hoisted(() => {
+  // (which season it is, is decided when the game starts)
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.UTC(2026, 11, 25, 12));
   const m = new Map<string, string>();
   (globalThis as any).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 });
@@ -17,6 +20,9 @@ beforeEach(() => void vi.setSystemTime(PASS.starts + 86400_000));
 
 const ids = (kind: string) => TIERS.flatMap((t) => (t.reward.kind === kind && 'id' in t.reward ? [t.reward.id as string] : []));
 
+/** what belongs to the season after this one (tests/london) */
+const LATER = new Set<string>(SEASONS.london2027.rewards.flatMap((r) => ('id' in r ? [r.id] : [])));
+
 describe('what is on the pass', () => {
   test('thirty tiers, with the big outfits on 10, 20 and 30', () => {
     expect(LAST_TIER).toBe(30);
@@ -24,7 +30,7 @@ describe('what is on the pass', () => {
   });
 
   test('every reward that belongs to the pass is on it exactly once', () => {
-    expect(ids('skin').sort()).toEqual(SKINS.filter((s) => s.unlock.type === 'pass').map((s) => s.id).sort());
+    expect(ids('skin').sort()).toEqual(SKINS.filter((s) => s.unlock.type === 'pass' && !LATER.has(s.id)).map((s) => s.id).sort());
     expect(ids('accessory').sort()).toEqual(ACCESSORIES.filter((a) => a.price === null && !a.from).map((a) => a.id).sort());
     expect(ids('sticker').sort()).toEqual(STICKERS.filter((s) => !s.from).map((s) => s.id).sort());
   });

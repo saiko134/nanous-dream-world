@@ -23,12 +23,37 @@ export interface UpdateEntry {
     /** Dudley's easel, where one painting after the other gets its colours */ easel?: boolean;
     /** the mirror of the Locker, with Dudley in your own outfit */ mirror?: boolean;
     button: string;
-    to: Overlay | GameId | 'home' | 'locker';
+    to: Overlay | GameId | 'home' | 'locker' | 'shop';
   };
   items: { tag: UpdateTag; text: string }[];
 }
 
 export const UPDATES: UpdateEntry[] = [
+  {
+    version: '2.5.0',
+    date: 'December 25, 2026',
+    title: 'London is calling',
+    show: { skins: ['herMeowjesty', 'palaceGuard', 'bigDudley'], button: 'To the new shop', to: 'shop' },
+    items: [
+      { tag: 'new', text: 'The next pass is London 2027! It begins on December 28, the moment Doomsday ends, and it lasts a whole month: 100 tiers with 5 outfits, 16 accessories, 19 stickers, furniture, chests and more. All of it is free.' },
+      { tag: 'new', text: 'The shop is brand new and changes every day at midnight. Is something too expensive today? Let the shop keep it for you until you have saved enough.' },
+      { tag: 'new', text: 'Dress Dudley on three more places: his back, his paws and his tail. Wings, roller skates, balloons, a little rocket…' },
+      { tag: 'new', text: 'Choose his eyes, a colour for each one if you like, the shape of his pupils, his ears and his tail.' },
+      { tag: 'better', text: 'The chests of the Dream Road are a lot more exciting: furniture for his house, bigger piles of coins, jackpots, and nine lucky items that come from nowhere else.' },
+      { tag: 'new', text: "A new painting takes the place of the first one on December 28: Dudley's Wildest Dream, with eight more outfits and one month to finish it. Outfits of full pages keep waiting for you, but loose pieces of the old painting go with it. So finish it in time!" },
+      { tag: 'new', text: "A finished painting is yours for good: hang it in Dudley's house, in a golden frame." },
+      { tag: 'new', text: 'Going for 100%? The level maps show all your stars now. Golden levels are perfect, silver ones still hold a star, and under MISSED you see every one of them and what is left to do.' },
+      { tag: 'better', text: "Choosing things for Dudley's house is a lot easier: sorted by kind, with a search, and a list of what stands in every room. The furniture shop has clear departments and a search too." },
+      { tag: 'new', text: 'End of season rewards.' },
+      { tag: 'better', text: 'Outfits are real prizes now: you win them, the shop sells loose things only. The ones from the album are rarer than before. Everything you have stays yours.' },
+      { tag: 'better', text: "Dudley's wishes in Color Sort are all new: he tells you what he wants, and you say yes. Every wish that comes true drops a star in his Wish Jar, full of presents." },
+      { tag: 'better', text: 'Dream Wars: you can see the attacks of the captains, the ones with a crown, from far away now. Bright lanes show where they are going to shoot, and their shots are big, dark and easy to spot.' },
+      { tag: 'better', text: 'On the leaderboards of Dream Blocks, Dream Wars and Dudley Jump it is all about the high score now. Your trophies still count in the big list.' },
+      { tag: 'better', text: 'The Little King and Celestial were made all over again. The king brings his throne, and Celestial has a moon of his own.' },
+      { tag: 'better', text: 'Food for Dudley comes from playing the games.' },
+      { tag: 'fixed', text: 'White sand in Color Sort was hard to see. It is caramel now.' },
+    ],
+  },
   {
     version: '2.4.1',
     date: 'December 25, 2026',

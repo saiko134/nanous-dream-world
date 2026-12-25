@@ -1,6 +1,6 @@
 /** The big painting of the album on the screen: a loose piece, a page of eight, and all of it in its golden frame. */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ALBUM, ART_EDGE, PAINTING, PANELS, PICTURE_MAP, setOf, type AlbumSet, type Picture } from '../config/album';
+import { ART_EDGE, PAINTING, PICTURE_MAP, panelsOf, setOf, type AlbumSet, type Picture, type Volume } from '../config/album';
 import { drawAll, drawPage, drawPiece, fitCanvas, loadPanel, panelNow } from './puzzle';
 
 const { across, down, cols, rows, tall } = PAINTING;
@@ -111,26 +111,50 @@ export function PageArt({
   );
 }
 
-/** The whole painting in its frame. A tap on a part opens that page. */
-export function PaintingArt({ owned, onPage, badge }: { owned: readonly string[]; onPage?: (id: string) => void; badge?: (s: AlbumSet) => React.ReactNode }) {
+/** where a piece is in the whole painting, in pieces from the top left */
+export function placeOf(id: string): [number, number] {
+  const { at } = setOf(id);
+  const { cell } = PICTURE_MAP[id];
+  return [at[0] * cols + (cell % cols), at[1] * rows + Math.floor(cell / cols)];
+}
+
+/** The whole painting in its frame. A tap on a part opens that page. `fresh`: these pieces have just landed. */
+export function PaintingArt({
+  vol,
+  owned,
+  onPage,
+  badge,
+  fresh,
+}: {
+  vol: Volume;
+  owned: readonly string[];
+  onPage?: (id: string) => void;
+  badge?: (s: AlbumSet) => React.ReactNode;
+  fresh?: readonly string[];
+}) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const w = useWidth(box);
-  const n = usePanels(PANELS.map((s) => s.id));
+  const panels = panelsOf(vol);
+  const n = usePanels(panels.map((s) => s.id));
   useEffect(() => {
     if (!w) return;
     // one drawing for everything that arrives in the same moment
-    const raf = requestAnimationFrame(() => drawAll(fitCanvas(cv.current!, w, (w * down * tall) / across, w > 600 ? 1.6 : 2.5), owned, 0, 0, w / across));
+    const raf = requestAnimationFrame(() => drawAll(fitCanvas(cv.current!, w, (w * down * tall) / across, w > 600 ? 1.6 : 2.5), vol, owned, 0, 0, w / across));
     return () => cancelAnimationFrame(raf);
-  }, [owned, w, n]);
-  const done = ALBUM.every((s) => s.pictures.every((p) => owned.includes(p.id)));
+  }, [vol, owned, w, n]);
+  const done = panels.every((s) => s.pictures.every((p) => owned.includes(p.id)));
   return (
     <div className={`pz-frame ${done ? 'is-done' : ''}`}>
       <div className="pz-all" ref={box} style={{ aspectRatio: `${across} / ${down * tall}` }}>
         <canvas ref={cv} aria-hidden />
         {done && <i className="pz-gleam" />}
+        {fresh?.map((id) => {
+          const [x, y] = placeOf(id);
+          return <i key={id} className={`pz-pop ${PICTURE_MAP[id].gold ? 'is-gold' : ''}`} style={{ left: `${(x / across) * 100}%`, top: `${(y / down) * 100}%`, width: `${100 / across}%`, height: `${100 / down}%` }} />;
+        })}
         {onPage &&
-          PANELS.map((s) => (
+          panels.map((s) => (
             <button
               key={s.id}
               className="pz-part"

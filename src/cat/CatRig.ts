@@ -17,7 +17,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addRim } from '../three/builder';
 import { irisTexture, type Iris } from './textures';
 import { buildLook, type LookBuild } from './skins';
-import type { AccessoryId, AccessorySlot, SkinId } from '../config/cosmetics';
+import type { SkinId, Worn } from '../config/cosmetics';
+import { decodeStyle, type CatStyle } from '../config/style';
 import { clamp, damp, lerp, mulberry32 } from '../core/util';
 import { CatFX } from './fx';
 
@@ -38,11 +39,22 @@ export type CatAction =
 
 export interface CatLook {
   skin: SkinId;
-  accessories?: Partial<Record<AccessorySlot, AccessoryId>>;
+  accessories?: Worn;
 }
 
 /** outfits that change the eyes: which iris, and how strongly it glows */
 const EYES: Partial<Record<CatLook['skin'], [Iris, number]>> = {
+  gardenGnome: ['moss', 0.2],
+  bumblebee: ['sun', 0.45],
+  rockStar: ['rainbow', 0.4],
+  windUp: ['lagoon', 0.7],
+  moonJelly: ['nebula', 0.7],
+  phoenix: ['lava', 0.8],
+  herMeowjesty: ['sapphire', 0.45],
+  palaceGuard: ['silver', 0.3],
+  barnabyWick: ['emerald', 0.4],
+  juniperQuill: ['starlight', 0.45],
+  bigDudley: ['crown', 0.4],
   celestial: ['celestial', 0.6],
   crimsonHex: ['crimson', 0.75],
   pantherPrincess: ['violet', 0.7],
@@ -56,6 +68,41 @@ const EYES: Partial<Record<CatLook['skin'], [Iris, number]>> = {
   captainBlackpaw: ['tide', 0.7],
   moonwing: ['glade', 0.85],
   finalBoss: ['boss', 1],
+};
+
+/** the eyes a player can choose himself (src/config/style.ts) */
+const CHOSEN_EYES: Record<string, [Iris, number]> = {
+  amber: ['amber', 0.32],
+  moss: ['moss', 0.2],
+  sapphire: ['sapphire', 0.4],
+  rose: ['blossom', 0.25],
+  frost: ['frost', 0.4],
+  emerald: ['emerald', 0.35],
+  violet: ['violet', 0.3],
+  silver: ['silver', 0.25],
+  ruby: ['crimson', 0.4],
+  lagoon: ['lagoon', 0.35],
+  sunset: ['sunset', 0.45],
+  rainbow: ['rainbow', 0.4],
+  nebula: ['nebula', 0.5],
+  lava: ['lava', 0.6],
+  starlight: ['starlight', 0.5],
+  crown: ['crown', 0.35],
+  union: ['union', 0.35],
+};
+const PUPILS: Record<string, number> = { round: 0, slit: 1, heart: 2, star: 3, spiral: 4 };
+
+/** how thick his tail is, from his back (0) to the tip (1), and how long */
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const TAILS: Record<string, { r: (t: number) => number; len: number }> = {
+  classic: { r: (t) => lerp(0.1, 0.066, t) + 0.009 * smooth(0.74, 0.94, t), len: 1 },
+  fluffy: { r: (t) => 0.095 + 0.06 * Math.sin(Math.PI * Math.min(1, t * 1.02) ** 0.9) + 0.012 * t, len: 1 },
+  bob: { r: (t) => 0.105 + 0.03 * Math.sin(Math.PI * t), len: 0.3 },
+  lion: { r: (t) => lerp(0.075, 0.046, t) + 0.095 * smooth(0.8, 0.9, t) * (1 - 0.3 * smooth(0.93, 1, t)), len: 1.05 },
+  fox: { r: (t) => 0.085 + 0.12 * Math.sin(Math.PI * t ** 1.25) - 0.045 * smooth(0.7, 1, t), len: 1.08 },
 };
 
 type V3 = [number, number, number];
@@ -333,6 +380,11 @@ export class Cat {
   private pupilUniform = { value: 0.62 };
   private mouth!: THREE.Group;
   private fur: THREE.MeshPhysicalMaterial;
+  /** eyes, ears and tail as the player chose them */
+  private style = '';
+  private shape = { value: 0 };
+  private earParts: { outer: THREE.Mesh; inner: THREE.Mesh; lynx: THREE.Mesh }[] = [];
+  private tailLen = 1;
   private look: LookBuild | null = null;
   private lookDesc: CatLook = { skin: 'original' };
 
@@ -524,14 +576,40 @@ export class Cat {
         emissiveIntensity: 0.32,
       });
       const pupil = this.pupilUniform;
+      const shape = this.shape;
       irisMat.onBeforeCompile = (shader) => {
         shader.uniforms.uPupil = pupil;
+        shader.uniforms.uShape = shape;
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform float uPupil;')
+          .replace('#include <common>', `#include <common>
+uniform float uPupil;
+uniform int uShape;
+// how far a spot is from the middle, measured the way this pupil is shaped (1: at its edge)
+float pupilAt(vec2 p) {
+  float r = length(p);
+  if (uShape == 1) return length(p * vec2(3.1, 0.92));
+  if (uShape == 2) {
+    p = p / 0.82 + vec2(0.0, 0.06);
+    float x = abs(p.x);
+    float y = p.y - 0.62 * sqrt(x) * 0.9 + 0.16;
+    return length(vec2(x * 0.98, y * 1.12));
+  }
+  if (uShape == 3) {
+    float a = atan(p.x, p.y) / 6.2831853 * 5.0;
+    float k = abs(fract(a + 0.5) - 0.5) * 2.0;
+    return r / mix(1.12, 0.55, k);
+  }
+  if (uShape == 4) {
+    float a = atan(p.x, p.y) / 6.2831853;
+    float turn = abs(fract(r * 2.6 - a) - 0.5) * 2.0;
+    return r > 0.92 ? 2.0 : mix(0.2, 1.4, smoothstep(0.38, 0.62, turn));
+  }
+  return r;
+}`)
           .replace(
             '#include <emissivemap_fragment>',
             `#include <emissivemap_fragment>
-            float pd = length(vMapUv - 0.5) * 2.0;
+            float pd = pupilAt((vMapUv - 0.5) * 2.0);
             float pupilMask = smoothstep(uPupil + 0.025, uPupil - 0.025, pd);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.01, 0.02), pupilMask);
             totalEmissiveRadiance *= (1.0 - pupilMask);`,
@@ -595,7 +673,15 @@ export class Cat {
       const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.165, 0.34, 20, 1), innerEarMat);
       innerEar.scale.set(1, 1, 0.28);
       innerEar.position.set(0, 0.14, 0.06);
-      pivot.add(outer, innerEar);
+      // the long tufts of a lynx
+      const lynx = mk(
+        mergeGeometries(
+          [-1, 0, 1].map((i) => new THREE.ConeGeometry(0.026, 0.3 - Math.abs(i) * 0.06, 7).rotateZ(-i * 0.3).translate(i * 0.035, 0.5 - Math.abs(i) * 0.03, 0)),
+        )!,
+      );
+      lynx.visible = false;
+      pivot.add(outer, innerEar, lynx);
+      this.earParts.push({ outer, inner: innerEar, lynx });
       for (let i = -1; i <= 1; i++) {
         const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.19, 6), tuftMat);
         tuft.position.set(i * 0.05, 0.04, 0.085);
@@ -630,12 +716,8 @@ export class Cat {
     this.headInner.add(this.anchors.headTop, this.anchors.face);
 
     /* ---------------- tail ---------------- */
-    const tailRadii = Array.from({ length: TAIL_SEGS }, (_, i) => {
-      const t = i / (TAIL_SEGS - 1);
-      // tapering, with a slightly fluffier tip
-      const tuft = clamp((t - 0.74) / 0.2, 0, 1);
-      return lerp(0.1, 0.066, t) + 0.009 * tuft * tuft * (3 - 2 * tuft);
-    });
+    // tapering, with a slightly fluffier tip
+    const tailRadii = Array.from({ length: TAIL_SEGS }, (_, i) => TAILS.classic.r(i / (TAIL_SEGS - 1)));
     this.tail = new TailTube(tailRadii, lowSeg ? 10 : 16, furDeep, lowSeg ? 12 : 18);
     this.tailGroup.add(this.tail.mesh, this.tail.tip, this.tail.base, this.anchors.tailTip);
 
@@ -667,13 +749,43 @@ export class Cat {
     this.lookDesc = look;
     this.look?.dispose();
     this.look = buildLook(this, look);
-    const [iris, glow] = EYES[look.skin] ?? ['amber', 0.32];
-    for (const m of this.irisMats) {
+    const style = decodeStyle(look.accessories?.style);
+    // the eyes he chose himself go before the eyes of an outfit
+    const worn = EYES[look.skin] ?? ['amber', 0.32];
+    const right = style.eyes ? (CHOSEN_EYES[style.eyes] ?? worn) : worn;
+    const left = style.eyes2 ? (CHOSEN_EYES[style.eyes2] ?? right) : right;
+    this.irisMats.forEach((m, i) => {
+      const [iris, glow] = i ? left : right;
       m.map = irisTexture(iris);
       m.emissiveMap = m.map;
       m.emissiveIntensity = glow;
       m.needsUpdate = true;
+    });
+    this.reshape(style, look.accessories?.style ?? '');
+  }
+
+  /** the pupils, ears and tail he was given */
+  private reshape(style: CatStyle, code: string) {
+    if (code === this.style) return;
+    this.style = code;
+    this.shape.value = PUPILS[style.pupil ?? 'round'] ?? 0;
+    for (const e of this.earParts) {
+      const fold = style.ears === 'fold';
+      const big = style.ears === 'bat' ? 1.42 : 1;
+      e.outer.scale.set(big, big * (fold ? 0.72 : 1), 0.5 * big);
+      e.outer.position.set(0, fold ? 0.09 : 0.17 * big, fold ? 0.075 : 0);
+      e.outer.rotation.x = fold ? 1.02 : 0;
+      e.inner.visible = !fold;
+      e.inner.scale.set(big, big, 0.28 * big);
+      e.inner.position.set(0, 0.14 * big, 0.06 * big);
+      e.lynx.visible = style.ears === 'lynx';
     }
+    const tail = TAILS[style.tail ?? 'classic'] ?? TAILS.classic;
+    this.tailLen = tail.len;
+    const radii = this.tail.radii;
+    for (let i = 0; i < TAIL_SEGS; i++) radii[i] = tail.r(i / (TAIL_SEGS - 1));
+    this.tail.tip.scale.setScalar(radii[TAIL_SEGS - 1] / TAILS.classic.r(1));
+    this.tail.base.scale.setScalar(radii[0] / TAILS.classic.r(0));
   }
 
   getLook() {
@@ -1053,16 +1165,19 @@ export class Cat {
     const p = new THREE.Vector3(tp.base[0], tp.base[1], tp.base[2]);
     let yaw = tp.yaw;
     let pitch = tp.pitch + tailUp * 0.9;
+    // a short tail has no room to curl
+    const curl = Math.min(1, this.tailLen * 1.1);
     const swaySpeed = this.pose === 'sleep' ? 0.8 : 2.2 + w * 3;
     for (let i = 0; i < TAIL_SEGS; i++) {
       const u = i / (TAIL_SEGS - 1);
       this.tailPts[i].copy(p);
-      yaw += (tp.yawCurl * (1 - tailUp * 0.8)) / TAIL_SEGS + Math.sin(t * swaySpeed - i * 0.45) * tp.sway * u * 0.35;
-      pitch += (tp.pitchCurl + tailUp * 0.4) / TAIL_SEGS + (u > 0.7 ? (tp.tipCurl + tailUp * 0.8) / (TAIL_SEGS * 0.3) : 0);
+      yaw += (tp.yawCurl * curl * (1 - tailUp * 0.8)) / TAIL_SEGS + Math.sin(t * swaySpeed - i * 0.45) * tp.sway * u * 0.35;
+      pitch += ((tp.pitchCurl + tailUp * 0.4) / TAIL_SEGS + (u > 0.7 ? (tp.tipCurl + tailUp * 0.8) / (TAIL_SEGS * 0.3) : 0)) * curl;
       dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-      p.addScaledVector(dir, TAIL_LEN);
+      p.addScaledVector(dir, TAIL_LEN * this.tailLen);
       // keep the tail above the floor
-      if (p.y < 0.07 - this.body.position.y) p.y = 0.07 - this.body.position.y;
+      const low = Math.max(0.07, this.tail.radii[i] * 0.8) - this.body.position.y;
+      if (p.y < low) p.y = low;
     }
     this.tail.update(this.tailPts);
     this.anchors.tailTip.position.copy(this.tailPts[TAIL_SEGS - 1]);

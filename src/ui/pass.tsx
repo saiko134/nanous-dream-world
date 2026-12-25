@@ -1,21 +1,35 @@
 /** Artwork the pass uses in several places: its logo, sky, energy and reward pictures. */
 import { memo, useId, type CSSProperties } from 'react';
-import { TIERS, type PassReward } from '../config/battlepass';
+import { PASS, TIERS, rewardRarity, type PassReward } from '../config/battlepass';
+import { decodeStyle } from '../config/style';
 import { ACCESSORY_MAP, SKIN_OCCUPIES, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { haptic, sfx } from '../core/feedback';
 import { useGame } from '../core/store';
 import type { CatLook } from '../cat/CatRig';
-import { catPortrait } from '../cat/portraits';
+import { KIND_OF, catPortrait } from '../cat/portraits';
 import { addJob } from '../core/idle';
 import { CatAvatar } from './components';
+import { HomePic } from './home';
 import { CoinIcon } from './icons';
+import { LondonLogo, LondonSky } from './passLondon';
+import { ChestPic } from './road';
 import { Sticker } from './stickers';
 
+const LONDON = PASS.id === 'london2027';
+/** the stage the rewards of this season stand on */
+export const PASS_ENV = LONDON ? 'london' : 'doom';
 /** the colour of the weather on the stage: each outfit brings its own */
-export const SKIN_TINT: Partial<Record<SkinId, string>> = { drDuddley: '#35f07f', crimsonHex: '#ff2f55', pantherPrincess: '#8f5bff' };
-export const DOOM_TINT = '#35f07f';
+export const SKIN_TINT: Partial<Record<SkinId, string>> = {
+  drDuddley: '#35f07f', crimsonHex: '#ff2f55', pantherPrincess: '#8f5bff',
+  palaceGuard: '#ff4a5a', barnabyWick: '#4fe0c8', juniperQuill: '#d98aff', bigDudley: '#ffcf6a', herMeowjesty: '#b07bff',
+};
+export const PASS_TINT = LONDON ? '#ffc65a' : '#35f07f';
+const DOOM_TINT = PASS_TINT;
+const RARE_TINT = { common: '#ff9a7a', rare: '#6fb8ff', epic: '#c08aff', legendary: '#ffc65a', mythic: '#ff8ac8' };
 export function rewardTint(r: PassReward): string {
   if (r.kind === 'skin') return SKIN_TINT[r.id] ?? DOOM_TINT;
+  if (LONDON) return RARE_TINT[rewardRarity(r)];
+  if (r.kind === 'style' || r.kind === 'decor' || r.kind === 'chest') return DOOM_TINT;
   if (r.kind === 'coins') return '#ffb52e';
   if (r.kind === 'accessory') return ({ hexHalo: '#ff2f55', moonclaw: '#8f5bff', starVisor: '#e04bff', stormHelm: '#4aa8ff' } as Partial<Record<string, string>>)[r.id] ?? DOOM_TINT;
   return (
@@ -27,11 +41,15 @@ export function rewardTint(r: PassReward): string {
 /** how the cat shows a reward: an outfit by itself, an accessory on what you wear */
 export function rewardLook(r: PassReward, mine: CatLook, hides: (skin: string, slot: string) => boolean): CatLook {
   if (r.kind === 'skin') return { skin: r.id };
+  // (his eyes are best seen without a mask or a helmet)
+  if (r.kind === 'style') return { skin: hides(mine.skin, 'face') ? 'original' : mine.skin, accessories: { ...mine.accessories, face: undefined, style: styleCode(r.id) } };
   if (r.kind !== 'accessory') return mine;
   const slot = ACCESSORY_MAP[r.id].slot;
   return hides(mine.skin, slot) ? { skin: 'original', accessories: { [slot]: r.id } } : { skin: mine.skin, accessories: { ...mine.accessories, [slot]: r.id } };
 }
 
+/** 'eyes:crown' as it is written on what he wears */
+const styleCode = (id: string) => id.split(':')[1];
 const covered = (skin: string, slot: string) => !!SKIN_OCCUPIES[skin as SkinId]?.includes(slot as AccessorySlot);
 /** Puts a reward on right away; an outfit that covers its spot goes first, or nothing would show. */
 export function wearReward(r: PassReward) {
@@ -42,12 +60,14 @@ export function wearReward(r: PassReward) {
     if (covered(s.equippedSkin, slot)) s.equipSkin('original');
     s.equipAccessory(slot, r.id);
   }
-  if (r.kind !== 'coins') s.clearNew(r.id);
+  if (r.kind === 'style') s.setStyle({ ...decodeStyle(s.equipped.style), eyes: styleCode(r.id), eyes2: undefined });
+  if (r.kind !== 'coins' && r.kind !== 'chest') s.clearNew(r.id);
   sfx('equip');
   haptic('success');
 }
-export function isWorn(r: PassReward, s: { equippedSkin: SkinId; equipped: Partial<Record<AccessorySlot, string | null>> }): boolean {
+export function isWorn(r: PassReward, s: { equippedSkin: SkinId; equipped: Partial<Record<AccessorySlot | 'style', string | null>> }): boolean {
   if (r.kind === 'skin') return s.equippedSkin === r.id;
+  if (r.kind === 'style') return decodeStyle(s.equipped.style).eyes === styleCode(r.id);
   if (r.kind !== 'accessory') return false;
   const { slot } = ACCESSORY_MAP[r.id];
   return s.equipped[slot] === r.id && !covered(s.equippedSkin, slot);
@@ -58,7 +78,7 @@ export function isWorn(r: PassReward, s: { equippedSkin: SkinId; equipped: Parti
 const FONT = { fontFamily: "'Baloo 2', sans-serif", fontWeight: 800, fontSize: 88 } as const;
 
 /** DOOMSDAY: the two Os are the eyes of somebody who is not amused */
-export const DoomLogo = memo(function DoomLogo({ width = 300, className, style }: { width?: number | string; className?: string; style?: CSSProperties }) {
+const DoomLogo = memo(function DoomLogo({ width = 300, className, style }: { width?: number | string; className?: string; style?: CSSProperties }) {
   const u = useId().replace(/[^a-zA-Z0-9]/g, '');
   const url = (n: string) => `url(#dl${u}${n})`;
   const letters = (p: object) => (
@@ -126,14 +146,15 @@ export const DoomLogo = memo(function DoomLogo({ width = 300, className, style }
   );
 });
 
-/** pass energy: a sliver of green lightning in a crystal */
+const CRYSTAL = LONDON ? ['#c8102e', '#3a0818', '#ff7a6a', '#ffd9b8'] : ['#079439', '#02220e', '#32f77d', '#a9fcc9'];
+/** pass energy: a sliver of lightning in a crystal */
 export function EnergyIcon({ size = 24, className }: { size?: number; className?: string }) {
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} className={className} aria-hidden>
-      <path d="M24 2.5L42 13V35L24 45.5L6 35V13Z" fill="#079439" stroke="#02220e" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M24 6L39 14.6V24H9V14.6Z" fill="#32f77d" />
-      <path d="M24 6L39 14.6L24 24L9 14.6Z" fill="#a9fcc9" opacity="0.75" />
-      <path d="M27.5 9L14 26.5H22.5L19 39.5L34 21H25.4Z" fill="#fffde0" stroke="#042410" strokeWidth="2.4" strokeLinejoin="round" />
+      <path d="M24 2.5L42 13V35L24 45.5L6 35V13Z" fill={CRYSTAL[0]} stroke={CRYSTAL[1]} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M24 6L39 14.6V24H9V14.6Z" fill={CRYSTAL[2]} />
+      <path d="M24 6L39 14.6L24 24L9 14.6Z" fill={CRYSTAL[3]} opacity="0.75" />
+      <path d="M27.5 9L14 26.5H22.5L19 39.5L34 21H25.4Z" fill="#fffde0" stroke={CRYSTAL[1]} strokeWidth="2.4" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -160,11 +181,16 @@ export function CoinPile({ amount, size = 60 }: { amount: number; size?: number 
   );
 }
 
+/** from where a thing is seen best on Dudley */
 export function RewardArt({ reward, size = 64 }: { reward: PassReward; size?: number }) {
   if (reward.kind === 'coins') return <CoinPile amount={reward.amount} size={size} />;
   if (reward.kind === 'sticker') return <Sticker id={reward.id} size={size} />;
   if (reward.kind === 'skin') return <CatAvatar look={{ skin: reward.id }} size={size} kind="full" ring={false} />;
-  return <CatAvatar look={{ skin: 'original', accessories: { [ACCESSORY_MAP[reward.id].slot]: reward.id } }} size={size} kind="bust" ring={false} />;
+  if (reward.kind === 'style') return <CatAvatar look={{ skin: 'original', accessories: { style: styleCode(reward.id) } }} size={size} kind="eyes" ring={false} />;
+  if (reward.kind === 'decor') return <HomePic k={`decor|${reward.id}`} size={size} />;
+  if (reward.kind === 'chest') return <ChestPic kind={reward.chest} size={size} />;
+  const { slot } = ACCESSORY_MAP[reward.id];
+  return <CatAvatar look={{ skin: 'original', accessories: { [slot]: reward.id } }} size={size} kind={KIND_OF[slot]} ring={false} />;
 }
 
 /** Everything the pass shows, drawn ahead in quiet moments on the hub (kept on the device, so only once). */
@@ -172,7 +198,7 @@ export function preparePass(quiet: () => boolean) {
   for (const t of [...TIERS].sort((a, b) => Number(b.reward.kind === 'skin') - Number(a.reward.kind === 'skin'))) {
     const r = t.reward;
     if (r.kind === 'skin') addJob(() => void catPortrait({ skin: r.id }, 'full', 128), quiet);
-    if (r.kind === 'accessory') addJob(() => void catPortrait({ skin: 'original', accessories: { [ACCESSORY_MAP[r.id].slot]: r.id } }, 'bust', 128), quiet);
+    if (r.kind === 'accessory') addJob(() => void catPortrait({ skin: 'original', accessories: { [ACCESSORY_MAP[r.id].slot]: r.id } }, KIND_OF[ACCESSORY_MAP[r.id].slot], 128), quiet);
   }
 }
 
@@ -212,7 +238,7 @@ function paintSwirl(c: HTMLCanvasElement | null) {
 }
 
 /** Stormy sky behind everything of the pass. Only transforms and opacity move, so it stays smooth. */
-export function DoomSky({ tint = DOOM_TINT, rocks = true, embers = 12 }: { tint?: string; rocks?: boolean; embers?: number }) {
+function DoomSky({ tint = DOOM_TINT, rocks = true, embers = 12 }: { tint?: string; rocks?: boolean; embers?: number }) {
   return (
     <div className="doom-sky is-abs" style={{ ['--tint' as string]: tint }} aria-hidden>
       <canvas className="ds-swirl" width={256} height={256} ref={paintSwirl} />
@@ -238,3 +264,7 @@ export function DoomSky({ tint = DOOM_TINT, rocks = true, embers = 12 }: { tint?
     </div>
   );
 }
+
+/** the wordmark and the sky of the season that is on */
+export const PassLogo = LONDON ? LondonLogo : DoomLogo;
+export const PassSky = LONDON ? LondonSky : DoomSky;

@@ -43,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (473): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (515): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -84,7 +84,8 @@ npm run preview      # http://localhost:4173
 
 **Zelf inrichten (DECORATE)**
 - Alles in huis is te verslepen, draaien, vergroten, verkleuren, stapelen en opbergen. Een rondleiding legt het de eerste keer uit.
-- Een meubelwinkel met honderden spullen, elke dag drie aanbiedingen, en televisies en lampen die echt aan en uit gaan. Dudley gebruikt wat er staat: hij zit op stoelen, rent in het wiel en kijkt televisie.
+- Kiezen gaat per soort: knoppen met aantallen boven je spullen, en achter SEE ALL alles wat je hebt, met zoeken en een lijst van wat er in elke kamer staat (`src/home/Cupboard.tsx`). Een tik zet iets neer, of brengt je naar de plek waar het al staat.
+- Een meubelwinkel met honderden spullen, elke dag drie aanbiedingen, en televisies en lampen die echt aan en uit gaan. Dudley gebruikt wat er staat: hij zit op stoelen, rent in het wiel en kijkt televisie. De winkel heeft een overzicht van alle afdelingen, een zoekveld en een knop voor wat je nog niet hebt.
 - Hoe gezelliger het huis, hoe hoger het huislevel (tot 40), met meubels die nergens te koop zijn. Dudley heeft ook wensen: laat je er een uitkomen, dan krijg je munten.
 - De spullen staan in `src/config/furniture.ts`, de regels in `src/core/layout.ts`, het slepen in `src/home/arrange.ts`.
 
@@ -105,17 +106,21 @@ npm run preview      # http://localhost:4173
 - 30 tiers met drie outfits (Crimson Hex op 10, Panther Princess op 20, Dr. Dudley op 30), acht accessoires, tien podiumstickers en munten.
 - De pass sluit op 28 december 2026 om 21:00 (`PASS.starts` en `PASS.ends`). Een klokje telt af op de banner en in de pass. Daarna is hij dicht: geen energie, geen missies, en wat niet is opgehaald, is weg.
 - Alle spellen geven energie, en elke dag zijn er drie missies. Er is niets te koop. Alles staat in `src/config/battlepass.ts`.
+- **Volgend seizoen: London 2027.** Begint op de seconde dat Doomsday sluit en duurt een maand (28 december 2026 tot 28 januari 2027, `src/config/seasons.ts`): 100 tiers met vijf outfits (op 20, 40, 60, 80 en 100), 16 accessoires, 19 stickers, 12 meubels, ogen, kisten en munten. Het spel schakelt vanzelf over.
+- Het nieuwe seizoen vast bekijken: `?sandbox&london`. De klok loopt dan vooruit en alle 100 beloningen liggen klaar. Met `&gift` erbij zit het cadeau (alle ontbrekende stukjes) in de eerste kist. Dit werkt alleen met de tijdelijke save.
 - Met de stickers versier je je eigen podiumblok op het leaderboard: slepen, draaien en groter of kleiner maken. Iedereen ziet het resultaat.
 
 **Dream Road (eindeloos)**
 - Elke energie die je verdient is ook een stap op de weg, ook als de pass vol of voorbij is. Om de paar levels staat er een kist (na het begin elke 300 stappen), en elke vijfde kist is een grote. De weg houdt nooit op en heeft geen klok.
-- Een grote kist heeft altijd een accessoire of podiumsticker die je nog niet had: 24 in totaal. Daarna zit er een joker en extra munten in.
+- In de kisten zitten munten (soms een jackpot), meubels voor zijn huis, puzzelstukjes en negen gelukstreffers die nergens anders te krijgen zijn (`LUCKY_ITEMS`). Een grote kist heeft daarnaast een accessoire of podiumsticker die je nog niet had. Eten komt alleen uit het spelen van de spellen.
 - De eerste kist is gratis: die staat al klaar bij het begin (`chestCost` in `road.ts`).
-- **Album**: één groot schilderij, "Dudley's Big Dream", in 64 puzzelstukjes. Het bestaat uit 8 pagina's (werelden) van elk 8 stukjes, met Dudley slapend in het midden. Een volle pagina geeft altijd een outfit die nergens te koop is. Kies welke pagina je volgt, dan komen er vaker stukjes van die pagina uit de kisten. Vier dubbele ruil je voor een stukje naar keuze. Eén stukje van elke pagina is goud en zeldzaam: dat zit alleen soms in een grote kist of een weekkist, of je ruilt er twintig dubbele voor. Een outfit kost zo ongeveer 25 kisten, het hele schilderij ongeveer 100 (`ODDS`, `SWAP`, `GOLD_SWAP` en `gold` in `road.ts`).
+- **Album**: één groot schilderij, "Dudley's Big Dream", in 64 puzzelstukjes. Het bestaat uit 8 pagina's (werelden) van elk 8 stukjes, met Dudley slapend in het midden. Een volle pagina geeft altijd een outfit die nergens te koop is. Kies welke pagina je volgt, dan komen er vaker stukjes van die pagina uit de kisten. Zes dubbele ruil je voor een stukje naar keuze. Eén stukje van elke pagina is goud en zeldzaam: dat zit alleen soms in een grote kist of een weekkist, of je ruilt er vijfenveertig dubbele voor (`ODDS`, `SWAP`, `GOLD_SWAP` en `gold` in `road.ts`).
 - Het schilderij wordt getekend door `src/art` (modellen uit de meubelbibliotheek, geschilderde landschappen, en daaroverheen olieverfstreken) en als acht plaatjes klaargezet met `node scripts/bake-pics.mjs art`. `src/ui/puzzle.ts` snijdt er in het spel de puzzelstukjes uit, `src/ui/painting.tsx` toont ze.
+- Vanaf het Londense seizoen hangt er een tweede schilderij: "Dudley's Wildest Dream", met acht nieuwe pagina's en outfits (`src/art/painting2.ts`, `VOLUMES` in `album.ts`). Het neemt de plaats in van het eerste; er is steeds één schilderij waarvan je stukjes vindt, tot `until` (de klok, even lang als de pass). Volle pagina's waarvan de outfit nog niet is opgehaald blijven klaarstaan, losse stukjes van het oude schilderij verdwijnen. Wie een schilderij afmaakt, krijgt het vanzelf in een gouden lijst voor Dudley's huis (`src/home/paintings.ts`).
+- **Cadeau voor één speler**: `select public.give_pieces('naam');` in de SQL Editor. De eerstvolgende kist van die speler bevat dan alle stukjes van het eerste schilderij die nog ontbreken. Elke speler kan het één keer krijgen.
 - **Weekkisten**: elke maandag een nieuw doel, met kisten op 600, 1.500 en 3.000 stappen.
 - Een kist openen is een show in bedrijven: `src/screens/ChestOpening.tsx` heeft de regie, `src/scenes/chestShow.ts` doet het 3D-werk, `src/ui/fxLayer.ts` de vonken en `src/ui/LootReveal.tsx` de onthulling per prijs. De inhoud staat al na de eerste tik in de save.
-- De kist-show speelt altijd helemaal af: er is geen knop om hem over te slaan en tikken kapt niets af. Hij loopt op de getekende beelden (`src/core/script.ts`), dus op een traag toestel duurt hij iets langer in plaats van vooruit te lopen, en hij wacht als het scherm uit is. Staat "minder beweging" aan, dan zijn alleen de flitsen en het schudden zachter.
+- De kist-show speelt vanzelf helemaal af; na de drie tikken staat er een knop om hem over te slaan. Hij loopt op de getekende beelden (`src/core/script.ts`), dus op een traag toestel duurt hij iets langer in plaats van vooruit te lopen, en hij wacht als het scherm uit is. Staat "minder beweging" aan, dan zijn alleen de flitsen en het schudden zachter.
 - Iedereen opnieuw laten beginnen: verhoog `ROUND` in `road.ts`. De weg, het album en alles wat eruit kwam gaan dan terug; munten, snacks, de winkel, de pass en alle levels blijven. Ronde 2 begon met versie 1.7.1.
 - Alles staat in `src/config/road.ts` en `src/config/album.ts`; de regels staan in `src/core/road.ts`. Welk stukje waar ligt en wat de prijs is, staat in `album.ts`.
 
@@ -131,8 +136,9 @@ npm run preview      # http://localhost:4173
 
 **Locker en Shop**
 - De Locker heeft drie plekken: **Clothes** (de kleedkamer in 3D, met spiegel en kledingkast, in de kleuren van de outfit), **Podium** (je eigen blok met stickers) en **Gallery** (alles wat je hebt afgemaakt, in gouden lijsten).
-- In de kleedkamer laat één rij knoppen zien wat Dudley draagt: outfit, hoofd, gezicht en nek. Een tik op zo'n knop toont alles wat je daarvoor hebt, een tik op een kaart trekt het aan. Onder Looks bewaar je hele outfits (maximaal 12), en de dobbelsteen kiest een verrassing.
-- 19 skins (Common tot en met Mythic) en 32 accessoires. Elk accessoire heeft een eigen plaatje. De Locker toont alleen wat van jou is; "My collection" laat zien hoe ver je bent en waar je de rest vindt.
+- In de kleedkamer laat één rij knoppen zien wat Dudley draagt: outfit, hijzelf (ogen, pupillen, oren en staart), hoofd, gezicht, nek, rug, poten en staart. Een tik op zo'n knop toont alles wat je daarvoor hebt, een tik op een kaart trekt het aan. Onder Looks bewaar je hele outfits (maximaal 12), en de dobbelsteen kiest een verrassing.
+- 30 skins (Common tot en met Mythic) en 83 accessoires. Elk accessoire heeft een eigen plaatje. Ogen, oren en staarten staan in `src/config/style.ts`. De Locker toont alleen wat van jou is; "My collection" laat zien hoe ver je bent en waar je de rest vindt.
+- De shop verandert elke dag om middernacht (`src/config/shop.ts`): zeven dingen om te dragen, drie voor hemzelf, een set, en een ster van de dag met 30% korting. Eén ding kun je laten bewaren. Hele outfits zijn nergens te koop.
 - Alleen te kopen met munten die je in het spel verdient. Er zijn geen echte betalingen, geen advertenties en geen microtransacties.
 - Na elk level springen er draaiende muntjes uit de munt-teller op het resultaatscherm.
 
@@ -197,7 +203,8 @@ npm run preview      # http://localhost:4173
 
 **Voortgang en oude saves**
 - Een save uit de versie met 5 levels per wereld wordt automatisch omgezet. Afgemaakte levels, trophies, het opgehangen kunstwerk en de profielachtergrond blijven bewaard en staan op de juiste plek in de grotere werelden. Afgemaakte levels blijven altijd speelbaar.
-- De levelkaart toont per wereld een voortgangsbalk en een stippelpad dat goud kleurt waar je al geweest bent. Je eigen kat zit op het level waar je verder speelt. Elke levelnaam staat op een zacht pilletje, zodat hij op elke wereldkleur leesbaar is. Het laatste level van elke wereld draagt een kroontje. De wereld waarin je speelt staat open; de andere klap je open met een tik.
+- **Alles halen (100%)**: elk level heeft drie sterren (halen en twee uitdagingen); in Color Sort tellen ook de wensen en de schilderijen mee. Een gouden level is helemaal af, een zilveren mist nog iets, en onder MISSED staat per wereld wat dat is (`src/core/goals.ts`).
+- De levelkaart toont per wereld een balk met een vakje per level en een stippelpad dat goud kleurt waar je al geweest bent. Je eigen kat zit op het level waar je verder speelt. Elke levelnaam staat op een zacht pilletje, zodat hij op elke wereldkleur leesbaar is. Het laatste level van elke wereld draagt een kroontje. De wereld waarin je speelt staat open; de andere klap je open met een tik.
 - In het pauzemenu laat een klein schuifje per tegel zien of muziek, geluid en trillen aan of uit staan.
 - Speel je het laatste level van een wereld voor het eerst uit, dan meldt het resultaatscherm met een glanzende banner in de kleuren van de volgende wereld dat die nu open is.
 - Tik je op een level, dan zie je de doelen. Een kamer blijft een verrassing tot je hem hebt afgemaakt.
@@ -217,6 +224,7 @@ npm run preview      # http://localhost:4173
 **Leaderboard**
 - Podium, een filter per spel en je eigen positie.
 - Tik op een speler voor het hele profiel: Dudley in hun outfit, trofeeën per spel, verzameling en statistieken.
+- De lijst **All** en die van de levelspellen tellen trofeeën. Bij Dream Blocks, Dream Wars en Dudley Jump gaat het om de highscore: de beste losse run.
 - Geen verzonnen spelers. Je ziet iedereen die in het spel een naam heeft gekozen. In een versie zonder online ranglijst (zoals `npm run dev` zonder `.env.local`) zie je alleen jezelf.
 
 **Back-up van je voortgang (droomcode)**
@@ -271,7 +279,7 @@ npm run preview      # http://localhost:4173
 1. **Alleen in Chromium getest.** Tests en screenshots draaiden in Edge (headless) en in de ingebouwde browser op een pc. Ze zijn nog niet gedaan op een echte iPhone of Android-telefoon, en niet in Safari/WebKit.
 2. **Trillen werkt niet op iOS.** iOS Safari ondersteunt de Vibration API niet. Daar valt trillen stil weg, op Android werkt het wel. Op een echt toestel is dit niet getest.
 3. **Zonder droomcode geen herstel.** Er is geen e-mail of wachtwoord. Wie zijn browsergegevens wist en de code nergens heeft bewaard, begint opnieuw.
-4. **Er is één seizoen.** De Doomsday-pass sluit na twee weken. Een volgend seizoen is nog niet gemaakt.
+4. **Er zijn twee seizoenen.** Na London 2027 (tot 28 januari 2027) is er nog geen volgende pass.
 5. **Begonnen levels van vóór 1.5.0 starten opnieuw** als de kamer of koelkast is veranderd. De inhoud is anders, dus een half afgemaakt level begint opnieuw. Wat al af was, blijft af.
 6. **Eén toestel tegelijk.** De voortgang van twee toestellen wordt niet samengevoegd: je gaat verder met de een of de ander. In een versie zonder server is er geen back-up en staat alles alleen in de browser.
 7. **Scorecontrole heeft grenzen.** De online variant weigert onmogelijke scores, maar een vastberaden speler kan nog steeds aannemelijke resultaten vervalsen. Dat geldt voor elk spel dat in de browser draait.

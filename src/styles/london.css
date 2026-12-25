@@ -1,0 +1,152 @@
+/* ==========================================================================
+   The London 2027 pass: the same screens as every season (pass.css), in the
+   colours of a warm evening at the river. Set on <html> at the start.
+   ========================================================================== */
+[data-season='london2027'] .doom-sky {
+  background:
+    radial-gradient(90% 46% at 50% 34%, color-mix(in srgb, var(--tint) 30%, transparent), transparent 72%), linear-gradient(180deg, #17123f 0%, #3a2470 26%, #8a3f7f 50%, #4a2a6c 72%, #1a1238 100%);
+}
+.ld-star {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: radial-gradient(circle, #fff 16%, rgba(255, 240, 200, 0.55) 34%, transparent 70%);
+  animation: ldTwinkle 3.8s ease-in-out infinite;
+}
+@keyframes ldTwinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.ld-mist {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 26%;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(255, 214, 230, 0.26), transparent);
+  animation: ldMist 19s ease-in-out infinite alternate;
+}
+.ld-mist.m1 {
+  top: 44%;
+}
+.ld-mist.m2 {
+  top: 56%;
+  animation-duration: 27s;
+  animation-direction: alternate-reverse;
+}
+@keyframes ldMist {
+  from {
+    transform: translateX(-12%);
+  }
+  to {
+    transform: translateX(12%);
+  }
+}
+.eco .ld-star,
+.eco .ld-mist {
+  animation-play-state: paused;
+}
+[data-season='london2027'] .ps-time {
+  background: rgba(38, 18, 74, 0.86);
+  border-color: rgba(255, 210, 130, 0.7);
+  color: #fff2d8;
+}
+[data-season='london2027'] .ps-panel {
+  background: linear-gradient(180deg, rgba(58, 32, 106, 0.95), rgba(28, 16, 62, 0.98));
+}
+[data-season='london2027'] .ps-node {
+  background: #4a2f86;
+  border-color: #8a68c8;
+  color: #f0e4ff;
+}
+[data-season='london2027'] .ps-node.is-on {
+  background: linear-gradient(180deg, #ff7a78, #c8102e);
+  border-color: #ffe9c8;
+  text-shadow: 0 1.5px 0 #5a0818;
+}
+[data-season='london2027'] :is(.ps-bar, .ps-line i) {
+  background: #1a0e3c;
+}
+[data-season='london2027'] .ps-bar {
+  border-color: #6a4aa8;
+}
+[data-season='london2027'] :is(.ps-bar > i, .ps-line i b, .sb-bar i) {
+  background: linear-gradient(180deg, #fff3d0, #ffc24a 48%, #e0702a);
+}
+[data-season='london2027'] .is-big .ps-box {
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--ct) 70%, white), transparent 66%), linear-gradient(180deg, color-mix(in srgb, var(--ct) 50%, #3a1f6c), #22123f);
+}
+
+/* the banner on the front page, and the card in the shop */
+[data-season='london2027'] .season-banner:not(.is-over) {
+  border-color: #ffcf6a;
+  background: linear-gradient(100deg, #7a1236 0%, #5a2a8c 48%, #e0703f 100%);
+  box-shadow:
+    0 0 0 2px #3a0c30,
+    0 5px 0 2px #6d1238,
+    0 12px 20px rgba(50, 14, 60, 0.45);
+}
+[data-season='london2027'] .sb-swirl {
+  background:
+    radial-gradient(closest-side, rgba(255, 250, 225, 0.95) 0%, rgba(255, 206, 110, 0.75) 26%, rgba(255, 120, 90, 0.4) 58%, transparent 80%),
+    conic-gradient(
+      from 0deg,
+      transparent,
+      rgba(255, 240, 200, 0.5) 20deg,
+      transparent 45deg,
+      rgba(255, 240, 200, 0.5) 65deg,
+      transparent 90deg,
+      rgba(255, 240, 200, 0.5) 110deg,
+      transparent 135deg,
+      rgba(255, 240, 200, 0.5) 155deg,
+      transparent 180deg,
+      rgba(255, 240, 200, 0.5) 200deg,
+      transparent 225deg,
+      rgba(255, 240, 200, 0.5) 245deg,
+      transparent 270deg,
+      rgba(255, 240, 200, 0.5) 290deg,
+      transparent 315deg,
+      rgba(255, 240, 200, 0.5) 335deg,
+      transparent 360deg
+    );
+}
+[data-season='london2027'] :is(.season-banner, .ss-screen, .ps-haul) .ds-flash {
+  display: none;
+}
+[data-season='london2027'] :is(.sb-state b, .ss-facts b, .ss-ends) {
+  color: #ffe08a;
+}
+[data-season='london2027'] .sb-bar {
+  background: #22103c;
+  box-shadow: 0 0 0 1.5px rgba(255, 224, 150, 0.55);
+}
+[data-season='london2027'] .season-banner:not(.is-over) .sb-time:not(.is-soon) {
+  background: linear-gradient(180deg, #7a1f4c, #4a1040);
+  border-color: #ffcf6a;
+  color: #fff2d8;
+}
+[data-season='london2027'] .pass-card {
+  border-color: #ffcf6a;
+  background: radial-gradient(60% 130% at 14% 50%, rgba(255, 210, 120, 0.5), transparent), linear-gradient(100deg, #a81a3c, #5a2a8c 62%, #c85a4a);
+  box-shadow:
+    0 0 0 2px #3a0c30,
+    0 5px 0 2px #6d1238;
+}
+[data-season='london2027'] .ss-title p {
+  color: #fff0d4;
+}
+/* furniture, chests and the like on the stage */
+.ps-bigthing {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 12px 14px rgba(20, 6, 40, 0.5));
+  animation: floatY 4s ease-in-out infinite;
+}
+.ps-box > .home-pic,
+.ps-box > img {
+  object-fit: contain;
+}

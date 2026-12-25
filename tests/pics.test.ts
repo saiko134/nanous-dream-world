@@ -20,7 +20,11 @@ describe('ready-made pictures', () => {
 
   test('one for every outfit, accessory, room and fridge', () => {
     for (const s of SKINS) for (const kind of ['full', 'head']) expect(pics[`cat|${s.id}||||${kind}`], s.id).toBeTruthy();
-    for (const a of ACCESSORIES) expect(pics[`cat|original|${a.slot === 'head' ? a.id : ''}|${a.slot === 'face' ? a.id : ''}|${a.slot === 'neck' ? a.id : ''}|bust`], a.id).toBeTruthy();
+    for (const { id, slot } of ACCESSORIES as { id: string; slot: string }[]) {
+      expect(pics['acc|' + id], id).toBeTruthy();
+      const at = ['head', 'face', 'neck'].indexOf(slot);
+      if (at >= 0) expect(pics[['cat', 'original', ...[0, 1, 2].map((i) => (i === at ? id : '')), 'bust'].join('|')], id).toBeTruthy();
+    }
     for (const f of FOODS) expect(pics[`food|${f.id}`], f.id).toBeTruthy();
     for (const d of DECOR) expect(pics[`decor|${d.id}`], d.id).toBeTruthy();
     for (const p of PICTURES) expect(pics[`album|${p.id}`], p.id).toBeTruthy();
@@ -42,6 +46,7 @@ describe('ready-made pictures', () => {
     for (const f of Object.values(pics)) expect(existsSync(`public/pics/${f}.webp`), f).toBe(true);
     const files = readdirSync('public/pics');
     expect(new Set(files)).toEqual(new Set(Object.values(pics).map((f) => `${f}.webp`)));
-    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(14.8);
+    // (a phone fetches them one by one in a quiet moment; 2.5 brought eleven outfits, a second painting and London)
+    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(18.5);
   });
 });

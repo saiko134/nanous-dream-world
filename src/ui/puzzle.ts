@@ -1,9 +1,9 @@
 /**
- * Cuts the big painting of the album into 64 jigsaw pieces and draws them on a
+ * Cuts a big painting of the album into 64 jigsaw pieces and draws them on a
  * canvas: one piece, one page (eight pieces), or the whole painting. Every part
  * of the picture stays in its place, so the pieces always fit.
  */
-import { ALBUM, ART_EDGE, PAINTING, PANELS, placeOf, setOf, type AlbumSet, type Picture } from '../config/album';
+import { ART_EDGE, PAINTING, panelsOf, placeOf, setOf, type AlbumSet, type Picture, type Volume } from '../config/album';
 import { getImage } from '../core/imageCache';
 
 type C = CanvasRenderingContext2D;
@@ -190,17 +190,39 @@ export function drawPage(c: C, set: AlbumSet, owned: readonly string[], x: numbe
 }
 
 /** The whole painting. */
-export function drawAll(c: C, owned: readonly string[], x: number, y: number, s: number) {
+export function drawAll(c: C, vol: Volume, owned: readonly string[], x: number, y: number, s: number) {
   const has = (p: Picture) => owned.includes(p.id);
-  const every = ALBUM.every((a) => a.pictures.every(has));
+  const panels = panelsOf(vol);
+  const every = panels.every((a) => a.pictures.every(has));
   const at = (p: Picture): P => {
     const [col, row] = placeOf(p);
     return [x + col * s, y + row * tall * s];
   };
-  for (const set of PANELS) for (const p of set.pictures) if (!has(p)) drawGap(c, p, ...at(p), s);
-  for (const set of PANELS) {
+  for (const set of panels) for (const p of set.pictures) if (!has(p)) drawGap(c, p, ...at(p), s);
+  for (const set of panels) {
     const thick = every ? 0 : set.pictures.every(has) ? 0.22 : 0.85;
     for (const p of set.pictures) if (has(p)) drawPiece(c, p, ...at(p), s, thick);
+  }
+}
+
+/** The finished painting without any cuts, from the upper left corner of the canvas; whole dots per piece leave no seams. */
+export function drawWhole(c: C, vol: Volume, s: number) {
+  const [w, h] = [cols * s, rows * tall * s];
+  for (const set of panelsOf(vol)) {
+    const [x, y] = [set.at[0] * w, set.at[1] * h];
+    const im = ready.get(set.id);
+    if (im) {
+      // without the margin that is there for the knobs
+      const k = im.naturalWidth / (cols + ART_EDGE * 2);
+      c.drawImage(im, ART_EDGE * k, ART_EDGE * k, cols * k, rows * tall * k, x, y, w, h);
+    } else {
+      c.save();
+      c.beginPath();
+      c.rect(x, y, w, h);
+      c.clip();
+      fill(c, set, x, y, s);
+      c.restore();
+    }
   }
 }
 

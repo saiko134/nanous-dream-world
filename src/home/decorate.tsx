@@ -10,7 +10,7 @@ import { FURN_MAP, HOUSE_MAP, PAPERS, TOP_LEVEL, cosyFor, houseLevel, housePrize
 import { ROOMS, SLOT_MAP, type RoomId } from '../config/home';
 import { dayOf, type HomeState } from '../core/care';
 import { haptic, sfx } from '../core/feedback';
-import { cupboard, fitsSlot, grantWish, grantable, have, isOpen, levelOf, openHouseLevel, openWishes, waitingHouse, wishProgress, type Thing } from '../core/layout';
+import { fitsSlot, grantWish, grantable, have, isOpen, levelOf, openHouseLevel, openWishes, waitingHouse, wishProgress, type Thing } from '../core/layout';
 import { useGame } from '../core/store';
 import { clamp, formatNumber } from '../core/util';
 import { Btn, Modal, burstAt, coinShower } from '../ui/components';
@@ -18,6 +18,7 @@ import { confetti } from '../ui/confetti';
 import { HomePic } from '../ui/home';
 import { CheckIcon, CoinIcon, LockIcon, TabHomeIcon, UndoIcon } from '../ui/icons';
 import { coloursOf, usualColour } from './body';
+import { Closet, CupboardTray } from './Cupboard';
 import type { Finger, House } from './house';
 import { AwayIcon, BiggerIcon, FlowerIcon, PowerIcon, RollerIcon, SmallerIcon, SofaIcon, TreeHouseIcon, TurnIcon, WishIcon } from './icons';
 import { Ladder, whereFrom } from './panels';
@@ -27,6 +28,8 @@ export interface Ask {
   id: string;
   v?: number;
   buy: boolean;
+  /** brought along from somewhere else: it gets a place, also when the wall is full */
+  swap?: boolean;
   /** to tell two of the same apart */
   at: number;
 }
@@ -92,6 +95,10 @@ export function Decorate({
   const [sel, setSel] = useState<Thing | null>(null);
   const [held, setHeld] = useState(false);
   const [walls, setWalls] = useState(false);
+  // the kind of things in the tray, also after you put one of them down
+  const [kind, setKind] = useState<Cat | 'all'>('all');
+  const spot = useRef(0);
+  const [closet, setCloset] = useState(false);
   const past = useRef<Thing[][]>([]);
   const [undos, setUndos] = useState(0);
   const { arrange } = house;
@@ -128,7 +135,7 @@ export function Decorate({
     if (!ask) return;
     setWalls(false);
     const t = setTimeout(() => {
-      const put = arrange.add(ask.id, ask.v, ask.buy);
+      const put = arrange.add(ask.id, ask.v, ask.buy, ask.swap);
       if (!put || !ask.buy) onAsk(null);
     }, 420);
     return () => {
@@ -137,6 +144,28 @@ export function Decorate({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ask?.at]);
+
+  /** to something that stands somewhere already: its room first, and as soon as it is there it is yours to change */
+  const goTo = (t: Thing) => {
+    setCloset(false);
+    setWalls(false);
+    if (t.r !== room && !onRoom(t.r)) return;
+    let tries = 0;
+    const look = () => {
+      const it = house.rooms.items.get(t.n);
+      if (it) {
+        arrange.select(t.n);
+        house.rooms.poke(it);
+      } else if (++tries < 12) setTimeout(look, 160);
+    };
+    setTimeout(look, t.r === room ? 120 : 420);
+  };
+  /** out of the cupboard */
+  const putDown = (id: string, r: number) => {
+    setCloset(false);
+    if (r !== room && !onRoom(r)) return;
+    setTimeout(() => arrange.add(id), r === room ? 160 : 460);
+  };
 
   const undo = () => {
     const last = past.current.pop();
@@ -218,7 +247,24 @@ export function Decorate({
             SHOP
           </Btn>
         </div>
-        {walls ? <Walls key={room} house={house} home={home} room={room} /> : <Cupboard home={home} house={house} finger={finger} onShop={onShop} />}
+        {walls ? (
+          <Walls key={room} house={house} home={home} room={room} />
+        ) : (
+          <CupboardTray
+            home={home}
+            house={house}
+            finger={finger}
+            kind={kind}
+            spot={spot}
+            onKind={setKind}
+            onAll={() => {
+              sfx('open');
+              haptic('soft');
+              setCloset(true);
+            }}
+            onShop={() => onShop()}
+          />
+        )}
       </>
     );
 
@@ -226,6 +272,20 @@ export function Decorate({
     <div className="hm-tray hd-panel">
       {top}
       {body}
+      {closet && (
+        <Closet
+          home={home}
+          room={room}
+          start={kind}
+          onClose={() => setCloset(false)}
+          onPut={putDown}
+          onSelect={goTo}
+          onShop={() => {
+            setCloset(false);
+            onShop();
+          }}
+        />
+      )}
       {held && (
         <div className="hd-bin">
           <AwayIcon size={44} />
@@ -261,70 +321,6 @@ export function HouseCard({ home, onClick }: { home: HomeState; onClick: () => v
       </span>
       {waiting > 0 && <em>OPEN</em>}
     </button>
-  );
-}
-
-/* ---------------- what is still in the cupboard ---------------- */
-
-function Cupboard({ home, house, finger, onShop }: { home: HomeState; house: House; finger: (e: { clientX: number; clientY: number }) => Finger; onShop: (cat?: Cat) => void }) {
-  const drag = useRef<{ id: string; x: number; y: number; taken: boolean } | null>(null);
-  const list = cupboard(home);
-  const { arrange } = house;
-  if (!list.length)
-    return (
-      <button className="hd-empty" onClick={() => onShop()}>
-        <AwayIcon size={48} />
-        <span>
-          <b>Everything has a place</b>
-          <small>Drag things around in the room, or find something new in the shop.</small>
-        </span>
-      </button>
-    );
-  return (
-    <div className="hm-pantry hd-things h-scroll">
-      {list.map(({ id, n }) => (
-        <button
-          key={id}
-          className="hm-tile hm-food"
-          onPointerDown={(e) => {
-            drag.current = { id, x: e.clientX, y: e.clientY, taken: false };
-          }}
-          onPointerMove={(e) => {
-            const d = drag.current;
-            if (!d) return;
-            if (d.taken) {
-              arrange.carryTo(finger(e));
-              return;
-            }
-            const dx = e.clientX - d.x;
-            const dy = e.clientY - d.y;
-            if (dy < -9 && Math.abs(dy) > Math.abs(dx) * 0.7) {
-              d.taken = arrange.take(id, undefined, finger(e));
-              if (d.taken) e.currentTarget.setPointerCapture(e.pointerId);
-              else drag.current = null;
-            }
-          }}
-          onPointerUp={(e) => {
-            const d = drag.current;
-            if (d?.taken) arrange.letGo(finger(e));
-            if (d) setTimeout(() => (drag.current = null));
-          }}
-          onPointerCancel={() => {
-            if (drag.current?.taken) arrange.cancel();
-            drag.current = null;
-          }}
-          onClick={() => {
-            if (drag.current?.taken) return;
-            arrange.add(id);
-          }}
-          aria-label={`Put down ${FURN_MAP[id].name}`}
-        >
-          <HomePic k={`decor|${id}`} size={58} />
-          <small>{FURN_MAP[id].name}</small>
-          {n > 1 && <em>{n}</em>}
-        </button>
-      ))}
-    </div>
   );
 }
 

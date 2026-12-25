@@ -5,7 +5,7 @@
 import { SLOT_MAP, isPaperSlot, type FoodId } from '../config/home';
 import { DECOR_MAP } from '../config/home';
 import { houseLevel } from '../config/furniture';
-import type { AccessoryId, AccessorySlot, SkinId } from '../config/cosmetics';
+import type { SkinId, Worn } from '../config/cosmetics';
 import { FIRST_PAPERS, cleanStuff, type Stuff, type Thing } from './layout';
 
 /** what travels to the server: the rooms, and nothing about how he is doing or what you own */
@@ -67,7 +67,7 @@ export interface Guest {
   id: string;
   name: string;
   skin: SkinId;
-  accessories: Partial<Record<AccessorySlot, AccessoryId>>;
+  accessories: Worn;
 }
 export interface GuestLine {
   /** its number on the server: later ones are higher */

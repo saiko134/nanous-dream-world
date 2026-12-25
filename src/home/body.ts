@@ -3,7 +3,7 @@
  * that can be turned; small things may stand on tables and shelves, frames
  * hang on the wall, rugs lie flat and never get in the way.
  */
-import { FURN_MAP } from '../config/furniture';
+import { FURN_MAP, worthOf } from '../config/furniture';
 import { ROOMS, type RoomId } from '../config/home';
 import { itemDef } from '../games/dreamrooms/items';
 import type { Thing } from '../core/layout';
@@ -11,6 +11,8 @@ import { clamp } from '../core/util';
 import './models';
 import './plush';
 import './prizes';
+import './london';
+import './paintings';
 
 export const ROOM_W = 6;
 export const STEP = 6.36;
@@ -228,6 +230,20 @@ export function nearestFree(t: Thing, others: Thing[]): Thing | null {
 
 /** where he likes to sit in every room, seen from its middle (when nothing stands there) */
 export const SPOT: Record<RoomId, [number, number]> = { kitchen: [0.1, 0.9], living: [0, 0.9], bath: [-0.98, 1.35], bedroom: [-0.98, 1.35], garden: [0, 1.1], tree: [0, 1.1] };
+
+/**
+ * Room on a wall that is full: the one picture that goes back to the cupboard
+ * for it. Never a window, a television or a shelf with something on it, and
+ * the plainest one first.
+ */
+export function makeRoom(id: string, r: number, n: number, others: Thing[], v?: number): { t: Thing; away: Thing } | null {
+  const pictures = others.filter((o) => o.r === r && bodyOf(o.id).mount === 'wall' && !FURN_MAP[o.id].view && FURN_MAP[o.id].cat !== 'tech' && FURN_MAP[o.id].cat !== 'prize' && !riders(o, others).length);
+  for (const away of pictures.sort((a, b) => worthOf(FURN_MAP[a.id]) - worthOf(FURN_MAP[b.id]))) {
+    const t = firstPlace(id, r, n, others.filter((o) => o !== away), v);
+    if (t) return { t, away };
+  }
+  return null;
+}
 
 /** A thing of its own accord looks for a good place in this room: on the wall, on a table, or on the floor. */
 export function firstPlace(id: string, r: number, n: number, others: Thing[], v?: number): Thing | null {

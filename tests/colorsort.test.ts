@@ -1,13 +1,14 @@
 /** Color Sort: the rules of pouring, the 250 mixes and storing a game halfway. */
 import { describe, expect, test } from 'vitest';
 import { levelCount, levelName } from '../src/config/games';
-import { Sort, isDone, topRun, type TubeDef } from '../src/games/colorsort/logic';
+import { Sort, isDone, topRun, type Tube, type TubeDef } from '../src/games/colorsort/logic';
 import { SORT_COUNT, recipe, sortLevel } from '../src/games/colorsort/levels';
-import { canGoOn, firstFull, solve } from '../src/games/colorsort/solver';
+import { canGoOn, solve } from '../src/games/colorsort/solver';
+import { WISH_KINDS, isWish, judge, makeWish, nextWish, readWish } from '../src/games/colorsort/wishes';
 import { PAINTINGS } from '../src/games/colorsort/paintings';
 import { colorsOf } from '../src/games/colorsort/paintArt';
 import { SPOTS } from '../src/games/colorsort/spots';
-import { ART_AT, ART_COUNT, ART_WORLDS, artFlag, artOf, levelOfArt, painted, roomFlag, roomsReady, wishCoins } from '../src/games/colorsort/special';
+import { ART_AT, ART_COUNT, ART_WORLDS, WISH_LEVELS, artFlag, artOf, levelOfArt, painted, roomFlag, roomsReady, starFlag, starsIn, wishCoins } from '../src/games/colorsort/special';
 import { COLORS, SETS } from '../src/games/colorsort/palette';
 import { PREVIEW_FILMS } from '../src/games/colorsort/SortPreview';
 import { mulberry32 } from '../src/core/util';
@@ -255,31 +256,72 @@ describe('paintings', () => {
 });
 
 describe('wishes', () => {
-  test('he asks for a colour that really can be the next to be full', () => {
-    for (const i of all.filter((k) => sortLevel(k).wishes)) {
-      const l = sortLevel(i);
+  const levels = WISH_LEVELS.map(sortLevel);
+  const wayOf = (l: (typeof levels)[number]) => solve(new Sort(l.tubes).tubes, 60_000, 1.6).moves!;
+  const steps = (way: [number, number][]) => way.map(([from, to]) => ({ from, to }));
+
+  test('every wish can come true, and not by itself', () => {
+    const seen = new Map<string, number>();
+    let second = 0;
+    const check = (l: (typeof levels)[number], turn: number, start: Tube[], way: [number, number][]) => {
+      const w = nextWish(turn, start, way, l.index >= 100);
+      if (!w) return null;
+      seen.set(w.kind, (seen.get(w.kind) ?? 0) + 1);
+      expect(judge(w, start, steps(way)).over, `level ${l.index + 1}: ${w.kind}`).toBe('yes');
+      expect(judge(w, start, []).over).toBe('');
+      // never something that is over after a pour or two
+      for (const n of [1, 2]) expect(judge(w, start, steps(way.slice(0, n))).over, `level ${l.index + 1}: ${w.kind}`).toBe('');
+      if (w.kind === 'order' || w.kind === 'spot') w.colors.forEach((c) => expect(l.set).toContain(c));
+      if (w.tube >= 0) expect(w.tube).toBeLessThan(l.tubes.length);
+      expect(isWish(JSON.parse(JSON.stringify(w)), start.length)).toBe(true);
+      return w;
+    };
+    levels.forEach((l, k) => {
       const g = new Sort(l.tubes);
-      const way = solve(g.tubes, 60_000, 1.6).moves!;
-      const c = firstFull(g.tubes, way);
-      expect(l.set, `level ${i + 1}`).toContain(c);
+      const start = new Sort(l.tubes).tubes;
+      const way = wayOf(l);
+      const w = check(l, k, start, way)!;
+      expect(w, `level ${l.index + 1}`).not.toBeNull();
+      // and then he thinks of another one, if there is enough left to do
       for (const [a, b] of way) {
         g.pour(a, b);
-        const full = g.tubes.filter(isDone);
-        if (!full.length) continue;
-        expect(
-          full.map((t) => t.units[0]),
-          `level ${i + 1}`,
-        ).toEqual([c]);
-        break;
+        if (judge(w, start, g.history).over) break;
       }
-    }
+      const rest = solve(g.tubes, 60_000, 1.6).moves!;
+      if (check(l, k + 2, g.tubes, rest)) second++;
+    });
+    expect(second).toBeGreaterThan(levels.length * 0.7);
+    // all five of them come by, none much more than the others
+    expect([...seen.keys()].sort()).toEqual([...WISH_KINDS].sort());
+    for (const [kind, n] of seen) expect(n, kind).toBeGreaterThanOrEqual(5);
   }, 60_000);
 
-  test('a wish pays most the first time', () => {
+  test('a wish knows when it can no longer come true', () => {
+    const l = sortLevel(WISH_LEVELS[8]);
+    const start = new Sort(l.tubes).tubes;
+    const way = wayOf(l);
+    const order = makeWish('order', start, way)!;
+    expect(judge({ ...order, colors: [...order.colors].reverse() }, start, steps(way)).over).toBe('no');
+    const nap = { kind: 'nap' as const, colors: [], tube: way[0][0], goal: 2, pours: 0 };
+    expect(judge(nap, start, steps(way.slice(0, 1))).over).toBe('no');
+    const quick = makeWish('quick', start, way)!;
+    expect(judge({ ...quick, pours: 3 }, start, steps(way.slice(0, 3)))).toMatchObject({ over: 'no', left: 0 });
+    expect(judge(quick, start, steps(way.slice(0, 2))).left).toBe(quick.pours - 2);
+    // a pour that is taken back never happened
+    expect(judge(nap, start, []).over).toBe('');
+  });
+
+  test('a wish pays most the first time, and fills the jar once', () => {
     expect(wishCoins(0, true)).toBe(0);
-    expect(wishCoins(3, true)).toBe(45);
-    expect(wishCoins(3, false)).toBeGreaterThan(0);
-    expect(wishCoins(3, false)).toBeLessThan(wishCoins(1, true));
+    expect(wishCoins(2, true)).toBe(120);
+    expect(wishCoins(2, false)).toBeGreaterThan(0);
+    expect(wishCoins(2, false)).toBeLessThan(wishCoins(1, true));
+    expect(starsIn({})).toBe(0);
+    expect(starsIn({ [starFlag(WISH_LEVELS[0])]: true, [starFlag(WISH_LEVELS[3])]: true, [starFlag(5)]: true })).toBe(2);
+    expect(new Set(WISH_LEVELS).size).toBe(WISH_LEVELS.length);
+    expect([...WISH_LEVELS].sort((x, y) => x - y)).toEqual(WISH_LEVELS);
+    // never at a painting: Dudley cannot wish and paint at once
+    for (const i of WISH_LEVELS) expect(artOf(i)).toBe(-1);
   });
 });
 
@@ -289,8 +331,11 @@ describe('storing', () => {
     const g = new Sort(l.tubes);
     const [a, b] = solve(g.tubes, 60_000, 1.6).moves![0];
     g.pour(a, b);
-    const saved = JSON.parse(JSON.stringify({ ...g.save(10), wish: [2, 1, 1] }));
-    expect(saved.wish).toEqual([2, 1, 1]);
+    const now = { kind: 'order', colors: [2, 1], tube: -1, goal: 2, pours: 0 };
+    const saved = JSON.parse(JSON.stringify({ ...g.save(10), wish: { now, from: 1, asked: 1, got: 1 } }));
+    expect(readWish(saved.wish, g)).toEqual({ now, from: 1, asked: 1, got: 1 });
+    // what an older version wrote, or nonsense: he simply thinks of a new one
+    for (const w of [[2, 1, 1], null, 'x', { now: { kind: 'cake' }, from: 9 }, { now, from: 99 }]) expect(readWish(w, g).now).toBeNull();
     expect(Sort.load(l.tubes, saved)!.tubes).toEqual(g.tubes);
   });
 

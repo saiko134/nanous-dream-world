@@ -4,9 +4,12 @@
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { ACCESSORY_MAP, COLLECTIONS, MAX_LOOKS, SKIN_MAP, skinPrice, type AccessoryId, type AccessorySlot, type SavedLook, type SkinId } from '../config/cosmetics';
+import { ACCESSORY_MAP, ACCESSORY_SLOTS, COLLECTIONS, MAX_LOOKS, ONCE_SOLD, SKIN_MAP, type AccessoryId, type AccessorySlot, type SavedLook, type SkinId, type Worn } from '../config/cosmetics';
+import { LONDON_PREVIEW } from '../config/seasons';
+import { holdFlag, isSeenFlag, seenFlag, type ShopThing } from '../config/shop';
+import { STYLE_MAP, cleanOwnedStyle, decodeStyle, encodeStyle, isFree, ownStyle, type CatStyle } from '../config/style';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
-import { wishCoins } from '../games/colorsort/special';
+import { giftFlag, giftsReady, wishCoins } from '../games/colorsort/special';
 import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, paced, trophiesFor, warsCoins, type Pace } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
@@ -16,7 +19,7 @@ import { cleanPass, countTowards, energyForBlocks, energyForJump, energyForWars,
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
 import { HAPPY_COINS, type FoodId } from '../config/home';
 import type { BossKind } from '../config/bosses';
-import { BOSS_SUIT, HOUSE_MAP, FURN_MAP, MOST, offerPrice, offersOf, priceOf } from '../config/furniture';
+import { BOSS_SUIT, HOUSE_MAP, FURN_MAP, MOST, PAINTED, offerPrice, offersOf, priceOf } from '../config/furniture';
 import { allPlushes, beatBoss } from './plush';
 import { openLines, thank, type GuestLine, type Haul } from './visits';
 import { cleanWheel, freshWheel, turnWheel, type Turn, type WheelState } from './wheel';
@@ -25,7 +28,7 @@ import { cleanStuff, cosyOf, fitsSlot, have, isOpen, levelOf, type Thing } from 
 import { afterGame, cleanHome, dayOf, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
 import { SET_MAP, type AlbumSet } from '../config/album';
 import type { ChestKind } from '../config/road';
-import { cleanRoad, countOnRoad, feedRoad, freshRoad, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
+import { cleanRoad, countOnRoad, feedRoad, finished, freshRoad, giveMissing, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
 
 export interface LevelRecord {
   completed: boolean;
@@ -181,7 +184,7 @@ export interface RewardSummary {
   home: HomeGain;
 }
 
-export type ShopItem = { kind: 'skin'; id: SkinId } | { kind: 'accessory'; id: AccessoryId } | { kind: 'collection'; id: string };
+export type ShopItem = { kind: 'accessory'; id: AccessoryId } | { kind: 'collection'; id: string } | { kind: 'style'; id: string };
 
 export interface SaveState {
   saveVersion: number;
@@ -190,7 +193,9 @@ export interface SaveState {
   ownedSkins: SkinId[];
   equippedSkin: SkinId;
   ownedAccessories: AccessoryId[];
-  equipped: Partial<Record<AccessorySlot, AccessoryId>>;
+  equipped: Worn;
+  /** eyes, pupils, ears and tails that were bought or earned (src/config/style.ts) */
+  ownedStyle: string[];
   records: Record<string, LevelRecord>;
   blocks: BlocksState;
   wars: WarsState;
@@ -204,6 +209,8 @@ export interface SaveState {
   looks: SavedLook[];
   /** trophies at another pace; the server decides */
   pace: Pace | null;
+  /** the present the server has for this player: it is in the next chest, once */
+  present: { id: string; open: boolean } | null;
   pass: PassState;
   ownedStickers: StickerId[];
   /** the stickers on the player's own podium block */
@@ -231,6 +238,8 @@ interface Actions {
   rename(name: string): { ok: boolean; reason?: string };
   equipSkin(id: SkinId): void;
   equipAccessory(slot: AccessorySlot, id: AccessoryId | null): void;
+  /** his own eyes, ears and tail (only what is yours) */
+  setStyle(style: CatStyle): void;
   /** keeps what he is wearing; false when it is there already or the shelf is full */
   saveLook(): boolean;
   /** puts on a whole outfit at once (only what is yours) */
@@ -250,12 +259,18 @@ interface Actions {
   addStats(delta: Partial<Stats>): void;
   setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void;
   setFlag(key: string, v?: boolean): void;
+  /** the shop keeps this one behind the counter until you have saved enough (one at a time; null: nothing) */
+  hold(x: ShopThing | null): void;
+  /** the player looks at the shelves of this day */
+  seeShop(day: number): void;
   setProfileBackground(id: string | null): void;
   clearNew(id?: string): void;
   /** collects the reward of one tier; null when there is nothing to collect */
   claimTier(tier: number): PassReward | null;
   /** picks up a present for collecting; false when it is not there (any more) */
   claimMilestone(at: number): boolean;
+  /** a present out of the Wish Jar of Color Sort; null when it is not there (any more) */
+  claimWish(at: number): PassReward | null;
   setPodium(list: PlacedSticker[]): void;
   /** stars a game, or takes the star away again */
   toggleFav(game: GameId): void;
@@ -315,11 +330,12 @@ const ONCE_GIFTS: SkinId[] = ['dreamer', 'strawberry', 'celestial'];
 export function neverBought(p: Partial<SaveState>): SkinId[] {
   const owned = p.ownedSkins ?? [];
   const spent = STARTING_COINS + (p.stats?.coinsEarned ?? 0) - (p.coins ?? 0);
+  const once = (id: SkinId) => ONCE_SOLD[id] ?? null;
   const lowest = (price: number | null) => Math.floor((price ?? 0) * 0.75) - 5;
   let others = 0;
-  for (const id of owned) if (SKIN_MAP[id] && !ONCE_GIFTS.includes(id)) others += Math.max(0, lowest(skinPrice(SKIN_MAP[id])));
+  for (const id of owned) if (SKIN_MAP[id] && !ONCE_GIFTS.includes(id)) others += Math.max(0, lowest(once(id)));
   for (const id of p.ownedAccessories ?? []) if (ACCESSORY_MAP[id]) others += Math.max(0, lowest(ACCESSORY_MAP[id].price));
-  return ONCE_GIFTS.filter((id) => owned.includes(id) && (!p.stats?.purchases || others + lowest(skinPrice(SKIN_MAP[id])) > spent));
+  return ONCE_GIFTS.filter((id) => owned.includes(id) && (!p.stats?.purchases || others + lowest(once(id)) > spent));
 }
 
 /**
@@ -383,11 +399,12 @@ const kv = (): Storage => (SANDBOX ? sessionStorage : localStorage);
 const initialState = (): SaveState => ({
   saveVersion: SAVE_VERSION,
   profile: null,
-  coins: STARTING_COINS,
+  coins: LONDON_PREVIEW ? 250_000 : STARTING_COINS,
   ownedSkins: ['original'],
   equippedSkin: 'original',
   ownedAccessories: [],
   equipped: {},
+  ownedStyle: [],
   records: {},
   blocks: { best: 0, lifetime: 0, runs: 0, lines: 0, bestCombo: 0 },
   wars: { best: 0, lifetime: 0, runs: 0, wave: 0, pops: 0, bosses: 0 },
@@ -410,6 +427,7 @@ const initialState = (): SaveState => ({
   newItems: [],
   looks: [],
   pace: null,
+  present: null,
   pass: freshPass(),
   ownedStickers: [],
   podium: [],
@@ -421,20 +439,23 @@ const initialState = (): SaveState => ({
 
 /* ---------------- outfits to keep ---------------- */
 
-const SLOTS: AccessorySlot[] = ['head', 'face', 'neck'];
-type Closet = Pick<SaveState, 'ownedSkins' | 'ownedAccessories'>;
+type Closet = Pick<SaveState, 'ownedSkins' | 'ownedAccessories'> & Partial<Pick<SaveState, 'ownedStyle'>>;
+/** the eyes, ears and tail of a look, as far as they are yours */
+const ownCode = (code: unknown, s: Closet) => encodeStyle(ownStyle(decodeStyle(code), s.ownedStyle ?? []));
 /** the look without anything that is not in the Locker (any more); null when the outfit itself is gone */
 function ownLook(raw: unknown, s: Closet): SavedLook | null {
   const l = raw as Partial<SavedLook> | null;
   if (!l || typeof l !== 'object' || !s.ownedSkins.includes(l.skin as SkinId)) return null;
   const accessories: SavedLook['accessories'] = {};
-  for (const slot of SLOTS) {
+  for (const slot of ACCESSORY_SLOTS) {
     const id = l.accessories?.[slot];
     if (id && ACCESSORY_MAP[id]?.slot === slot && s.ownedAccessories.includes(id)) accessories[slot] = id;
   }
+  const style = ownCode(l.accessories?.style, s);
+  if (style) accessories.style = style;
   return { skin: l.skin as SkinId, accessories };
 }
-export const sameLook = (a: SavedLook, b: SavedLook) => a.skin === b.skin && SLOTS.every((k) => (a.accessories[k] ?? null) === (b.accessories[k] ?? null));
+export const sameLook = (a: SavedLook, b: SavedLook) => a.skin === b.skin && [...ACCESSORY_SLOTS, 'style' as const].every((k) => (a.accessories[k] || null) === (b.accessories[k] || null));
 export function cleanLooks(raw: unknown, s: Closet): SavedLook[] {
   const out: SavedLook[] = [];
   for (const x of Array.isArray(raw) ? raw : []) {
@@ -492,6 +513,16 @@ function feedPass(pass: PassState, energy: number, delta: Partial<Record<Metric,
   return { pass: next, gain: { energy, before: pass.energy, after: next.energy, tiersUp: tierAt(next.energy) - tierAt(pass.energy) } };
 }
 
+/** one more piece of furniture in the cupboard */
+function withDecor(home: HomeState, id: string): HomeState {
+  const n = have(home, id);
+  if (!n) return { ...home, owned: [...home.owned, id] };
+  return n < MOST ? { ...home, extra: { ...home.extra, [id]: (home.extra[id] ?? 0) + 1 } } : home;
+}
+
+/** a finished painting comes in a golden frame: from that moment it waits in the cupboard */
+const framed = (home: HomeState, road: RoadState): HomeState => finished(road).reduce((h, vol) => (have(h, PAINTED[vol]) ? h : withDecor(h, PAINTED[vol])), home);
+
 /** brings snacks home; a happy Dudley pays a little extra */
 function bringHome(h: HomeState, coins: number, foods: FoodId[]): { home: HomeState; gain: HomeGain } {
   const now = passTime(h);
@@ -525,6 +556,12 @@ export const useGame = create<SaveState & Actions>()(
         set({ equippedSkin: id });
       },
 
+      setStyle(style) {
+        const { style: _, ...rest } = get().equipped;
+        const code = encodeStyle(ownStyle(style, get().ownedStyle));
+        set({ equipped: code ? { ...rest, style: code } : rest });
+      },
+
       saveLook() {
         const s = get();
         const look = ownLook({ skin: s.equippedSkin, accessories: s.equipped }, s);
@@ -556,28 +593,30 @@ export const useGame = create<SaveState & Actions>()(
       buy(item, price) {
         const s = get();
         if (!Number.isFinite(price) || price < 0) return { ok: false, reason: 'Invalid price.' };
-        // rewards of the pass are earned, never sold
-        if (item.kind === 'skin' && skinPrice(SKIN_MAP[item.id]) === null) return { ok: false, reason: 'This outfit is not for sale.' };
-        // duplicate-purchase protection
-        if (item.kind === 'skin' && s.ownedSkins.includes(item.id)) return { ok: false, reason: 'Already in your Locker.' };
+        // rewards are earned, never sold; and nothing is sold twice
+        if (item.kind === 'accessory' && ACCESSORY_MAP[item.id]?.price == null) return { ok: false, reason: 'This is not for sale.' };
         if (item.kind === 'accessory' && s.ownedAccessories.includes(item.id)) return { ok: false, reason: 'Already in your Locker.' };
-        let skins: SkinId[] = [];
+        if (item.kind === 'style') {
+          const it = STYLE_MAP[item.id];
+          if (!it || it.price === null) return { ok: false, reason: 'This is not for sale.' };
+          if (isFree(it.id) || s.ownedStyle.includes(it.id)) return { ok: false, reason: 'Already in your Locker.' };
+          if (s.coins < price) return { ok: false, reason: 'Not enough coins.' };
+          set({ coins: s.coins - price, ownedStyle: [...s.ownedStyle, it.id], newItems: [...s.newItems, it.id], stats: { ...s.stats, purchases: s.stats.purchases + 1 } });
+          return { ok: true };
+        }
         let accs: AccessoryId[] = [];
-        if (item.kind === 'skin') skins = [item.id];
-        else if (item.kind === 'accessory') accs = [item.id];
+        if (item.kind === 'accessory') accs = [item.id];
         else {
           const c = COLLECTIONS.find((x) => x.id === item.id);
           if (!c) return { ok: false, reason: 'Unknown collection.' };
-          skins = c.skins.filter((k) => !s.ownedSkins.includes(k));
           accs = c.accessories.filter((k) => !s.ownedAccessories.includes(k));
-          if (!skins.length && !accs.length) return { ok: false, reason: 'You already own this collection.' };
+          if (!accs.length) return { ok: false, reason: 'You already own this collection.' };
         }
         if (s.coins < price) return { ok: false, reason: 'Not enough coins.' };
         set({
           coins: s.coins - price,
-          ownedSkins: [...s.ownedSkins, ...skins],
           ownedAccessories: [...s.ownedAccessories, ...accs],
-          newItems: [...s.newItems, ...skins, ...accs],
+          newItems: [...s.newItems, ...accs],
           stats: { ...s.stats, purchases: s.stats.purchases + 1 },
         });
         return { ok: true };
@@ -764,6 +803,17 @@ export const useGame = create<SaveState & Actions>()(
         set({ flags: { ...get().flags, [key]: v } });
       },
 
+      hold(x) {
+        const flags = Object.fromEntries(Object.entries(get().flags).filter(([k]) => !k.startsWith('hold:')));
+        set({ flags: x ? { ...flags, [holdFlag(x)]: true } : flags });
+      },
+
+      seeShop(day) {
+        const { flags } = get();
+        if (flags[seenFlag(day)]) return;
+        set({ flags: { ...Object.fromEntries(Object.entries(flags).filter(([k]) => !isSeenFlag(k))), [seenFlag(day)]: true } });
+      },
+
       setProfileBackground(id) {
         set({ profileBackground: id });
       },
@@ -782,6 +832,9 @@ export const useGame = create<SaveState & Actions>()(
         if (r.kind === 'coins') set({ pass, coins: s.coins + r.amount, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + r.amount } });
         else if (r.kind === 'skin') set({ pass, ownedSkins: add(s.ownedSkins, r.id), newItems: add(s.newItems, r.id) });
         else if (r.kind === 'accessory') set({ pass, ownedAccessories: add(s.ownedAccessories, r.id), newItems: add(s.newItems, r.id) });
+        else if (r.kind === 'style') set({ pass, ownedStyle: add(s.ownedStyle, r.id), newItems: add(s.newItems, r.id) });
+        else if (r.kind === 'decor') set({ pass, home: withDecor(s.home, r.id) });
+        else if (r.kind === 'chest') set({ pass, road: { ...s.road, gifts: [...s.road.gifts, r.chest] } });
         else set({ pass, ownedStickers: add(s.ownedStickers, r.id), newItems: add(s.newItems, r.id) });
         return r;
       },
@@ -790,8 +843,26 @@ export const useGame = create<SaveState & Actions>()(
         const s = get();
         const m = waitingMilestones(s).find((x) => x.at === at);
         if (!m) return false;
-        set({ flags: { ...s.flags, [milestoneFlag(at)]: true }, coins: s.coins + m.coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + m.coins } });
+        const skin = m.skin && !s.ownedSkins.includes(m.skin) ? m.skin : null;
+        set({
+          flags: { ...s.flags, [milestoneFlag(at)]: true },
+          coins: s.coins + m.coins,
+          stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + m.coins },
+          ...(skin ? { ownedSkins: [...s.ownedSkins, skin], newItems: [...s.newItems, skin] } : {}),
+        });
         return true;
+      },
+
+      claimWish(at) {
+        const s = get();
+        const gift = giftsReady(s.flags).find((x) => x.at === at);
+        if (!gift) return null;
+        const flags = { ...s.flags, [giftFlag(at)]: true };
+        const r = gift.reward;
+        if (r.kind === 'coins') set({ flags, coins: s.coins + r.amount, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + r.amount } });
+        else if (r.kind === 'decor') set({ flags, home: withDecor(s.home, r.id) });
+        else if (r.kind === 'style') set({ flags, ownedStyle: add(s.ownedStyle, r.id), newItems: add(s.newItems, r.id) });
+        return r;
       },
 
       setPodium(list) {
@@ -811,16 +882,25 @@ export const useGame = create<SaveState & Actions>()(
         const s = get();
         const done = openChest(s.road, which, { accessories: s.ownedAccessories, stickers: s.ownedStickers }, Math.random);
         if (!done) return null;
-        const { road, chest, number, loot } = done;
+        const { chest, number, loot } = done;
+        let { road } = done;
+        // a present that waits: all that is missing of the first painting
+        const gift = s.present?.open ? giveMissing(road, 1, Math.random) : null;
+        if (gift) {
+          road = gift.road;
+          loot.push(gift.loot);
+        }
+        const present = s.present && { ...s.present, open: false };
         const coins = lootCoins(loot);
         let { ownedAccessories, ownedStickers, newItems, home } = s;
         for (const l of loot) {
           if (l.kind === 'accessory') ownedAccessories = add(ownedAccessories, l.id);
           if (l.kind === 'sticker') ownedStickers = add(ownedStickers, l.id);
           if (l.kind === 'accessory' || l.kind === 'sticker') newItems = add(newItems, l.id);
-          if (l.kind === 'food') home = { ...home, pantry: { ...home.pantry, [l.id]: Math.min(99, (home.pantry[l.id] ?? 0) + 1) } };
+          if (l.kind === 'decor') home = withDecor(home, l.id);
         }
-        set({ road, ownedAccessories, ownedStickers, newItems, home, coins: s.coins + coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins } });
+        home = framed(home, road);
+        set({ road, present, ownedAccessories, ownedStickers, newItems, home, coins: s.coins + coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins } });
         return { chest, number, loot };
       },
 
@@ -849,15 +929,14 @@ export const useGame = create<SaveState & Actions>()(
         const done = turnWheel(s.wheel, s.road);
         if (!done) return null;
         const { wheel, road, turn } = done;
-        const pantry = { ...s.home.pantry };
-        for (const f of turn.foods) pantry[f] = Math.min(99, (pantry[f] ?? 0) + 1);
-        set({ wheel, road, home: { ...s.home, pantry }, coins: s.coins + turn.coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + turn.coins } });
+        const home = framed(turn.decor.reduce(withDecor, s.home), road);
+        set({ wheel, road, home, coins: s.coins + turn.coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + turn.coins } });
         return turn;
       },
 
       swapPicture(id) {
         const road = swapFor(get().road, id);
-        if (road) set({ road });
+        if (road) set({ road, home: framed(get().home, road) });
         return !!road;
       },
 
@@ -976,8 +1055,8 @@ export const useGame = create<SaveState & Actions>()(
       version: SAVE_VERSION,
       storage: createJSONStorage(kv),
       partialize: (s) => {
-        const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, records, blocks, wars, jump } = s;
-        const { profileBackground, settings, stats, flags, newItems, looks, pace, pass, ownedStickers, podium, favs, home, road, wheel } = s;
+        const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, ownedStyle, records, blocks, wars, jump } = s;
+        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, pass, ownedStickers, podium, favs, home, road, wheel } = s;
         return {
           saveVersion,
           profile,
@@ -986,6 +1065,7 @@ export const useGame = create<SaveState & Actions>()(
           equippedSkin,
           ownedAccessories,
           equipped,
+          ownedStyle,
           records,
           blocks,
           wars,
@@ -997,6 +1077,7 @@ export const useGame = create<SaveState & Actions>()(
           newItems,
           looks,
           pace,
+          present,
           pass,
           ownedStickers,
           podium,
@@ -1030,6 +1111,10 @@ export const useGame = create<SaveState & Actions>()(
         // sanitise ids from older saves
         merged.ownedSkins = Array.from(new Set(['original', ...(merged.ownedSkins ?? [])])).filter((x) => x in SKIN_MAP) as SkinId[];
         if (!merged.ownedSkins.includes(merged.equippedSkin)) merged.equippedSkin = 'original';
+        merged.ownedStyle = cleanOwnedStyle(p.ownedStyle);
+        const { style, ...clothes } = merged.equipped ?? {};
+        const own = ownCode(style, merged);
+        merged.equipped = own ? { ...clothes, style: own } : clothes;
         merged.pass = cleanPass(p.pass);
         merged.ownedStickers = Array.from(new Set(Array.isArray(merged.ownedStickers) ? merged.ownedStickers : [])).filter((x) => x in STICKER_MAP);
         merged.podium = cleanPodium(p.podium, merged.ownedStickers);
@@ -1040,6 +1125,7 @@ export const useGame = create<SaveState & Actions>()(
         merged.wheel = cleanWheel(p.wheel);
         // a prize that has been collected is never lost
         for (const id of merged.road.prizes) merged.ownedSkins = add(merged.ownedSkins, SET_MAP[id].prize);
+        merged.home = framed(merged.home, merged.road);
         return merged;
       },
     },

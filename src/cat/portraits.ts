@@ -12,14 +12,21 @@ import { ACCESSORY_MAP, type AccessoryId } from '../config/cosmetics';
 import { checkImage, getImage, putImage } from '../core/imageCache';
 import { addJob } from '../core/idle';
 
-/** head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat · loaf: lying down · sleep: eyes closed */
-export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf' | 'sleep';
+/** eyes: his face from up close · tail: from the side, low down
+ *  head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat · loaf: lying down · sleep: eyes closed */
+export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf' | 'sleep' | 'eyes' | 'tail';
+/** how to look at something he wears there */
+export const KIND_OF = { head: 'bust', face: 'bust', neck: 'bust', back: 'full', paws: 'full', tail: 'tail' } as const;
 /** crowns that need more air above them */
-export const TALL: Partial<Record<CatLook['skin'], number>> = { finalBoss: 0.62, moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06 };
+export const TALL: Partial<Record<CatLook['skin'], number>> = { finalBoss: 0.62, moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06, bigDudley: 0.4, palaceGuard: 0.16, gardenGnome: 0.1, juniperQuill: 0.12, barnabyWick: 0.09, herMeowjesty: 0.05, moonJelly: 0.05, phoenix: 0.04, royal: 0.24, celestial: 0.2 };
+/** how much air a hat needs above the ears, compared with a normal one */
+const AIR: Partial<Record<AccessoryId, number>> = { cactusHat: 2.1, littleUfo: 3.3, lavaLamp: 2.6, percyPigeon: 1.9, partyHat: 1.5, jesterCap: 1.5, topDeck: 1.2, unicornHorn: 1.4 };
 
 export function lookKey(look: CatLook) {
   const acc = look.accessories ?? {};
-  return `${look.skin}|${acc.head ?? ''}|${acc.face ?? ''}|${acc.neck ?? ''}`;
+  // (only when there is something: the pictures that were made before keep their names)
+  const more = [acc.back, acc.paws, acc.tail, acc.style].map((x) => x ?? '').join('|').replace(/\|+$/, '');
+  return `${look.skin}|${acc.head ?? ''}|${acc.face ?? ''}|${acc.neck ?? ''}${more ? `|${more}` : ''}`;
 }
 
 const portraitKey = (look: CatLook, kind: PortraitKind, size: number) => `cat|${lookKey(look)}|${kind}|${size}`;
@@ -82,18 +89,26 @@ export function drawPortrait(look: CatLook, kind: PortraitKind, size: number): s
   const { scene, cat, ground } = studio(size <= 128 ? 'low' : 'high', look);
   const pose: CatPose = kind === 'loaf' || kind === 'sleep' ? kind : 'sit';
   cat.setPose(pose, 0);
-  cat.lookAt(new THREE.Vector3(0.3, 1.6, 6));
+  cat.root.rotation.y = kind === 'tail' ? -0.85 : 0;
+  cat.lookAt(kind === 'tail' ? new THREE.Vector3(-3, 1.6, 5) : new THREE.Vector3(0.3, 1.6, 6));
   for (let i = 0; i < 40; i++) cat.update(1 / 30);
+  cat.root.rotation.y = kind === 'tail' ? -0.85 : 0;
   // (the loaf portrait naps on the splash cloud, which draws its own soft contact shadow)
-  ground.visible = kind === 'full';
+  ground.visible = kind === 'full' || kind === 'tail';
 
   const cam = new THREE.PerspectiveCamera(kind === 'head' || kind === 'bust' ? 26 : 30, 1, 0.1, 50);
   if (kind === 'head') {
     cam.position.set(0.55, 1.95, 5.2);
     cam.lookAt(0, 1.48, 0);
+  } else if (kind === 'eyes') {
+    cam.position.set(0.08, 1.62, 3.1);
+    cam.lookAt(0, 1.53, 0);
+  } else if (kind === 'tail') {
+    cam.position.set(0.3, 1.62, 5.7);
+    cam.lookAt(0.1, 1.06, 0);
   } else if (kind === 'bust') {
     // a hat or a crown needs a little more air above the ears
-    const hat = look.accessories?.head ? 1 : 0;
+    const hat = look.accessories?.head ? (AIR[look.accessories.head] ?? 1) : 0;
     cam.position.set(0.45, 1.68 + hat * 0.14, 4.25 + hat * 0.62);
     cam.lookAt(0, 1.36 + hat * 0.16, 0);
   } else if (kind === 'loaf') {
@@ -103,7 +118,8 @@ export function drawPortrait(look: CatLook, kind: PortraitKind, size: number): s
     cam.position.set(0.9, 1.5, 5.2);
     cam.lookAt(0, 0.6, 0);
   } else {
-    const more = TALL[look.skin] ?? 0;
+    const hat = look.accessories?.head ? (AIR[look.accessories.head] ?? 1) - 1 : 0;
+    const more = Math.max(TALL[look.skin] ?? 0, hat * 0.21);
     cam.position.set(0.45, 1.68 + more * 1.2, 5.9 * (1 + more));
     cam.lookAt(0, 1.13 + more * 1.2, 0);
   }
@@ -116,7 +132,7 @@ export function drawPortrait(look: CatLook, kind: PortraitKind, size: number): s
 /** only what is on this layer is drawn in a picture of a single accessory */
 const ALONE = 1;
 /** how a thing is turned towards you, where the front is not its best side */
-const TURN: Partial<Record<AccessoryId, [yaw: number, pitch: number]>> = {};
+const TURN: Partial<Record<AccessoryId, [yaw: number, pitch: number]>> = { explorerPack: [2.75, 0.16], midnightCape: [2.8, 0.1], balloonBunch: [0.2, 0.02], dragonWings: [0.12, 0.05], tailLight: [0.5, 0.2], snailShell: [1.85, 0.12], ukulele: [3.0, 0.05], tailRocket: [2.2, 0.2], bubbleGum: [0.5, 0.1], paperWings: [0.12, 0.05], hourglass: [0.2, 0.05], stormBrolly: [0.4, 0.3], bagpipes: [2.7, 0.08], magnifier: [0.15, 0.05], topDeck: [0.5, 0.3], timeForTea: [0.4, 0.26] };
 
 const itemKey = (id: AccessoryId, size: number) => `acc|${id}|${size}`;
 

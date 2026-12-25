@@ -1,0 +1,485 @@
+/* ==========================================================================
+   SHOP: a little shop front, and paper shelves below it that change every day.
+   ========================================================================== */
+.shop-tab {
+  height: 100%;
+  color: var(--ink);
+}
+.shop-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------------- the shop front ---------------- */
+.sh-front {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7px 12px 0;
+  text-align: center;
+}
+.sh-front h1 {
+  position: relative;
+  margin: 0;
+  color: #fff;
+  font-size: 31px;
+  font-weight: 800;
+  line-height: 1.15;
+  --st: #b02a5f;
+}
+/* striped cloth with round ends */
+.sh-awning {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 66px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), transparent 45%, rgba(120, 20, 70, 0.2)), repeating-linear-gradient(90deg, #ff7fa8 0 32px, #fff5ee 32px 64px);
+  background-position: center;
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% 50px no-repeat,
+    radial-gradient(circle at 50% 0, #000 15.5px, transparent 16px) 50% 50px / 32px 16px repeat-x;
+  mask:
+    linear-gradient(#000 0 0) top / 100% 50px no-repeat,
+    radial-gradient(circle at 50% 0, #000 15.5px, transparent 16px) 50% 50px / 32px 16px repeat-x;
+}
+.sh-clock {
+  position: relative;
+  margin-top: 13px;
+  padding: 4px 15px 5px;
+  border: 2.5px solid #fff;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #7b56ad, #5b3a8c);
+  box-shadow: 0 3px 0 rgba(60, 25, 95, 0.55);
+  color: #f3e8ff;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sh-clock b {
+  color: #ffe28a;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- the window ---------------- */
+.sh-window {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46% minmax(0, 1fr);
+  align-items: center;
+  width: calc(100% - 24px);
+  min-height: 188px;
+  margin: 11px 12px 0;
+  padding: 28px 12px 10px 4px;
+  overflow: hidden;
+  border: 4px solid #fff;
+  border-radius: 26px;
+  background: radial-gradient(120% 120% at 25% 40%, color-mix(in srgb, var(--rc) 72%, #fff), color-mix(in srgb, var(--rc) 45%, var(--rd)) 60%, var(--rd));
+  box-shadow:
+    0 0 0 3px #e9b95a,
+    0 6px 0 3px #b9832f,
+    0 14px 22px rgba(60, 20, 70, 0.32);
+  color: #fff;
+  text-align: left;
+}
+.sh-star {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 13px 5px 10px;
+  border-radius: 0 0 16px 0;
+  background: linear-gradient(180deg, #fff2c4, #f0b94e);
+  color: #7a4a08;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.sh-doll {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: -6px 0 -8px;
+  animation: floatY 4s ease-in-out infinite;
+}
+.sh-tell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.sh-tell b {
+  font-size: 25px;
+  font-weight: 800;
+  line-height: 1;
+}
+.sh-tell small {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 0 1px 2px rgba(30, 10, 60, 0.75);
+}
+.sh-deal {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 1px;
+  color: #fff;
+}
+.sh-deal s {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.85;
+  text-shadow: 0 1px 2px rgba(30, 10, 60, 0.6);
+}
+.sh-deal em,
+.sh-off {
+  padding: 1px 7px 2px;
+  border: 2px solid #fff;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ff7aa2, #e4386f);
+  color: #fff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+/* ---------------- the shelves ---------------- */
+.sh-paper {
+  position: relative;
+  margin-top: 21px;
+  padding: 16px 12px 28px;
+  border-top: 3px solid #fff;
+  border-radius: 28px 28px 0 0;
+  background: linear-gradient(180deg, #fffdf9, #fff1e6 340px, #ffe4e6);
+  box-shadow: 0 -6px 20px rgba(80, 30, 90, 0.22);
+}
+.sh-shelf + .sh-shelf,
+.sh-saving + .sh-shelf {
+  margin-top: 21px;
+}
+.sh-shelf h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 2px 10px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.sh-shelf h2 svg {
+  width: 27px;
+  height: 27px;
+}
+.sh-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+.sh-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow:
+    inset 0 0 0 2.5px var(--rc),
+    0 4px 0 color-mix(in srgb, var(--rd) 62%, #fff),
+    0 9px 15px rgba(110, 50, 100, 0.16);
+  color: var(--ink);
+  transition: transform 180ms var(--ease-spring);
+}
+.sh-card:active {
+  transform: translateY(3px) scale(0.97);
+}
+.sh-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 0.98;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 2.5px solid var(--rc);
+  border-radius: 20px 20px 0 0;
+  background: radial-gradient(circle at 50% 42%, #fff, rgba(255, 255, 255, 0.35) 52%, transparent 76%), linear-gradient(180deg, var(--a, color-mix(in srgb, var(--rc) 45%, #fff)), var(--b, var(--rc)));
+}
+.sh-art img {
+  display: block;
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+}
+.sh-art img.is-cat {
+  width: 112%;
+  height: 112%;
+  margin: -4% -6% -8%;
+}
+.sh-card.rar-legendary .sh-art::after,
+.sh-card.rar-mythic .sh-art::after {
+  content: '';
+  position: absolute;
+  inset: -20% -60%;
+  background: linear-gradient(105deg, transparent 44%, rgba(255, 255, 255, 0.75) 50%, transparent 56%);
+  transform: translateX(-60%);
+  animation: lkGleam 5.5s ease-in-out infinite;
+}
+.sh-place {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1.5px 3px rgba(60, 20, 80, 0.3);
+}
+.sh-name {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 34px;
+  padding: 4px 5px 3px;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-align: center;
+  text-wrap: balance;
+}
+.sh-paper .price-tag {
+  padding: 2px 10px 3px 4px;
+  background: linear-gradient(180deg, #ffd978, #eeb03c);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.65),
+    0 2px 0 #b9832f;
+  color: #5e3404;
+  font-size: 14px;
+}
+.sh-paper .price-tag.is-short {
+  background: #f0e4f4;
+  box-shadow: inset 0 0 0 1.5px #dcc8e4;
+  color: #7d6496;
+}
+.sh-mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px 3px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #7fe3c2, #33aa88);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.sh-card.is-mine .sh-art img {
+  opacity: 0.62;
+}
+.sh-off {
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  right: -5px;
+  rotate: 6deg;
+}
+.sh-heart {
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  left: -6px;
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgba(120, 30, 80, 0.35);
+}
+
+/* ---------------- kept behind the counter ---------------- */
+.sh-saving {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 14px 9px 9px;
+  border: 2.5px dashed #f0a3c0;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fff, #ffeef4);
+  color: var(--ink);
+  text-align: left;
+}
+.sh-saving.is-ready {
+  border: 2.5px solid #3fc09c;
+  background: linear-gradient(180deg, #fff, #e3fbf2);
+  animation: tapPulse 1.8s ease-in-out infinite;
+}
+.sh-savepic {
+  flex: none;
+  width: 70px;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 2.5px solid var(--rc);
+  border-radius: 17px;
+  background: radial-gradient(circle, #fff 30%, color-mix(in srgb, var(--rc) 50%, #fff));
+}
+.sh-savepic img {
+  width: 92%;
+  height: 92%;
+  object-fit: contain;
+}
+.sh-savetext {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sh-savetext small {
+  color: #b93468;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.sh-saving.is-ready small {
+  color: #1f8a6c;
+}
+.sh-savetext b {
+  margin: 0 0 5px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.sh-savetext > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ---------------- a set, and tomorrow ---------------- */
+.sh-set {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 13px 6px 5px;
+  border: 3px solid #fff;
+  border-radius: 24px;
+  background: linear-gradient(110deg, var(--a), var(--b));
+  box-shadow:
+    0 0 0 2px rgba(190, 130, 170, 0.35),
+    0 5px 0 1px color-mix(in srgb, var(--b) 72%, #2a1540),
+    0 10px 18px rgba(90, 30, 90, 0.2);
+  color: #fff;
+  text-align: left;
+}
+.sh-settext {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.sh-settext b {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+}
+.sh-settext small {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-shadow: 0 1px 2px rgba(30, 10, 60, 0.75);
+}
+.sh-peek {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.sh-peek > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2.5px dashed #cdb3dc;
+  border-radius: 18px;
+  background: radial-gradient(circle, #fff, #eddff5);
+}
+.sh-peek img {
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  filter: brightness(0) opacity(0.34);
+}
+.sh-peek > span::after {
+  content: '?';
+  position: absolute;
+  color: #fff;
+  font-size: 30px;
+  font-weight: 800;
+  text-shadow:
+    0 2px 0 #7a55a6,
+    0 0 8px rgba(90, 40, 140, 0.6);
+}
+.sh-paper .pass-card {
+  margin: 22px auto 0;
+}
+.sh-foot {
+  margin: 17px 8px 0;
+  color: #92799f;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------------- trying on ---------------- */
+.pm-chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.pm-chips i {
+  color: #8a7599;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+@media (max-width: 345px) {
+  .sh-grid {
+    gap: 12px 7px;
+  }
+  .sh-name {
+    font-size: 12.5px;
+  }
+  .sh-paper .price-tag {
+    font-size: 13px;
+  }
+  .sh-tell b {
+    font-size: 21px;
+  }
+}
+@media (min-width: 620px) {
+  .sh-window,
+  .sh-paper > * {
+    max-width: 560px;
+    margin-inline: auto;
+  }
+}

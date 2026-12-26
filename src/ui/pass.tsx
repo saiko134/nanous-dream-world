@@ -21,7 +21,7 @@ export const PASS_ENV = LONDON ? 'london' : 'doom';
 /** the colour of the weather on the stage: each outfit brings its own */
 export const SKIN_TINT: Partial<Record<SkinId, string>> = {
   drDuddley: '#35f07f', crimsonHex: '#ff2f55', pantherPrincess: '#8f5bff',
-  palaceGuard: '#ff4a5a', barnabyWick: '#4fe0c8', juniperQuill: '#d98aff', bigDudley: '#ffcf6a', herMeowjesty: '#b07bff',
+  palaceGuard: '#ff4a5a', barnabyWick: '#ff6a4a', juniperQuill: '#e8a860', bigDudley: '#ffcf6a', herMeowjesty: '#b07bff',
 };
 export const PASS_TINT = LONDON ? '#ffc65a' : '#35f07f';
 const DOOM_TINT = PASS_TINT;

@@ -18,9 +18,9 @@ export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf' | 'sleep' | 'eyes' 
 /** how to look at something he wears there */
 export const KIND_OF = { head: 'bust', face: 'bust', neck: 'bust', back: 'full', paws: 'full', tail: 'tail' } as const;
 /** crowns that need more air above them */
-export const TALL: Partial<Record<CatLook['skin'], number>> = { finalBoss: 0.62, moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06, bigDudley: 0.4, palaceGuard: 0.16, gardenGnome: 0.1, juniperQuill: 0.12, barnabyWick: 0.09, herMeowjesty: 0.05, moonJelly: 0.05, phoenix: 0.04, royal: 0.24, celestial: 0.2 };
+export const TALL: Partial<Record<CatLook['skin'], number>> = { finalBoss: 0.62, moonwing: 0.24, captainBlackpaw: 0.12, sundaeBest: 0.06, bigDudley: 0.4, palaceGuard: 0.16, gardenGnome: 0.1, herMeowjesty: 0.05, moonJelly: 0.05, phoenix: 0.04, royal: 0.24, celestial: 0.2 };
 /** how much air a hat needs above the ears, compared with a normal one */
-const AIR: Partial<Record<AccessoryId, number>> = { cactusHat: 2.1, littleUfo: 3.3, lavaLamp: 2.6, percyPigeon: 1.9, partyHat: 1.5, jesterCap: 1.5, topDeck: 1.2, unicornHorn: 1.4 };
+const AIR: Partial<Record<AccessoryId, number>> = { cactusHat: 2.1, littleUfo: 3.3, lavaLamp: 2.6, percyPigeon: 1.9, postOwl: 2.3, wizardHat: 3.3, partyHat: 1.5, jesterCap: 1.5, topDeck: 1.2, unicornHorn: 1.4 };
 
 export function lookKey(look: CatLook) {
   const acc = look.accessories ?? {};

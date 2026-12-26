@@ -343,7 +343,8 @@ declare
                                         'boxingGloves', 'jesterCap', 'paperWings', 'lavaLamp', 'hourglass', 'cloudShoes', 'littleOctopus', 'flagTail', 'unionBoots',
                                         'bowlerRose', 'unionScarf', 'unionShades', 'shinySpats', 'pocketWatch', 'timeForTea', 'magnifier', 'lampTail', 'percyPigeon',
                                         'bagpipes', 'grandRuff', 'stormBrolly', 'crownJewels', 'topDeck', 'friendLocket', 'sleepMask', 'chefHat', 'builderHat',
-                                        'goldenKey', 'partyHat'];
+                                        'goldenKey', 'partyHat', 'roundSpecs', 'schoolScarf', 'practiceBroom', 'firstWand', 'postOwl', 'wizardHat',
+                                        'potionTail'];
   all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish',
                                         'ironMask', 'donut', 'rainbow', 'blossom', 'ghostCat', 'zoomies', 'bigWave', 'sushiCat', 'snowGlobe',
                                         'rocketCat', 'ufo', 'goldenAnkh', 'treasure', 'redBus', 'teaPot', 'rainyDay', 'cheerio', 'phoneBox',

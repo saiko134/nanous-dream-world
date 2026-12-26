@@ -53,7 +53,7 @@ const EYES: Partial<Record<CatLook['skin'], [Iris, number]>> = {
   herMeowjesty: ['sapphire', 0.45],
   palaceGuard: ['silver', 0.3],
   barnabyWick: ['emerald', 0.4],
-  juniperQuill: ['starlight', 0.45],
+  juniperQuill: ['sun', 0.3],
   bigDudley: ['crown', 0.4],
   celestial: ['celestial', 0.6],
   crimsonHex: ['crimson', 0.75],

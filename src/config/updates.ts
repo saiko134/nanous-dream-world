@@ -35,10 +35,11 @@ export const UPDATES: UpdateEntry[] = [
     title: 'London is calling',
     show: { skins: ['herMeowjesty', 'palaceGuard', 'bigDudley'], button: 'To the new shop', to: 'shop' },
     items: [
-      { tag: 'new', text: 'The next pass is London 2027! It begins on December 28, the moment Doomsday ends, and it lasts a whole month: 100 tiers with 5 outfits, 16 accessories, 19 stickers, furniture, chests and more. All of it is free.' },
+      { tag: 'new', text: 'The next pass is London 2027! It begins on December 28, the moment Doomsday ends, and it lasts a whole month: 100 tiers with 5 outfits, 21 accessories, 19 stickers, furniture, chests and more. All of it is free.' },
+      { tag: 'new', text: 'Two students of Whiskerwick, the school of magic, are in the pass: Harry Dudley, with round specs, a lightning bolt on his brow and a snowy owl, and Dudley Granger, with a cloud of curls and a pile of books. Their specs, scarf, wand, broom and owl are in there too, to wear with anything.' },
       { tag: 'new', text: 'The top of the main menu is a dream garden now: Dudley sits on a velvet cushion above the clouds, big enough to show off his whole outfit, between blossom trees and with a castle in the distance.' },
       { tag: 'new', text: 'Everything in the garden is a toy. Shake the trees, switch the lantern off and on, bounce on the cushion, poke the clouds, and tap the castle for fireworks. The blocks and the little plane take you straight to a game.' },
-      { tag: 'new', text: 'The shop is brand new and changes every day at midnight. Is something too expensive today? Let the shop keep it for you until you have saved enough.' },
+      { tag: 'new', text: 'The shop is brand new and changes every day at midnight. Is something too expensive today? Let the shop keep it for you until you have saved enough. New on the shelves: a starry wizard hat and a bubbling brew for his tail.' },
       { tag: 'new', text: 'Dress Dudley on three more places: his back, his paws and his tail. Wings, roller skates, balloons, a little rocket…' },
       { tag: 'new', text: 'Choose his eyes, a colour for each one if you like, the shape of his pupils, his ears and his tail.' },
       { tag: 'better', text: 'The chests of the Dream Road are a lot more exciting: furniture for his house, bigger piles of coins, jackpots, and nine lucky items that come from nowhere else.' },

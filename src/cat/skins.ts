@@ -11,6 +11,7 @@ import { BOUTIQUE } from './outfits/boutique';
 import { GEAR } from './outfits/gear';
 import { LONDON_SKINS } from './outfits/london';
 import { LONDONWEAR } from './outfits/londonwear';
+import { WHISKERWEAR, WHISKERWICK_SKINS } from './outfits/whiskerwick';
 import { LUCKY } from './outfits/lucky';
 import { SHOPWEAR } from './outfits/shopwear';
 import type { Cat, CatLook } from './CatRig';
@@ -369,14 +370,14 @@ export function buildLook(cat: Cat, look: CatLook): LookBuild {
       update = angel(cat, parts);
       break;
     default:
-      update = (DOOMSDAY_SKINS[look.skin] ?? ALBUM_SKINS[look.skin] ?? PALACE[look.skin] ?? BOUTIQUE[look.skin] ?? LONDON_SKINS[look.skin])?.(cat, parts);
+      update = (DOOMSDAY_SKINS[look.skin] ?? ALBUM_SKINS[look.skin] ?? PALACE[look.skin] ?? BOUTIQUE[look.skin] ?? WHISKERWICK_SKINS[look.skin] ?? LONDON_SKINS[look.skin])?.(cat, parts);
   }
   const occupied = SKIN_OCCUPIES[look.skin] ?? [];
   const updates = update ? [update] : [];
   for (const slot of ACCESSORY_SLOTS) {
     const id = look.accessories?.[slot];
     if (!id || occupied.includes(slot)) continue;
-    const seasonal = GEAR[id] ?? SHOPWEAR[id] ?? LUCKY[id] ?? LONDONWEAR[id] ?? DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id];
+    const seasonal = GEAR[id] ?? SHOPWEAR[id] ?? LUCKY[id] ?? LONDONWEAR[id] ?? WHISKERWEAR[id] ?? DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id];
     if (!seasonal) accessory(cat, id, parts);
     else {
       const u = seasonal(cat, parts);

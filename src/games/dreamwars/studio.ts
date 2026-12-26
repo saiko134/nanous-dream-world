@@ -137,8 +137,8 @@ const PAINT: Record<SkinId, Paint> = {
   phoenix: { main: '#c4261c', light: '#ffc45a', trim: '#ffe27a', nose: '#ff7a1c' },
   herMeowjesty: { main: '#5b3c9c', light: '#d9c4f7', trim: '#f4c867', nose: '#ff9fc4' },
   palaceGuard: { main: '#c8102e', light: '#ff8a8a', trim: '#f4c867', nose: '#1b2340' },
-  barnabyWick: { main: '#12707a', light: '#8fe6d8', trim: '#d98a4a', nose: '#b6ff6a' },
-  juniperQuill: { main: '#7a3f8f', light: '#f0c4f2', trim: '#dfe4ff', nose: '#ffd76a' },
+  barnabyWick: { main: '#7a1620', light: '#ffd27a', trim: '#e8b33c', nose: '#fff3c4' },
+  juniperQuill: { main: '#6b3a22', light: '#f6d7a8', trim: '#b0202c', nose: '#ffd76a' },
   bigDudley: { main: '#c9a56a', light: '#fff0cf', trim: '#f4c867', nose: '#2b3f7a' },
 };
 

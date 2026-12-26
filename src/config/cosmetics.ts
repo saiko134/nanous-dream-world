@@ -184,19 +184,19 @@ export const SKINS: SkinDef[] = [
   },
   {
     id: 'barnabyWick',
-    name: 'Barnaby Wick',
+    name: 'Harry Dudley',
     rarity: 'legendary',
-    tagline: 'Potions, year one. The ceiling will be fine.',
+    tagline: 'The cat who napped. Through every single lesson.',
     unlock: { type: 'pass' },
-    theme: ['#8fe6d8', '#0d4650'],
+    theme: ['#ffd27a', '#6a0f18'],
   },
   {
     id: 'juniperQuill',
-    name: 'Juniper Quill',
+    name: 'Dudley Granger',
     rarity: 'legendary',
-    tagline: 'Top of her class in stars, moons and staying up late.',
+    tagline: 'Top of the class. Has read every book in the library. Twice.',
     unlock: { type: 'pass' },
-    theme: ['#f0c4f2', '#43205a'],
+    theme: ['#f6d7a8', '#5a1a14'],
   },
   {
     id: 'bigDudley',
@@ -399,7 +399,14 @@ export type AccessoryId =
   | 'grandRuff'
   | 'stormBrolly'
   | 'crownJewels'
-  | 'topDeck';
+  | 'topDeck'
+  | 'roundSpecs'
+  | 'schoolScarf'
+  | 'firstWand'
+  | 'practiceBroom'
+  | 'postOwl'
+  | 'wizardHat'
+  | 'potionTail';
 
 export interface AccessoryDef {
   id: AccessoryId;
@@ -446,6 +453,8 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'unicornHorn', name: 'Unicorn Horn', slot: 'head', rarity: 'legendary', price: 8000, tagline: 'He always knew it.' },
   { id: 'tailRocket', name: 'Tail Rocket', slot: 'tail', rarity: 'legendary', price: 9500, tagline: 'Explains the zoomies.' },
   { id: 'littleUfo', name: 'Close Encounter', slot: 'head', rarity: 'mythic', price: 16000, tagline: 'They came for him. He told them to wait.' },
+  { id: 'potionTail', name: 'Bubbling Brew', slot: 'tail', rarity: 'rare', price: 1800, tagline: 'Do not drink. Do not sniff. Fine, one sniff.' },
+  { id: 'wizardHat', name: 'Starry Wizard Hat', slot: 'head', rarity: 'epic', price: 4200, tagline: 'Pointy, starry, and a little bit wise.' },
   { id: 'villainMonocle', name: 'Villain Monocle', slot: 'face', rarity: 'rare', price: null, tagline: 'For reading evil plans. And menus.' },
   { id: 'emeraldCowl', name: 'Emerald Cowl', slot: 'neck', rarity: 'rare', price: null, tagline: 'Held together by two golden paws.' },
   { id: 'hexHalo', name: 'Hex Halo', slot: 'head', rarity: 'epic', price: null, tagline: 'Floating crystals, humming softly.' },
@@ -491,6 +500,11 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'stormBrolly', name: 'Storm Brolly', slot: 'back', rarity: 'legendary', price: null, from: 'london', tagline: 'The cloud follows him. The umbrella too.' },
   { id: 'crownJewels', name: 'Crown Jewels', slot: 'head', rarity: 'mythic', price: null, from: 'london', tagline: 'Please return before closing time.' },
   { id: 'topDeck', name: 'Top Deck', slot: 'head', rarity: 'mythic', price: null, from: 'london', tagline: 'Every seven minutes. Unless he shakes his head.' },
+  { id: 'roundSpecs', name: 'Round Specs', slot: 'face', rarity: 'rare', price: null, from: 'london', tagline: 'For reading spell books. And the back of the cereal box.' },
+  { id: 'schoolScarf', name: 'Whiskerwick Scarf', slot: 'neck', rarity: 'rare', price: null, from: 'london', tagline: 'Scarlet and gold, for cheering at the broom match.' },
+  { id: 'practiceBroom', name: 'Practice Broom', slot: 'back', rarity: 'epic', price: null, from: 'london', tagline: 'Flying lessons start Tuesday. It cannot wait.' },
+  { id: 'firstWand', name: 'First Wand', slot: 'paws', rarity: 'epic', price: null, from: 'london', tagline: 'It chose him. Mostly because he sat on it.' },
+  { id: 'postOwl', name: 'Post Owl', slot: 'head', rarity: 'legendary', price: null, from: 'london', tagline: 'Brings the letters. Keeps the biscuits.' },
   { id: 'friendLocket', name: 'Best Friends Locket', slot: 'neck', rarity: 'epic', price: null, from: 'home', tagline: 'Wait for it… there you both are.' },
   { id: 'sleepMask', name: 'Five More Minutes', slot: 'face', rarity: 'epic', price: null, from: 'home', tagline: 'Awake? Barely.' },
   { id: 'chefHat', name: 'Chef Dudley', slot: 'head', rarity: 'legendary', price: null, from: 'home', tagline: 'Today on the menu: fish, with fish.' },
@@ -529,7 +543,7 @@ export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   moonJelly: ['head', 'neck', 'back', 'paws'],
   phoenix: ['head', 'neck', 'back', 'paws', 'tail'],
   palaceGuard: ['head', 'neck', 'back', 'paws'],
-  barnabyWick: ['head', 'neck', 'back', 'paws'],
+  barnabyWick: ['head', 'face', 'neck', 'back', 'paws'],
   juniperQuill: ['head', 'neck', 'back', 'paws'],
   bigDudley: ['head', 'neck', 'back', 'paws'],
   herMeowjesty: ['head', 'neck', 'back', 'paws'],

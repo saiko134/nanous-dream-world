@@ -12,7 +12,8 @@ export function make(key: string, size: number, draw: (g: CanvasRenderingContext
   if (hit) return hit;
   const c = document.createElement('canvas');
   c.width = c.height = size;
-  const g = c.getContext('2d')!;
+  // kept in ordinary memory: what is only on the graphics chip can get lost on a phone (three/ownTexture.ts)
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   draw(g, size);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

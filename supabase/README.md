@@ -11,7 +11,7 @@ explicit approval first.**
 
 `setup.sql` is the whole server: tables, the `leaderboard` view, the access
 rules, the function `submit_score()` that checks every result, and the facts
-per level (500 levels) those checks need. Running it twice is safe and never
+per level (625 levels) those checks need. Running it twice is safe and never
 deletes players or results.
 
 `npm test` runs this script in a local in-memory Postgres
@@ -31,10 +31,16 @@ ones were tested.
   cannot write to any table; results go through `submit_score()`.
 * The game never sends a trophy total. The server works it out from the results
   per level and ignores impossible times or move counts.
-* Per level only the best result counts; each game is capped at 5000 trophies.
-* Dream Blocks and Dream Wars are endless: their points become trophies (same
-  cap of 5000). Stored points grow only as fast as somebody could really play, on
+* Per level only the best result counts (40 trophies at most).
+* Dream Blocks, Dream Wars and Dudley Jump are endless: their points become
+  trophies, up to 5000 each until London 2027 begins and up to 10000 from then on. Stored points grow only as fast as somebody could really play, on
   top of at most 60,000 points from before the first submit.
+
+* `completion` in the view is the way to 100% in hundredths of a percent, the same
+  sum as in `src/core/moon.ts` (`tests/moon.test.ts` compares them). Three quarters
+  of it come from the results. The rest is what the game says about Dudley's house
+  and the collection (`about.dream`), never more than there is to get.
+  `dream_peak` keeps the highest value, so nobody loses a rank.
 
 ### Backups (dream codes)
 

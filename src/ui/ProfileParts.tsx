@@ -9,13 +9,45 @@ import { formatLongTime, formatNumber } from '../core/util';
 import { KIND_OF } from '../cat/portraits';
 import { CatAvatar, SectionTitle } from './components';
 import { BoxIcon, CoinIcon, CrownIcon, HeartIcon, MoonIcon, PlayIcon, SparkleIcon, StarIcon, TrophyIcon, TubeIcon } from './icons';
+import { MOON_ON } from '../config/seasons';
+import { MOON_STEPS, RANKS, rankColors } from '../config/moon';
+import { sfx } from '../core/feedback';
+import { OF, pct } from '../core/moon';
+import { DudleyMoon, MoonBar, MoonMini, MoonPct, RankEmblem } from './moon';
 import { GAME_LOOK } from './gameLook';
 import { GameLogo } from './Logo';
 import { Sticker } from './stickers';
 
 export const joinedText = (at: number) => `joined ${new Date(at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
 
-/** Trophies per game. `mine` puts a marker on every bar: that is where you are. */
+/** How far somebody is on the way to 100%, above everything else. `mine`: where you are. */
+export function DreamCard({ full, rank, mine, onOpen }: { full: number; rank: number; mine?: number; onOpen?: () => void }) {
+  const [l, c, d, n] = rankColors(rank);
+  const next = MOON_STEPS[rank];
+  return (
+    <button className="dream-card" style={{ ['--l' as string]: l, ['--c' as string]: c, ['--d' as string]: d, ['--n' as string]: n }} onClick={onOpen && (() => (sfx('open'), onOpen()))} disabled={!onOpen}>
+      <DudleyMoon full={full} size={104} glow />
+      <span className="dc-text">
+        <span className="dc-line">
+          <b className="dc-pct">
+            <MoonPct full={full} digits={2} />
+          </b>
+          <span className="dc-rank">
+            <RankEmblem rank={rank} size={34} />
+            {RANKS[rank]}
+          </span>
+        </span>
+        <MoonBar full={full} rank={rank} big mark={mine} />
+        <small>
+          {mine !== undefined ? `You: ${pct(mine, 2)}` : next ? `${((next.at * 100 - full) / 100).toFixed(2)}% to go until ${next.title}` : 'The moon is full'}
+          {onOpen && <i> ›</i>}
+        </small>
+      </span>
+    </button>
+  );
+}
+
+/** What there is of every game, and the trophies. `mine` puts a marker on every bar: that is where you are. */
 export function GameCards({ e, mine }: { e: BoardEntry; mine?: Record<GameId, number> }) {
   return (
     <div className="pc-games">
@@ -25,6 +57,12 @@ export function GameCards({ e, mine }: { e: BoardEntry; mine?: Record<GameId, nu
         return (
           <div key={g} className={`pc-game pcg-${g}`}>
             <GameLogo game={g} width={110} />
+            {MOON_ON && (
+              <span className="pcg-moon">
+                <MoonMini full={Math.floor(partOf(e, g) * 10000)} size={20} />
+                <MoonPct full={Math.floor(partOf(e, g) * 10000)} digits={0} />
+              </span>
+            )}
             <div className="pcg-row">
               <span>{isLevelGame(g) ? `${e.completed[g]}/${levelCount(g)} levels` : `best ${formatNumber(e.best[g])}`}</span>
               <span>
@@ -33,9 +71,9 @@ export function GameCards({ e, mine }: { e: BoardEntry; mine?: Record<GameId, nu
             </div>
             <div className="pcg-bar">
               <div className={`bar ${GAME_LOOK[g].bar}`}>
-                <i style={{ width: `${(have / max) * 100}%` }} />
+                <i style={{ width: `${(MOON_ON ? partOf(e, g) : have / max) * 100}%` }} />
               </div>
-              {mine && <em style={{ left: `${Math.min(1, mine[g] / max) * 100}%` }} aria-hidden />}
+              {mine && !MOON_ON && <em style={{ left: `${Math.min(1, mine[g] / max) * 100}%` }} aria-hidden />}
             </div>
             {mine && <small className="pcg-you">You: {formatNumber(mine[g])}</small>}
           </div>
@@ -44,6 +82,9 @@ export function GameCards({ e, mine }: { e: BoardEntry; mine?: Record<GameId, nu
     </div>
   );
 }
+
+/** the part of this game somebody has, 0 to 1: stars, or trophies where there are no levels */
+const partOf = (e: BoardEntry, g: GameId) => Math.min(1, (isLevelGame(g) ? e.stars[g] : e.trophies[g]) / OF[g]);
 
 const Count = ({ n, of }: { n: number; of: number }) => (
   <span className="gal-count">

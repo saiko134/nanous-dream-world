@@ -81,8 +81,27 @@
 .pager .h-scroll,
 .pager .h-scroll *,
 .pager .chip-tabs,
-.pager .chip-tabs * {
+.pager .chip-tabs *,
+.ps-track,
+.ps-track * {
   touch-action: pan-x pan-y;
+}
+/* rows of tabs you can slide along */
+.pager .lk-switch,
+.pager .lk-switch *,
+.ps-tabs,
+.ps-tabs * {
+  touch-action: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .h-scroll {
+    cursor: grab;
+  }
+}
+/* a mouse pulls a row along (app/dragRows.ts) */
+.is-pulling,
+.is-pulling * {
+  cursor: grabbing !important;
 }
 .sky-cloud {
   position: absolute;

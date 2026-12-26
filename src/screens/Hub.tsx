@@ -3,16 +3,17 @@
  * bottom navigation. Hidden while a game is running.
  */
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
-import { LAST_TAB, TAB, isFloating, useNav, usePlayerLook } from '../app/nav';
+import { LAST_TAB, TAB, isFloating, useMenu, useNav, usePlayerLook } from '../app/nav';
 import { addJob, holdJobs } from '../core/idle';
 import { eveFlag, newYear } from '../config/newyear';
 import { canTurn } from '../core/wheel';
 import { fetchPost } from '../services/houses';
 import { SEEN_FLAG } from '../config/updates';
-import { seasonNow } from '../config/seasons';
+import { MOON_ON, seasonNow } from '../config/seasons';
 import { PASS_ENDS, SEASON_FLAG, dayKey, passOver, waitingTiers } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
+import { RankLine, useWaitingStep } from '../ui/moonHub';
 import { GearIcon, PodiumIcon, TabHomeIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
 import { useHomeCalls } from '../ui/home';
 import { SkyBackdrop } from '../ui/Logo';
@@ -44,11 +45,11 @@ export function TopBar() {
   const look = usePlayerLook();
   const name = useGame((s) => s.profile?.name ?? '');
   const coins = useGame((s) => s.coins);
-  const trophies = useGame((s) => totalTrophies(s));
+  const trophies = useMenu((s) => totalTrophies(s));
   const push = useNav((s) => s.push);
   const setTab = useNav((s) => s.setTab);
   // as soon as there is something to lose
-  const unseenCode = useGame((s) => HAS_BACKUP && !s.flags[CODE_SEEN] && Object.keys(s.records).length >= 3);
+  const unseenCode = useMenu((s) => HAS_BACKUP && !s.flags[CODE_SEEN] && Object.keys(s.records).length >= 3);
   return (
     <header className="topbar">
       <button
@@ -63,7 +64,7 @@ export function TopBar() {
         <CatAvatar look={look} size={50} rarity={SKIN_MAP[look.skin as keyof typeof SKIN_MAP]?.rarity ?? 'common'} />
         <span className="tb-id">
           <b className="t-stroke-s">{name}</b>
-          <TrophyPill value={trophies} />
+          {MOON_ON ? <RankLine /> : <TrophyPill value={trophies} />}
         </span>
       </button>
       <div className="tb-right">
@@ -87,9 +88,9 @@ export function TopBar() {
 export function BottomNav() {
   const tab = useNav((s) => s.tab);
   const setTab = useNav((s) => s.setTab);
-  const badges: Record<number, number> = { [TAB.play]: useParcels().length + useGame((s) => roadCalls(s.road) + (canTurn(s.wheel) ? 1 : 0)), [TAB.locker]: useGame((s) => s.newItems.length), [TAB.home]: useHomeCalls() };
+  const badges: Record<number, number> = { [TAB.play]: useParcels().length + useMenu((s) => roadCalls(s.road) + (canTurn(s.wheel) ? 1 : 0)), [TAB.locker]: useMenu((s) => s.newItems.length), [TAB.home]: useHomeCalls() };
   // other things on the shelves today
-  const newShop = useGame((s) => !s.flags[seenFlag(shopDay())]);
+  const newShop = useMenu((s) => !s.flags[seenFlag(shopDay())]);
   const [bounce, setBounce] = useState(-1);
   return (
     <nav className="bottomnav" role="tablist">
@@ -315,6 +316,18 @@ export function Hub({ hidden }: { hidden: boolean }) {
     return () => clearTimeout(t);
   }, [push, hidden]);
 
+  // a new rank: the night it is celebrated comes by itself, as soon as nothing else is open
+  const risen = useWaitingStep();
+  useEffect(() => {
+    if (!MOON_ON || !active || !risen) return;
+    const t = setTimeout(() => {
+      const n = useNav.getState();
+      if (n.session || n.overlays.length || mustUpdate()) return;
+      push({ kind: 'moonrise' });
+    }, 1300);
+    return () => clearTimeout(t);
+  }, [push, active, risen]);
+
   // a screen that covers the hub completely: stop drawing the hub behind it
   const [gone, setGone] = useState(false);
   useEffect(() => {
@@ -324,8 +337,8 @@ export function Hub({ hidden }: { hidden: boolean }) {
   }, [covered]);
 
   return (
-    <div className={`hub ${active ? '' : 'is-still'}`} style={hidden || (covered && gone) ? { visibility: 'hidden' } : undefined}>
-      <SkyBackdrop />
+    <div className={`hub ${active ? '' : 'is-still'} ${MOON_ON ? 'is-dusk' : ''}`} style={hidden || (covered && gone) ? { visibility: 'hidden' } : undefined}>
+      <SkyBackdrop dusk={MOON_ON} />
       <TopBar />
       <Pager tab={tab} onChange={setTab}>
         {[

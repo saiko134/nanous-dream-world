@@ -14,8 +14,9 @@ import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, pace
 import { uuid } from './util';
 import { validateName } from './names';
 import { milestoneFlag, waitingMilestones } from '../config/collector';
+import { MOON_STEPS, openedFlag, reachedFlag, type MoonStep } from '../config/moon';
 import { SEEN_FLAG } from '../config/updates';
-import { cleanPass, countTowards, energyForBlocks, energyForJump, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
+import { cleanPass, leftBehind, countTowards, energyForBlocks, energyForJump, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
 import { HAPPY_COINS, type FoodId } from '../config/home';
 import type { BossKind } from '../config/bosses';
@@ -269,6 +270,8 @@ interface Actions {
   claimTier(tier: number): PassReward | null;
   /** picks up a present for collecting; false when it is not there (any more) */
   claimMilestone(at: number): boolean;
+  /** the reward of a step on the way to 100%; null when it was not reached yet, or opened before */
+  openMoon(at: number): MoonStep | null;
   /** a present out of the Wish Jar of Color Sort; null when it is not there (any more) */
   claimWish(at: number): PassReward | null;
   setPodium(list: PlacedSticker[]): void;
@@ -501,6 +504,17 @@ export function nextLevelIndex(s: Pick<SaveState, 'records'>, game: LevelGameId)
 }
 
 const add = <T>(list: T[], item: T) => (list.includes(item) ? list : [...list, item]);
+/** what changes in the save when somebody gets this reward */
+function putAway(s: SaveState, r: PassReward): Partial<SaveState> {
+  if (r.kind === 'coins') return { coins: s.coins + r.amount, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + r.amount } };
+  if (r.kind === 'decor') return { home: withDecor(s.home, r.id) };
+  if (r.kind === 'chest') return { road: { ...s.road, gifts: [...s.road.gifts, r.chest] } };
+  const newItems = add(s.newItems, r.id);
+  if (r.kind === 'skin') return { newItems, ownedSkins: add(s.ownedSkins, r.id) };
+  if (r.kind === 'accessory') return { newItems, ownedAccessories: add(s.ownedAccessories, r.id) };
+  if (r.kind === 'style') return { newItems, ownedStyle: add(s.ownedStyle, r.id) };
+  return { newItems, ownedStickers: add(s.ownedStickers, r.id) };
+}
 
 /** The games in the order of the front page: favourites first. */
 export const gameOrder = (favs: GameId[]): GameId[] => [...favs, ...GAME_IDS.filter((g) => !favs.includes(g))];
@@ -829,13 +843,7 @@ export const useGame = create<SaveState & Actions>()(
         if (!t) return null;
         const pass = { ...s.pass, claimed: [...s.pass.claimed, tier] };
         const r = t.reward;
-        if (r.kind === 'coins') set({ pass, coins: s.coins + r.amount, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + r.amount } });
-        else if (r.kind === 'skin') set({ pass, ownedSkins: add(s.ownedSkins, r.id), newItems: add(s.newItems, r.id) });
-        else if (r.kind === 'accessory') set({ pass, ownedAccessories: add(s.ownedAccessories, r.id), newItems: add(s.newItems, r.id) });
-        else if (r.kind === 'style') set({ pass, ownedStyle: add(s.ownedStyle, r.id), newItems: add(s.newItems, r.id) });
-        else if (r.kind === 'decor') set({ pass, home: withDecor(s.home, r.id) });
-        else if (r.kind === 'chest') set({ pass, road: { ...s.road, gifts: [...s.road.gifts, r.chest] } });
-        else set({ pass, ownedStickers: add(s.ownedStickers, r.id), newItems: add(s.newItems, r.id) });
+        set({ pass, ...putAway(s, r) });
         return r;
       },
 
@@ -851,6 +859,22 @@ export const useGame = create<SaveState & Actions>()(
           ...(skin ? { ownedSkins: [...s.ownedSkins, skin], newItems: [...s.newItems, skin] } : {}),
         });
         return true;
+      },
+
+      openMoon(at) {
+        const s = get();
+        const step = MOON_STEPS.find((x) => x.at === at);
+        if (!step || !s.flags[reachedFlag(at)] || s.flags[openedFlag(at)]) return null;
+        const { prize, coins } = step;
+        set({
+          flags: { ...s.flags, [openedFlag(at)]: true },
+          coins: s.coins + coins,
+          stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins },
+          home: have(s.home, step.decor) ? s.home : withDecor(s.home, step.decor),
+          newItems: add(s.newItems, prize.id),
+          ...(prize.kind === 'skin' ? { ownedSkins: add(s.ownedSkins, prize.id) } : { ownedAccessories: add(s.ownedAccessories, prize.id) }),
+        });
+        return step;
       },
 
       claimWish(at) {
@@ -1123,6 +1147,8 @@ export const useGame = create<SaveState & Actions>()(
         merged.home = cleanHome(merged.home);
         merged.road = p.road ? cleanRoad(p.road) : startRoad(merged.pass);
         merged.wheel = cleanWheel(p.wheel);
+        // a new season: what was reached in the old one and still waited there is put away
+        for (const r of leftBehind(p.pass)) Object.assign(merged, putAway(merged, r));
         // a prize that has been collected is never lost
         for (const id of merged.road.prizes) merged.ownedSkins = add(merged.ownedSkins, SET_MAP[id].prize);
         merged.home = framed(merged.home, merged.road);

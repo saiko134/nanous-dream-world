@@ -4,11 +4,13 @@ import { DevItems } from './DevItems';
 import { DevRooms } from './DevRooms';
 import { DevIcon } from './DevIcon';
 import { DevFridge } from './DevFridge';
+import { DevMoon } from './DevMoon';
 import { DevLook } from './DevLook';
 import { DevStickers } from './DevStickers';
 
 export default function DevTools({ route }: { route: string }) {
   if (route.startsWith('#/dev/bake')) return <DevBake />;
+  if (route.startsWith('#/dev/moon')) return <DevMoon />;
   if (route.startsWith('#/dev/rooms')) return <DevRooms />;
   if (route.startsWith('#/dev/items')) return <DevItems />;
   if (route.startsWith('#/dev/icon')) return <DevIcon />;

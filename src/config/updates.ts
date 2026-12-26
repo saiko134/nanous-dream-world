@@ -6,6 +6,7 @@
 import type { Overlay } from '../app/nav';
 import type { SkinId } from './cosmetics';
 import type { GameId } from './games';
+import { LONDON_STARTS, seasonNow } from './seasons';
 
 export type UpdateTag = 'new' | 'better' | 'fixed';
 
@@ -16,6 +17,7 @@ export interface UpdateEntry {
   /** big news: outfits in the window (none: Dudley with his dream code), or the bosses, and a button to the new place */
   show?: {
     skins: SkinId[];
+    /** a smaller size for outfits that carry a lot */ size?: number;
     bosses?: boolean;
     /** Dudley's living room, with furniture out of the shop */ house?: boolean;
     /** Dudley hopping past the seven places of Dudley Jump */ jump?: boolean;
@@ -25,17 +27,54 @@ export interface UpdateEntry {
     button: string;
     to: Overlay | GameId | 'home' | 'locker' | 'shop';
   };
+  /** not in the log before this moment */
+  from?: number;
   items: { tag: UpdateTag; text: string }[];
 }
 
-export const UPDATES: UpdateEntry[] = [
+const LOG: UpdateEntry[] = [
+  {
+    version: '2.6.0',
+    date: 'December 27, 2026',
+    title: 'The road to 100%',
+    // everything in here begins together with the season
+    from: LONDON_STARTS,
+    show: { skins: ['dreamCatcher', 'dreamLegend', 'dreamKeeper'], size: 140, button: 'See my moon', to: { kind: 'moon' } },
+    items: [
+      { tag: 'new', text: 'How much of the dream world is yours? A moon with cat ears on the main menu shows it. Every star, trophy, heart and wish makes it a little fuller, and at 100% it is a full moon. Everything you did before today counts.' },
+      { tag: 'new', text: 'Dream Rooms has been dreamed all over again. Every room is fast asleep in the dark, and everything you put in its place wakes a piece of it up in full colour.' },
+      { tag: 'new', text: 'Dudley helps in Dream Rooms now: fill his paw and he whirls a whole bunch of things home at once. And if he dreams of something, find it for him!' },
+      { tag: 'better', text: 'One tap and the box in Dream Rooms keeps the things coming. There are presents to unwrap, lamps go on and the piano plays: tap anything in a room to see what it does.' },
+      { tag: 'better', text: 'It is evening on the main menu: a deep sky full of stars, with Dudley in the spotlight. The pass and the Dream Road are two pictures next to each other, and on the road you see him walk to the next chest.' },
+      { tag: 'better', text: 'The small bosses of Dream Wars take it a little easier on your eyes: you still see where they aim, without the whole sky lighting up.' },
+      { tag: 'better', text: 'Dudley\'s wishes in Color Sort are a little bit easier to make true.' },
+      { tag: 'fixed', text: 'The rows in the locker and in the pass can be dragged now, with your finger or a mouse.' },
+      { tag: 'fixed', text: 'Walls and floors in Dudley\'s house no longer turn black on some phones.' },
+      { tag: 'new', text: 'Five ranks on the way: Dream Walker at 20%, Dream Catcher at 40%, Dream Weaver at 60%, Dream Keeper at 80% and Dream Legend at 100%. Each one brings something to wear that exists nowhere else, a showpiece for his house, coins and a sign next to your name.' },
+      { tag: 'new', text: 'Tap the moon to see what it is made of, what every part is worth and what fills it the fastest tonight.' },
+      { tag: 'new', text: 'The leaderboard was made all over again, and it is about completion now: who has the fullest moon? Trophies and the best runs have a stage of their own, one tab away.' },
+      { tag: 'new', text: 'Profiles show the moon and the rank of a player, and how you compare.' },
+      { tag: 'better', text: 'Dream Blocks, Dream Wars and Dudley Jump give up to 10,000 trophies each now. It was 5,000. Points you scored above the old maximum count right away.' },
+      { tag: 'better', text: 'You never need the pass, a painting or anything else that goes away again for 100%. A rank you have reached is yours for good.' },
+    ],
+  },
+  {
+    version: '2.5.1',
+    date: 'December 26, 2026',
+    title: 'Doomsday ends tonight',
+    items: [
+      { tag: 'better', text: 'The Doomsday pass closes sooner: tonight at midnight, in the night of December 26 to 27. London 2027 begins at that very same moment!' },
+      { tag: 'better', text: 'Did you reach a reward of Doomsday without picking it up? It is put in your collection by itself when London begins. Nothing you earned gets lost.' },
+      { tag: 'better', text: 'The first painting, Dudley\'s Big Dream, goes away tonight as well. Outfits of full pages keep waiting for you.' },
+    ],
+  },
   {
     version: '2.5.0',
     date: 'December 25, 2026',
     title: 'London is calling',
     show: { skins: ['herMeowjesty', 'palaceGuard', 'bigDudley'], button: 'To the new shop', to: 'shop' },
     items: [
-      { tag: 'new', text: 'The next pass is London 2027! It begins on December 28, the moment Doomsday ends, and it lasts a whole month: 100 tiers with 5 outfits, 21 accessories, 19 stickers, furniture, chests and more. All of it is free.' },
+      { tag: 'new', text: 'The next pass is London 2027! It begins on December 27, the moment Doomsday ends, and it lasts a whole month: 100 tiers with 5 outfits, 21 accessories, 19 stickers, furniture, chests and more. All of it is free.' },
       { tag: 'new', text: 'Two students of Whiskerwick, the school of magic, are in the pass: Harry Dudley, with round specs, a lightning bolt on his brow and a snowy owl, and Dudley Granger, with a cloud of curls and a pile of books. Their specs, scarf, wand, broom and owl are in there too, to wear with anything.' },
       { tag: 'new', text: 'The top of the main menu is a dream garden now: Dudley sits on a velvet cushion above the clouds, big enough to show off his whole outfit, between blossom trees and with a castle in the distance.' },
       { tag: 'new', text: 'Everything in the garden is a toy. Shake the trees, switch the lantern off and on, bounce on the cushion, poke the clouds, and tap the castle for fireworks. The blocks and the little plane take you straight to a game.' },
@@ -43,7 +82,7 @@ export const UPDATES: UpdateEntry[] = [
       { tag: 'new', text: 'Dress Dudley on three more places: his back, his paws and his tail. Wings, roller skates, balloons, a little rocket…' },
       { tag: 'new', text: 'Choose his eyes, a colour for each one if you like, the shape of his pupils, his ears and his tail.' },
       { tag: 'better', text: 'The chests of the Dream Road are a lot more exciting: furniture for his house, bigger piles of coins, jackpots, and nine lucky items that come from nowhere else.' },
-      { tag: 'new', text: "A new painting takes the place of the first one on December 28: Dudley's Wildest Dream, with eight more outfits and one month to finish it. Outfits of full pages keep waiting for you, but loose pieces of the old painting go with it. So finish it in time!" },
+      { tag: 'new', text: "A new painting takes the place of the first one on December 27: Dudley's Wildest Dream, with eight more outfits and one month to finish it. Outfits of full pages keep waiting for you, but loose pieces of the old painting go with it. So finish it in time!" },
       { tag: 'new', text: "A finished painting is yours for good: hang it in Dudley's house, in a golden frame." },
       { tag: 'new', text: 'Going for 100%? The level maps show all your stars now. Golden levels are perfect, silver ones still hold a star, and under MISSED you see every one of them and what is left to do.' },
       { tag: 'better', text: "Choosing things for Dudley's house is a lot easier: sorted by kind, with a search, and a list of what stands in every room. The furniture shop has clear departments and a search too." },
@@ -343,6 +382,9 @@ export const UPDATES: UpdateEntry[] = [
   },
 ];
 
+/** what this build is; the news of a season stays out of the log until it begins */
+export const BUILD_VERSION = LOG[0].version;
+export const UPDATES = LOG.filter((u) => !u.from || seasonNow() >= u.from);
 export const APP_VERSION = UPDATES[0].version;
 /** save flag that remembers which update the player has already read */
 export const SEEN_FLAG = `seen-update-${APP_VERSION}`;

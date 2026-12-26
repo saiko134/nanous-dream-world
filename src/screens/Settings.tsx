@@ -7,7 +7,7 @@ import { Btn, Modal } from '../ui/components';
 import { CloudIcon, MusicIcon, SoundIcon, VibrateIcon, ShapesIcon, InfoIcon, EditIcon, SparkleIcon } from '../ui/icons';
 import { sfx, haptic } from '../core/feedback';
 import { audio } from '../core/audio/engine';
-import { APP_VERSION } from '../config/updates';
+import { APP_VERSION, BUILD_VERSION } from '../config/updates';
 import { leaderboard } from '../services/leaderboard';
 import { HAS_BACKUP, forgetDream, sayGoodbye, useBackup } from '../services/backup';
 import { showCode } from '../core/dreamCode';
@@ -63,7 +63,7 @@ function SoundCheck({ off }: { off: boolean }) {
             <b>Only the high one?</b> Close the game completely and open it again.
           </span>
           <code>
-            {report} · v{APP_VERSION}
+            {report} · v{BUILD_VERSION}
           </code>
         </div>
       )}

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { stage, type StageHandle } from '../../three/stage';
 import { useEnv } from '../../three/env';
-import { Sparkles } from '../../three/sparkles';
+import { Sparkles, type BurstOpts, type Kind } from '../../three/sparkles';
 import { contactShadowTexture, moveTo, standIns } from '../../three/builder';
 import { easeOutBack, easeOutCubic, easeInOutCubic, damp, clamp, hashString } from '../../core/util';
 import { sfx, haptic, materialSfx } from '../../core/feedback';
@@ -23,6 +23,12 @@ import { RoomCat } from './roomCat';
 import { makeBox, type BoxModel } from './boxModel';
 import type { PostCtx } from './itemTypes';
 import { airSpots, convexHull, hullDistance, type Pt, type Rect } from './air';
+import { ModelBuilder } from '../../three/builder';
+import { SoftMaterial } from '../../three/softMaterial';
+import { CHARGE, DREAM, WISH_EVERY, WISH_WORDS, NIGHTS, airGoal, dawnLeft, magicCount, magicGoal, nightLeft, nightOf, presentsOf, wakeReach, warmth } from './dream';
+import { WakeMap } from './wake';
+import { actOf, type Act } from './acts';
+import { variantColors } from './items';
 
 export interface AirEntry {
   uid: string;
@@ -58,6 +64,14 @@ export interface DRSnapshot {
   streakDone: boolean;
   /** a bought hint is showing */
   help: boolean;
+  /** how full Dudley's paw is (0–1); full: his magic is ready */
+  magic: number;
+  magicReady: boolean;
+  /** everything is flying home right now */
+  magicOn: boolean;
+  /** how dark it still is around the sleeping room (1 = night), and how much of the dawn there is still to come */
+  night: number;
+  dawn: number;
 }
 
 export interface DRResume {
@@ -73,6 +87,9 @@ export interface DRResume {
   /** hints bought so far, and the thing the last one is still about */
   hints?: number;
   help?: string;
+  /** how much is in Dudley's paw, and how often he used his magic here */
+  charge?: number;
+  casts?: number;
 }
 
 /** short fingerprint of a room: what is in it and in which order it is unpacked */
@@ -81,6 +98,8 @@ export const roomStamp = (room: ResolvedRoom) => `${room.slots.length}-${hashStr
 export interface DREvents {
   onSave(r: DRResume): void;
   onComplete(r: { timeMs: number; misses: number; streak: boolean; hints: number }): void;
+  /** Dudley has just thought of something he would like */
+  onWish?(): void;
   onStat?(k: 'objectsPlaced' | 'boxesOpened'): void;
 }
 
@@ -92,7 +111,7 @@ interface Tween {
   delay?: number;
 }
 
-type FloatMode = 'fly' | 'air' | 'drag' | 'back';
+type FloatMode = 'fly' | 'air' | 'drag' | 'back' | 'whirl';
 
 interface Floater {
   e: AirEntry;
@@ -116,6 +135,8 @@ interface Floater {
   spinV: number;
   fly: { t: number; dur: number; x0: number; y0: number; cx: number; cy: number } | null;
   snapIn: boolean;
+  /** still in its wrapping paper */
+  gift: THREE.Group | null;
 }
 
 interface Drag {
@@ -147,6 +168,11 @@ interface Drag {
   pop: number;
   trail: number;
   base: number;
+  /** how close to its place (0–1), and the timer of the twinkling that tells */
+  warm: number;
+  warmT: number;
+  dist: number;
+  radius: number;
 }
 
 const tmpV = new THREE.Vector3();
@@ -263,6 +289,63 @@ function glowGlass(behind: boolean) {
       }`,
   });
 }
+/** a present: something from a box that is still wrapped up */
+let presentModel: THREE.Group | null = null;
+function makePresent() {
+  if (!presentModel) {
+    const b = new ModelBuilder();
+    b.box(0.8, 0.62, 0.8, { y: 0.31, color: '#8a4fe0', top: '#b07bff', r: 0.07, finish: 'satin' });
+    b.box(0.9, 0.2, 0.9, { y: 0.66, color: '#a566f5', top: '#d0a4ff', r: 0.06, finish: 'satin' });
+    b.box(0.19, 0.63, 0.83, { y: 0.31, color: '#ffc23d', r: 0.02, finish: 'gloss' });
+    b.box(0.83, 0.63, 0.19, { y: 0.31, color: '#ffc23d', r: 0.02, finish: 'gloss' });
+    b.box(0.2, 0.215, 0.93, { y: 0.66, color: '#ffd566', r: 0.02, finish: 'gloss' });
+    b.box(0.93, 0.215, 0.2, { y: 0.66, color: '#ffd566', r: 0.02, finish: 'gloss' });
+    for (const [s, ry] of [
+      [1, Math.PI / 4],
+      [-1, Math.PI / 4],
+    ]) b.torus(0.15, 0.055, { x: s * 0.13, y: 0.9, z: -s * 0.13, rz: s * 0.5, ry, color: '#ffd566', finish: 'gloss', seg: 18 });
+    b.sphere(0.09, { y: 0.82, color: '#ffb52e', finish: 'gloss', seg: 12 });
+    presentModel = b.build('present');
+  }
+  return moveTo(presentModel.clone(true), 'air');
+}
+/** the cloud in which you see what Dudley is thinking of */
+let thoughtTex: THREE.Texture | null = null;
+function thoughtTexture() {
+  if (thoughtTex) return thoughtTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 160;
+  const g = c.getContext('2d')!;
+  const blob = (grow: number) => {
+    g.beginPath();
+    for (const [x, y, r] of [
+      [80, 66, 46],
+      [50, 72, 32],
+      [110, 72, 32],
+      [64, 44, 30],
+      [98, 44, 30],
+      [80, 92, 32],
+      [40, 126, 11],
+      [24, 146, 6.500],
+    ]) {
+      g.moveTo(x + r + grow, y);
+      g.arc(x, y, r + grow, 0, Math.PI * 2);
+    }
+    g.fill();
+  };
+  g.shadowColor = 'rgba(30,10,70,0.45)';
+  g.shadowBlur = 10;
+  g.shadowOffsetY = 3;
+  g.fillStyle = '#ff9cc8';
+  blob(4);
+  g.shadowColor = 'transparent';
+  g.fillStyle = '#fffafd';
+  blob(0);
+  thoughtTex = new THREE.CanvasTexture(c);
+  thoughtTex.colorSpace = THREE.SRGBColorSpace;
+  return thoughtTex;
+}
+
 const GOLD_FX = ['#ffe9a8', '#ffcf5c', '#fffaf0', '#ffb84d'];
 
 const FX_PLANE = new THREE.PlaneGeometry(1, 1);
@@ -276,8 +359,11 @@ const camRight = new THREE.Vector3();
 /** Every placement plays the next note: decorating a room plays a little tune. */
 const MELODY = [0, 2, 3, 4, 3, 2, 3, 5, 4, 3, 2, 3, 4, 5, 6, 5, 4, 5, 6, 7, 6, 5, 3, 5];
 
+const PASTEL = ['#ff9fc9', '#ffd36e', '#8fe0ff', '#c3a1ff', '#8fe8b9', '#ffffff'];
+
 const COMBO_WORDS = ['', '', '', 'Nice!', 'Lovely!', 'Great!', 'Wonderful!', 'Amazing!', 'Dreamy!', 'Magical!'];
-export const comboWord = (n: number) => COMBO_WORDS[Math.min(n, COMBO_WORDS.length - 1)];
+/** (below zero: Dudley's magic) */
+export const comboWord = (n: number) => (n < 0 ? 'Dream magic!' : COMBO_WORDS[Math.min(n, COMBO_WORDS.length - 1)]);
 
 export class DreamRoomGame {
   rs: RoomScene;
@@ -345,6 +431,21 @@ export class DreamRoomGame {
   /** things still in the boxes whose model has not been made yet */
   private toPrepare: Slot[] = [];
   private rest = 0;
+  /** the colour that spreads through a sleeping room */
+  private wake: WakeMap | null = null;
+  private presents = new Set<number>();
+  private charge = 0;
+  private goal = 1;
+  private casts = 0;
+  /** things that are flying home by magic at this moment, and the places they will take */
+  private whirling = 0;
+  private promised = new Set<string>();
+  private promisedTo = new Set<Floater>();
+  private wish: { uid: string; key: string; thought: THREE.Group; item: THREE.Group; fit: number; t: number; gone: number } | null = null;
+  private sinceWish = 0;
+  private popT = 0;
+  private closedT = 0;
+  private guided = false;
   private camTween: { from: { z: number; px: number; py: number }; to: { z: number; px: number; py: number }; t: number; dur: number } | null = null;
 
   constructor(
@@ -354,11 +455,19 @@ export class DreamRoomGame {
     art: PostCtx['art'],
     resume: DRResume | null,
     private events: DREvents,
+    /** which level this is (from 0), and whether somebody plays it for the very first time */
+    private level = 124,
+    private novice = false,
   ) {
-    this.rs = buildRoomScene(room, art, { batch: true });
+    this.rs = buildRoomScene(room, art, { batch: true, wake: DREAM });
+    if (DREAM) {
+      this.wake = new WakeMap(room, !room.def.site, NIGHTS[nightOf(level)]);
+      this.presents = presentsOf(room);
+      this.goal = magicGoal(level, room.slots.length, 0);
+    }
     this.slotById = new Map([...room.slots, ...room.fixed].map((s) => [s.id, s]));
     this.view = new IsoView(room);
-    this.fxWorld = new Sparkles(this.rs.scene);
+    this.fxWorld = new Sparkles(this.rs.scene, DREAM ? ['note', 'bubble', 'petal', 'feather'] : []);
     this.fxTop = new Sparkles(this.dragScene);
     this.fxBox = new Sparkles(this.boxScene);
     this.airPlane = new THREE.Plane().setFromNormalAndCoplanarPoint(ISO_DIR, new THREE.Vector3(room.W / 2, room.H * 0.35, room.D / 2));
@@ -403,6 +512,19 @@ export class DreamRoomGame {
     const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubbleTexture(), transparent: true, depthWrite: false }));
     bubble.visible = false;
     this.dragScene.add(standIns(undefined, 'air'), bubble);
+    // paintings have a picture on them: a shader of their own, in the room and in the air
+    for (const scene of [this.rs.scene, this.dragScene]) {
+      const m = new THREE.Mesh(FX_PLANE, new SoftMaterial({ map: contactShadowTexture() }));
+      m.visible = false;
+      m.receiveShadow = true;
+      scene.add(m);
+      this.fxMats.push(m.material as THREE.Material);
+    }
+    if (DREAM) {
+      // the paper of the presents and the cloud with a wish are ready before anybody needs them
+      makePresent();
+      thoughtTexture();
+    }
 
     // ripples and flashes are made once and used again and again
     for (let i = 0; i < 7; i++) {
@@ -433,6 +555,8 @@ export class DreamRoomGame {
     this.rs.setLit(this.warmth());
     this.cat.rebuild(this.placed);
     this.cat.placeAtStart();
+    this.wake?.carry(this.cat.cat.root.position);
+    this.wake?.morning(this.placed.size / total, true);
     this.boxState = this.unpacked < room.order.length ? 'enter' : 'none';
     if (this.boxState === 'enter') {
       this.boxAnim.t = 0;
@@ -473,8 +597,10 @@ export class DreamRoomGame {
     for (const id of resume.placed ?? []) {
       const s = room.slots.find((x) => x.id === id);
       if (s && !this.placed.has(id)) {
-        this.rs.place(s);
+        const o = this.rs.place(s);
         this.placed.add(id);
+        this.wakeFrom(s, true);
+        if (this.isLight(s)) o.userData.on = true;
       }
     }
     this.unpacked = Math.min(resume.unpacked ?? 0, room.order.length);
@@ -488,6 +614,9 @@ export class DreamRoomGame {
     this.streak = resume.streak ?? (this.misses ? 0 : this.placed.size);
     this.streakDone = !!resume.streakDone || this.streak >= room.streak;
     this.hints = resume.hints ?? 0;
+    this.casts = resume.casts ?? 0;
+    this.goal = magicGoal(this.level, room.slots.length, this.casts);
+    this.charge = Math.min(this.goal, resume.charge ?? 0);
     // sanity: every unplaced slot must be either floating or still packed
     const need = room.slots.filter((s) => !this.placed.has(s.id)).length;
     if (need !== entries.length + (room.order.length - this.unpacked)) {
@@ -544,6 +673,11 @@ export class DreamRoomGame {
       streak: this.streak,
       streakDone: this.streakDone,
       help: !!this.help,
+      magic: Math.min(1, this.charge / this.goal),
+      magicReady: this.charge >= this.goal && !this.whirling,
+      magicOn: this.whirling > 0,
+      night: !DREAM || this.phase !== 'play' ? 0 : nightLeft(this.placed.size / Math.max(1, this.room.slots.length)),
+      dawn: !DREAM || this.phase !== 'play' ? 0 : dawnLeft(this.placed.size / Math.max(1, this.room.slots.length)),
     };
   }
 
@@ -557,8 +691,9 @@ export class DreamRoomGame {
     if (this.disposed) return;
     this.events.onSave({
       room: roomStamp(this.room),
-      placed: [...this.placed],
-      air: this.floaters.map((f) => ({ uid: f.e.uid, slot: f.e.slot })),
+      // (what is flying home by magic has arrived, also for somebody who leaves right now)
+      placed: [...this.placed, ...this.promised],
+      air: this.floaters.filter((f) => !this.promisedTo.has(f)).map((f) => ({ uid: f.e.uid, slot: f.e.slot })),
       unpacked: this.unpacked,
       elapsedMs: Math.round(this.elapsedMs),
       misses: this.misses,
@@ -566,6 +701,8 @@ export class DreamRoomGame {
       streakDone: this.streakDone,
       hints: this.hints,
       help: this.help?.uid,
+      charge: this.charge,
+      casts: this.casts,
     });
   }
 
@@ -653,7 +790,12 @@ export class DreamRoomGame {
   }
 
   private freeSpot(taken = new Set(this.floaters.map((f) => f.spot))) {
-    for (let i = 0; i < this.spots.length; i++) if (!taken.has(i)) return i;
+    const n = this.spots.length;
+    for (let k = 0; k < n; k++) {
+      // by turns under the room, close to your thumb, and above it
+      const i = !DREAM ? k : k % 2 ? (k - 1) / 2 : n - 1 - k / 2;
+      if (!taken.has(i)) return i;
+    }
     // more items than spots (tiny screen or an old save): double up gently
     return this.spots.length ? this.floaters.length % this.spots.length : 0;
   }
@@ -712,6 +854,7 @@ export class DreamRoomGame {
       spinV: 0,
       fly: null,
       snapIn: mode === 'air',
+      gift: null,
     };
     f.spot = this.freeSpot();
     this.floaters.push(f);
@@ -729,13 +872,14 @@ export class DreamRoomGame {
     this.floaters = this.floaters.filter((x) => x !== f);
     f.bubble.removeFromParent();
     (f.bubble.material as THREE.SpriteMaterial).dispose();
+    f.gift?.removeFromParent();
   }
 
   private pickFloater(x: number, y: number): Floater | null {
     let best: Floater | null = null;
     let bestD = this.floatPx * 0.62;
     for (const f of this.floaters) {
-      if (f.mode === 'drag') continue;
+      if (f.mode === 'drag' || f.mode === 'whirl') continue;
       const d = Math.hypot(f.x - x, f.y - y);
       if (d < bestD) {
         bestD = d;
@@ -798,13 +942,23 @@ export class DreamRoomGame {
       } else {
         const o = f.obj;
         this.screenToAir(f.x, f.y, o.position);
-        f.s = damp(f.s, fit * f.grow, f.mode === 'back' ? 9 : 16, dt);
+        if (f.mode === 'whirl') f.bubbleK = damp(f.bubbleK, 0, 14, dt);
+        else f.s = damp(f.s, fit * f.grow, f.mode === 'back' ? 9 : 16, dt);
         const w = Math.sin((1 - f.squash) * Math.PI * 3) * f.squash;
         o.scale.set(f.s * (1 + w * 0.12), f.s * (1 - w * 0.16), f.s * (1 + w * 0.12));
         o.rotation.set(Math.sin(f.age * 1.3 + f.phase) * 0.07, Math.PI / 4 + Math.sin(f.age * 0.8 + f.phase) * 0.5 + f.spin, Math.sin(f.age * 1.1 + f.phase * 0.7) * 0.06);
         // lift the visual centre so the item sits in the middle of its bubble
         const h = itemDef(f.e.kind).size[1] * f.s;
         o.position.y -= h * 0.45;
+        if (f.gift) {
+          // it can hardly wait: now and then the parcel shakes
+          const g = f.gift;
+          const gs = ((this.floatPx * 0.62) / this.view.ppu) * f.grow;
+          const shake = Math.max(0, Math.sin(f.age * 1.9 + f.phase) - 0.72) * 3;
+          this.screenToAir(f.x, f.y, g.position).y -= gs * 0.42;
+          g.scale.set(gs * (1 + w * 0.12), gs * (1 - w * 0.16), gs * (1 + w * 0.12));
+          g.rotation.set(0, Math.PI / 4 + Math.sin(f.age * 0.8 + f.phase) * 0.35 + f.spin, Math.sin(f.age * 34) * 0.07 * shake);
+        }
       }
       const b = f.bubble;
       b.position.copy(f.mode === 'drag' ? f.obj.position : this.screenToAir(f.x, f.y, tmpV2)).addScaledVector(ISO_DIR, -4);
@@ -840,7 +994,19 @@ export class DreamRoomGame {
   tapBox() {
     if (!this.busyPlaying) return;
     this.idleT = 0;
-    if ((this.boxState === 'open' || this.boxState === 'closed') && this.airFull()) {
+    if (DREAM && this.boxState === 'open') {
+      // the things come by themselves: the box only shows how eager it is
+      this.boxAnim.wobble = 0.8;
+      sfx('boxShake', { pitch: 1.3, gain: 0.5 });
+      haptic('light');
+      this.fxBox.burst('star', new THREE.Vector3(0, 0.9, 0), { n: 6, spread: 0.5, size: 0.22, up: 1.8, speed: 1.2 });
+      if (!this.airFull() && !this.whirling) {
+        this.popQueue = 1;
+        this.runPops();
+      }
+      return;
+    }
+    if (!DREAM && (this.boxState === 'open' || this.boxState === 'closed') && this.airFull()) {
       this.boxAnim.wobble = 0.7;
       sfx('boxShake', { pitch: 1.3, gain: 0.5 });
       haptic('soft');
@@ -856,8 +1022,11 @@ export class DreamRoomGame {
       this.tween(0.42, (u) => this.box.setOpen(easeOutBack(u, 2.2)), undefined, 0.16);
       setTimeout(() => sfx('boxOpen'), 160);
       this.events.onStat?.('boxesOpened');
-      this.popQueue++;
-      setTimeout(() => this.runPops(), 420);
+      if (DREAM) this.popT = 0.36;
+      else {
+        this.popQueue++;
+        setTimeout(() => this.runPops(), 420);
+      }
       this.emit();
       return;
     }
@@ -883,6 +1052,7 @@ export class DreamRoomGame {
     const idx = this.unpacked++;
     const slot = this.room.slots.find((s) => s.id === this.room.order[idx])!;
     const f = this.addFloater(this.entryFor(`u${idx}`, slot), 'fly');
+    if (this.presents.has(idx)) this.wrap(f);
     // launch from the open box in a swooping arc to its spot in the air
     const br = this.boxRect;
     const x0 = br ? br.x + br.w / 2 : this.view.w / 2;
@@ -912,10 +1082,13 @@ export class DreamRoomGame {
     if (after.index !== info.index) setTimeout(() => this.boxLeave(), 260);
     this.save();
     this.emit();
-    setTimeout(() => {
-      this.popping = false;
-      this.runPops();
-    }, 170);
+    setTimeout(
+      () => {
+        this.popping = false;
+        if (!DREAM) this.runPops();
+      },
+      DREAM ? 110 : 170,
+    );
   }
 
   private boxLeave() {
@@ -955,7 +1128,7 @@ export class DreamRoomGame {
   }
 
   private candidates(key: string) {
-    return this.room.slots.filter((s) => s.key === key && !this.placed.has(s.id) && this.parentReady(s));
+    return this.room.slots.filter((s) => s.key === key && !this.placed.has(s.id) && !this.promised.has(s.id) && this.parentReady(s));
   }
 
   /* ------------------------------------------------------------ */
@@ -969,6 +1142,7 @@ export class DreamRoomGame {
       this.help.ring = this.help.star = 9;
       return null;
     }
+    if (this.whirling) return 'Look at them fly! Ask me again in a moment.';
     const air = this.floaters.filter((f) => f.mode !== 'drag');
     if (!air.length) return this.boxState === 'none' ? 'Everything is in its place!' : 'Open the box first, then ask me again.';
     const can = air.filter((f) => this.candidates(f.e.key).length);
@@ -978,7 +1152,9 @@ export class DreamRoomGame {
       return p ? `The ${itemDef(air[0].e.kind).name.toLowerCase()} goes on the ${itemDef(p.kind).name.toLowerCase()}. Unpack that one first!` : 'Unpack a bit more first.';
     }
     this.hints++;
+    for (const x of can) if (x.gift && x.e.uid === this.asked) this.unwrap(x);
     const f = can.find((x) => x.e.uid === this.asked) ?? can[0];
+    if (f.gift) this.unwrap(f);
     this.showHelp(f);
     f.squash = 1;
     f.spinV = 9;
@@ -1070,6 +1246,7 @@ export class DreamRoomGame {
 
   private beginDrag(f: Floater, e: PointerEvent) {
     if (!this.busyPlaying || this.drag) return;
+    if (f.gift) this.unwrap(f);
     this.asked = f.e.uid;
     this.drag = {
       f,
@@ -1098,6 +1275,10 @@ export class DreamRoomGame {
       pop: 0,
       trail: 0,
       base: 1,
+      warm: 0,
+      warmT: 0,
+      dist: Infinity,
+      radius: 1,
     };
     f.squash = Math.max(f.squash, 0.35);
     window.addEventListener('pointermove', this.onDragMove, { passive: false });
@@ -1134,7 +1315,7 @@ export class DreamRoomGame {
     const dx = e.clientX - d.startX;
     const dy = e.clientY - d.startY;
     if (!d.started) {
-      if (Math.hypot(dx, dy) > (d.mouse ? 4 : 7)) this.startDrag();
+      if (Math.hypot(dx, dy) > (d.mouse ? 4 : DREAM ? 3 : 7)) this.startDrag();
       else return;
     }
     e.preventDefault();
@@ -1166,7 +1347,10 @@ export class DreamRoomGame {
     }
     // the snap is a little tight: you have to mean it
     const size = Math.max(def.size[0], def.size[1], def.size[2]);
-    const radius = clamp(size * 0.5 * ppu * 0.95, 34, 110);
+    const easy = !DREAM ? 1 : this.level < 25 ? 1.4 : 1.2;
+    const radius = clamp(size * 0.5 * ppu * 0.95, 34, 110) * easy;
+    d.dist = bestD;
+    d.radius = radius;
     const prevSnap = d.snapped;
     d.snapped = best && bestD < radius ? best : null;
     d.near = best;
@@ -1225,6 +1409,8 @@ export class DreamRoomGame {
       return;
     }
     this.cat.clearAvoid();
+    // let go just next to it: close enough
+    if (DREAM && !d.snapped && d.near && d.dist < d.radius * 1.3 && this.candidates(f.e.key).includes(d.near)) d.snapped = d.near;
     if (d.snapped) this.placeAt(d.obj, d.snapped, f);
     else this.rejectDrop(d);
     this.emit();
@@ -1246,7 +1432,7 @@ export class DreamRoomGame {
     window.removeEventListener('pointercancel', this.onDragCancel);
   }
 
-  private placeAt(dragObj: THREE.Group, slot: Slot, f: Floater) {
+  private placeAt(dragObj: THREE.Group, slot: Slot, f: Floater, magic = false) {
     const def = itemDef(slot.kind);
     // swap the overlay copy for the real one in the room
     const obj = this.rs.place(slot);
@@ -1263,8 +1449,11 @@ export class DreamRoomGame {
     obj.userData.shade = 0;
     // combo: quick successive placements chime higher and higher
     const now = this.clock;
-    this.combo = now - this.lastPlaceT < 3.4 ? this.combo + 1 : 1;
-    this.lastPlaceT = now;
+    if (magic) this.combo = 1;
+    else {
+      this.combo = now - this.lastPlaceT < 3.4 ? this.combo + 1 : 1;
+      this.lastPlaceT = now;
+    }
     const combo = this.combo;
     const weight = slot.foot[0] * slot.foot[1] * slot.height;
     const lift = slot.mount === 'wall' ? 0 : 0.22;
@@ -1287,7 +1476,9 @@ export class DreamRoomGame {
         const top = new THREE.Vector3(slot.pos[0], slot.pos[1] + slot.height * 0.6, slot.pos[2]);
         const center = new THREE.Vector3(slot.pos[0], slot.pos[1] + slot.height * 0.5, slot.pos[2]);
         const span = Math.max(slot.foot[0], slot.foot[1], 0.35);
-        const n = 12 + Math.min(16, combo * 2);
+        const n = magic ? 7 : 12 + Math.min(16, combo * 2);
+        this.wakeFrom(slot);
+        if (DREAM) sfx('drWake', { pitch: 0.9 + Math.random() * 0.25, gain: magic ? 0.5 : 1 });
         this.fxWorld.burst('star', top, { n, spread: Math.max(0.3, slot.foot[0] * 0.6), size: 0.22 + Math.min(0.1, combo * 0.01), up: 1.6, speed: 1.1 });
         if (slot.mount !== 'wall')
           this.fxWorld.burst('puff', base, { n: 6 + Math.round(Math.min(8, weight * 4)), spread: Math.max(slot.foot[0], slot.foot[1]) * 0.9, size: 0.28 + Math.min(0.3, weight * 0.12), up: 0.12, speed: 1.3, gravity: -0.05, life: 0.55 });
@@ -1315,6 +1506,10 @@ export class DreamRoomGame {
           this.view.apply();
           this.nudgeNeighbours(slot);
         }
+        if (DREAM) {
+          this.perform(obj, slot, true);
+          return;
+        }
         this.tween(
           0.42,
           (u) => {
@@ -1328,8 +1523,13 @@ export class DreamRoomGame {
         );
       },
     );
-    if (combo >= 3 && COMBO_WORDS[Math.min(combo, COMBO_WORDS.length - 1)]) this.comboSnap = { id: (this.comboSnap?.id ?? 0) + 1, n: combo };
+    // (a wish that comes true has something to say itself)
+    if (!magic && combo >= 3 && this.wish?.key !== f.e.key && COMBO_WORDS[Math.min(combo, COMBO_WORDS.length - 1)]) this.comboSnap = { id: (this.comboSnap?.id ?? 0) + 1, n: combo };
     this.placed.add(slot.id);
+    this.promised.delete(slot.id);
+    this.promisedTo.delete(f);
+    this.wake?.morning(this.placed.size / this.room.slots.length);
+    if (DREAM) this.afterPlacing(slot, f, magic);
     if (this.help) {
       const h = this.help;
       if (h.uid === f.e.uid) this.hideHelp();
@@ -1353,7 +1553,7 @@ export class DreamRoomGame {
     this.cat.rebuild(this.placed);
     this.cat.lookAtPoint(new THREE.Vector3(...slot.pos).setY(slot.pos[1] + slot.height * 0.5));
     // the cat cheers along with a good streak
-    if ((combo >= 4 && combo % 2 === 0) || Math.random() < 0.15) setTimeout(() => !this.disposed && this.cat.cat.play('happy'), 300);
+    if (!magic && ((combo >= 4 && combo % 2 === 0) || Math.random() < 0.15)) setTimeout(() => !this.disposed && this.cat.cat.play('happy'), 300);
     this.save();
     const done = this.placed.size === this.room.slots.length;
     if (!done) {
@@ -1362,6 +1562,452 @@ export class DreamRoomGame {
       this.warmUp();
     }
     if (done) setTimeout(() => this.startCelebrate(false), 560);
+  }
+
+  /* ------------------------------------------------------------ */
+  /* The dream: a room that wakes up, and what Dudley has to do with it */
+  /* ------------------------------------------------------------ */
+
+  private isLight(s: Slot) {
+    const a = actOf(s.kind, itemDef(s.kind));
+    return a === 'lamp' || a === 'fire' || !!itemDef(s.kind).light;
+  }
+
+  /** colour runs out over the floor and the walls, from this thing on */
+  private wakeFrom(s: Slot, instant = false) {
+    this.wake?.from(s.pos[0], s.pos[1] + s.height * 0.4, s.pos[2], wakeReach(s, this.isLight(s), this.room, this.placed.size / this.room.slots.length), instant);
+  }
+
+  /** the paw fills up, a wish comes true, and something soft is tried out */
+  private afterPlacing(slot: Slot, f: Floater, magic: boolean) {
+    this.popT = Math.max(this.popT, 0.3);
+    this.sinceWish++;
+    const granted = !!this.wish && this.wish.key === f.e.key;
+    if (granted) {
+      this.dropWish();
+      sfx('drWishDone');
+      this.cat.cat.play('happy');
+      this.cat.cat.fx.burst('heart', 5);
+      if (!magic) this.floatText(WISH_WORDS[Math.floor(Math.random() * WISH_WORDS.length)], this.cat.cat.root.position.clone().setY(this.cat.cat.root.position.y + 0.75));
+    } else if (!magic) setTimeout(() => !this.disposed && this.phase === 'play' && this.cat.tryOut(slot.id), 420);
+    if (!magic) this.addCharge(CHARGE.place + (granted ? CHARGE.wish : 0));
+  }
+
+  private floatText(text: string, at: THREE.Vector3) {
+    const sp = this.view.toScreen(at);
+    this.floatSnap = { id: (this.floatSnap?.id ?? 0) + 1, text, x: Math.round(clamp(sp.x, 90, this.view.w - 90)), y: Math.round(sp.y) };
+  }
+
+  private addCharge(n: number) {
+    const was = this.charge;
+    this.charge = Math.min(this.goal, was + n);
+    if (was < this.goal && this.charge >= this.goal)
+      setTimeout(() => {
+        if (this.disposed || this.phase !== 'play') return;
+        sfx('drMagicReady');
+        haptic('success');
+        this.cat.cat.fx.burst('heart', 3);
+      }, 500);
+  }
+
+  private wrap(f: Floater) {
+    f.gift = makePresent();
+    this.dragScene.add(f.gift);
+    f.obj.visible = false;
+    (f.bubble.material as THREE.SpriteMaterial).color.set('#ffdf8a');
+  }
+  private unwrap(f: Floater) {
+    if (!f.gift) return;
+    f.gift.removeFromParent();
+    f.gift = null;
+    f.obj.visible = true;
+    f.squash = 1;
+    f.spinV = 10;
+    (f.bubble.material as THREE.SpriteMaterial).color.set('#ffffff');
+    const at = this.screenToAir(f.x, f.y, new THREE.Vector3());
+    this.fxTop.burst('confetti', at, { n: 26, spread: 0.3, size: 0.13, up: 2.4, speed: 2.1, gravity: 3.2, life: 1.1 });
+    this.fxTop.burst('star', at, { n: 12, spread: 0.4, size: 0.24, up: 1, speed: 1.6, gravity: 0.4, life: 0.7, colors: GOLD_FX });
+    sfx('drUnwrap');
+    haptic('medium');
+    this.addCharge(CHARGE.present);
+    this.emit();
+  }
+
+  /** Dudley sees something floating by that he would love to have */
+  private makeWish() {
+    const can = this.floaters.filter((f) => f.mode === 'air' && !f.gift && f.e.uid !== this.help?.uid && this.candidates(f.e.key).length);
+    if (!can.length) return;
+    const f = can[Math.floor(Math.random() * can.length)];
+    const thought = new THREE.Group();
+    const cloud = new THREE.Sprite(new THREE.SpriteMaterial({ map: thoughtTexture(), transparent: true, depthWrite: false }));
+    cloud.name = 'cloud';
+    const item = moveTo(this.rs.factory.make(f.e.kind, f.e.v), 'air');
+    item.traverse((o) => {
+      if (o.name === 'contactShadow') o.visible = false;
+    });
+    thought.add(cloud, item);
+    thought.visible = false;
+    this.dragScene.add(thought);
+    const d = itemDef(f.e.kind).size;
+    this.wish = { uid: f.e.uid, key: f.e.key, thought, item, fit: 1 / (Math.max(0.25, d[0], d[1], d[2]) * 1.2), t: 0, gone: 0 };
+    this.sinceWish = 0;
+    (f.bubble.material as THREE.SpriteMaterial).color.set('#ff9fd0');
+    f.squash = 1;
+    sfx('drWish');
+    this.cat.wishFor(f.obj.position);
+    this.events.onWish?.();
+  }
+  private dropWish() {
+    const w = this.wish;
+    if (!w) return;
+    this.wish = null;
+    const f = this.floaters.find((x) => x.e.uid === w.uid);
+    if (f && f.e.uid !== this.help?.uid) (f.bubble.material as THREE.SpriteMaterial).color.set('#ffffff');
+    const s0 = w.thought.scale.x;
+    this.tween(
+      0.22,
+      (u) => w.thought.scale.setScalar(Math.max(0.001, s0 * (1 + 0.25 * Math.sin(u * Math.PI)) * (1 - u * u))),
+      () => {
+        w.thought.removeFromParent();
+        ((w.thought.getObjectByName('cloud') as THREE.Sprite).material as THREE.Material).dispose();
+      },
+    );
+  }
+
+  private updateWish(dt: number) {
+    const w = this.wish;
+    if (!w) return;
+    w.t += dt;
+    const f = this.floaters.find((x) => x.e.uid === w.uid);
+    // a twin may have come and gone: then there is nothing left to wish for
+    if (!f && !this.candidates(w.key).length) return this.dropWish();
+    const root = this.cat.cat.root.position;
+    const head = this.view.toScreen(tmpV.set(root.x, root.y + 0.62, root.z));
+    const px = clamp(this.floatPx * 0.92, 54, 84);
+    const x = clamp(head.x + px * 0.42, px * 0.6, this.view.w - px * 0.6);
+    const y = head.y - px * 0.42 + Math.sin(w.t * 2.2) * 2;
+    this.screenToAir(x, y, w.thought.position).addScaledVector(ISO_DIR, 5);
+    const size = px / this.view.ppu;
+    const show = easeOutBack(Math.min(1, w.t / 0.4), 2.4);
+    const quiet = this.drag?.started ? 0.62 : 1;
+    w.gone = damp(w.gone || 1, quiet, 10, dt);
+    w.thought.scale.setScalar(Math.max(0.001, size * show * w.gone));
+    w.thought.visible = true;
+    w.item.scale.setScalar(w.fit * 0.52);
+    w.item.position.set(0, 0, 0).addScaledVector(ISO_DIR, 1.5);
+    const h = itemDef(f?.e.kind ?? w.key.split('|')[0]).size[1];
+    w.item.position.y += 0.07 - h * w.item.scale.y * 0.45;
+    w.item.rotation.y = Math.PI / 4 + Math.sin(w.t * 1.6) * 0.45;
+    if (f && Math.floor(w.t / 4) !== Math.floor((w.t - dt) / 4)) this.cat.lookAtPoint(f.obj.position, 2);
+  }
+
+  /** The box keeps the things coming; the next one opens by itself. */
+  private flow(dt: number) {
+    this.popT -= dt;
+    if (this.whirling) return;
+    const n = this.floaters.length;
+    if (this.boxState === 'open' && !this.popping && this.popT <= 0 && !this.drag?.started && n < airGoal(this.level, Math.max(3, this.spots.length))) {
+      this.popQueue = 1;
+      this.runPops();
+      this.popT = 0.2;
+    }
+    if (this.boxState === 'closed') {
+      this.closedT += dt;
+      if (this.unpacked > 0 && this.closedT > 0.7 && n <= 3) this.tapBox();
+    } else this.closedT = 0;
+    // the very first thing of all shows where it belongs, as a present from us
+    if (this.novice && !this.guided && !this.placed.size) {
+      const can = this.floaters.filter((x) => x.mode === 'air' && !x.gift && this.candidates(x.e.key).length);
+      const big = (x: Floater) => itemDef(x.e.kind).size[0] * itemDef(x.e.kind).size[2];
+      // (something large: that wakes up the most)
+      const f = can.length >= 3 ? can.reduce((a, b) => (big(b) > big(a) ? b : a)) : undefined;
+      if (f && !this.help) {
+        this.guided = true;
+        this.showHelp(f);
+        this.emit();
+      }
+    }
+    if (!this.wish && !this.drag && this.placed.size >= 2 && this.sinceWish >= WISH_EVERY && this.room.slots.length - this.placed.size > 3) this.makeWish();
+  }
+
+  /** Dudley's magic: a whole swarm of things swirls around the room and flies home. */
+  castMagic(): string | null {
+    if (!DREAM || !this.busyPlaying || this.whirling || this.drag) return null;
+    if (this.charge < this.goal) return 'Everything you put in its place fills my paw!';
+    this.hideHelp();
+    const { slots, order } = this.room;
+    const taken = new Set(this.placed);
+    const home = (key: string) => slots.find((s) => s.key === key && !taken.has(s.id) && (!s.parent || taken.has(s.parent) || !slots.some((x) => x.id === s.parent)));
+    const plan: { f: Floater; slot: Slot; boxed: boolean }[] = [];
+    const left = [...this.floaters];
+    const boxBefore = this.boxInfo().index;
+    let want = magicCount(slots.length);
+    const br = this.boxRect;
+    const bx = br ? br.x + br.w / 2 : this.view.w / 2;
+    const by = br ? br.y + br.h * 0.32 : this.view.h - 120;
+    let boxed = false;
+    // first what floats already, in an order in which every cup finds its table; then more out of the box
+    while (want > 0) {
+      let i = left.findIndex((f) => home(f.e.key));
+      if (i < 0) {
+        if (this.unpacked >= order.length) break;
+        const idx = this.unpacked++;
+        const s = slots.find((x) => x.id === order[idx])!;
+        const f = this.addFloater(this.entryFor(`u${idx}`, s), 'whirl');
+        f.x = bx;
+        f.y = by;
+        f.grow = 0;
+        f.obj.visible = false;
+        boxed = true;
+        left.push(f);
+        i = left.findIndex((g) => home(g.e.key));
+        // (it may have to wait for the table it stands on, and that one is still in the box)
+        if (i < 0) continue;
+      }
+      const f = left.splice(i, 1)[0];
+      const slot = home(f.e.key)!;
+      taken.add(slot.id);
+      plan.push({ f, slot, boxed: f.grow === 0 && !f.obj.visible && !f.gift });
+      want--;
+    }
+    // what came out of the box but has no place yet joins the others in the air
+    for (const f of left)
+      if (f.mode === 'whirl') {
+        f.mode = 'air';
+        f.obj.visible = true;
+        f.snapIn = false;
+      }
+    if (!plan.length) return 'Unpack a bit more first!';
+    this.charge = 0;
+    this.goal = magicGoal(this.level, slots.length, ++this.casts);
+    this.whirling = plan.length;
+    for (const p of plan) {
+      this.promised.add(p.slot.id);
+      this.promisedTo.add(p.f);
+    }
+    if (boxed && this.boxState !== 'leaving' && this.boxState !== 'none') {
+      this.boxState = 'open';
+      this.box.setOpen(1);
+      this.boxAnim.wobble = 1;
+      if (this.boxInfo().index !== boxBefore) setTimeout(() => this.boxLeave(), 700);
+    }
+    sfx('drMagic');
+    haptic('success');
+    this.cat.cat.play('victory');
+    this.cat.cat.fx.burst('heart', 4);
+    const { W, D, H } = this.room;
+    const mid = this.view.toScreen(new THREE.Vector3(W / 2, H * 0.3, D / 2));
+    this.shockwave(new THREE.Vector3(W / 2, 0.04, D / 2), Math.max(W, D) * 0.62, { color: '#d7a6ff', dur: 1.1, opacity: 0.6 });
+    this.shockwave(new THREE.Vector3(W / 2, 0.04, D / 2), Math.max(W, D) * 0.45, { color: '#ffd98a', dur: 1.2, delay: 0.28, opacity: 0.6 });
+    // a whirl of stars around the room
+    this.tween(1.5 + plan.length * 0.12, (u) => {
+      const a = u * Math.PI * 9;
+      for (let k = 0; k < 2; k++) {
+        const b = a + k * Math.PI;
+        this.fxWorld.burst('star', tmpV2.set(W / 2 + Math.cos(b) * W * 0.52, 0.15 + u * H * 0.9, D / 2 + Math.sin(b) * D * 0.52), { n: 1, spread: 0.12, size: 0.26, up: 0.5, speed: 0.2, gravity: 0, life: 0.8, colors: ['#ffe9a8', '#e3b6ff', '#ffc1e2'] });
+      }
+    });
+    const flat = 0.6;
+    const far = Math.min(this.view.w * 0.43, 330);
+    plan.forEach(({ f, slot, boxed: late }, i) => {
+      if (f.gift) this.unwrap(f);
+      const delay = 0.15 + i * 0.13 + (late ? 0.1 : 0);
+      if (!late) {
+        // the ones in the air start to turn already
+        f.squash = 1;
+        f.spinV = 6;
+      }
+      let from: { r: number; a: number; s: number } | null = null;
+      const fit = this.floatScale(f.e.kind);
+      this.tween(
+        1.05,
+        (u) => {
+          if (!this.floaters.includes(f)) return;
+          if (!from) {
+            f.mode = 'whirl';
+            f.fly = null;
+            f.obj.visible = true;
+            f.grow = 1;
+            from = { r: Math.hypot(f.x - mid.x, (f.y - mid.y) / flat), a: Math.atan2((f.y - mid.y) / flat, f.x - mid.x), s: late ? fit * 0.3 : f.s };
+          }
+          const h = slot.height;
+          const to = this.view.toScreen(tmpV.set(slot.pos[0], slot.pos[1] + h * 0.45, slot.pos[2]));
+          const r1 = Math.hypot(to.x - mid.x, (to.y - mid.y) / flat);
+          let a1 = Math.atan2((to.y - mid.y) / flat, to.x - mid.x);
+          while (a1 < from.a + Math.PI * 1.1) a1 += Math.PI * 2;
+          const e = easeInOutCubic(u);
+          const r = (1 - e) * (1 - e) * from.r + 2 * (1 - e) * e * far * 1.15 + e * e * r1;
+          const a = from.a + (a1 - from.a) * e;
+          f.x = mid.x + Math.cos(a) * r;
+          f.y = mid.y + Math.sin(a) * r * flat;
+          f.s = from.s + (slot.scale - from.s) * e * e;
+          f.spin = (1 - e) * Math.PI * 4;
+          if (Math.random() < 0.6) this.fxTop.burst('star', this.screenToAir(f.x, f.y, tmpV2).clone(), { n: 1, spread: 0.1, size: 0.22, up: 0.1, speed: 0.15, gravity: 0.3, life: 0.6, colors: ['#ffe9a8', '#e3b6ff', '#ffc1e2'] });
+        },
+        () => {
+          this.whirling--;
+          if (this.disposed || !this.floaters.includes(f)) return;
+          f.obj.rotation.set(0, slot.rotY + 0.5, 0);
+          this.placeAt(f.obj, slot, f, true);
+          if (!this.whirling) this.magicDone();
+          this.emit();
+        },
+        delay,
+      );
+    });
+    this.comboSnap = { id: (this.comboSnap?.id ?? 0) + 1, n: -1 };
+    this.save();
+    this.emit();
+    return null;
+  }
+  private magicDone() {
+    this.promised.clear();
+    this.promisedTo.clear();
+    this.popT = 0.6;
+    this.sinceWish = Math.max(this.sinceWish, WISH_EVERY - 1);
+    haptic('medium');
+    this.cat.cat.play('happy');
+    this.save();
+  }
+
+  /** Every thing has its own way of being happy: when it lands, and whenever you tap it. */
+  private perform(obj: THREE.Group, slot: Slot, first: boolean) {
+    const def = itemDef(slot.kind);
+    const act = actOf(slot.kind, def);
+    const s = slot.scale;
+    const [x, y, z] = slot.pos;
+    const h = slot.height;
+    const span = Math.max(slot.foot[0], slot.foot[1], 0.3);
+    const mid = new THREE.Vector3(x, y + h * 0.5, z);
+    const top = new THREE.Vector3(x, y + h * 0.95, z);
+    // on a small picture everything that flies around is a bit larger
+    const zoom = clamp(78 / this.view.ppu, 1, 2);
+    const fx = { burst: (kind: Kind, at: THREE.Vector3, o: BurstOpts) => this.fxWorld.burst(kind, at, { ...o, size: (o.size ?? 0.16) * zoom }) };
+    const wall = slot.mount === 'wall';
+    obj.userData.busy = true;
+    let sound = true;
+    switch (act) {
+      case 'lamp': {
+        obj.userData.on = first || !obj.userData.on;
+        if (obj.userData.on) {
+          sfx('drLamp');
+          this.glowFlash(top, Math.max(span, h) * 2.4, def.light ?? '#ffd98a', 0.8);
+          fx.burst('dot', top, { n: 9, spread: span * 0.7, size: 0.13, up: 0.5, speed: 0.6, gravity: -0.1, life: 1.1, colors: ['#ffe3a1', '#fff6d8', def.light ?? '#ffd98a'] });
+        } else sfx('tick');
+        sound = false;
+        break;
+      }
+      case 'fire':
+        obj.userData.on = first || !obj.userData.on;
+        if (obj.userData.on) {
+          sfx('drLamp');
+          this.glowFlash(mid, Math.max(span, h) * 2.4, '#ffb45e', 0.8);
+          fx.burst('dot', top, { n: 14, spread: span * 0.5, size: 0.1, up: 1.3, speed: 0.4, gravity: -0.4, life: 1.3, colors: ['#ffb14a', '#ff7c3b', '#ffe08a'] });
+        } else {
+          sfx('drSteam');
+          fx.burst('puff', top, { n: 4, spread: span * 0.3, size: 0.24, up: 0.7, speed: 0.2, gravity: -0.2, life: 0.9, color: '#d9cfe6' });
+        }
+        sound = false;
+        break;
+      case 'grow': {
+        const c = variantColors(slot.kind, slot.variant);
+        fx.burst('petal', top, { n: 11, spread: span * 0.8, size: 0.13, up: 1.5, speed: 0.9, gravity: 1.1, life: 1.6, colors: [c.c, c.a, '#a5e08a', '#ffffff'] });
+        sfx('drBoing', { pitch: 0.9 + Math.random() * 0.3 });
+        break;
+      }
+      case 'music':
+        fx.burst('note', top, { n: 6, spread: span * 0.6, size: 0.24, up: 1.3, speed: 0.6, gravity: -0.1, life: 1.6, colors: PASTEL });
+        sfx('drTune', { pitch: Math.floor(Math.random() * 3) });
+        break;
+      case 'water':
+        fx.burst('bubble', top, { n: 13, spread: span * 0.8, size: 0.17, up: 0.9, speed: 0.5, gravity: -0.35, life: 1.8, colors: ['#ffffff', '#cdeeff', '#ffd9f0'] });
+        sfx('drBubbles');
+        break;
+      case 'steam':
+        fx.burst('puff', top, { n: 6, spread: span * 0.3, size: 0.24, up: 0.8, speed: 0.2, gravity: -0.35, life: 1.5 });
+        fx.burst('heart', top, { n: 2, spread: span * 0.3, size: 0.15, up: 1, speed: 0.3, gravity: 0, life: 1.4 });
+        sfx('drSteam');
+        break;
+      case 'tasty':
+        fx.burst('heart', top, { n: 4, spread: span * 0.5, size: 0.17, up: 1.2, speed: 0.5, gravity: 0.3, life: 1.2 });
+        fx.burst('dot', top, { n: 9, spread: span * 0.6, size: 0.1, up: 1.3, speed: 0.9, gravity: 1.2, life: 0.8, colors: PASTEL });
+        sfx('munch', { gain: 0.5 });
+        break;
+      case 'animal':
+        fx.burst('heart', top, { n: 4, spread: span * 0.4, size: 0.19, up: 1.4, speed: 0.4, gravity: 0.3, life: 1.3 });
+        sfx('drBoing', { pitch: 1.3 + Math.random() * 0.4 });
+        break;
+      case 'screen':
+        this.glowFlash(mid, Math.max(span, h) * 2, '#9ad8ff', 0.7);
+        fx.burst('dot', mid, { n: 13, spread: span * 0.9, size: 0.12, up: 0.8, speed: 0.8, gravity: 0, life: 0.9, colors: ['#9ad8ff', '#c9f2ff', '#c3a1ff'] });
+        sfx('sparkle', { pitch: 0.75, gain: 0.5 });
+        break;
+      case 'tick':
+        for (let i = 0; i < 4; i++) sfx('tick', { delay: 0.05 + i * 0.13, pitch: i % 2 ? 0.8 : 1 });
+        break;
+      case 'cosy':
+        fx.burst('feather', top, { n: Math.round(4 + span * 3), spread: span * 0.9, size: 0.17, up: 1.1, speed: 0.7, gravity: 0.5, life: 2, colors: ['#ffffff', '#fff1f7', '#f3ebff'] });
+        break;
+      case 'pages':
+        fx.burst('confetti', top, { n: 6, spread: span * 0.6, size: 0.1, up: 1.2, speed: 0.6, gravity: 0.7, life: 1.3, colors: ['#ffffff', '#fff6e2', '#f4ecff'] });
+        break;
+      case 'treasure':
+      case 'shine':
+        fx.burst('star', top, { n: act === 'treasure' ? 14 : 6, spread: span * 0.7, size: 0.24, up: 0.9, speed: 0.5, gravity: 0.2, life: 1, colors: act === 'treasure' ? GOLD_FX : ['#ffffff', '#d9f3ff'] });
+        if (act === 'treasure') sfx('coin', { gain: 0.5 });
+        break;
+      case 'magic':
+        this.glowFlash(mid, Math.max(span, h) * 2.2, '#c79bff', 0.9);
+        fx.burst('star', mid, { n: 14, spread: span * 0.9, size: 0.26, up: 1, speed: 0.6, gravity: -0.1, life: 1.4, colors: ['#e3c4ff', '#ffc1ec', '#fff2c4'] });
+        sfx('sparkle', { pitch: 0.9, gain: 0.6 });
+        break;
+      case 'party':
+        fx.burst('confetti', top, { n: 16, spread: span * 0.6, size: 0.12, up: 2, speed: 1.2, gravity: 1.6, life: 1.5 });
+        sfx('confetti', { gain: 0.5 });
+        break;
+      case 'play':
+      case 'ride':
+        fx.burst('star', top, { n: 6, spread: span * 0.6, size: 0.2, up: 1.1, speed: 0.7, gravity: 0.4, life: 0.8, colors: PASTEL });
+        sfx('drBoing', { pitch: 1 + Math.random() * 0.4 });
+        break;
+      default:
+        break;
+    }
+    if (!first && sound) materialSfx('place', def.mat, { gain: 0.6, pitch: 1.1 });
+    const rot = slot.rotY;
+    const jump: Partial<Record<Act, [dur: number, up: number, turn: number]>> = { animal: [0.62, 0.26, 0], play: [0.6, 0.3, 1], ride: [0.6, 0.14, 0], party: [0.5, 0.16, 0] };
+    const [dur, up, turn] = jump[act] ?? [act === 'grow' ? 0.7 : act === 'cosy' ? 0.6 : 0.46, 0, 0];
+    // something with things on it stays where it is
+    const calm = wall || this.room.slots.some((q) => q.parent === slot.id && this.placed.has(q.id));
+    this.tween(
+      dur,
+      (u) => {
+        const w = Math.sin(u * Math.PI * 2) * (1 - u);
+        if (act === 'grow' && !calm) {
+          // up out of nothing, a little too far, and back
+          const g = first ? 0.35 + 0.65 * easeOutBack(Math.min(1, u * 1.3), 2.6) : 1 + Math.sin(u * Math.PI * 3) * (1 - u) * 0.13;
+          obj.scale.set(s * (0.55 + g * 0.45), s * g, s * (0.55 + g * 0.45));
+          obj.rotation.set(0, rot, Math.sin(u * Math.PI * 4) * 0.06 * (1 - u));
+          return;
+        }
+        if (up && !calm) {
+          const v = Math.min(1, u / 0.72);
+          const air = Math.sin(v * Math.PI);
+          const sq = u > 0.72 ? Math.sin(((u - 0.72) / 0.28) * Math.PI) : 0;
+          obj.position.set(x, y + air * up, z);
+          obj.rotation.set(act === 'ride' ? Math.sin(u * Math.PI * 4) * 0.12 * (1 - u) : 0, rot + easeInOutCubic(v) * turn * Math.PI * 2, 0);
+          obj.scale.set(s * (1 + sq * 0.12 - air * 0.05), s * (1 - sq * 0.18 + air * 0.08), s * (1 + sq * 0.12 - air * 0.05));
+          return;
+        }
+        const k = act === 'cosy' ? 2 : 1;
+        obj.scale.set(s * (1 + w * 0.08 * k), s * (1 - w * 0.13 * k), s * (1 + w * 0.08 * k));
+        if (act === 'music' || act === 'tick') obj.rotation.z = calm && !wall ? 0 : Math.sin(u * Math.PI * 6) * 0.07 * (1 - u);
+      },
+      () => {
+        applySlot(obj, slot);
+        obj.userData.busy = false;
+      },
+    );
   }
 
   /* ------------------------------------------------------------ */
@@ -1637,6 +2283,8 @@ export class DreamRoomGame {
   private startCelebrate(instant: boolean) {
     if (this.phase !== 'play') return;
     this.phase = 'celebrate';
+    this.dropWish();
+    this.wake?.everything(instant, 1.8);
     this.hideHelp();
     this.view.minZoom = 0.85;
     if (instant) {
@@ -1820,6 +2468,13 @@ export class DreamRoomGame {
       while (o && !o.userData.slot) o = o.parent;
       if (!o || o.userData.busy) continue;
       const obj = o as THREE.Group;
+      const slot = this.slotById.get(obj.userData.slot as string);
+      if (DREAM && slot) {
+        haptic('light');
+        this.perform(obj, slot, false);
+        this.cat.lookAtPoint(obj.position.clone().setY(obj.position.y + 0.3));
+        return;
+      }
       const def = itemDef(obj.userData.kind);
       materialSfx('place', def.mat, { gain: 0.6, pitch: 1.1 });
       haptic('light');
@@ -1867,7 +2522,13 @@ export class DreamRoomGame {
     const list = this.tweens;
     this.tweens = [];
     const keep: Tween[] = [];
+    // (a pause also holds the things that are flying around)
+    const held = this.paused && this.whirling > 0;
     for (const tw of list) {
+      if (held) {
+        keep.push(tw);
+        continue;
+      }
       if (tw.delay && tw.delay > 0) {
         tw.delay -= dt;
         keep.push(tw);
@@ -1898,6 +2559,9 @@ export class DreamRoomGame {
       this.rest = 0;
     }
 
+    if (DREAM && this.busyPlaying) this.flow(dt);
+    this.wake?.update(dt);
+    this.wake?.carry(this.cat.cat.root.position);
     this.updateHelp(dt);
     this.view.step(dt);
     this.rs.update(dt, t);
@@ -1905,6 +2569,7 @@ export class DreamRoomGame {
     this.handle.opts.shadowEvery = this.tweens.length ? 1 : power.eco ? 1e9 : 3;
     this.cat.update(dt);
     this.updateFloaters(dt, t);
+    this.updateWish(dt);
     this.fxWorld.update(dt);
     this.fxTop.update(dt);
     this.fxBox.update(dt);
@@ -1962,6 +2627,17 @@ export class DreamRoomGame {
       if (!settled && speed > 260 && d.trail <= 0) {
         d.trail = 0.035;
         this.fxTop.burst('dot', o.position.clone(), { n: 1, spread: 0.15, size: 0.1 + Math.random() * 0.06, up: 0.15, speed: 0.15, gravity: 0.15, life: 0.45, color: Math.random() < 0.5 ? '#fff3c4' : '#ffd1ea' });
+      }
+      // getting warm: the closer to its place, the more it twinkles
+      if (DREAM) {
+        const warm = settled || !d.near ? 0 : warmth(d.dist, d.radius, Math.floor(this.level / 25));
+        if (warm > 0 && d.warm <= 0) haptic('soft');
+        d.warm = warm;
+        d.warmT -= dt;
+        if (warm > 0 && d.warmT <= 0) {
+          d.warmT = 0.2 - warm * 0.15;
+          this.fxTop.burst('star', o.position.clone().setY(o.position.y + itemDef(d.f.e.kind).size[1] * 0.5), { n: 1 + Math.round(warm), spread: 0.45, size: 0.15 + warm * 0.13, up: 0.3, speed: 0.3, gravity: 0, life: 0.6, colors: GOLD_FX });
+        }
       }
       const def = itemDef(d.f.e.kind);
       if (d.snapped) {
@@ -2044,15 +2720,19 @@ export class DreamRoomGame {
     const blob = (this.blob.material as THREE.MeshBasicMaterial).opacity > 0.01;
     this.ring.visible = ring;
     this.blob.visible = blob;
-    if (this.floaters.length || this.drag || this.fxTop.busy || ring || blob) {
+    if (this.floaters.length || this.drag || this.fxTop.busy || ring || blob || this.wish) {
       r.clearDepth();
       r.render(this.dragScene, this.view.camera);
     }
     const br = this.boxRect;
     if (br && this.boxState !== 'none' && this.phase === 'play') {
       const y = h - br.y - br.h;
-      r.setViewport(br.x, y, br.w, br.h);
-      r.setScissor(br.x, y, br.w, br.h);
+      // (in the dark you would see where the picture ends: there it is a good deal wider than the box)
+      const px = DREAM ? br.w * 0.45 : 0;
+      const py = DREAM ? br.h * 0.45 : 0;
+      this.boxCam.fov = DREAM ? THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(15)) * 1.9)) * 2 : 30;
+      r.setViewport(br.x - px, y - py, br.w + px * 2, br.h + py * 2);
+      r.setScissor(br.x - px, y - py, br.w + px * 2, br.h + py * 2);
       r.setScissorTest(true);
       r.clearDepth();
       this.boxCam.aspect = br.w / br.h;
@@ -2070,10 +2750,12 @@ export class DreamRoomGame {
     this.container.removeEventListener('pointerup', this.onCanvasUp);
     stage.detach(this.handle);
     for (const f of [...this.floaters]) this.removeFloater(f);
+    if (this.wish) ((this.wish.thought.getObjectByName('cloud') as THREE.Sprite).material as THREE.Material).dispose();
     this.fxWorld.clear();
     this.fxTop.clear();
     this.fxBox.clear();
     for (const m of this.fxMats) m.dispose();
+    this.wake?.dispose();
     this.cat.dispose();
     this.rs.dispose();
     this.listeners.clear();

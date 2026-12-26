@@ -13,6 +13,7 @@ import { Easel } from './easel';
 import { PAINTINGS } from './paintings';
 import { KIND } from './materials';
 import { WISHES, WISH_LEVELS } from './special';
+import { MOON_ON } from '../../config/seasons';
 import { Pace, power } from '../../core/power';
 import { haptic, sfx } from '../../core/feedback';
 import { audio } from '../../core/audio/engine';
@@ -587,7 +588,7 @@ export class SortGame {
         if (!r.done) continue;
         // stuck: after a step back or an extra tube he thinks again
         if (!r.value.moves) return;
-        const now = nextWish(WISH_LEVELS.indexOf(this.level.index) + this.wish.asked * 2, this.sort.tubes, r.value.moves, this.level.index >= 100);
+        const now = nextWish(WISH_LEVELS.indexOf(this.level.index) + this.wish.asked * 2, this.sort.tubes, r.value.moves, this.level.index >= 100, MOON_ON);
         // nearly everything is full already: no more wishes this time
         if (!now) this.wish.asked = WISHES;
         else {

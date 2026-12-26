@@ -43,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (515): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (543): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -104,11 +104,17 @@ npm run preview      # http://localhost:4173
 
 **Doomsday-pass (gratis)**
 - 30 tiers met drie outfits (Crimson Hex op 10, Panther Princess op 20, Dr. Dudley op 30), acht accessoires, tien podiumstickers en munten.
-- De pass sluit op 28 december 2026 om 21:00 (`PASS.starts` en `PASS.ends`). Een klokje telt af op de banner en in de pass. Daarna is hij dicht: geen energie, geen missies, en wat niet is opgehaald, is weg.
+- De pass sluit in de nacht van 26 op 27 december 2026 om 00:00 (`PASS.starts` en `PASS.ends`). Een klokje telt af op de banner en in de pass. Daarna is hij dicht: geen energie, geen missies, en wat was verdiend maar niet opgehaald, komt bij het begin van het volgende seizoen vanzelf in de verzameling (`leftBehind`).
 - Alle spellen geven energie, en elke dag zijn er drie missies. Er is niets te koop. Alles staat in `src/config/battlepass.ts`.
-- **Volgend seizoen: London 2027.** Begint op de seconde dat Doomsday sluit en duurt een maand (28 december 2026 tot 28 januari 2027, `src/config/seasons.ts`): 100 tiers met vijf outfits (op 20, 40, 60, 80 en 100), 21 accessoires, 19 stickers, 12 meubels, ogen, kisten en munten. Het spel schakelt vanzelf over. Harry Dudley en Dudley Granger zijn leerlingen van Whiskerwick, een eigen toverschool (`src/cat/outfits/whiskerwick.ts`), met losse spullen van de school in de pass (bril, sjaal, bezem, toverstok, uil) en twee in de winkel (een sterrenhoed en een toverdrankje). Hun ids blijven `barnabyWick` en `juniperQuill` (zo kennen saves en de server ze). De namen zijn een woordgrap; de school, het wapen en de rest zijn eigen ontwerpen, zonder namen of logo's uit bestaande boeken of films.
-- Het nieuwe seizoen vast bekijken: `?sandbox&london`. De klok loopt dan vooruit en alle 100 beloningen liggen klaar. Met `&gift` erbij zit het cadeau (alle ontbrekende stukjes) in de eerste kist. Dit werkt alleen met de tijdelijke save.
+- **Volgend seizoen: London 2027.** Begint op de seconde dat Doomsday sluit en duurt ruim een maand (27 december 2026 00:00 tot 28 januari 2027 21:00, `src/config/seasons.ts`): 100 tiers met vijf outfits (op 20, 40, 60, 80 en 100), 21 accessoires, 19 stickers, 12 meubels, ogen, kisten en munten. Het spel schakelt vanzelf over. Harry Dudley en Dudley Granger zijn leerlingen van Whiskerwick, een eigen toverschool (`src/cat/outfits/whiskerwick.ts`), met losse spullen van de school in de pass (bril, sjaal, bezem, toverstok, uil) en twee in de winkel (een sterrenhoed en een toverdrankje). Hun ids blijven `barnabyWick` en `juniperQuill` (zo kennen saves en de server ze). De namen zijn een woordgrap; de school, het wapen en de rest zijn eigen ontwerpen, zonder namen of logo's uit bestaande boeken of films.
+- Het nieuwe seizoen vast bekijken: `?sandbox&london`. De klok loopt dan vooruit en alle 100 beloningen liggen klaar. Met `&gift` erbij zit het cadeau (alle ontbrekende stukjes) in de eerste kist, en met `&moon=60` is de maan al voor 60% vol. Dit werkt alleen met de tijdelijke save.
 - Met de stickers versier je je eigen podiumblok op het leaderboard: slepen, draaien en groter of kleiner maken. Iedereen ziet het resultaat.
+
+**De weg naar 100%: Dudley's maan (vanaf London 2027)**
+- Een maan met kattenoren op de voorpagina laat zien hoeveel van het spel je hebt. Alle sterren van Dream Rooms, Color Sort en Fridge Dreams tellen elk voor 20%; Dream Blocks, Dream Wars en Dudley Jump (10.000 trofeeën per spel), vriendschap level 20, huislevel 20 en de wensen met de boss-knuffels elk voor 5%; en 75 verschillende spullen in je verzameling voor 10% (`src/config/moon.ts`, `src/core/moon.ts`).
+- Alleen dingen die iedereen altijd kan halen zijn nodig. Spullen uit een pass of schilderij hoeven niet, maar tellen wel mee voor de 75.
+- Op 20, 40, 60, 80 en 100% krijg je een rang met een eigen teken, een outfit of accessoire dat nergens anders te krijgen is, een pronkstuk voor zijn huis en munten. Een rang die je hebt gehaald raak je nooit meer kwijt.
+- Alles hiervan gaat aan op de seconde dat het seizoen begint (`MOON_ON` in `src/config/seasons.ts`), net als de regel in de update log (`from` in `src/config/updates.ts`).
 
 **Dream Road (eindeloos)**
 - Elke energie die je verdient is ook een stap op de weg, ook als de pass vol of voorbij is. Om de paar levels staat er een kist (na het begin elke 300 stappen), en elke vijfde kist is een grote. De weg houdt nooit op en heeft geen klok.
@@ -153,6 +159,13 @@ npm run preview      # http://localhost:4173
   | 4 | 52–116 |
   | 5 | 71–145 |
 
+- **Vernieuwd vanaf London 2027** (`DREAM` in `src/games/dreamrooms/dream.ts`, tegelijk met het seizoen; daarvoor blijft alles zoals het was):
+  - De kamer slaapt in het donker, elke kamer in een eigen kleur. Alles wat je neerzet maakt een stuk wakker in volle kleur, lampen het verst (`wake.ts`, en `wake` in `src/three/softMaterial.ts`). De lucht gaat mee van nacht via zonsopgang naar dag, en Dudley draagt zijn eigen lichtkring.
+  - Eén tik op de doos is genoeg: zodra er iets op zijn plek staat, vliegt het volgende eruit, en de volgende doos gaat vanzelf open.
+  - Dudley's magie: alles op de goede plek vult zijn poot. Is die vol, dan vliegen er 5 tot 12 dingen vanzelf naar huis. De eerste keer gaat snel, daarna duurt het iets langer. Ongeveer de helft van elke kamer blijft handwerk.
+  - Soms droomt Dudley van iets dat rondzweeft. Zet je dat neer, dan vult zijn poot extra snel. In elke tweede doos zit een cadeau om uit te pakken.
+  - Elk ding doet iets als het landt of als je erop tikt: 19 soorten (`acts.ts`), van lampen die aangaan tot een piano die speelt.
+  - Hoe dichter bij de goede plek, hoe meer het fonkelt. Net ernaast loslaten is ook goed.
 - 44 van de 125 levels zijn geen kamer maar een plek buiten of een winkel (`src/games/dreamrooms/places`), met hun eigen vorm, water, paden en decor.
 
 - Er zijn ruim 300 soorten spullen. In één kamer kom je bijna alles maar één keer tegen (hooguit drie keer hetzelfde, zoals stoelen aan een tafel).
@@ -177,13 +190,13 @@ npm run preview      # http://localhost:4173
 - Kort na elkaar lijnen maken geeft een reeks die de punten vermenigvuldigt. Met een lege quilt verdien je een bonus.
 - De kat vult zijn droommeter met elk opgelost blokje, en sneller met visjes. Is de meter vol, dan veegt hij met één pootzwaai de twee volste rijen weg.
 - Bij elke mijlpaal verandert de lucht: van schemering, via sterren, noorderlicht en maanlicht, naar zonsopgang.
-- De punten van al je rondes samen worden trofeeën: 17 punten is één trofee, tot hetzelfde maximum van 5.000 als de andere spellen.
+- De punten van al je rondes samen worden trofeeën: 17 punten is één trofee, tot een maximum van 10.000 (5.000 tot London 2027 begon).
 
 **Dream Wars**
 - Slepen is vliegen; schieten gaat vanzelf. Meteoren, kometen, bolletjes wol, ufo's en andere dromers hebben elk hun eigen gedrag, en na elke drie golven komt een baas. Het wordt steeds drukker en sneller.
 - Er zijn zes bazen, elke vlucht in een andere volgorde: je ziet ze alle zes voordat er een terugkomt. Elke baas is opgebouwd uit losse, bewegende delen en heeft drie eigen aanvallen (met een waarschuwing vooraf), een eigen stem en een woedeaanval als het slecht met hem gaat. De plaatjes van de volgende baas worden opgehaald terwijl je nog vliegt.
 - Powerups veranderen het schot, geven een schild, een magneet of kleine helpers. Sterrenstof laadt de MEOW op: één grote schreeuw die het scherm schoonveegt.
-- Een reeks zonder geraakt te worden vermenigvuldigt de punten. De punten van alle vluchten samen worden trofeeën, tot hetzelfde maximum van 5.000.
+- Een reeks zonder geraakt te worden vermenigvuldigt de punten. De punten van alle vluchten samen worden trofeeën, tot hetzelfde maximum van 10.000.
 - Alles wat vliegt is vooraf getekend en gaat in één keer naar het scherm, zodat het ook vol en op tragere telefoons vloeiend blijft.
 
 **Color Sort**
@@ -214,9 +227,9 @@ npm run preview      # http://localhost:4173
 - Een afgemaakte kamer kan je profielachtergrond worden.
 
 **Beloningen**
-- Per level: 30 trophies voor afmaken, plus 5 per uitdaging. Dat is maximaal 40 per level en 5.000 per spel.
+- Per level: 30 trophies voor afmaken, plus 5 per uitdaging. Dat is maximaal 40 per level: 5.000 voor Dream Rooms en 10.000 voor Color Sort en Fridge Dreams.
 - De uitdagingen zijn "geen missers" en "Dream streak" (Dream Rooms), "zonder terugnemen of extra buis" en "binnen het aantal zetten" (Color Sort), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
-- Per level telt alleen je beste resultaat. In Dream Blocks (17 punten per trofee), Dream Wars (350) en Dudley Jump (295) tellen alle punten mee: ongeveer 18, 26 en 28 trofeeën per minuut (`POINTS_PER_TROPHY` in `src/config/rewards.ts`), met hetzelfde maximum van 5.000.
+- Per level telt alleen je beste resultaat. In Dream Blocks (17 punten per trofee), Dream Wars (350) en Dudley Jump (295) tellen alle punten mee: ongeveer 18, 26 en 28 trofeeën per minuut (`POINTS_PER_TROPHY` in `src/config/rewards.ts`), met een maximum van 10.000 per spel.
 
 - Wat je in de pass verdient, ligt als cadeautje klaar op de voorpagina, in de Locker en na een level. Alles telt mee voor je verzameling: op tien momenten, van 3 tot alle 72 spullen, krijg je extra munten.
 - Wat er in de grote kisten van de Dream Road zit, blijft geheim tot je ze opent. Na drie tikken op een kist kun je de show overslaan.
@@ -253,7 +266,8 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 473 geslaagd.
+- **Unit- en leveltests**: 543 geslaagd.
+  - Dream Rooms, vernieuwd (11): in elke kamer cadeaus, magie die ongeveer de helft aan jou overlaat, licht dat aan het eind bijna overal is, en een eigen gedrag voor elk ding.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.
   - Dudley Jump (16): de regels, een weg omhoog die altijd te doen is, en automatische spelers van een kind tot een kampioen.

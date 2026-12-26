@@ -6,12 +6,12 @@
  * things, level pictures — is drawn on the spot and kept in memory and, in the
  * published game, on the device.
  */
-import { APP_VERSION } from '../config/updates';
+import { BUILD_VERSION } from '../config/updates';
 import { PICS } from './pics';
 
 const MAX_STORED = 260;
 const mem = new Map<string, string>();
-const PREFIX = `${APP_VERSION}|`;
+const PREFIX = `${BUILD_VERSION}|`;
 const store = 'img';
 let db: IDBDatabase | null = null;
 

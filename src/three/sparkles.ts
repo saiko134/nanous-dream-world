@@ -1,7 +1,7 @@
 /** Lightweight sprite particles: twinkling stars, soft puffs, hearts and confetti. */
 import * as THREE from 'three';
 
-type Kind = 'star' | 'puff' | 'heart' | 'dot' | 'confetti';
+export type Kind = 'star' | 'puff' | 'heart' | 'dot' | 'confetti' | 'note' | 'bubble' | 'petal' | 'feather';
 
 /** Party colours for confetti (picked per piece unless `color` is given). */
 export const CONFETTI = ['#ff8fb8', '#ffd36e', '#8fd8ff', '#b99bff', '#8fe3b8', '#ffb38a', '#ffffff'];
@@ -45,6 +45,69 @@ function tex(kind: Kind): THREE.Texture {
     g.beginPath();
     g.ellipse(22, 24, 5, 3, -0.6, 0, Math.PI * 2);
     g.fill();
+  } else if (kind === 'note') {
+    // two quavers under one beam
+    g.fillStyle = '#ffffff';
+    for (const [x, y] of [
+      [18, 48],
+      [44, 42],
+    ]) {
+      g.beginPath();
+      g.ellipse(x, y, 9.5, 7, -0.4, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillRect(23, 14, 5, 34);
+    g.fillRect(49, 8, 5, 34);
+    g.beginPath();
+    g.moveTo(23, 12);
+    g.lineTo(54, 5);
+    g.lineTo(54, 17);
+    g.lineTo(23, 24);
+    g.fill();
+  } else if (kind === 'bubble') {
+    const grd = g.createRadialGradient(32, 32, 8, 32, 32, 27);
+    grd.addColorStop(0, 'rgba(255,255,255,0.08)');
+    grd.addColorStop(0.8, 'rgba(225,245,255,0.3)');
+    grd.addColorStop(0.93, 'rgba(255,255,255,0.95)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.beginPath();
+    g.ellipse(22, 21, 6, 3.500, -0.7, 0, Math.PI * 2);
+    g.fill();
+  } else if (kind === 'petal') {
+    const grd = g.createLinearGradient(16, 8, 48, 56);
+    grd.addColorStop(0, '#ffffff');
+    grd.addColorStop(1, 'rgba(255,255,255,0.72)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(32, 58);
+    g.bezierCurveTo(6, 42, 12, 12, 32, 6);
+    g.bezierCurveTo(52, 12, 58, 42, 32, 58);
+    g.fill();
+  } else if (kind === 'feather') {
+    g.strokeStyle = '#ffffff';
+    g.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      const y = 12 + i * 5;
+      const w = 6 + Math.sin((i / 8) * Math.PI) * 12;
+      g.lineWidth = 5;
+      g.globalAlpha = 0.9;
+      g.beginPath();
+      g.moveTo(32, y + 4);
+      g.lineTo(32 - w, y - 3);
+      g.moveTo(32, y + 4);
+      g.lineTo(32 + w, y - 3);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    g.strokeStyle = '#ffe9f3';
+    g.lineWidth = 2.500;
+    g.beginPath();
+    g.moveTo(32, 8);
+    g.lineTo(32, 60);
+    g.stroke();
   } else if (kind === 'confetti') {
     // a small rounded paper strip with a soft fold shading
     g.fillStyle = '#ffffff';
@@ -193,6 +256,12 @@ class Swarm {
         // paper flutters: it flips (width) and drifts sideways as it falls
         w *= 0.25 + Math.abs(Math.cos(p.life * 9 + p.spin * 3)) * 0.75;
         p.p.x += Math.sin(p.life * 4 + p.spin) * dt * 0.35;
+      } else if (this.kind === 'petal' || this.kind === 'feather') {
+        // rocks from side to side on its way down
+        w *= 0.45 + Math.abs(Math.cos(p.life * 3.500 + p.spin * 2)) * 0.55;
+        p.p.x += Math.sin(p.life * 3 + p.spin) * dt * 0.5;
+      } else if (this.kind === 'note') {
+        p.turn = Math.sin(p.life * 5 + p.spin) * 0.3;
       } else {
         w *= this.kind === 'star' ? 0.75 + Math.sin(p.life * 30) * 0.25 : this.kind === 'puff' ? 1 + u * 1.2 : 1;
         h = w;
@@ -230,9 +299,12 @@ const tint = new THREE.Color();
 export class Sparkles {
   private swarms = new Map<string, Swarm>();
 
-  constructor(private parent: THREE.Object3D) {
+  constructor(
+    private parent: THREE.Object3D,
+    also: Kind[] = [],
+  ) {
     // made right away, so that the first burst does not have to wait for its shader
-    for (const k of ['star', 'puff', 'heart', 'dot', 'confetti'] as Kind[]) this.swarm(k, false);
+    for (const k of ['star', 'puff', 'heart', 'dot', 'confetti', ...also] as Kind[]) this.swarm(k, false);
   }
 
   private swarm(kind: Kind, onTop: boolean) {

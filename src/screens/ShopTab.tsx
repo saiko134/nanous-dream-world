@@ -6,7 +6,7 @@
  */
 import { useEffect, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import '../styles/shop.css';
-import { useNav, usePlayerLook } from '../app/nav';
+import { useMenu, useNav, usePlayerLook } from '../app/nav';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
 import type { CatLook } from '../cat/CatRig';
 import { useAccessoryPicture, usePortrait, type PortraitKind } from '../cat/portraits';
@@ -68,7 +68,7 @@ interface Offer {
 }
 
 export function ShopTab({ active }: { active: boolean }) {
-  const s = useGame();
+  const s = useMenu((x) => x);
   const mine = usePlayerLook();
   const [offer, setOffer] = useState<Offer | null>(null);
   const [, newDay] = useReducer((n: number) => n + 1, 0);
@@ -270,7 +270,7 @@ function Saving({ x, price, coins, onOpen }: { x: ShopThing; price: number; coin
 }
 
 function SetCard({ c, onOpen }: { c: CollectionDef; onOpen: (o: Offer) => void }) {
-  const s = useGame();
+  const s = useMenu((x) => x);
   const { full, price } = collectionPrice(c, s.ownedAccessories);
   const look: CatLook = { skin: 'original', accessories: Object.fromEntries(c.accessories.map((a) => [ACCESSORY_MAP[a].slot, a])) };
   return (
@@ -346,7 +346,7 @@ function isOwned(item: ShopItem, s: Save) {
 }
 
 function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void }) {
-  const s = useGame();
+  const s = useMenu((x) => x);
   const [stage, setStage] = useState<'view' | 'confirm' | 'buying' | 'done'>(isOwned(offer.item, s) ? 'done' : 'view');
   const [error, setError] = useState<string | null>(null);
   const api = useRef<CatStageApi | null>(null);

@@ -1,10 +1,11 @@
 /** PLAY tab: the dream garden with the cat, the banner of the pass and all the games. */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
-import { useNav, usePlayerLook } from '../app/nav';
+import { useMenu, useNav, usePlayerLook } from '../app/nav';
 import { useGame, completedCount, endlessOf, gameOrder, nextLevelIndex, gameTrophies, loadResume } from '../core/store';
 import { GAMES, GAME_IDS, NEW_GAMES, isLevelGame, levelCount, levelName, type GameId } from '../config/games';
 import { ENDLESS_MAX_TROPHIES } from '../config/rewards';
+import { MOON_ON } from '../config/seasons';
 import { Btn, burstAt } from '../ui/components';
 import { ClockIcon, FavIcon, MapIcon, PlayIcon, TrophyIcon } from '../ui/icons';
 import { FOOD_MAP } from '../config/home';
@@ -16,7 +17,8 @@ import { GameLogo, MainLogo } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
 import { HEADLINERS, LAST_TIER, PASS, tierProgress, waitingTiers } from '../config/battlepass';
 import { EnergyIcon, PASS_TINT, PassLogo, RewardArt } from '../ui/pass';
-import { CollectBar } from '../ui/collect';
+import { CollectBar, HubGift } from '../ui/collect';
+import { Goals } from '../ui/goals';
 import { HubChest, RoadBanner } from '../ui/road';
 import { percent, tally } from '../core/goals';
 import { roadCalls } from '../core/road';
@@ -55,7 +57,7 @@ export function PlayTab({ active }: { active: boolean }) {
   const [seen, setSeen] = useState(true);
   const api = useRef<CatStageApi | null>(null);
   const startGame = useNav((s) => s.startGame);
-  const ready = useGame((s) => roadCalls(s.road) > 0);
+  const ready = useMenu((s) => roadCalls(s.road) > 0);
 
   const openPortal = (name: string) => {
     const game = GAME_IDS.find((g) => name === `portal-${g}`);
@@ -67,6 +69,7 @@ export function PlayTab({ active }: { active: boolean }) {
   };
 
   return (
+    <>
     <div className="play-tab" onScroll={(e) => setSeen(e.currentTarget.scrollTop < e.currentTarget.clientHeight * 0.24)}>
       <div className="island-wrap">
         <CatStage env="garden" look={look} active={active && seen} fade={24} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
@@ -74,27 +77,36 @@ export function PlayTab({ active }: { active: boolean }) {
           <MainLogo width={176} />
         </div>
         <HomeThought />
-        <HubChest />
+        {MOON_ON ? <HubGift /> : <HubChest />}
         <WheelButton />
       </div>
-      <CollectBar />
-      {/* whatever there is to open comes first */}
-      {ready && <RoadBanner />}
-      <SeasonBanner />
-      {!ready && <RoadBanner />}
+      {MOON_ON ? (
+        <Goals />
+      ) : (
+        <>
+          <CollectBar />
+          {/* whatever there is to open comes first */}
+          {ready && <RoadBanner />}
+          <SeasonBanner />
+          {!ready && <RoadBanner />}
+        </>
+      )}
       <div className="game-cards" ref={cards}>
         {order.map((g) => (
           <GameCard key={g} game={g} fav={favs.includes(g)} />
         ))}
       </div>
     </div>
+    {/* the cards melt away before they reach the icons */}
+    {MOON_ON && <i className="play-fade" aria-hidden />}
+    </>
   );
 }
 
 /** The pass on the front page: its three outfits, how far you are and what waits for you. */
 function SeasonBanner() {
   const push = useNav((s) => s.push);
-  const pass = useGame((s) => s.pass);
+  const pass = useMenu((s) => s.pass);
   const clock = useSeason();
   const waiting = clock.over ? 0 : waitingTiers(pass).length;
   const p = tierProgress(pass.energy);
@@ -166,7 +178,7 @@ function SeasonBanner() {
 
 /** what the card says: where you are, how far you are */
 function useCardFacts(game: GameId) {
-  const save = useGame();
+  const save = useMenu((s) => s);
   const { records, flags } = save;
   const stars = useMemo(() => (isLevelGame(game) ? tally({ records, flags }, game) : null), [records, flags, game]);
   const trophies = gameTrophies(save, game);
@@ -174,12 +186,12 @@ function useCardFacts(game: GameId) {
     const resume = !!loadResume(game, 0);
     const { best, runs } = endlessOf(save, game);
     return {
-      trophies,
       level: 0,
       resume,
       fresh: !runs && !best,
       small: resume ? 'Run paused' : 'Endless',
       big: best ? `Best ${formatNumber(best)}` : 'Beat your best',
+      trophies,
       part: trophies / ENDLESS_MAX_TROPHIES,
     };
   }
@@ -191,13 +203,13 @@ function useCardFacts(game: GameId) {
   const level = missed[0] ?? nextLevelIndex(save, game);
   const resume = !!loadResume(game, level);
   return {
-    trophies,
     level,
     resume,
     fresh: !done && !resume,
-    small: missed.length ? `${percent(stars!)}% · ${missed.length} left` : all ? '100%! You have it all' : `Level ${level + 1}${resume ? ' · paused' : ''}`,
+    small: missed.length ? `${percent(stars!)}% · ${missed.length} left` : all ? '100% done' : `Level ${level + 1}${resume ? ' · paused' : ''}`,
     big: all && !missed.length ? GAMES[game].tagline : levelName(game, level),
-    part: all ? stars!.stars / stars!.of : done / total,
+    trophies,
+    part: MOON_ON || all ? stars!.stars / stars!.of : done / total,
   };
 }
 
@@ -208,7 +220,7 @@ function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
   const push = useNav((s) => s.push);
   const toggleFav = useGame((s) => s.toggleFav);
   const look = GAME_LOOK[game];
-  const craved = useGame((s) => cravedFrom(s.home, game));
+  const craved = useMenu((s) => cravedFrom(s.home, game));
   const play = () => {
     sfx('select');
     haptic('medium');
@@ -219,10 +231,12 @@ function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
     <div className={`game-card gc-${game} ${fav ? 'is-fav' : ''}`}>
       <button className="gc-preview" onClick={play} aria-label={`Play ${meta.name}`} tabIndex={-1}>
         <GamePreview game={game} />
-        <span className="gc-trophies">
-          <TrophyIcon />
-          {formatNumber(f.trophies)}
-        </span>
+        {!MOON_ON && (
+          <span className="gc-trophies">
+            <TrophyIcon />
+            {formatNumber(f.trophies)}
+          </span>
+        )}
         <span className="gc-logo">
           <GameLogo game={game} width={132} />
         </span>
@@ -249,7 +263,10 @@ function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
       {isLevelGame(game) && <Btn variant="cream" round size="s" className="gc-map" icon={<MapIcon />} ariaLabel={`${meta.name} levels`} onClick={() => push({ kind: 'levels', game })} />}
       <div className="gc-foot">
         <div className="gc-level">
-          <span className="gc-lvl-num">{f.small}</span>
+          <span className="gc-lvl-num">
+            {f.small}
+            {MOON_ON && !f.small.includes('%') && <em aria-label={`${Math.floor(f.part * 100)}% complete`}>{Math.floor(f.part * 100)}%</em>}
+          </span>
           <span className="gc-lvl-name">{f.big}</span>
           <span className={`bar ${look.bar}`}>
             <i style={{ width: `${Math.max(3, f.part * 100)}%` }} />

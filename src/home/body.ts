@@ -12,6 +12,7 @@ import './models';
 import './plush';
 import './prizes';
 import './london';
+import './moon';
 import './paintings';
 
 export const ROOM_W = 6;

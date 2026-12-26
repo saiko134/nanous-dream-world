@@ -17,9 +17,11 @@ import './styles/chest.css';
 import './styles/hint.css';
 import './styles/update.css';
 import './styles/backup.css';
+import './styles/moon.css';
+import './styles/goals.css';
 import { createRoot } from 'react-dom/client';
 import { PASS } from './config/battlepass';
-import { GIFT_PREVIEW, LONDON_PREVIEW } from './config/seasons';
+import { GIFT_PREVIEW, LONDON_PREVIEW, MOON_PREVIEW } from './config/seasons';
 import { useGame } from './core/store';
 import { App } from './App';
 import { SafetyNet } from './ui/SafetyNet';
@@ -27,12 +29,15 @@ import { registerServiceWorker } from './pwa/register';
 import { watchForUpdates } from './pwa/update';
 import { TAB, useNav } from './app/nav';
 import { fitScreen } from './app/screen';
+import { dragRows } from './app/dragRows';
 
 fitScreen();
+dragRows();
 
 // a look at the next season: straight in, without the first questions
 if (LONDON_PREVIEW && !useGame.getState().profile) useGame.getState().createProfile('Visitor');
 if (GIFT_PREVIEW && !useGame.getState().present) useGame.setState({ present: { id: 'preview', open: true } });
+if (MOON_PREVIEW !== null) void import('./core/moonPreview').then((m) => m.fillMoon(MOON_PREVIEW!));
 // the colours of the season (styles/london.css)
 document.documentElement.dataset.season = PASS.id;
 const root = createRoot(document.getElementById('root')!);

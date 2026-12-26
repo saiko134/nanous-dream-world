@@ -10,7 +10,7 @@ import type { MusicTheme } from '../../core/audio/engine';
 import { clamp } from '../../core/util';
 import { bossArt, warsArt, type Art, type BossArt, type LightName } from './art';
 import { Batch, type Ink, type Pic, type RGB } from './batch';
-import { CAPTAIN, drawAim, drawMarks, drawOrb, drawThrown } from './bosses/attacks';
+import { CALM, CAPTAIN, drawAim, drawMarks, drawOrb, drawThrown } from './bosses/attacks';
 import { paintBoss } from './bosses/portrait';
 import { calmPose } from './bosses/rigs';
 import { BossShow } from './bosses/show';
@@ -992,9 +992,12 @@ export class WarsGame {
         break;
       case 'salvo': {
         const tint = CAPTAIN[e.foe.skin];
-        this.ring(e.foe.x, e.foe.y + 20, 0.3, 1.5, tint, 0.35, 0.95, 'wave');
-        this.flash(e.foe.x, e.foe.y + 22, 2.4, tint, 0.2);
-        this.shake(0.1);
+        if (CALM) this.ring(e.foe.x, e.foe.y + 20, 0.3, 1.05, tint, 0.3, 0.55, 'wave');
+        else {
+          this.ring(e.foe.x, e.foe.y + 20, 0.3, 1.5, tint, 0.35, 0.95, 'wave');
+          this.flash(e.foe.x, e.foe.y + 22, 2.4, tint, 0.2);
+          this.shake(0.1);
+        }
         sfx('warsThrow', { pitch: 1.2 });
         break;
       }
@@ -1383,7 +1386,10 @@ export class WarsGame {
         const up = Math.sin(f.t * 15 + f.a) > 0;
         // sent by a captain: red hot, with a tail
         const sent = f.skin === 1;
-        if (sent) {
+        if (sent && CALM) {
+          b.put(l.streak, f.x, f.y - 20, 1.7, 0.5, ink({ a: 0.6, add: 0.6, tint: CAPTAIN[0] }));
+          b.put(l.glow, f.x, f.y, 1.2, 1.2, ink({ a: 0.45, add: 0.7, tint: CAPTAIN[0] }));
+        } else if (sent) {
           b.put(l.streak, f.x, f.y - 26, 3.2, 0.8, ink({ a: 0.6, tint: hex('#2a0838') }));
           b.put(l.streak, f.x, f.y - 24, 2.2, 0.7, ink({ a: 0.95, add: 0.7, tint: CAPTAIN[0] }));
           b.put(l.glow, f.x, f.y, 1.5, 1.5, ink({ a: 0.8, add: 0.8, tint: CAPTAIN[0] }));
@@ -1428,7 +1434,7 @@ export class WarsGame {
         const own = CAPTAIN[f.skin];
         if (aim) drawAim(b, l, ink, this.world.lanes(f), own, f.actT, this.world.h - f.y, t);
         b.put(l.glow, f.x, f.y, 3.3, 3.3, ink({ a: 0.42 + 0.14 * Math.sin(t * 5), add: 1, tint: aim ? hex('#ff7a5c') : hex('#c58bff') }));
-        const x = f.x + (aim ? Math.sin(t * 60) * 2 : 0);
+        const x = f.x + (aim ? Math.sin(t * (CALM ? 34 : 60)) * (CALM ? 1 : 2) : 0);
         const rot = Math.sin(f.t * 1.9) * 0.1;
         b.put(s[pic], x, f.y, g * sx, g * sy, ink({ rot, flash }));
         // his crown, a little too big for him
@@ -1436,13 +1442,14 @@ export class WarsGame {
         if (aim) {
           // he fills up: rings close in on what he is about to throw
           const u = 1 - f.actT / AIM.time;
-          for (const k of [0, 0.5]) {
-            const v = (u * 2 + k) % 1;
-            b.put(l.ring, f.x, f.y + 8, 1.7 - v * 1.1, 1.7 - v * 1.1, ink({ a: v, tint: WHITE }));
+          for (const k of CALM ? [0] : [0, 0.5]) {
+            const v = (u * (CALM ? 1 : 2) + k) % 1;
+            b.put(l.ring, f.x, f.y + 8, 1.7 - v * 1.1, 1.7 - v * 1.1, ink({ a: CALM ? v * 0.55 : v, tint: CALM ? own : WHITE }));
           }
-          b.put(l.glow, f.x, f.y + 24, 0.7 + u * 1.5, 0.7 + u * 1.5, ink({ a: 0.7 + 0.3 * Math.sin(t * 40), add: 0.9, tint: own }));
-          b.put(l.core, f.x, f.y + 24, 0.2 + u * 0.4, 0.2 + u * 0.4, ink({ a: 0.9 }));
-          const g2 = 0.8 + 0.12 * Math.sin(t * 26);
+          const big = CALM ? 0.5 + u * 0.7 : 0.7 + u * 1.5;
+          b.put(l.glow, f.x, f.y + 24, big, big, ink({ a: CALM ? 0.6 : 0.7 + 0.3 * Math.sin(t * 40), add: 0.9, tint: own }));
+          b.put(l.core, f.x, f.y + 24, 0.2 + u * (CALM ? 0.22 : 0.4), 0.2 + u * (CALM ? 0.22 : 0.4), ink({ a: 0.9 }));
+          const g2 = CALM ? 0.66 : 0.8 + 0.12 * Math.sin(t * 26);
           b.put(l.warn, f.x + f.r + 22, f.y - f.r * 0.7, g2, g2, ink({ a: Math.min(1, u * 6) }));
         }
         break;

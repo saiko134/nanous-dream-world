@@ -5,6 +5,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TAB, useNav, usePlayerLook } from '../app/nav';
+import { slideTabs } from '../ui/slide';
 import {
   ENERGY,
   LAST_TIER,
@@ -190,7 +191,7 @@ export function BattlePassScreen({ tier }: { tier?: number }) {
 
       <div className="ps-panel">
         <EnergyBar energy={pass.energy} />
-        <div className="chip-tabs ps-tabs">
+        <div className="chip-tabs ps-tabs" {...slideTabs(over ? 1 : 2, view === 'rewards' ? 0 : 1, (i) => (sfx('tab'), setView(i ? 'missions' : 'rewards')))}>
           <button className={view === 'rewards' ? 'on' : ''} onClick={() => (sfx('tab'), setView('rewards'))}>
             Rewards {pass.claimed.length}/{LAST_TIER}
           </button>

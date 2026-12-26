@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { ModelBuilder, contactShadow, heartShape, starShape } from '../three/builder';
 import { mulberry32 } from '../core/util';
+import type { dreamyLights } from '../three/stage';
 import { closet } from './closet';
 import { doom } from './doom';
 import { garden } from './garden';
@@ -38,6 +39,8 @@ export interface EnvBuild {
   frame?: (w: number, h: number, tall: number) => void;
   /** one of its own toys was tapped; false when it is something else (garden only) */
   poke?: (name: string) => boolean;
+  /** its own idea of the light (garden only) */
+  light?: (l: ReturnType<typeof dreamyLights>) => void;
   /** what he likes to look at when no finger is around (garden only) */
   interest?: () => THREE.Vector3 | null;
 }

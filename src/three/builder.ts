@@ -47,7 +47,7 @@ const finishProps: Record<Finish, SoftOpts> = {
  * different lamps (or both loose and in a batch) makes the renderer look up its
  * shader again for every switch, in every picture. So each place has its own set.
  */
-export type Where = 'scene' | 'batch' | 'air' | 'box';
+export type Where = 'scene' | 'batch' | 'air' | 'box' | 'wake';
 const materialCache = new Map<string, SoftMaterial>();
 const finishOf = new WeakMap<THREE.Material, Finish>();
 
@@ -56,7 +56,7 @@ export function finishMaterial(finish: Finish, where: Where = 'scene'): SoftMate
   const key = `${finish}|${where}`;
   let m = materialCache.get(key);
   if (!m) {
-    materialCache.set(key, (m = new SoftMaterial({ vertexColors: true, ...finishProps[finish] })));
+    materialCache.set(key, (m = new SoftMaterial({ vertexColors: true, ...finishProps[finish], wake: where === 'wake' })));
     finishOf.set(m, finish);
   }
   return m;

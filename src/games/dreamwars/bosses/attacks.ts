@@ -5,10 +5,13 @@
  */
 import type { Art } from '../art';
 import type { Batch, Ink, Pic, RGB } from '../batch';
+import { MOON_ON } from '../../../config/seasons';
 import { AIM, type Beam, type Lane, type Shot, type World } from '../world';
 
 const { sin, cos, PI, min, max, abs } = Math;
 type Dip = (o: Ink) => Ink;
+/** the small bosses are calmer from the London season on: still easy to see, but the sky stays yours */
+export const CALM = MOON_ON;
 type Light = Art['l'];
 
 const RED: RGB = [1, 0.3, 0.42];
@@ -159,6 +162,7 @@ export const CAPTAIN: Record<number, RGB> = { 0: [1, 0.42, 0.5], 1: [0.36, 0.94,
 
 /** A captain is about to let go: every road it will take lights up, with arrows running along it. */
 export function drawAim(b: Batch, l: Light, ink: Dip, lanes: Lane[], tint: RGB, left: number, far: number, t: number) {
+  if (CALM) return drawHint(b, l, ink, lanes, tint, left, far, t);
   const u = min(1, 1 - (left - AIM.hold) / (AIM.time - AIM.hold));
   // the last moment: it is decided now
   const sure = left < AIM.hold;
@@ -183,21 +187,45 @@ export function drawAim(b: Batch, l: Light, ink: Dip, lanes: Lane[], tint: RGB, 
   }
 }
 
+/** The calm way: a soft beam that fades before it reaches you, with a few arrows drifting along. No blinking. */
+function drawHint(b: Batch, l: Light, ink: Dip, lanes: Lane[], tint: RGB, left: number, far: number, t: number) {
+  const u = min(1, (AIM.time - left) / 0.3);
+  // just before he lets go it gets a little clearer
+  const sure = max(0, min(1, (AIM.hold - left) / 0.12));
+  const long = min(far, 380) * (0.55 + 0.45 * ease(u));
+  for (const q of lanes) {
+    const rot = q.a - PI / 2;
+    const at = (d: number): [number, number] => [q.x + cos(q.a) * d, q.y + sin(q.a) * d];
+    const [mx, my] = at(long * 0.42);
+    b.put(l.streak, mx, my, 1.25, (long * 1.1) / l.streak.h, ink({ rot, a: (0.42 + 0.2 * sure) * u, add: 0.35, tint }));
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const v = (t * 0.55 + i / n) % 1;
+      const [x, y] = at(24 + v * (long - 24));
+      // they come up softly and fade on their way down
+      const a = min(1, v * 6) * min(1, (1 - v) * 1.7) * u;
+      b.put(l.arrow, x, y + 1.2, 0.68, 0.68, ink({ rot, a: a * 0.5, tint: [0.12, 0.02, 0.28] }));
+      b.put(l.arrow, x, y, 0.6, 0.6, ink({ rot, a: a * (0.9 + 0.1 * sure), tint: sure > 0.5 ? WHITE : tint }));
+    }
+  }
+}
+
 /** The shots that everybody knows, from a small ufo or a captain: a dark ball with a white edge and a burning heart. */
 export function drawOrb(b: Batch, s: Art['s'], l: Light, ink: Dip, o: Shot, t: number) {
   const zap = o.kind === 'zap';
   const tint = o.by ? CAPTAIN[o.by] : zap ? CAPTAIN[3] : ([1, 0.36, 0.66] as RGB);
-  const beat = 1 + sin(t * 13 + o.x) * 0.07;
+  const beat = 1 + sin(t * (CALM ? 8 : 13) + o.x) * (CALM ? 0.04 : 0.07);
   // it comes out small, and is there at once
-  const g = (o.by ? 0.98 : 0.7) * beat * min(1, 0.45 + o.t * 6);
+  const g = (o.by ? (CALM ? 0.8 : 0.98) : CALM ? 0.64 : 0.7) * beat * min(1, 0.45 + o.t * 6);
   const speed = Math.hypot(o.vx, o.vy) || 1;
   const rot = Math.atan2(o.vy, o.vx) - PI / 2;
   // a tail of its own colour, on a dark one: also bright skies show it
-  const tail = 30 * g;
+  const tail = (CALM ? 22 : 30) * g;
+  const soft = CALM ? 0.6 : 1;
   const [tx, ty] = [o.x - (o.vx / speed) * tail, o.y - (o.vy / speed) * tail];
-  b.put(l.streak, tx, ty, 2.7 * g, 0.72 * g, ink({ rot, a: 0.55, tint: [0.12, 0.02, 0.28] }));
-  b.put(l.streak, tx, ty, 1.7 * g, 0.62 * g, ink({ rot, a: 0.95, add: 0.6, tint }));
-  b.put(l.glow, o.x, o.y, 1.5 * g, 1.5 * g, ink({ a: 0.9, add: 0.55, tint }));
+  b.put(l.streak, tx, ty, 2.7 * g, 0.72 * g * soft, ink({ rot, a: 0.55 * soft, tint: [0.12, 0.02, 0.28] }));
+  b.put(l.streak, tx, ty, 1.7 * g, 0.62 * g * soft, ink({ rot, a: 0.95 * soft, add: 0.6, tint }));
+  b.put(l.glow, o.x, o.y, (CALM ? 1.25 : 1.5) * g, (CALM ? 1.25 : 1.5) * g, ink({ a: 0.9 * soft, add: 0.55, tint }));
   b.put(l.orb, o.x, o.y, g, g, ink({}));
   if (zap) b.put(s.zap, o.x, o.y, 1.02 * g, 1.02 * g, ink({ rot: sin(t * 30 + o.x) * 0.12 }));
   else {

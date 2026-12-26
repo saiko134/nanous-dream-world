@@ -9,9 +9,10 @@
  *    the build is configured with VITE_LEADERBOARD_MODE=online and the public
  *    Supabase URL/key, which needs the owner's approval.
  *
- * Ranking is by trophies (never coins). Per level only the best result
+ * The main list is about the way to 100% (Dudley's moon, core/moon.ts). The one
+ * with trophies (never coins) is still there: per level only the best result
  * counts (max 40), so a game of 125 levels is capped at 5,000 trophies and one
- * of 250 levels at 10,000; the endless games turn points into trophies up to 5,000.
+ * of 250 levels at 10,000; the endless games turn points into trophies up to 10,000.
  * The list of an endless game by itself is about something else: the high score.
  */
 import { ENDLESS_GAMES, GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
@@ -19,10 +20,12 @@ import { ENDLESS_MAX_TROPHIES, TROPHIES_MAX_PER_LEVEL, type Pace } from '../conf
 import { SKIN_MAP, type SkinId, type Worn } from '../config/cosmetics';
 import { cleanPodium, type PlacedSticker } from '../config/stickers';
 import { completedCount, endlessOf, gameTrophies, useGame, type SaveState } from '../core/store';
-import { cardOf, cleanCard, type PlayerCard } from './playerCard';
+import { moonOf, rankAt, rankOf } from '../core/moon';
+import { cardOf, cleanCard, type Carded, type PlayerCard } from './playerCard';
 import { ONLINE, call, playerId, server } from './server';
 
-export type BoardFilter = 'all' | GameId;
+/** moon: the way to 100% · all: the trophies of all games */
+export type BoardFilter = 'moon' | 'all' | GameId;
 
 export interface BoardEntry {
   id: string;
@@ -32,6 +35,10 @@ export interface BoardEntry {
   accessories: Worn;
   trophies: Record<GameId, number>;
   completed: Record<LevelGameId, number>;
+  /** how full Dudley's moon is, in hundredths of a percent, and the rank that comes with it (0 to 5) */
+  full: number;
+  step: number;
+  stars: Record<LevelGameId, number>;
   /** high scores of the endless games */
   best: Record<EndlessGameId, number>;
   /** the stickers on their podium block */
@@ -62,14 +69,15 @@ export interface LeaderboardService {
 }
 
 /** what the board needs to know about the local player */
-type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'equippedSkin' | 'equipped' | 'podium' | 'stats' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'pass'>;
+type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'pace' | 'equippedSkin' | 'equipped' | 'podium'> & Carded;
 
 export const GAME_MAX_TROPHIES = (g: GameId) => (isLevelGame(g) ? levelCount(g) * TROPHIES_MAX_PER_LEVEL : ENDLESS_MAX_TROPHIES);
 
 /** the lists that rank the best run instead of the trophies */
-export const byHighScore = (filter: BoardFilter): filter is EndlessGameId => filter !== 'all' && !isLevelGame(filter);
+export const byHighScore = (filter: BoardFilter): filter is EndlessGameId => filter !== 'moon' && filter !== 'all' && !isLevelGame(filter);
 
 export function scoreOf(e: BoardEntry, filter: BoardFilter) {
+  if (filter === 'moon') return e.full;
   if (filter === 'all') return GAME_IDS.reduce((n, g) => n + Math.min(GAME_MAX_TROPHIES(g), e.trophies[g]), 0);
   if (byHighScore(filter)) return e.best[filter];
   return Math.min(GAME_MAX_TROPHIES(filter), e.trophies[filter]);
@@ -91,6 +99,7 @@ export function rank(list: BoardEntry[], filter: BoardFilter): RankedEntry[] {
 /** The local player's entry, derived from the save. */
 export function myEntry(save: BoardSave): BoardEntry | null {
   if (!save.profile) return null;
+  const moon = moonOf(save);
   return {
     id: save.profile.id,
     name: save.profile.name,
@@ -99,6 +108,9 @@ export function myEntry(save: BoardSave): BoardEntry | null {
     accessories: save.equipped,
     trophies: Object.fromEntries(GAME_IDS.map((g) => [g, gameTrophies(save, g)])) as Record<GameId, number>,
     completed: Object.fromEntries(LEVEL_GAMES.map((g) => [g, completedCount(save, g)])) as Record<LevelGameId, number>,
+    full: moon.full,
+    step: rankOf(save),
+    stars: Object.fromEntries(LEVEL_GAMES.map((g) => [g, moon.parts.find((p) => p.id === g)!.have])) as Record<LevelGameId, number>,
     best: Object.fromEntries(ENDLESS_GAMES.map((g) => [g, endlessOf(save, g).best])) as Record<EndlessGameId, number>,
     podium: save.podium,
     joined: save.profile.createdAt,
@@ -130,6 +142,7 @@ class OfflineLeaderboardService implements LeaderboardService {
 
 /** what every list is sorted by, on the server */
 export const COLUMN: Record<BoardFilter, string> = {
+  moon: 'completion',
   all: 'total_trophies',
   dreamrooms: 'dr_trophies',
   dudleyjump: 'dj_best',
@@ -141,6 +154,8 @@ export const COLUMN: Record<BoardFilter, string> = {
 
 /** One row of the public `leaderboard` view. */
 export function entryFromRow(row: Record<string, any>, myId: string | null): BoardEntry {
+  const card = cleanCard(row.about);
+  const full = Math.max(0, Math.min(10000, row.completion ?? 0));
   return {
     id: row.player_id,
     name: row.name,
@@ -156,10 +171,14 @@ export function entryFromRow(row: Record<string, any>, myId: string | null): Boa
       fridgedreams: row.fd_trophies ?? 0,
     },
     completed: { dreamrooms: row.dr_completed ?? 0, colorsort: row.cs_completed ?? 0, fridgedreams: row.fd_completed ?? 0 },
+    full,
+    // (a rank stays, also when there are more levels to finish later on)
+    step: rankAt(Math.max(full, row.dream_peak ?? 0)),
+    stars: { dreamrooms: row.dr_stars ?? 0, colorsort: (row.cs_stars ?? 0) + (card?.dream?.extra ?? 0), fridgedreams: row.fd_stars ?? 0 },
     best: { dreamblocks: row.db_best ?? 0, dreamwars: row.dw_best ?? 0, dudleyjump: row.dj_best ?? 0 },
     podium: cleanPodium(row.podium),
     joined: Date.parse(row.joined_at) || null,
-    card: cleanCard(row.about),
+    card,
     isYou: row.player_id === myId,
   };
 }
@@ -282,13 +301,25 @@ export function startScoreSync(): () => void {
     }, ms);
   };
   plan(5000);
+  // the moon also gets fuller in Dudley's house, bit by bit: no hurry with that
+  let full = moonOf(useGame.getState()).full;
+  let later = 0;
   const unsub = useGame.subscribe((s, prev) => {
-    if (SENT.every((k) => s[k] === prev[k])) return;
-    unsent = true;
-    plan(6000);
+    const now = moonOf(s).full;
+    const fuller = now !== full;
+    full = now;
+    if (SENT.some((k) => s[k] !== prev[k])) {
+      unsent = true;
+      plan(6000);
+    } else if (fuller) {
+      unsent = true;
+      clearTimeout(later);
+      later = window.setTimeout(() => plan(0), 30_000);
+    }
   });
   return () => {
     clearTimeout(timer);
+    clearTimeout(later);
     unsub();
   };
 }

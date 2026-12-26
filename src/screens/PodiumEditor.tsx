@@ -13,6 +13,9 @@ import { Btn, CatAvatar } from '../ui/components';
 import { BackIcon, CloseIcon, RestartIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
 import { PodiumBlock } from '../ui/PodiumBlock';
+import { MoonValue } from '../ui/moon';
+import { useMoon } from '../core/moon';
+import { MOON_ON } from '../config/seasons';
 import { EnergyIcon } from '../ui/pass';
 import { ChestPic } from '../ui/road';
 import { Sticker } from '../ui/stickers';
@@ -45,6 +48,7 @@ export function PodiumEditor() {
   const look = usePlayerLook();
   const name = useGame((s) => s.profile?.name ?? '');
   const score = useGame((s) => totalTrophies(s));
+  const { full } = useMoon();
   const owned = useGame((s) => s.ownedStickers);
   const newItems = useGame((s) => s.newItems);
   const setPodium = useGame((s) => s.setPodium);
@@ -208,7 +212,7 @@ export function PodiumEditor() {
           <div className="podium-name">
             <b>{name}</b>
           </div>
-          <PodiumBlock place={1} score={score} stickers={[]} faceRef={face} className="is-editing">
+          <PodiumBlock place={1} score={score} value={MOON_ON ? <MoonValue full={full} /> : undefined} stickers={[]} faceRef={face} className="is-editing">
             <span className="sticker-layer">
               {list.map((p, i) => (
                 <span

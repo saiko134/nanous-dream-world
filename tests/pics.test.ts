@@ -46,7 +46,7 @@ describe('ready-made pictures', () => {
     for (const f of Object.values(pics)) expect(existsSync(`public/pics/${f}.webp`), f).toBe(true);
     const files = readdirSync('public/pics');
     expect(new Set(files)).toEqual(new Set(Object.values(pics).map((f) => `${f}.webp`)));
-    // (a phone fetches them one by one in a quiet moment; 2.5 brought eleven outfits, a second painting and London)
-    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(18.5);
+    // (a phone fetches them one by one in a quiet moment; 2.5 brought eleven outfits, a second painting and London, 2.6 the three of the moon and five showpieces)
+    expect(files.reduce((n, f) => n + statSync(`public/pics/${f}`).size, 0) / 1e6).toBeLessThan(19.2);
   });
 });

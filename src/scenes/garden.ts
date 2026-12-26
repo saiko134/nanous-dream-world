@@ -3,10 +3,13 @@
  * above the clouds, between blossom trees, with the dream castle in the
  * distance. It is a toy as well: shake the trees, switch the lantern, squash
  * the cushion, tap the castle for fireworks, or catch the little plane.
+ * Since the season with the moon it is evening there: a deep sky with stars,
+ * so that Dudley and the logo stand out.
  */
 import * as THREE from 'three';
 import { sfx } from '../core/feedback';
 import { clamp, mulberry32 } from '../core/util';
+import { MOON_ON } from '../config/seasons';
 import { ModelBuilder, contactShadow, heartShape, type PartOpts } from '../three/builder';
 import type { EnvBuild } from './environments';
 
@@ -20,19 +23,71 @@ const CASTLE = -13;
 /** things that far away look this much smaller */
 const farther = (z: number) => (FAR - z) / FAR;
 
-/** Dudley's place in the picture, in pixels from the left */
-export const dudleyAt = (w: number) => w / 2 + Math.min(w * 0.085, 92);
+/** in the evening everything takes on the colour of the sky */
+const DUSK = MOON_ON;
+const NIGHT = new THREE.Color('#2b0f74');
+const shade = (c: THREE.ColorRepresentation, k: number) => new THREE.Color(c).lerp(NIGHT, k);
+class EveningBuilder extends ModelBuilder {
+  private k: number;
+  /** `k`: how much of the evening is in it, 0–1 */
+  constructor(k: number, thrifty = false) {
+    super(thrifty);
+    this.k = DUSK ? k : 0;
+  }
+  add(geo: THREE.BufferGeometry, o: PartOpts = {}): this {
+    if (!this.k || o.finish === 'glow') return super.add(geo, o);
+    // what faces the sky keeps more of its colour than what faces the ground
+    return super.add(geo, { ...o, color: shade(o.color ?? '#ffffff', this.k), top: o.top === undefined ? undefined : shade(o.top, this.k * 0.55) });
+  }
+}
+
+/** Dudley's place in the picture, in pixels from the left (`--cat` in goals.css is the same place) */
+export const dudleyAt = (w: number) => w / 2 + (DUSK ? Math.min(w * 0.05, 54) : Math.min(w * 0.085, 92));
 
 /* ---------------- the sky ---------------- */
+
+/** Deep purple with stars at the top, a glow around Dudley and the last light behind the castle. */
+const EVENING = `
+  uniform float uTime; uniform vec2 uSun; uniform float uCat; uniform float uAspect; varying vec2 vUv;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+  void main(){
+    vec2 q = vec2(vUv.x * uAspect, vUv.y);
+    vec3 top = vec3(0.115, 0.045, 0.300), high = vec3(0.270, 0.110, 0.560), mid = vec3(0.690, 0.270, 0.680), low = vec3(0.98, 0.480, 0.600);
+    vec3 c = mix(low, mid, smoothstep(0.20, 0.50, vUv.y));
+    c = mix(c, high, smoothstep(0.44, 0.74, vUv.y));
+    c = mix(c, top, smoothstep(0.70, 1.0, vUv.y));
+    // the last light behind the castle, with slow rays out of it
+    vec2 d = (vUv - uSun) * vec2(uAspect, 1.0);
+    float r = length(d), a = atan(d.y, d.x);
+    c += vec3(1.0, 0.52, 0.42) * 0.62 * exp(-r * 3.4);
+    float ray = pow(0.5 + 0.5 * sin(a * 9.0 + uTime * 0.10), 3.0) + 0.6 * pow(0.5 + 0.5 * sin(a * 14.0 - uTime * 0.07), 4.0);
+    c += vec3(1.0, 0.55, 0.75) * ray * 0.10 * exp(-r * 1.5) * smoothstep(0.05, 0.5, r);
+    // a soft light around Dudley: black fur needs something bright behind it
+    vec2 e = (vUv - vec2(uCat, 0.56)) * vec2(uAspect, 1.0);
+    c += vec3(0.98, 0.42, 0.78) * 0.54 * exp(-dot(e, e) * 7.0);
+    // long thin clouds that drift by
+    float w = sin(q.x * 3.1 + uTime * 0.03 + sin(vUv.y * 21.0) * 0.8) * sin(vUv.y * 26.0 + vUv.x * 2.4 + 1.4);
+    c = mix(c, vec3(1.0, 0.60, 0.80), 0.30 * smoothstep(0.35, 1.0, w) * smoothstep(0.30, 0.5, vUv.y) * smoothstep(0.92, 0.70, vUv.y));
+    // stars, more of them higher up
+    vec2 g = q * 17.0, cell = floor(g);
+    float h = hash(cell);
+    vec2 s = fract(g) - 0.5 - (vec2(hash(cell + 7.0), hash(cell + 3.0)) - 0.5) * 0.6;
+    float on = step(0.72, h) * smoothstep(0.44, 0.86, vUv.y);
+    float size = 0.05 + 0.10 * hash(cell + 11.0);
+    c += vec3(1.0, 0.93, 0.86) * on * (smoothstep(size, 0.0, length(s)) + 0.35 * smoothstep(size * 2.6, 0.0, length(s))) * (0.55 + 0.45 * sin(uTime * (0.8 + h) + h * 40.0));
+    // it is drawn first, straight onto the see-through canvas: the top melts into the page
+    float melt = smoothstep(1.0, 0.86, vUv.y);
+    gl_FragColor = vec4(min(c, vec3(1.0)) * melt, melt);
+  }`;
 
 function sky() {
   const mat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
-    uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector2(0.8, 0.5) }, uAspect: { value: 2 } },
+    uniforms: { uTime: { value: 0 }, uSun: { value: new THREE.Vector2(0.8, 0.5) }, uCat: { value: 0.55 }, uAspect: { value: 2 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }',
-    fragmentShader: `
+    fragmentShader: DUSK ? EVENING : `
       uniform float uTime; uniform vec2 uSun; uniform float uAspect; varying vec2 vUv;
       void main(){
         vec3 high = vec3(0.60, 0.42, 0.93), mid = vec3(0.95, 0.60, 0.90), low = vec3(1.0, 0.86, 0.90);
@@ -270,8 +325,9 @@ export function garden(): EnvBuild {
 
   /* far away: the castle on its hill */
   const far = new THREE.Group();
-  far.position.set(3.6, -1.75, CASTLE);
-  const hb = new ModelBuilder();
+  // in the evening it floats higher: the wheel stands in front of it
+  far.position.set(3.6, DUSK ? -0.35 : -1.75, CASTLE);
+  const hb = new EveningBuilder(0.5);
   hb.sphere(4.2, { y: -2.75, z: 0, sx: 1.25, sy: 0.72, color: '#b98adf', top: '#ffc3e6', finish: 'matte', seg: 34 });
   hb.sphere(3.4, { x: -5.2, y: -2.5, z: -1.5, sx: 1.3, sy: 0.7, color: '#b691e6', top: '#e9b7f0', finish: 'matte', seg: 28 });
   hb.sphere(3.8, { x: 6.2, y: -2.8, z: -1, sx: 1.3, sy: 0.75, color: '#a987e2', top: '#e2b2f2', finish: 'matte', seg: 28 });
@@ -294,7 +350,7 @@ export function garden(): EnvBuild {
     ball(hb, 0.24 + rnd() * 0.16, { x, y: onHill(x, z) + 0.14, z, color: c[0], top: c[1], finish: 'fabric' }, 8, 5);
   }
   far.add(still(hb.build('hill')));
-  const kb = new ModelBuilder();
+  const kb = new EveningBuilder(0.2);
   const tower = (x: number, z: number, r: number, h: number, roof: number, c = 0) => {
     const y = 0.1;
     kb.cyl(r, r * 1.1, h, { x, y: y + h / 2, z, color: '#c59bee', top: '#ffeaf8', finish: 'satin', seg: 18 });
@@ -328,7 +384,8 @@ export function garden(): EnvBuild {
 
   /* clouds between here and there: three banks that slide past each other */
   const more: THREE.Object3D[] = [];
-  const banks = ([[-17, -0.9, 2.5, '#b487ea', '#ffd3f1', 15], [-7.6, -2.35, 1.2, '#d79bea', '#ffe6f7', 15], [-4.4, -1.65, 0.86, '#eab0ec', '#fff5fc', 17]] as const).map(([z, y, s, low, high, n]) => {
+  const colors = DUSK ? (['#5b2fa8', '#f08cc6', '#6a36b4', '#ff9fc8', '#7a3fbd', '#ffb4d2'] as const) : (['#b487ea', '#ffd3f1', '#d79bea', '#ffe6f7', '#eab0ec', '#fff5fc'] as const);
+  const banks = ([[-17, -0.9, 2.5, colors[0], colors[1], 15], [-7.6, -2.35, 1.2, colors[2], colors[3], 15], [-4.4, -1.65, 0.86, colors[4], colors[5], 17]] as const).map(([z, y, s, low, high, n]) => {
     const b = new ModelBuilder(true);
     for (let i = 0; i < n; i++) puffs(b, (i - (n - 1) / 2) * s * 1.65 + rnd() * s, y + rnd() * s * 0.42, z, s, 3, low, high);
     const g = still(b.build('bank'));
@@ -342,8 +399,8 @@ export function garden(): EnvBuild {
   });
 
   /* the meadow */
-  const mb = new ModelBuilder();
-  mb.sphere(1, { y: -0.93, z: -0.2, sx: 4.6, sy: 0.95, sz: 3.0, color: '#57b98a', top: '#bdf0a2', finish: 'matte', seg: 48 });
+  const mb = new EveningBuilder(0.46);
+  mb.sphere(1, { y: -0.93, z: -0.2, sx: 4.6, sy: 0.95, sz: 3.0, color: DUSK ? '#2f9a86' : '#57b98a', top: DUSK ? '#8fdc7c' : '#bdf0a2', finish: 'matte', seg: 48 });
   const ground = (x: number, z: number) => -0.93 + 0.95 * Math.sqrt(Math.max(0, 1 - (x / 4.6) ** 2 - ((z + 0.2) / 3) ** 2));
   const petals = ['#ff7fb6', '#fff0a0', '#c9a2ff', '#ffffff', '#ff9c7a'];
   for (let i = 0; i < 74; i++) {
@@ -367,7 +424,7 @@ export function garden(): EnvBuild {
   group.add(mb.build('meadow'));
 
   /* a fence with golden knobs */
-  const fb = new ModelBuilder();
+  const fb = new EveningBuilder(0.16);
   const fence = (spots: [number, number][]) => {
     spots.forEach(([x, z], i) => {
       const y = ground(x, z);
@@ -402,7 +459,7 @@ export function garden(): EnvBuild {
   const lamp = lb.build('lantern');
   lamp.position.set(-1.5, ground(-1.5, -0.95), -0.95);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: '#ffd27a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-  halo.scale.setScalar(1.7);
+  halo.scale.setScalar(DUSK ? 2.7 : 1.7);
   halo.position.y = 1.86;
   lamp.add(halo);
   const lampLight = new THREE.PointLight('#ffc070', 5, 4.5, 2);
@@ -413,7 +470,7 @@ export function garden(): EnvBuild {
   /* blossom trees that sway */
   const tree = (x: number, z: number, s: number, low: string, mid: string, high: string, seed: number) => {
     const r = mulberry32(seed);
-    const b = new ModelBuilder();
+    const b = new EveningBuilder(0.52);
     const wood = { color: '#8a4b5c', top: '#c98389', finish: 'satin' as const };
     b.tube([new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(0.05, 0.5, 0), new THREE.Vector3(-0.04, 1.05, 0), new THREE.Vector3(0.02, 1.6, 0)], 0.105, { ...wood, seg: 14 });
     b.cone(0.24, 0.42, { y: 0.08, ...wood, seg: 12 });
@@ -445,7 +502,7 @@ export function garden(): EnvBuild {
   /* on wide screens the garden goes on: islands of its own, left and right */
   const wings = [-1, 1].map((side) => {
     const g = new THREE.Group();
-    const b = new ModelBuilder(true);
+    const b = new EveningBuilder(0.4, true);
     b.sphere(1, { y: -0.95, sx: 3.4, sy: 0.9, sz: 2.1, color: '#57b98a', top: '#bdf0a2', finish: 'matte', seg: 36 });
     for (let i = 0; i < 12; i++) b.sphere(0.2 + rnd() * 0.16, { x: (rnd() - 0.5) * 4.6, y: -0.02, z: (rnd() - 0.4) * 1.6, sy: 0.8, color: i % 2 ? '#e46fae' : '#49ad82', top: i % 2 ? '#ffc0e0' : '#aaf09a', finish: 'fabric', seg: 12 });
     g.add(b.build('wing'));
@@ -497,6 +554,9 @@ export function garden(): EnvBuild {
   blocks[1].position.set(1.82, ground(1.82, 0.78), 0.78);
   blocks[1].rotation.y = 0.3;
 
+  // in the evening the wheel stands in their place
+  if (DUSK) blocks.forEach((b) => (b.visible = false));
+
   /* Dudley's little plane: Dream Wars */
   const pb = new ModelBuilder();
   pb.capsule(0.15, 0.42, { rz: Math.PI / 2, color: '#ff6fae', top: '#ffb8d8', finish: 'gloss' });
@@ -536,8 +596,8 @@ export function garden(): EnvBuild {
   /* clouds in front, over the edge of the garden */
   const front = [-1, 1].map((side) => {
     const b = new ModelBuilder();
-    for (let i = 0; i < 9; i++) puffs(b, side * (1.5 + i * 0.98), -0.3 + Math.min(i, 3) * 0.14 + rnd() * 0.12, 2.35 + rnd() * 0.3, 0.52 + rnd() * 0.16, 3, '#f0aee6', '#fffaff');
-    if (side > 0) for (let i = 0; i < 4; i++) puffs(b, -1.4 + i * 0.95, -0.36, 2.5, 0.42, 3, '#f2b6e8', '#fffaff');
+    for (let i = 0; i < 9; i++) puffs(b, side * (1.5 + i * 0.98), -0.3 + Math.min(i, 3) * 0.14 + rnd() * 0.12, 2.35 + rnd() * 0.3, 0.52 + rnd() * 0.16, 3, DUSK ? '#4a2496' : '#f0aee6', DUSK ? '#b569cf' : '#fffaff');
+    if (side > 0) for (let i = 0; i < 4; i++) puffs(b, -1.4 + i * 0.95, -0.36, 2.5, 0.42, 3, DUSK ? '#4a2496' : '#f2b6e8', DUSK ? '#b569cf' : '#fffaff');
     const g = still(b.build('front'));
     group.add(g);
     return g;
@@ -564,8 +624,10 @@ export function garden(): EnvBuild {
   target('castle', far, 4.4, 5);
   target('cushion', pillow, 2.9, 0.5, 0, 2.3);
   target('portal-dreamwars', plane, 1.3, 0.95, 0.05);
-  target('portal-dreamblocks', blocks[0], 0.6, 0.6);
-  target('portal-dreamblocks', blocks[1], 0.5, 0.5);
+  if (!DUSK) {
+    target('portal-dreamblocks', blocks[0], 0.6, 0.6);
+    target('portal-dreamblocks', blocks[1], 0.5, 0.5);
+  }
   front.forEach((f, i) => {
     const m = target(`cloud-${i}`, f, 6, 0.8, 0.05, 0.6);
     m.position.x = (i ? 1 : -1) * 4.6;
@@ -602,6 +664,20 @@ export function garden(): EnvBuild {
     catScale: SIZE,
     catRotY: 0,
     tappables: targets,
+    // evening: less light from the front, a lot along the edges of his fur
+    light: DUSK
+      ? (l) => {
+          l.hemi.color.set('#ffdcf4');
+          l.hemi.groundColor.set('#7a4cc0');
+          l.hemi.intensity = 1.15;
+          l.key.color.set('#ffe2c4');
+          l.key.intensity = 1.85;
+          l.fill.color.set('#a98bff');
+          l.fill.intensity = 0.95;
+          l.rim.color.set('#ff9ed2');
+          l.rim.intensity = 3.4;
+        }
+      : undefined,
     frame(w, h, cat) {
       const aspect = w / Math.max(1, h);
       // a step back for tall hats
@@ -614,11 +690,12 @@ export function garden(): EnvBuild {
       camera.setViewOffset(w, h, w / 2 - dudleyAt(w), (EYE - (top + LOW) / 2) / unit, w, h);
       const room = (w - dudleyAt(w)) * unit;
       // the castle peeps out between Dudley and the edge, whatever the shape of the screen
-      const castleX = clamp(room * 0.63, 1.45, 2.75);
+      const castleX = clamp(room * (DUSK ? 0.66 : 0.63), 1.45, 2.75);
       far.position.x = castleX * farther(CASTLE);
       far.scale.setScalar(0.8);
       heaven.u.uAspect.value = aspect;
       heaven.u.uSun.value.set((dudleyAt(w) + castleX / unit) / w, 0.55);
+      heaven.u.uCat.value = dudleyAt(w) / w;
       lamp.position.x = lampSpot + clamp((aspect - 2.2) * -0.12, -0.18, 0.06);
       wings.forEach((g) => (g.visible = aspect > 2.9));
       more.forEach((g) => (g.visible = aspect > 4));
@@ -689,7 +766,7 @@ export function garden(): EnvBuild {
         lampMat.color.setRGB(0.3 + 0.7 * power, 0.26 + 0.74 * power, 0.5 + 0.5 * power);
       }
       halo.material.opacity = 0.62 * burn;
-      lampLight.intensity = 5 * burn;
+      lampLight.intensity = (DUSK ? 9 : 5) * burn;
       flash += dt;
       const win = 0.85 + Math.sin(t * 1.4) * 0.12 + (flash < 2.4 ? (0.5 + 0.5 * Math.sin(flash * 17)) * 1.3 : 0);
       lights.forEach((m) => (m.emissiveIntensity = win));

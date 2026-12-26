@@ -9,7 +9,11 @@ import { Btn, CatAvatar, RarityChip } from '../ui/components';
 import { BackIcon, CrownIcon, InfoIcon, SparkleIcon, TrophyIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
 import { PodiumBlock } from '../ui/PodiumBlock';
-import { CollectionSection, GameCards, StatSection, joinedText } from '../ui/ProfileParts';
+import { CollectionSection, DreamCard, GameCards, StatSection, joinedText } from '../ui/ProfileParts';
+import { MoonValue, RankEmblem, RankName } from '../ui/moon';
+import { RANKS } from '../config/moon';
+import { moonOf } from '../core/moon';
+import { MOON_ON } from '../config/seasons';
 import { GAME_LOOK } from '../ui/gameLook';
 import { formatNumber } from '../core/util';
 import { HAS_VISITS } from '../services/houses';
@@ -25,6 +29,7 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
   const mine = Object.fromEntries(GAME_IDS.map((g) => [g, gameTrophies(save, g)])) as Record<GameId, number>;
   const skin = SKIN_MAP[e.skin] ?? SKIN_MAP.original;
   const total = scoreOf(e, 'all');
+  const myMoon = moonOf(save).full;
   const placed = e.score > 0;
   const place = (placed && e.rank <= 3 ? e.rank : 4) as 1 | 2 | 3 | 4;
   const talk = useTalk(() => linesOf(e, false));
@@ -52,32 +57,32 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
             <div className="podium-cat" data-cat={0}>
               <CatAvatar look={{ skin: e.skin, accessories: e.accessories }} kind="full" size={150} rarity={skin.rarity} ring={false} />
             </div>
-            <PodiumBlock place={place} num={placed ? e.rank : 0} score={e.score} points={byHighScore(filter)} stickers={e.podium} />
+            <PodiumBlock place={place} num={placed ? e.rank : 0} score={e.score} points={byHighScore(filter)} value={filter === 'moon' ? <MoonValue full={e.full} /> : undefined} stickers={e.podium} />
           </div>
           <div className="pl-side">
-            <h2 className="t-stroke">{e.name}</h2>
+            <h2 className="t-stroke">{MOON_ON ? <RankName rank={e.step} sign={0}>{e.name}</RankName> : e.name}</h2>
             <p className="pl-tag">
               #{e.tag}
               {e.joined && ` · ${joinedText(e.joined)}`}
             </p>
             <span className="pill">
-              <TrophyIcon className="pill-icon" />
-              {formatNumber(total)}
+              {MOON_ON ? <RankEmblem rank={e.step} size={34} className="pill-icon" /> : <TrophyIcon className="pill-icon" />}
+              {MOON_ON ? RANKS[e.step] : formatNumber(total)}
             </span>
             <ul className="pl-facts">
               <li>
                 <CrownIcon />
                 <span>
                   <b>{placed ? `Number ${e.rank}` : 'No place yet'}</b>
-                  <small>{filter === 'all' ? 'on the leaderboard' : `${byHighScore(filter) ? 'high score ' : ''}in ${GAMES[filter].name}`}</small>
+                  <small>{filter === 'moon' ? 'in completion' : filter === 'all' ? 'on the leaderboard' : `${byHighScore(filter) ? 'high score ' : ''}in ${GAMES[filter].name}`}</small>
                 </span>
               </li>
               {total > 0 && (
                 <li>
                   <i className="pl-dot" style={{ background: GAME_LOOK[best].dot }} />
                   <span>
-                    <b>{GAMES[best].name}</b>
-                    <small>best game</small>
+                    <b>{MOON_ON ? `${formatNumber(total)} trophies` : GAMES[best].name}</b>
+                    <small>{MOON_ON ? `most in ${GAMES[best].name}` : 'best game'}</small>
                   </span>
                 </li>
               )}
@@ -99,6 +104,7 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
           </div>
         </section>
 
+        {MOON_ON && <DreamCard full={e.full} rank={e.step} mine={myMoon} />}
         {HAS_VISITS && !e.isYou && (
           <Btn variant="gold" shine icon={<DoorIcon size={32} />} sound="open" className="pl-visit" onClick={() => push({ kind: 'visit', id: e.id, name: e.name })}>
             VISIT THEIR HOUSE

@@ -68,6 +68,9 @@ const EYES: Partial<Record<CatLook['skin'], [Iris, number]>> = {
   captainBlackpaw: ['tide', 0.7],
   moonwing: ['glade', 0.85],
   finalBoss: ['boss', 1],
+  dreamCatcher: ['lagoon', 0.75],
+  dreamKeeper: ['violet', 0.95],
+  dreamLegend: ['starlight', 1],
 };
 
 /** the eyes a player can choose himself (src/config/style.ts) */

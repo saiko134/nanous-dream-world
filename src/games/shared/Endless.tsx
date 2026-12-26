@@ -12,6 +12,8 @@ import { CheckIcon, CoinIcon, CrownIcon, RestartIcon, TabPlayIcon, TrophyIcon } 
 import { EnergyGain, toMenu } from './GameUI';
 import { HomeGainRow } from '../../ui/home';
 import { RoadGainRow } from '../../ui/road';
+import { MoonGainRow } from '../../ui/moonHub';
+import { MOON_ON } from '../../config/seasons';
 
 /** The trophies of this run (every run starts at zero), and how far it is to the next one. `points`: the score of this run, `kept`: how much of it was booked already when the screen opened (a run that was put away). */
 export function TrophyRing({ game, points, kept = 0 }: { game: EndlessGameId; points: number; kept?: number }) {
@@ -109,6 +111,7 @@ export function EndlessResults({
             </span>
           )}
         </div>
+        {MOON_ON && <MoonGainRow show={step >= 3} onOpen={onHome} />}
         <div className={`rs-rewards ${step >= 3 ? 'show' : ''}`}>
           <div className="rs-reward">
             <TrophyIcon />

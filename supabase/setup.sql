@@ -16,7 +16,11 @@
 --     of Color Sort and of Fridge Dreams.
 --   * Dream Blocks, Dream Wars and Dudley Jump are endless: every point ever
 --     scored becomes trophies (17, 350 and 295 points each since 2.1.2), with
---     a ceiling of 5000.
+--     a ceiling of 5000 until London 2027 begins and of 10000 from then on.
+--   * Completion (added in 2.6.0) is how far somebody is on the way to 100%, in
+--     hundredths of a percent. Levels and endless games count for 75% of it and
+--     come from the results above; the rest is what the game says about
+--     Dudley's house and the collection, never more than there is to get.
 --   * Jewel Dreams left the game in 2.1.0. Results of it that were sent before
 --     stay in the table, but nothing counts or shows them any more.
 -- ============================================================================
@@ -33,6 +37,8 @@ create table if not exists public.players (
 alter table public.players add column if not exists podium jsonb not null default '[]'::jsonb;
 -- what others see on their profile: collection, pass tier and stats (added in 1.5.0)
 alter table public.players add column if not exists about jsonb;
+-- the highest completion ever, 0 to 10000: a rank stays, also when new levels make 100% further away (added in 2.6.0)
+alter table public.players add column if not exists dream_peak integer not null default 0;
 
 -- what is possible in each level (filled at the end of this script)
 create table if not exists public.level_facts (
@@ -246,7 +252,12 @@ select
   coalesce(j.best, 0)                                               as dj_best,
   coalesce(r.dr_n, 0)::int                                          as dr_completed,
   coalesce(r.cs_n, 0)::int                                          as cs_completed,
-  coalesce(r.fd_n, 0)::int                                          as fd_completed
+  coalesce(r.fd_n, 0)::int                                          as fd_completed,
+  coalesce(r.dr_s, 0)::int                                          as dr_stars,
+  coalesce(r.cs_s, 0)::int                                          as cs_stars,
+  coalesce(r.fd_s, 0)::int                                          as fd_stars,
+  m.completion,
+  greatest(p.dream_peak, m.completion)                              as dream_peak
 from public.players p
 left join (
   select
@@ -256,7 +267,11 @@ left join (
     sum(trophies) filter (where level_id like 'fd-%') as fd,
     count(*) filter (where level_id like 'dr-%') as dr_n,
     count(*) filter (where level_id like 'cs-%') as cs_n,
-    count(*) filter (where level_id like 'fd-%') as fd_n
+    count(*) filter (where level_id like 'fd-%') as fd_n,
+    -- one star for finishing and one per challenge
+    sum((trophies - 25) / 5) filter (where level_id like 'dr-%') as dr_s,
+    sum((trophies - 25) / 5) filter (where level_id like 'cs-%') as cs_s,
+    sum((trophies - 25) / 5) filter (where level_id like 'fd-%') as fd_s
   from public.level_results
   group by player_id
 ) r on r.player_id = p.id
@@ -268,10 +283,30 @@ cross join lateral (
     public.paced(p.id, 'dr', coalesce(r.dr, 0)) as dr,
     public.paced(p.id, 'cs', coalesce(r.cs, 0)) as cs,
     public.paced(p.id, 'fd', coalesce(r.fd, 0)) as fd,
-    least(5000, public.paced(p.id, 'db', coalesce(b.points, 0) / 17)) as db,
-    least(5000, public.paced(p.id, 'dw', coalesce(w.points, 0) / 350)) as dw,
-    least(5000, public.paced(p.id, 'dj', coalesce(j.points, 0) / 295)) as dj
-) t;
+    least(c.top, public.paced(p.id, 'db', coalesce(b.points, 0) / 17)) as db,
+    least(c.top, public.paced(p.id, 'dw', coalesce(w.points, 0) / 350)) as dw,
+    least(c.top, public.paced(p.id, 'dj', coalesce(j.points, 0) / 295)) as dj
+  -- London 2027 begins at midnight in Amsterdam (LONDON_STARTS in src/config/seasons.ts)
+  from (select case when now() >= timestamptz '2026-12-26 23:00:00+00' then 10000 else 5000 end as top) c
+) t
+-- completion: the same sum as in src/core/moon.ts (tests/moon compares them)
+cross join lateral (
+  select case when bool_and(x.have >= x.whole) then 10000 else least(9999, floor(sum(x.weight * least(x.have, x.whole)::numeric / x.whole) * 100 + 0.000001))::int end as completion
+  from (values
+    (20, coalesce(r.dr_s, 0)::bigint, 375),
+    (20, coalesce(r.cs_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'extra')::int, 0), 828),
+    (20, coalesce(r.fd_s, 0)::bigint, 750),
+    (5, t.db, 10000),
+    (5, t.dw, 10000),
+    (5, t.dj, 10000),
+    (5, coalesce((p.about -> 'dream' ->> 'hearts')::int, 0), 2320),
+    (5, coalesce((p.about -> 'dream' ->> 'cosy')::int, 0), 2230),
+    (5, coalesce((p.about -> 'dream' ->> 'wishes')::int, 0) + coalesce((p.about -> 'dream' ->> 'plushes')::int, 0), 33),
+    -- (the outfit he starts with is not a find)
+    (10, coalesce(jsonb_array_length(p.about -> 'skins') - 1, 0) + coalesce(jsonb_array_length(p.about -> 'wear'), 0)
+       + coalesce(jsonb_array_length(p.about -> 'stickers'), 0) + coalesce((p.about -> 'dream' ->> 'style')::int, 0), 75)
+  ) as x (weight, have, whole)
+) m;
 
 -- ---------------------------------------------------------------------------
 -- Everyone may read the board, nobody may write to a table directly.
@@ -333,7 +368,7 @@ declare
   all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'gardenGnome', 'bumblebee',
                                         'rockStar', 'windUp', 'moonJelly', 'phoenix', 'palaceGuard', 'barnabyWick', 'juniperQuill', 'bigDudley', 'herMeowjesty',
                                         'crimsonHex', 'pantherPrincess', 'drDuddley', 'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh',
-                                        'captainBlackpaw', 'moonwing', 'finalBoss'];
+                                        'captainBlackpaw', 'moonwing', 'finalBoss', 'dreamCatcher', 'dreamKeeper', 'dreamLegend'];
   all_wear     constant text[] := array['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace', 'legWarmers', 'tailBow', 'rainBoots',
                                         'explorerPack', 'balloonBunch', 'tailRings', 'goldBangles', 'rollerSkates', 'midnightCape', 'tailLight', 'dragonWings', 'sunHat',
                                         'grandMoustache', 'flowerLei', 'cactusHat', 'starGlasses', 'firstPlace', 'holidayCamera', 'bunnySlippers', 'bubbleGum', 'ukulele',
@@ -344,7 +379,7 @@ declare
                                         'bowlerRose', 'unionScarf', 'unionShades', 'shinySpats', 'pocketWatch', 'timeForTea', 'magnifier', 'lampTail', 'percyPigeon',
                                         'bagpipes', 'grandRuff', 'stormBrolly', 'crownJewels', 'topDeck', 'friendLocket', 'sleepMask', 'chefHat', 'builderHat',
                                         'goldenKey', 'partyHat', 'roundSpecs', 'schoolScarf', 'practiceBroom', 'firstWand', 'postOwl', 'wizardHat',
-                                        'potionTail'];
+                                        'potionTail', 'moonLantern', 'auroraWings'];
   all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish',
                                         'ironMask', 'donut', 'rainbow', 'blossom', 'ghostCat', 'zoomies', 'bigWave', 'sushiCat', 'snowGlobe',
                                         'rocketCat', 'ufo', 'goldenAnkh', 'treasure', 'redBus', 'teaPot', 'rainyDay', 'cheerio', 'phoneBox',
@@ -352,6 +387,8 @@ declare
                                         'partyBus', 'guardCat', 'royalBus', 'crownPaw', 'goldTicket'];
   all_stats    constant text[] := array['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
                                         'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'];
+  -- what counts for completion and does not follow from the results, and how much of it there is
+  all_dream    constant jsonb := '{"extra": 78, "hearts": 2320, "cosy": 2230, "wishes": 27, "plushes": 6, "style": 27}';
   card       jsonb;
   uid        uuid := auth.uid();
   clean      text;
@@ -428,8 +465,9 @@ begin
     ) q;
   end if;
 
-  -- the profile: only for show (no trophies come from it), but still only known
-  -- items and plain numbers. An older version of the game does not send it.
+  -- the profile: no trophies come from it, only a part of the completion. So
+  -- only known items, and never a higher number than there is to get.
+  -- An older version of the game does not send it.
   if jsonb_typeof(payload -> 'about') = 'object' then
     card := payload -> 'about';
     select jsonb_build_object(
@@ -449,7 +487,15 @@ begin
       'stats', (
         select jsonb_object_agg(k, case when jsonb_typeof(card -> 'stats' -> k) = 'number' then trunc(least(1000000000000, greatest(0, (card -> 'stats' ->> k)::numeric))) else 0 end)
         from unnest(all_stats) as a(k)
-      )
+      ),
+      -- (a version that does not know about completion leaves it as it was)
+      'dream', case
+        when jsonb_typeof(card -> 'dream') = 'object' then (
+          select jsonb_object_agg(a.key, case when jsonb_typeof(card -> 'dream' -> a.key) = 'number' then trunc(least(a.value::numeric, greatest(0, (card -> 'dream' ->> a.key)::numeric))) else 0 end)
+          from jsonb_each_text(all_dream) a
+        )
+        else (select p.about -> 'dream' from public.players p where p.id = uid)
+      end
     ) into card;
   end if;
 
@@ -555,6 +601,11 @@ begin
         where excluded.points > public.jump_results.points or excluded.best > public.jump_results.best;
     end if;
   end if;
+
+  -- a rank somebody has reached stays
+  update public.players p set dream_peak = l.completion
+  from public.leaderboard l
+  where l.player_id = uid and p.id = uid and l.completion > p.dream_peak;
 
   -- the game shows the same numbers as the board
   return jsonb_build_object('ok', true, 'player', uid)

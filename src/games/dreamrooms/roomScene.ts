@@ -3,7 +3,8 @@
  * ambient animation. Used by the game, the gallery thumbnails and previews.
  */
 import * as THREE from 'three';
-import { ModelBuilder, contactShadow, isShared } from '../../three/builder';
+import { ModelBuilder, contactShadow, isShared, moveTo } from '../../three/builder';
+import { SoftMaterial } from '../../three/softMaterial';
 import { Batcher } from '../../three/batch';
 import { useEnv } from '../../three/env';
 import { buildShell, type RoomShell } from './roomShell';
@@ -65,12 +66,20 @@ function cloudBase(room: ResolvedRoom): THREE.Group {
   return g;
 }
 
-export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { all?: boolean; batch?: boolean } = {}): RoomScene {
+export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { all?: boolean; batch?: boolean; /** walls, floor and clouds sleep in the dark until something wakes them (wake.ts) */ wake?: boolean } = {}): RoomScene {
   const scene = new THREE.Scene();
   useEnv(scene, 0.45);
   const shell = room.def.site ? buildSite(room) : buildShell(room);
   scene.add(shell.group);
-  if (!room.def.site) scene.add(cloudBase(room));
+  const clouds = room.def.site ? null : cloudBase(room);
+  if (clouds) scene.add(clouds);
+  if (opts.wake)
+    for (const g of [shell.group, clouds])
+      if (g)
+        moveTo(g, 'wake').traverse((o) => {
+          const m = (o as THREE.Mesh).material;
+          if (m instanceof SoftMaterial) m.wake = true;
+        });
   const items = new THREE.Group();
   items.name = 'items';
   scene.add(items);
@@ -127,12 +136,12 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
   if (opts.all) for (const s of room.slots) place(s);
 
   const glowMats = () => {
-    const out: { m: THREE.MeshLambertMaterial; flicker: boolean }[] = [];
+    const out: { m: THREE.MeshLambertMaterial; o: THREE.Object3D; flicker: boolean }[] = [];
     for (const obj of objs.values()) {
       const def = itemDef(obj.userData.kind);
       obj.traverse((o) => {
         const m = o as THREE.Mesh;
-        if (m.isMesh && m.userData.glow) out.push({ m: m.material as THREE.MeshLambertMaterial, flicker: def.anim === 'flicker' });
+        if (m.isMesh && m.userData.glow) out.push({ m: m.material as THREE.MeshLambertMaterial, o: obj, flicker: def.anim === 'flicker' });
       });
     }
     return out;
@@ -190,8 +199,8 @@ export function buildRoomScene(room: ResolvedRoom, art: PostCtx['art'], opts: { 
       }
       const lit = rs.lit;
       for (const g of glowCache!) {
-        const target = 0.22 + lit * 1.25;
-        const fl = g.flicker && lit > 0 ? 0.85 + Math.sin(t * 13 + Math.sin(t * 7.3) * 2) * 0.08 + Math.sin(t * 23) * 0.05 : 1;
+        const target = 0.22 + Math.max(lit * 1.25, g.o.userData.on ? 0.85 : 0);
+        const fl = g.flicker && (lit > 0 || g.o.userData.on) ? 0.85 + Math.sin(t * 13 + Math.sin(t * 7.3) * 2) * 0.08 + Math.sin(t * 23) * 0.05 : 1;
         g.m.emissiveIntensity = damp(g.m.emissiveIntensity, target * fl, 10, dt);
       }
       for (const obj of objs.values()) {

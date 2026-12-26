@@ -19,9 +19,32 @@ export interface SoftOpts extends THREE.MeshLambertMaterialParameters {
   metal?: number;
   /** strength of the dreamy light along the edges */
   rim?: number;
+  /** asleep in the dark until the colour reaches it (the walls and the floor of a Dream Room) */
+  wake?: boolean;
 }
 
+/** where a sleeping room is awake already: one set, because only one room is played at a time (games/dreamrooms/wake.ts) */
+export const WAKE = {
+  /** floor, left wall and right wall in red, green and blue */
+  wakeMap: { value: null as THREE.Texture | null },
+  /** width, height and depth of the room */
+  wakeSize: { value: new THREE.Vector3(1, 1, 1) },
+  /** 1 between walls, 0 out in the open */
+  wakeIn: { value: 1 },
+  /** the whole room at once */
+  wakeAll: { value: 1 },
+  /** how much the edge of the light shimmers */
+  wakeFront: { value: 0 },
+  /** the light that Dudley carries with him: where, and how far it reaches */
+  wakeCat: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** the colour of the moonlight */
+  wakeNight: { value: new THREE.Vector3(0.2, 0.15, 0.5) },
+};
+
 const VERTEX = /* glsl */ `
+#ifdef SOFT_WAKE
+  varying vec3 vWakeAt;
+#endif
 centroid varying vec3 vSoftN;
 centroid varying vec3 vSoftV;
 centroid varying vec3 vSoftLight;
@@ -56,6 +79,9 @@ void main() {
   #include <worldpos_vertex>
   transformedNormal = normalize( transformedNormal );
   #include <shadowmap_vertex>
+  #ifdef SOFT_WAKE
+    vWakeAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+  #endif
   vec3 n = transformedNormal;
   vSoftN = n;
   vSoftV = - mvPosition.xyz;
@@ -102,6 +128,29 @@ centroid varying vec3 vSoftLight;
 #include <shadowmap_pars_fragment>
 #if SOFT_SHINE == 2
   #include <envmap_common_pars_fragment>
+#endif
+#ifdef SOFT_WAKE
+  varying vec3 vWakeAt;
+  uniform sampler2D wakeMap;
+  uniform vec3 wakeSize;
+  uniform float wakeIn;
+  uniform float wakeAll;
+  uniform float wakeFront;
+  uniform vec3 wakeNight;
+  uniform vec4 wakeCat;
+  vec3 dreaming( const in vec3 c ) {
+    vec3 at = vWakeAt / wakeSize;
+    float left = wakeIn * step( vWakeAt.x, 0.14 ) * step( 0.03, vWakeAt.y );
+    float right = wakeIn * step( vWakeAt.z, 0.14 ) * step( 0.03, vWakeAt.y ) * ( 1.0 - left );
+    vec2 spot = left > 0.5 ? at.zy : right > 0.5 ? at.xy : at.xz;
+    vec3 map = texture2D( wakeMap, clamp( spot, 0.007, 0.993 ) ).rgb;
+    float awake = max( wakeAll, left > 0.5 ? map.g : right > 0.5 ? map.b : map.r );
+    awake = max( awake, smoothstep( wakeCat.w, wakeCat.w * 0.62, distance( vWakeAt, wakeCat.xyz ) ) );
+    // asleep: moonlight, with only a memory of the colours
+    vec3 night = mix( vec3( dot( c, vec3( 0.3, 0.55, 0.15 ) ) ), c, 0.3 ) * wakeNight + wakeNight * 0.07;
+    float edge = awake * ( 1.0 - awake ) * 4.0;
+    return mix( night, c, awake ) + vec3( 1.0, 0.56, 0.3 ) * edge * edge * ( 0.07 + wakeFront * 0.34 );
+  }
 #endif
 #if SOFT_SHINE > 0
   // how much of a light is mirrored towards the eye by a slightly rough surface
@@ -176,6 +225,9 @@ void main() {
   #endif
   float edge = 1.0 - nv;
   col += totalEmissiveRadiance + vec3( 1.0, 0.768, 0.887 ) * edge * edge * edge * SOFT_RIM;
+  #ifdef SOFT_WAKE
+    col = dreaming( col );
+  #endif
   gl_FragColor = vec4( col, diffuseColor.a );
   #include <opaque_fragment_soft>
   #include <tonemapping_fragment>
@@ -187,13 +239,15 @@ export class SoftMaterial extends THREE.MeshLambertMaterial {
   rough = 1;
   metal = 0;
   rim = 0;
+  wake = false;
 
   constructor(o: SoftOpts = {}) {
     super();
-    const { rough, metal, rim, ...rest } = o;
+    const { rough, metal, rim, wake, ...rest } = o;
     this.rough = rough ?? 1;
     this.metal = metal ?? 0;
     this.rim = rim ?? 0;
+    this.wake = !!wake;
     this.setValues(rest);
   }
 
@@ -206,11 +260,12 @@ export class SoftMaterial extends THREE.MeshLambertMaterial {
     this.rough = source.rough;
     this.metal = source.metal;
     this.rim = source.rim;
+    this.wake = source.wake;
     return this;
   }
 
   customProgramCacheKey(): string {
-    return `soft${this.shine}:${this.shine ? this.rough : 1}:${this.metal}:${this.rim}`;
+    return `soft${this.shine}:${this.shine ? this.rough : 1}:${this.metal}:${this.rim}${this.wake ? ':wake' : ''}`;
   }
 
   onBeforeCompile(shader: THREE.WebGLProgramParametersWithUniforms): void {
@@ -221,8 +276,10 @@ export class SoftMaterial extends THREE.MeshLambertMaterial {
       `#define SOFT_A2 ${f(this.rough ** 4)}`,
       `#define SOFT_METAL ${f(this.metal)}`,
       `#define SOFT_RIM ${f(this.rim)}`,
+      ...(this.wake ? ['#define SOFT_WAKE'] : []),
     ].join('\n');
-    shader.vertexShader = VERTEX;
+    if (this.wake) Object.assign(shader.uniforms, WAKE);
+    shader.vertexShader = this.wake ? `#define SOFT_WAKE\n${VERTEX}` : VERTEX;
     shader.fragmentShader = `${head}\n${FRAGMENT.replace('#include <opaque_fragment_soft>', this.transparent ? '' : 'gl_FragColor.a = 1.0;')}`;
   }
 }

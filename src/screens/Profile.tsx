@@ -5,7 +5,9 @@ import { useGame, totalTrophies } from '../core/store';
 import { Btn, CatAvatar, Modal } from '../ui/components';
 import { BackIcon, EditIcon, TrophyIcon, CoinIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
-import { CollectionSection, GameCards, StatSection, joinedText } from '../ui/ProfileParts';
+import { CollectionSection, DreamCard, GameCards, StatSection, joinedText } from '../ui/ProfileParts';
+import { RankName } from '../ui/moon';
+import { MOON_ON } from '../config/seasons';
 import { RARITIES, SKIN_MAP } from '../config/cosmetics';
 import { NAME_MAX, tagFromId, validateName } from '../core/names';
 import { myEntry } from '../services/leaderboard';
@@ -20,6 +22,7 @@ import { linesOf } from '../ui/catLines';
 
 export function ProfileScreen() {
   const pop = useNav((s) => s.pop);
+  const push = useNav((s) => s.push);
   const look = usePlayerLook();
   const s = useGame();
   const [renaming, setRenaming] = useState(false);
@@ -49,7 +52,7 @@ export function ProfileScreen() {
             <CatAvatar look={look} kind="full" size={172} rarity={rarity} ring={false} />
           </div>
           <div className="pc-name">
-            <h2 className="t-stroke">{s.profile.name}</h2>
+            <h2 className="t-stroke">{MOON_ON ? <RankName rank={me.step} sign={34}>{s.profile.name}</RankName> : s.profile.name}</h2>
             <Btn round size="s" variant="cream" icon={<EditIcon />} ariaLabel="Rename" onClick={() => setRenaming(true)} />
           </div>
           <div className="pc-tag">
@@ -67,6 +70,7 @@ export function ProfileScreen() {
           </div>
         </div>
 
+        {MOON_ON && <DreamCard full={me.full} rank={me.step} onOpen={() => push({ kind: 'moon' })} />}
         <GameCards e={me} />
         <CollectionSection card={me.card} own />
         <StatSection e={me} card={me.card} />

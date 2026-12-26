@@ -170,7 +170,7 @@ export function DressingRoom({ active, hidden }: { active: boolean; hidden: bool
       </div>
 
       <div className="lk-panel">
-        <div className="lk-rails hidden-scroll" role="tablist" aria-label="What he is wearing" data-scroll>
+        <div className="lk-rails h-scroll hidden-scroll" role="tablist" aria-label="What he is wearing" data-scroll>
           {RAILS.map(({ id, label, Icon }) => (
             <button key={id} role="tab" aria-selected={rail === id} aria-label={label} className={`lk-rail ${rail === id ? 'on' : ''}`} onClick={(e) => {
                 const el = e.currentTarget;

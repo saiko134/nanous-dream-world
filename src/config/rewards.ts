@@ -7,8 +7,9 @@
  * Color Sort and Fridge Dreams: 250 levels × 40 = 10,000.
  *
  * The endless games have no levels: every point you ever score there counts
- * towards trophies, with a ceiling of 5,000.
+ * towards trophies, with a ceiling of 10,000 (5,000 until 2.6.0).
  */
+import { MOON_ON } from './seasons';
 import { PER_WORLD, type EndlessGameId, type GameId, type LevelGameId } from './games';
 
 /** what a hint costs in the puzzle games */
@@ -47,7 +48,7 @@ export const CHALLENGES: Record<LevelGameId, [ChallengeDef, ChallengeDef]> = {
  * The same numbers are in supabase/setup.sql.
  */
 export const POINTS_PER_TROPHY: Record<EndlessGameId, number> = { dreamblocks: 17, dreamwars: 350, dudleyjump: 295 };
-export const ENDLESS_MAX_TROPHIES = 5000;
+export const ENDLESS_MAX_TROPHIES = MOON_ON ? 10000 : 5000;
 
 /**
  * Trophies at another pace, as the server says (trophy_pace in setup.sql; nearly

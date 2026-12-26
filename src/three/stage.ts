@@ -86,7 +86,8 @@ class StageRenderer {
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1.05;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    // (the soft kind turns itself into this one at the first picture, and then every shader is made all over again)
+    r.shadowMap.type = THREE.PCFShadowMap;
     r.setClearColor(0x000000, 0);
     r.domElement.style.width = '100%';
     r.domElement.style.height = '100%';

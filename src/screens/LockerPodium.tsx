@@ -8,6 +8,9 @@ import { Btn, CatAvatar } from '../ui/components';
 import { BrushIcon } from '../ui/icons';
 import { EnergyIcon } from '../ui/pass';
 import { PodiumBlock } from '../ui/PodiumBlock';
+import { MoonValue } from '../ui/moon';
+import { useMoon } from '../core/moon';
+import { MOON_ON } from '../config/seasons';
 import { ChestPic } from '../ui/road';
 import { Sticker } from '../ui/stickers';
 import { useSeason } from '../ui/useSeason';
@@ -17,6 +20,7 @@ export function LockerPodium() {
   const look = usePlayerLook();
   const name = useGame((s) => s.profile?.name ?? '');
   const score = useGame((s) => totalTrophies(s));
+  const { full } = useMoon();
   const podium = useGame((s) => s.podium);
   const owned = useGame((s) => s.ownedStickers);
   const newItems = useGame((s) => s.newItems);
@@ -35,7 +39,7 @@ export function LockerPodium() {
         <span className="podium-name">
           <b>{name}</b>
         </span>
-        <PodiumBlock place={1} score={score} stickers={podium}>
+        <PodiumBlock place={1} score={score} value={MOON_ON ? <MoonValue full={full} /> : undefined} stickers={podium}>
           {!podium.length && owned.length > 0 && <span className="lk-invite">Tap to decorate</span>}
         </PodiumBlock>
       </button>

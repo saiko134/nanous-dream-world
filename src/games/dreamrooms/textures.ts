@@ -1,24 +1,20 @@
 /** Procedural canvas textures for floors, wallpapers, window views and paintings. */
 import * as THREE from 'three';
 import { mulberry32 } from '../../core/util';
+import { ownTexture } from '../../three/ownTexture';
 import { tint } from './items/kit';
 
 export type FloorStyle = 'wood' | 'tile' | 'checker' | 'carpet' | 'marble' | 'sand' | 'cloud' | 'grass' | 'tatami' | 'stone' | 'water';
 export type WallStyle = 'plain' | 'stripes' | 'dots' | 'hearts' | 'stars' | 'panel' | 'brick' | 'tiles' | 'wood' | 'damask' | 'waves' | 'leaves' | 'shoji' | 'paws' | 'fish' | 'rainbow';
 export type SkyStyle = 'day' | 'sunset' | 'night' | 'underwater' | 'dawn';
 
-const cache = new Map<string, THREE.CanvasTexture>();
+const cache = new Map<string, THREE.DataTexture>();
 
-function make(key: string, w: number, h: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true) {
+/** `plain`: its main colour, for a phone that cannot draw it */
+function make(key: string, w: number, h: number, plain: string, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, repeat = true) {
   const hit = cache.get(key);
   if (hit) return hit;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d')!;
-  draw(g, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = ownTexture(w, h, draw, plain);
   t.anisotropy = 4;
   if (repeat) {
     t.wrapS = THREE.RepeatWrapping;
@@ -66,9 +62,9 @@ function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
 }
 
 /** Floor texture covering 1 world unit per repeat (256 px). */
-export function floorTexture(style: FloorStyle, c1: string, c2?: string): THREE.CanvasTexture {
+export function floorTexture(style: FloorStyle, c1: string, c2?: string): THREE.DataTexture {
   const b = c2 ?? tint(c1, -0.06);
-  return make(`floor:${style}:${c1}:${b}`, 256, 256, (g, w, h) => {
+  return make(`floor:${style}:${c1}:${b}`, 256, 256, c1, (g, w, h) => {
     const r = mulberry32(5);
     g.fillStyle = c1;
     g.fillRect(0, 0, w, h);
@@ -244,9 +240,9 @@ export function floorTexture(style: FloorStyle, c1: string, c2?: string): THREE.
 }
 
 /** Wallpaper texture; one repeat = 1 world unit. */
-export function wallTexture(style: WallStyle, c1: string, c2?: string): THREE.CanvasTexture {
+export function wallTexture(style: WallStyle, c1: string, c2?: string): THREE.DataTexture {
   const b = c2 ?? tint(c1, 0.08);
-  return make(`wall:${style}:${c1}:${b}`, 256, 256, (g, w, h) => {
+  return make(`wall:${style}:${c1}:${b}`, 256, 256, c1, (g, w, h) => {
     const r = mulberry32(9);
     g.fillStyle = c1;
     g.fillRect(0, 0, w, h);
@@ -438,11 +434,12 @@ export function wallTexture(style: WallStyle, c1: string, c2?: string): THREE.Ca
 }
 
 /** Painted view through a window. */
-export function skyTexture(style: SkyStyle): THREE.CanvasTexture {
+export function skyTexture(style: SkyStyle): THREE.DataTexture {
   return make(
     `sky:${style}`,
     256,
     256,
+    { day: '#cdeaff', dawn: '#ffd0e6', sunset: '#ffc69a', night: '#3c2f8a', underwater: '#5ec0d8' }[style],
     (g, w, h) => {
       const r = mulberry32(17);
       const stops: Record<SkyStyle, string[]> = {
@@ -511,11 +508,12 @@ export function skyTexture(style: SkyStyle): THREE.CanvasTexture {
 }
 
 /** A painted landscape for the frames on the wall. */
-export function paintingTexture(seed: number): THREE.CanvasTexture {
+export function paintingTexture(seed: number): THREE.DataTexture {
   return make(
     `paint:${seed}`,
     256,
     200,
+    '#ffd1e0',
     (g, w, h) => {
       const r = mulberry32(seed * 31 + 7);
       const pals = [

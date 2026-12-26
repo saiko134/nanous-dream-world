@@ -43,7 +43,7 @@ export interface Season {
   name: string;
   tagline: string;
   energy: string;
-  /** the moment it opens, and the moment it closes for good (nine in the evening in Amsterdam) */
+  /** the moment it opens, and the moment it closes for good */
   starts: number;
   ends: number;
   rewards: PassReward[];
@@ -395,6 +395,20 @@ export function countTowards(pass: PassState, delta: Partial<Record<Metric, numb
 export function waitingTiers(pass: PassState): PassTier[] {
   const n = tierAt(pass.energy);
   return TIERS.slice(0, n).filter((t) => !pass.claimed.includes(t.tier));
+}
+
+/**
+ * What somebody had reached in the season before this one and never picked up:
+ * nobody loses a reward because the next season came along overnight.
+ */
+export function leftBehind(raw: unknown): PassReward[] {
+  const p = (raw && typeof raw === 'object' ? raw : {}) as Partial<PassState>;
+  const old = p.season && p.season !== PASS.id && Object.hasOwn(SEASONS, p.season) ? SEASONS[p.season as SeasonId] : undefined;
+  if (!old || old.starts > PASS.starts || !Number.isFinite(p.energy)) return [];
+  const claimed = Array.isArray(p.claimed) ? p.claimed : [];
+  return tiersOf(old)
+    .filter((t) => (p.energy as number) >= t.total && !claimed.includes(t.tier))
+    .map((t) => t.reward);
 }
 
 /** Whatever a save holds: made safe, and started afresh for a new season. */

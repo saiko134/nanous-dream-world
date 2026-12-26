@@ -70,7 +70,9 @@ export function useSeason(): SeasonClock {
         return n.left === c.left && n.over === c.over && n.gone === c.gone && n.soon === c.soon ? c : n;
       });
       const ms = PASS_ENDS - seasonNow();
-      timer = window.setTimeout(tick, ms > 0 && ms < 3600_000 ? 1000 : 15_000);
+      // (the next season waits until everything is closed: then it should not take long)
+      const waiting = seasonAt(seasonNow()) !== PASS.id;
+      timer = window.setTimeout(tick, waiting || (ms > 0 && ms < 3600_000) ? 1000 : 15_000);
     };
     tick();
     // back from the background: right at once

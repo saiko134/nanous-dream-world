@@ -11,6 +11,7 @@ import { FrameIcon } from '../ui/lockerIcons';
 import { DressingRoom } from './DressingRoom';
 import { LockerGallery } from './LockerGallery';
 import { LockerPodium } from './LockerPodium';
+import { slideTabs } from '../ui/slide';
 
 const PLACES = [
   { id: 'clothes', label: 'CLOTHES', Icon: HangerIcon },
@@ -24,23 +25,24 @@ export function LockerTab({ active }: { active: boolean }) {
   const freshSticker = useGame((s) => s.ownedStickers.some((id) => s.newItems.includes(id)));
   const freshClothes = useGame((s) => [...s.ownedSkins, ...s.ownedAccessories].some((id) => s.newItems.includes(id)));
   const at = PLACES.findIndex((p) => p.id === place);
+  const go = (id: Place) => {
+    if (place === id) return;
+    sfx('tab');
+    setPlace(id);
+  };
   return (
     <div className={`locker-tab in-${place}`}>
       {/* the dressing room stays ready behind the others: its 3D picture takes a moment to make */}
       <DressingRoom active={active && place === 'clothes'} hidden={place !== 'clothes'} />
       {place === 'podium' && <LockerPodium />}
       {place === 'gallery' && <LockerGallery />}
-      <div className="lk-switch" role="tablist" style={{ ['--at' as string]: at }}>
+      <div className="lk-switch" role="tablist" style={{ ['--at' as string]: at }} {...slideTabs(PLACES.length, at, (i) => go(PLACES[i].id))}>
         {PLACES.map(({ id, label, Icon }) => (
           <button
             key={id}
             role="tab"
             aria-selected={place === id}
-            onClick={() => {
-              if (place === id) return;
-              sfx('tab');
-              setPlace(id);
-            }}
+            onClick={() => go(id)}
           >
             <Icon size={21} />
             {label}

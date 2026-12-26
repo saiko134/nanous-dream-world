@@ -161,10 +161,10 @@ export function UpdatesScreen() {
           )}
           {i === 0 && u.show && u.show.skins.length > 0 && (
             <div className="upd-show" aria-hidden>
-              <span className={`upd-row ${u.show.skins.length < 4 ? 'is-few' : ''}`} style={{ ['--mid' as string]: (u.show.skins.length - 1) / 2 }}>
+              <span className={`upd-row ${u.show.skins.length < 4 ? 'is-few' : ''}`} style={{ ['--mid' as string]: (u.show.skins.length - 1) / 2, ...(u.show.size ? { ['--gap' as string]: '33%' } : {}) }}>
                 {u.show.skins.map((id, n) => (
                   <span key={id} style={{ ['--n' as string]: n }}>
-                    <CatAvatar look={{ skin: id }} kind="full" size={u.show!.skins.length < 4 ? 172 : 84} ring={false} />
+                    <CatAvatar look={{ skin: id }} kind="full" size={u.show!.size ?? (u.show!.skins.length < 4 ? 172 : 84)} ring={false} />
                   </span>
                 ))}
               </span>

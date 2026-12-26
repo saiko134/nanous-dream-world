@@ -12,7 +12,7 @@ import { ART_AT, ART_COUNT, ART_WORLDS, WISH_LEVELS, artFlag, artOf, levelOfArt,
 import { COLORS, SETS } from '../src/games/colorsort/palette';
 import { PREVIEW_FILMS } from '../src/games/colorsort/SortPreview';
 import { mulberry32 } from '../src/core/util';
-import { careless } from './sortPlayer';
+import { careless, wishful } from './sortPlayer';
 
 const tube = (units: number[], more: Partial<TubeDef> = {}): TubeDef => ({ units, cap: 4, ...more });
 const all = Array.from({ length: SORT_COUNT }, (_, i) => i);
@@ -260,11 +260,11 @@ describe('wishes', () => {
   const wayOf = (l: (typeof levels)[number]) => solve(new Sort(l.tubes).tubes, 60_000, 1.6).moves!;
   const steps = (way: [number, number][]) => way.map(([from, to]) => ({ from, to }));
 
-  test('every wish can come true, and not by itself', () => {
+  test.each([false, true])('every wish can come true, and not by itself (gentle: %s)', (gentle) => {
     const seen = new Map<string, number>();
     let second = 0;
     const check = (l: (typeof levels)[number], turn: number, start: Tube[], way: [number, number][]) => {
-      const w = nextWish(turn, start, way, l.index >= 100);
+      const w = nextWish(turn, start, way, l.index >= 100, gentle);
       if (!w) return null;
       seen.set(w.kind, (seen.get(w.kind) ?? 0) + 1);
       expect(judge(w, start, steps(way)).over, `level ${l.index + 1}: ${w.kind}`).toBe('yes');
@@ -294,6 +294,27 @@ describe('wishes', () => {
     // all five of them come by, none much more than the others
     expect([...seen.keys()].sort()).toEqual([...WISH_KINDS].sort());
     for (const [kind, n] of seen) expect(n, kind).toBeGreaterThanOrEqual(5);
+  }, 60_000);
+
+  test('they are about a tenth easier now, and no more than that', () => {
+    const luck = { old: 0, now: 0 };
+    let n = 0;
+    levels.forEach((l, k) => {
+      const start = new Sort(l.tubes).tubes;
+      const way = wayOf(l);
+      for (const turn of [k, k + 2]) {
+        const [a, b] = [false, true].map((gentle) => nextWish(turn, start, way, l.index >= 100, gentle)!);
+        expect(b.kind).toBe(a.kind);
+        for (let t = 0; t < 14; t++, n++) {
+          if (wishful(l.tubes, a, mulberry32(l.index * 97 + turn * 13 + t))) luck.old++;
+          if (wishful(l.tubes, b, mulberry32(l.index * 97 + turn * 13 + t))) luck.now++;
+        }
+      }
+    });
+    expect(luck.now / luck.old).toBeGreaterThan(1.05);
+    expect(luck.now / luck.old).toBeLessThan(1.16);
+    // still a wish, not a present
+    expect(luck.now / n).toBeLessThan(0.6);
   }, 60_000);
 
   test('a wish knows when it can no longer come true', () => {

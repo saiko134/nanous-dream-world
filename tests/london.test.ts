@@ -28,11 +28,13 @@ const g = useGame.getState;
 const ids = (kind: string) => TIERS.flatMap((t) => (t.reward.kind === kind && 'id' in t.reward ? [t.reward.id as string] : [])).sort();
 
 describe('the season', () => {
-  test('begins when Doomsday ends, and lasts one month', () => {
+  test('begins at midnight when Doomsday ends, and lasts a month', () => {
     expect(SEASONS.doomsday.ends).toBe(SEASONS.london2027.starts);
     expect([seasonAt(LONDON_STARTS - 1), seasonAt(LONDON_STARTS)]).toEqual(['doomsday', 'london2027']);
-    const [a, b] = [new Date(LONDON_STARTS), new Date(LONDON_ENDS)];
-    expect([b.getUTCMonth(), b.getUTCDate(), b.getUTCHours()]).toEqual([(a.getUTCMonth() + 1) % 12, a.getUTCDate(), a.getUTCHours()]);
+    expect(new Date(LONDON_STARTS).toLocaleString('en-US', { timeZone: 'Europe/Amsterdam' })).toBe('12/27/2026, 12:00:00 AM');
+    const days = (LONDON_ENDS - LONDON_STARTS) / 86400_000;
+    expect(days).toBeGreaterThan(31);
+    expect(days).toBeLessThan(33);
     expect(PASS.id).toBe('london2027');
     expect([passOver(LONDON_ENDS - 1), passOver(LONDON_ENDS)]).toEqual([false, true]);
     // nobody is in the preview by accident
@@ -226,7 +228,7 @@ describe('a finished painting', () => {
       expect(ITEMS[PAINTED[v]].mount).toBe('wall');
       expect(bodyOf(PAINTED[v]).mount).toBe('wall');
     }
-    expect(FURN_MAP.bigDream.from).toContain('December 28');
+    expect(FURN_MAP.bigDream.from).toContain('December 27');
     expect(FURN_MAP.wildDream.from).toContain('January 28');
     expect(g().buyDecor(PAINTED[1]).ok).toBe(false);
   });

@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { Blocks, N, SHAPES, botMove, drop, fits, linePoints, solvable, type BlocksSave } from '../src/games/dreamblocks/logic';
 import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY, blocksTrophies } from '../src/config/rewards';
+import { MOON_ON } from '../src/config/seasons';
 import { mulberry32 } from '../src/core/util';
 
 const one = (g: Blocks, h: number, id: number) => (g.hand[h] = { shape: id, color: 1, treat: -1 });
@@ -142,6 +143,7 @@ describe('balance', () => {
     expect(blocksTrophies(0)).toBe(0);
     expect(blocksTrophies(POINTS_PER_TROPHY.dreamblocks * 12 + 1)).toBe(12);
     expect(blocksTrophies(1e12)).toBe(ENDLESS_MAX_TROPHIES);
-    expect(ENDLESS_MAX_TROPHIES).toBe(125 * 40);
+    // twice as many since London 2027 began
+    expect(ENDLESS_MAX_TROPHIES).toBe(MOON_ON ? 10_000 : 5000);
   });
 });

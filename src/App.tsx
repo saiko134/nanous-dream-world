@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ToastLayer } from './ui/toast';
 import { SvgDefs } from './ui/icons';
+import { MoonDefs } from './ui/moon';
+import { watchMoon } from './core/moon';
+import { MOON_ON } from './config/seasons';
 import { bindAudioSettings } from './core/feedback';
 import { audio } from './core/audio/engine';
 import { TAB, useNav, type GameSession, type Overlay } from './app/nav';
@@ -14,6 +17,9 @@ import { SeasonScreen } from './screens/Season';
 import { CollectScreen } from './ui/collect';
 import { PodiumEditor } from './screens/PodiumEditor';
 import { LeaderboardScreen } from './screens/Leaderboard';
+import { BoardScreen } from './screens/Board';
+import { MoonScreen } from './screens/Moon';
+import { MoonriseScreen } from './screens/Moonrise';
 import { ProfileScreen } from './screens/Profile';
 import { PlayerScreen } from './screens/Player';
 import { SettingsScreen } from './screens/Settings';
@@ -69,13 +75,17 @@ function OverlayView({ o }: { o: Overlay }) {
     case 'wheel':
       return <WheelScreen />;
     case 'collect':
-      return <CollectScreen />;
+      return <CollectScreen album={o.album} />;
     case 'season':
       return <SeasonScreen />;
     case 'podium':
       return <PodiumEditor />;
     case 'leaderboard':
-      return <LeaderboardScreen />;
+      return MOON_ON ? <BoardScreen /> : <LeaderboardScreen />;
+    case 'moon':
+      return <MoonScreen />;
+    case 'moonrise':
+      return <MoonriseScreen />;
     case 'profile':
       return <ProfileScreen />;
     case 'player':
@@ -137,6 +147,7 @@ export function App() {
   const [hash, setHash] = useState(location.hash);
 
   useEffect(() => bindAudioSettings(), []);
+  useEffect(() => (MOON_ON ? watchMoon() : undefined), []);
   useEffect(() => startScoreSync(), []);
   useEffect(() => startHouseSync(), []);
   useEffect(() => startBackups(), []);
@@ -163,6 +174,7 @@ export function App() {
     return (
       <div className="app-root">
         <SvgDefs />
+        <MoonDefs />
         <Suspense fallback={null}>
           <DevTools route={hash} />
         </Suspense>
@@ -174,6 +186,7 @@ export function App() {
   return (
     <div className="app-root">
       <SvgDefs />
+      <MoonDefs />
       {phase === 'splash' && <Splash onDone={() => setPhase(hasProfile ? 'hub' : 'intro')} />}
       {phase === 'intro' && <Onboarding />}
       {phase === 'hub' && hasProfile && <Hub hidden={!!session} />}

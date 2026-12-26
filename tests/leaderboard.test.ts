@@ -166,11 +166,13 @@ test('a profile shows collection and stats, and only real ones', async () => {
       wear: 'pinkBow',
       stickers: ['meow', 7],
       stats: { objects: 120.7, twinkles: -4, lines: 'many', coins: 1e30, timeMs: 3_600_000, hacked: 5 },
+      dream: { extra: 12.9, hearts: 99_999, cosy: -5, wishes: '7', hacked: 3 },
       note: '<b>hello</b>',
     },
   });
   const r = await row(ANN);
   expect(r.about).toEqual({
+    dream: { extra: 12, hearts: 2320, cosy: 0, wishes: 0, plushes: 0, style: 0 },
     tier: 100,
     skins: ['original', 'cozy', 'royal'],
     wear: [],

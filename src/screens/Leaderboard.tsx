@@ -1,4 +1,8 @@
-/** Leaderboard with podium, filters and your own position: trophies, and high scores for the endless games. */
+/**
+ * The leaderboard as it was until London 2027 began (config/seasons.ts, MOON_ON):
+ * trophies, and high scores for the endless games. The new one is screens/Board.tsx;
+ * when the season is on for everybody this file can go.
+ */
 import { useEffect, useState } from 'react';
 import { useNav } from '../app/nav';
 import { useGame } from '../core/store';
@@ -15,10 +19,11 @@ import { formatNumber } from '../core/util';
 import { SkyBackdrop } from '../ui/Logo';
 import { LiveCats } from '../cat/LiveCats';
 
+type Filter = Exclude<BoardFilter, 'moon'>;
 /** the winner comes last */
 const JUMP_IN = [2, 1, 0];
 
-const FILTERS: { id: BoardFilter; label: string }[] = [{ id: 'all', label: 'All' }, ...GAME_IDS.map((g) => ({ id: g, label: GAMES[g].short }))];
+const FILTERS: { id: Filter; label: string }[] = [{ id: 'all', label: 'All' }, ...GAME_IDS.map((g) => ({ id: g, label: GAMES[g].short }))];
 
 export function LeaderboardScreen() {
   const pop = useNav((s) => s.pop);
@@ -28,14 +33,14 @@ export function LeaderboardScreen() {
     sfx('open');
     push({ kind: 'podium' });
   };
-  const [filter, setFilter] = useState<BoardFilter>('all');
+  const [filter, setFilter] = useState<Filter>('all');
   // yourself: your own profile; somebody else: theirs
   const open = (e: RankedEntry) => {
     sfx('open');
     push(e.isYou ? { kind: 'profile' } : { kind: 'player', entry: e, filter: data?.of ?? filter });
   };
   // the list and what it counts belong together: while another one is on its way, the old one stays as it was
-  const [data, setData] = useState<(BoardResult & { of: BoardFilter }) | null>(null);
+  const [data, setData] = useState<(BoardResult & { of: Filter }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
 
@@ -158,7 +163,7 @@ export function Glitter({ n }: { n: number }) {
   );
 }
 
-function PodiumSpot({ e, place, filter, onOpen, onDecorate }: { e: RankedEntry; place: 1 | 2 | 3; filter: BoardFilter; onOpen: (e: RankedEntry) => void; onDecorate: () => void }) {
+function PodiumSpot({ e, place, filter, onOpen, onDecorate }: { e: RankedEntry; place: 1 | 2 | 3; filter: Filter; onOpen: (e: RankedEntry) => void; onDecorate: () => void }) {
   return (
     <div className={`podium-spot p${place} ${e.isYou ? 'is-you' : ''}`}>
       <button className="podium-open" onClick={() => onOpen(e)} aria-label={`Open the profile of ${e.name}`} />
@@ -179,7 +184,7 @@ function PodiumSpot({ e, place, filter, onOpen, onDecorate }: { e: RankedEntry; 
   );
 }
 
-function Row({ e, filter, onOpen, at = 99 }: { e: RankedEntry; filter: BoardFilter; onOpen: (e: RankedEntry) => void; /** the first ones come in one by one */ at?: number }) {
+function Row({ e, filter, onOpen, at = 99 }: { e: RankedEntry; filter: Filter; onOpen: (e: RankedEntry) => void; /** the first ones come in one by one */ at?: number }) {
   return (
     <li className={`lb-row ${e.isYou ? 'is-you' : ''} ${at < 10 ? 'comes-in' : ''}`} style={at < 10 ? { ['--at' as string]: at } : undefined}>
       <button className="lb-open" onClick={() => onOpen(e)} aria-label={`Open the profile of ${e.name}`} />

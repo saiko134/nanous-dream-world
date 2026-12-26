@@ -1876,7 +1876,7 @@
   animation-delay: calc(180ms + var(--n) * 90ms);
 }
 .upd-row.is-few span {
-  left: calc(50% + (var(--n) - var(--mid)) * 46%);
+  left: calc(50% + (var(--n) - var(--mid)) * var(--gap, 46%));
   top: 2px;
   translate: -50% 0;
 }

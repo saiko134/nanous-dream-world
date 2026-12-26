@@ -62,15 +62,20 @@ function follow(start: Tube[], way: readonly (readonly [number, number])[]): Loo
   return out;
 }
 
-/** A wish of this kind for these tubes, or null when it does not suit them. `slack` is how many pours he gives you extra. */
-export function makeWish(kind: WishKind, start: Tube[], way: readonly (readonly [number, number])[], hard = false): Wish | null {
+/**
+ * A wish of this kind for these tubes, or null when it does not suit them. `slack` is how many pours he gives you extra.
+ * `gentle`: he gives you more pours when he is hungry, and asks for two or three tubes instead of three or four. All
+ * wishes together come true a tenth more often that way (tests/tune/wish.tune.ts measures it).
+ */
+export function makeWish(kind: WishKind, start: Tube[], way: readonly (readonly [number, number])[], hard = false, gentle = false): Wish | null {
   const l = follow(start, way);
   // the last two tubes nearly fill themselves: that is nothing to wish for
   if (l.full.length < 3) return null;
-  const slack = Math.max(3, Math.round(way.length * 0.14));
+  const slack = Math.max(3, Math.round(way.length * (gentle ? 0.32 : 0.14)));
+  const more = hard && !gentle;
   switch (kind) {
     case 'order': {
-      const n = hard && l.full.length > 5 ? 3 : l.full[1].at < 3 ? 3 : 2;
+      const n = more && l.full.length > 5 ? 3 : l.full[1].at < 3 ? 3 : 2;
       return { kind, colors: l.full.slice(0, n).map((f) => f.color), tube: -1, goal: n, pours: 0 };
     }
     case 'spot': {
@@ -86,7 +91,7 @@ export function makeWish(kind: WishKind, start: Tube[], way: readonly (readonly 
         const m = l.touch.get(i) ?? 0;
         if (m > n) [best, n] = [i, m];
       });
-      const goal = Math.min(n, hard ? 3 : 2);
+      const goal = Math.min(n, more ? 3 : 2);
       return best < 0 || !goal ? null : { kind, colors: [], tube: best, goal, pours: 0 };
     }
     case 'quick': {
@@ -95,18 +100,19 @@ export function makeWish(kind: WishKind, start: Tube[], way: readonly (readonly 
     }
     case 'yuck': {
       // the colour that comes late on this way, but not one that is hidden: he has to see it to dislike it
-      const goal = Math.min(hard ? 4 : 3, l.full.length - 2);
+      const from = Math.min(hard ? 4 : 3, l.full.length - 2);
+      const goal = Math.min(from, more ? 4 : 3);
       const seen = (c: number) => start.some((t) => t.units.lastIndexOf(c) >= t.secret);
-      const f = l.full.slice(goal).find((x) => seen(x.color) && !start.some((t) => t.only === x.color));
+      const f = l.full.slice(from).find((x) => seen(x.color) && !start.some((t) => t.only === x.color));
       return f && goal > 1 ? { kind, colors: [f.color], tube: -1, goal, pours: 0 } : null;
     }
   }
 }
 
 /** The next wish: the kind whose turn it is, or the first one after it that suits these tubes. */
-export function nextWish(turn: number, start: Tube[], way: readonly (readonly [number, number])[], hard = false): Wish | null {
+export function nextWish(turn: number, start: Tube[], way: readonly (readonly [number, number])[], hard = false, gentle = false): Wish | null {
   for (let k = 0; k < WISH_KINDS.length; k++) {
-    const w = makeWish(WISH_KINDS[(turn + k) % WISH_KINDS.length], start, way, hard);
+    const w = makeWish(WISH_KINDS[(turn + k) % WISH_KINDS.length], start, way, hard, gentle);
     // over after a pour or two: that would be no wish at all
     if (w && !judge(w, start, way.slice(0, 3).map(([from, to]) => ({ from, to }))).over) return w;
   }

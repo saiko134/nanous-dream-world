@@ -25,7 +25,9 @@ export type UnlockRule =
   /** the reward for a full set in the album (which set: src/config/album.ts); never for sale */
   | { type: 'album' }
   /** the reward for all six boss plushies in the house (src/config/furniture.ts); never for sale */
-  | { type: 'plush' };
+  | { type: 'plush' }
+  /** a reward on the way to 100% (which step: src/config/moon.ts); never for sale */
+  | { type: 'moon' };
 
 export type SkinId =
   | 'original'
@@ -47,6 +49,9 @@ export type SkinId =
   | 'captainBlackpaw'
   | 'moonwing'
   | 'finalBoss'
+  | 'dreamCatcher'
+  | 'dreamKeeper'
+  | 'dreamLegend'
   | 'gardenGnome'
   | 'bumblebee'
   | 'rockStar'
@@ -310,6 +315,30 @@ export const SKINS: SkinDef[] = [
     unlock: { type: 'plush' },
     theme: ['#ff7fbe', '#2a1454'],
   },
+  {
+    id: 'dreamCatcher',
+    name: 'Dream Catcher',
+    rarity: 'legendary',
+    tagline: 'Good dreams get through. The bad ones get tangled up.',
+    unlock: { type: 'moon' },
+    theme: ['#a8f5dc', '#0f5a66'],
+  },
+  {
+    id: 'dreamKeeper',
+    name: 'Dream Keeper',
+    rarity: 'mythic',
+    tagline: 'Locks the night, opens the morning. Has only lost the key twice.',
+    unlock: { type: 'moon' },
+    theme: ['#cfa8ff', '#2c1068'],
+  },
+  {
+    id: 'dreamLegend',
+    name: 'Dream Legend',
+    rarity: 'mythic',
+    tagline: 'Dreamt every dream there is. The moon asked for his autograph.',
+    unlock: { type: 'moon' },
+    theme: ['#ffe48a', '#5a1f66'],
+  },
 ];
 
 export const SKIN_MAP = Object.fromEntries(SKINS.map((s) => [s.id, s])) as Record<SkinId, SkinDef>;
@@ -406,7 +435,9 @@ export type AccessoryId =
   | 'practiceBroom'
   | 'postOwl'
   | 'wizardHat'
-  | 'potionTail';
+  | 'potionTail'
+  | 'moonLantern'
+  | 'auroraWings';
 
 export interface AccessoryDef {
   id: AccessoryId;
@@ -415,8 +446,8 @@ export interface AccessoryDef {
   rarity: Rarity;
   /** null: a reward, never for sale */
   price: number | null;
-  /** where a reward comes from: the Doomsday pass (when it says nothing), the London pass, a chest on the Dream Road, Dudley's house, or New Year's Eve */
-  from?: 'london' | 'road' | 'home' | 'newyear';
+  /** where a reward comes from: the Doomsday pass (when it says nothing), the London pass, a chest on the Dream Road, Dudley's house, New Year's Eve, or the way to 100% */
+  from?: 'london' | 'road' | 'home' | 'newyear' | 'moon';
   tagline: string;
 }
 
@@ -511,6 +542,9 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'builderHat', name: 'Master Builder', slot: 'head', rarity: 'epic', price: null, from: 'home', tagline: 'He pointed. You did the work.' },
   { id: 'goldenKey', name: 'The Golden Key', slot: 'neck', rarity: 'legendary', price: null, from: 'home', tagline: 'Opens every door. And every tin.' },
   { id: 'partyHat', name: 'Midnight Party Hat', slot: 'head', rarity: 'legendary', price: null, from: 'newyear', tagline: 'Three… two… one… MEOW!' },
+  // on the way to 100% (config/moon.ts)
+  { id: 'moonLantern', name: 'Moon Lantern', slot: 'paws', rarity: 'legendary', price: null, from: 'moon', tagline: 'A little piece of the night, on a stick.' },
+  { id: 'auroraWings', name: 'Aurora Wings', slot: 'back', rarity: 'mythic', price: null, from: 'moon', tagline: 'Woven from northern light. Dry clean only.' },
 ];
 
 /** what he has on: one thing per place, and his own eyes, ears and tail (src/config/style.ts) written down as one short text */
@@ -559,6 +593,9 @@ export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   captainBlackpaw: ['head', 'neck', 'back', 'paws'],
   moonwing: ['head', 'neck', 'back', 'paws', 'tail'],
   finalBoss: ['head', 'neck', 'back', 'paws', 'tail'],
+  dreamCatcher: ['head', 'neck', 'back', 'paws', 'tail'],
+  dreamKeeper: ['head', 'neck', 'back', 'paws'],
+  dreamLegend: ['head', 'neck', 'back', 'paws', 'tail'],
 };
 
 export interface CollectionDef {

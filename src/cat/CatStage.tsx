@@ -113,6 +113,7 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     scene.add(lights.group);
     const e = buildEnvironment(env);
     scene.add(e.group);
+    e.light?.(lights);
     paint.current = e.tint;
     if (tint) e.tint?.(tint);
     // on the island it is only a few centimetres tall

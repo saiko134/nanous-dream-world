@@ -1,6 +1,7 @@
 /** Everything around the house: the view over the garden, its fences, and the round window. */
 import * as THREE from 'three';
 import { ModelBuilder } from '../three/builder';
+import { ownTexture } from '../three/ownTexture';
 import { SoftMaterial } from '../three/softMaterial';
 import type { FenceStyle } from '../config/home';
 import { tint } from '../games/dreamrooms/items/kit';
@@ -11,18 +12,17 @@ import { mulberry32 } from '../core/util';
 export type Sky = 'dawn' | 'day' | 'sunset' | 'night';
 const TAU = Math.PI * 2;
 
-const views = new Map<string, THREE.CanvasTexture>();
+const views = new Map<string, THREE.DataTexture>();
 /** hills, trees and the sky at this time of the day; `snow` in the holidays */
-export function gardenView(sky: Sky, snow: boolean): THREE.CanvasTexture {
+export function gardenView(sky: Sky, snow: boolean): THREE.DataTexture {
   const key = `${sky}${snow}`;
   const hit = views.get(key);
   if (hit) return hit;
-  const W = 512;
-  const H = 640;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
+  const t = ownTexture(512, 640, (g, W, H) => drawView(g, W, H, sky, snow), sky === 'night' ? '#2f2875' : '#bfe6ff');
+  views.set(key, t);
+  return t;
+}
+function drawView(g: CanvasRenderingContext2D, W: number, H: number, sky: Sky, snow: boolean) {
   const r = mulberry32(27);
   const stops = { day: ['#7cc4f8', '#bfe6ff', '#fff3e2'], dawn: ['#a7a5f5', '#ffc9e2', '#ffe9c4'], sunset: ['#8f7fe0', '#ff9fb8', '#ffd9a0'], night: ['#120f3d', '#2f2875', '#6a55c0'] }[sky];
   const k = g.createLinearGradient(0, 0, 0, H * 0.8);
@@ -154,10 +154,6 @@ export function gardenView(sky: Sky, snow: boolean): THREE.CanvasTexture {
     }
   }
   hill(478, 10, 62, 4, snow ? '#f1f5ff' : '#86cb8b');
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  views.set(key, t);
-  return t;
 }
 
 /** one stretch of fence, `len` long and standing on the ground around (0, 0, 0) */

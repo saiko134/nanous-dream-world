@@ -320,13 +320,13 @@ export function GameLogo({ game, width }: { game: GameId; width?: number }) {
  * Dreamy sky: gradient, drifting clouds, twinkling stars and a soft moon glow.
  * The stars twinkle in two groups: two moving layers instead of one per star.
  */
-export function SkyBackdrop({ night = false, stars = 34, clouds = true }: { night?: boolean; stars?: number; clouds?: boolean }) {
+export function SkyBackdrop({ night = false, dusk = false, stars = 34, clouds = true }: { night?: boolean; /** the deep purple evening of the main menu */ dusk?: boolean; stars?: number; clouds?: boolean }) {
   const pts = useMemo(() => {
     const r = mulberry32(77);
     return Array.from({ length: stars }, () => ({ x: r() * 100, y: r() * 62, s: 0.5 + r() * 1.2, d: r() * 4 }));
   }, [stars]);
   return (
-    <div className={`sky ${night ? 'sky-night' : ''}`} aria-hidden>
+    <div className={`sky ${night ? 'sky-night' : dusk ? 'sky-dusk' : ''}`} aria-hidden>
       <div className="sky-glow" />
       {[0, 1].map((g) => (
         <div key={g} className={`sky-twinkle t${g}`}>

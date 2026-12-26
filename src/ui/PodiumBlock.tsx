@@ -14,6 +14,7 @@ export function PodiumBlock({
   num = place,
   score,
   points,
+  value,
   sub,
   stickers,
   faceRef,
@@ -27,6 +28,8 @@ export function PodiumBlock({
   score: number;
   /** the score is a high score, not trophies */
   points?: boolean;
+  /** something else than a number of trophies or points: how full the moon is */
+  value?: ReactNode;
   sub?: ReactNode;
   stickers: readonly PlacedSticker[];
   /** the face itself (the editor measures it) */
@@ -40,8 +43,12 @@ export function PodiumBlock({
       <div className="podium-top">
         <span className="podium-num">{num || '–'}</span>
         <span className="podium-score">
-          {points ? <StarIcon /> : <TrophyIcon />} {score < 1e6 ? formatNumber(score) : `${(Math.floor(score / 1e4) / 100).toFixed(2)}M`}
-          {sub && <small>{sub}</small>}
+          {value ?? (
+            <>
+              {points ? <StarIcon /> : <TrophyIcon />} {score < 1e6 ? formatNumber(score) : `${(Math.floor(score / 1e4) / 100).toFixed(2)}M`}
+              {sub && <small>{sub}</small>}
+            </>
+          )}
         </span>
       </div>
       <div className="podium-face" ref={faceRef}>

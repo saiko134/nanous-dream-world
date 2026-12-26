@@ -360,6 +360,26 @@ export class RoomCat {
     }
   }
 
+  /** something nice to lie on has just arrived: he tries it out right away */
+  tryOut(id: string): boolean {
+    const sp = this.room.cat.find((s) => s.needs === id);
+    if (!sp || this.state === 'jump' || this.paused) return false;
+    this.avoid = [];
+    if (!this.spotAvailable(sp)) return false;
+    const floor = sp.pos[1] > 0.05 ? this.approach(sp) : new THREE.Vector3(sp.pos[0], 0, sp.pos[2]);
+    if (!floor) return false;
+    this.goTo({ floor, spot: sp, pose: sp.pose, rest: 7 }, true);
+    return true;
+  }
+
+  /** he has seen something he would love to have */
+  wishFor(p: THREE.Vector3) {
+    if (this.cat.currentPose === 'sleep' || this.cat.currentPose === 'loaf') this.cat.setPose('sit', 0.35);
+    if (this.state === 'rest') this.restT = Math.max(this.restT, 4);
+    this.cat.play('pawReach');
+    this.lookAtPoint(p, 3);
+  }
+
   clearAvoid() {
     this.avoidT = 2.5;
   }

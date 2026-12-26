@@ -139,6 +139,9 @@ const PAINT: Record<SkinId, Paint> = {
   palaceGuard: { main: '#c8102e', light: '#ff8a8a', trim: '#f4c867', nose: '#1b2340' },
   barnabyWick: { main: '#7a1620', light: '#ffd27a', trim: '#e8b33c', nose: '#fff3c4' },
   juniperQuill: { main: '#6b3a22', light: '#f6d7a8', trim: '#b0202c', nose: '#ffd76a' },
+  dreamCatcher: { main: '#1f8f8c', light: '#bff5e4', trim: '#ffd98a', nose: '#ff9f8a' },
+  dreamKeeper: { main: '#3a2a9c', light: '#c9a4ff', trim: '#ffd47a', nose: '#b07bff' },
+  dreamLegend: { main: '#2a1a78', light: '#ffe28a', trim: '#ffd45e', nose: '#ff9ad4' },
   bigDudley: { main: '#c9a56a', light: '#fff0cf', trim: '#f4c867', nose: '#2b3f7a' },
 };
 

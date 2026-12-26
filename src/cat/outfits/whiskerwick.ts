@@ -17,12 +17,12 @@ import { onTail } from './gear';
 
 const TAU = Math.PI * 2;
 const ball = beadGeo;
-const gloss = (c: string, rough = 0.24, more: THREE.MeshPhysicalMaterialParameters = {}) =>
+export const gloss = (c: string, rough = 0.24, more: THREE.MeshPhysicalMaterialParameters = {}) =>
   mat(`ww${c}${rough}${Object.keys(more).join('')}`, () => new THREE.MeshPhysicalMaterial({ color: c, roughness: rough, clearcoat: 0.9, clearcoatRoughness: 0.1, side: THREE.DoubleSide, ...more }));
-const felt = (c: string, sheen = '#ffffff') => mat(`wwF${c}${sheen}`, () => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.92, sheen: 0.8, sheenColor: new THREE.Color(sheen), sheenRoughness: 0.45, side: THREE.DoubleSide }));
-const metal = (c: string, rough = 0.28) => mat(`wwMe${c}${rough}`, () => new THREE.MeshStandardMaterial({ color: c, metalness: 0.9, roughness: rough, envMapIntensity: 1.5 }));
-const smoothProf = (prof: [number, number][], n = 30) => new THREE.SplineCurve(prof.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(n).map((p) => [Math.max(0.0005, p.x), p.y] as [number, number]);
-const woven = (key: string, base: string, draw?: (g: CanvasRenderingContext2D, s: number) => void, size = 1024) =>
+export const felt = (c: string, sheen = '#ffffff') => mat(`wwF${c}${sheen}`, () => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.92, sheen: 0.8, sheenColor: new THREE.Color(sheen), sheenRoughness: 0.45, side: THREE.DoubleSide }));
+export const metal = (c: string, rough = 0.28) => mat(`wwMe${c}${rough}`, () => new THREE.MeshStandardMaterial({ color: c, metalness: 0.9, roughness: rough, envMapIntensity: 1.5 }));
+export const smoothProf = (prof: [number, number][], n = 30) => new THREE.SplineCurve(prof.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(n).map((p) => [Math.max(0.0005, p.x), p.y] as [number, number]);
+export const woven = (key: string, base: string, draw?: (g: CanvasRenderingContext2D, s: number) => void, size = 1024) =>
   make(key, size, (g, s) => {
     g.fillStyle = base;
     g.fillRect(0, 0, s, s);
@@ -33,15 +33,15 @@ const woven = (key: string, base: string, draw?: (g: CanvasRenderingContext2D, s
     }
     draw?.(g, s);
   });
-const wears = (key: string, tex: () => THREE.Texture, more: THREE.MeshPhysicalMaterialParameters = {}) => mat(key, () => new THREE.MeshPhysicalMaterial({ map: centred(key, tex), roughness: 0.8, side: THREE.DoubleSide, ...more }));
+export const wears = (key: string, tex: () => THREE.Texture, more: THREE.MeshPhysicalMaterialParameters = {}) => mat(key, () => new THREE.MeshPhysicalMaterial({ map: centred(key, tex), roughness: 0.8, side: THREE.DoubleSide, ...more }));
 /** a crescent moon, as a flat shape */
-const crescent = (R: number) => {
+export const crescent = (R: number) => {
   const s = new THREE.Shape();
   s.absarc(0, 0, R, 0.8, TAU - 0.8, false);
   s.absarc(R * 0.45, 0, R * 0.75, TAU - 1.16, 1.16, true);
   return s;
 };
-const star5 = () =>
+export const star5 = () =>
   once('wwStar5', () => {
     const s = new THREE.Shape();
     for (let i = 0; i < 10; i++) {

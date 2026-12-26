@@ -2,6 +2,7 @@
  * UI navigation state (not persisted): which phase the app is in, the
  * selected hub tab, the stack of full-screen overlays and the running game.
  */
+import { useRef } from 'react';
 import { create } from 'zustand';
 import type { GameId, LevelGameId } from '../config/games';
 import type { CatLook } from '../cat/CatRig';
@@ -10,6 +11,7 @@ import { useGame } from '../core/store';
 import { holdJobs, setPlaying } from '../core/idle';
 import type { RoomId } from '../config/home';
 import { checkForUpdate, mustUpdate } from '../pwa/update';
+import { markMoon } from '../core/moon';
 
 /** the tabs of the hub, from left to right */
 export const TAB = { play: 0, home: 1, locker: 2, shop: 3 } as const;
@@ -34,12 +36,16 @@ export type Overlay =
   /** one free turn a day */
   | { kind: 'wheel' }
   /** presents that wait to be opened */
-  | { kind: 'collect' }
+  | { kind: 'collect'; /** only the ones for collecting, not those of the pass */ album?: boolean }
   /** the season's big announcement */
   | { kind: 'season' }
   /** decorate your own podium block */
   | { kind: 'podium' }
   | { kind: 'leaderboard' }
+  /** Dudley's moon: how far you are on the way to 100%, and what it brings */
+  | { kind: 'moon' }
+  /** a new rank: the night it is celebrated */
+  | { kind: 'moonrise' }
   | { kind: 'profile' }
   /** somebody from the leaderboard; `filter` is the list their rank belongs to */
   | { kind: 'player'; entry: RankedEntry; filter: BoardFilter }
@@ -122,6 +128,8 @@ export const useNav = create<NavState>()((set, get) => ({
     // ask again for every game, without waiting for the answer
     void checkForUpdate();
     setPlaying(true);
+    // the results show how much fuller this game made the moon
+    markMoon();
     set({ session: { game, level, key: sessionKey++ } });
   },
   endGame: () => {
@@ -141,6 +149,18 @@ export const playTabLive = () => {
 };
 
 /** The player's currently equipped look (skin + accessories). */
+/**
+ * For the menu, which stays in its place behind a game: whatever changes while you play is
+ * only drawn there when you are back. (Every single thing that was put away used to redraw it.)
+ */
+export function useMenu<T>(pick: (s: ReturnType<typeof useGame.getState>) => T): T {
+  const playing = useNav((s) => !!s.session);
+  const kept = useRef<{ v: T } | null>(null);
+  const v = useGame((s) => (playing && kept.current ? kept.current.v : pick(s)));
+  kept.current = { v };
+  return v;
+}
+
 export function usePlayerLook(): CatLook {
   const skin = useGame((s) => s.equippedSkin);
   const equipped = useGame((s) => s.equipped);

@@ -96,6 +96,7 @@
 }
 
 .g-toast {
+  text-wrap: balance;
   position: absolute;
   left: 50%;
   top: calc(var(--safe-top) + 84px);
@@ -953,7 +954,9 @@
   font: 900 34px var(--font-display, var(--font-ui));
   color: #fff;
   letter-spacing: 0.5px;
-  -webkit-text-stroke: 1.5px var(--bord-500);
+  -webkit-text-stroke: 5px var(--bord-500);
+  /* the letters overlap: the outline belongs behind them */
+  paint-order: stroke fill;
   text-shadow: 0 4px 0 var(--bord-700), 0 10px 22px rgba(146, 40, 71, 0.35);
   animation: drCombo 1100ms var(--ease-out) forwards;
 }
@@ -1242,5 +1245,187 @@
   .pm-row > .btn {
     font-size: 15px;
     gap: 5px;
+  }
+}
+
+/* ---- the room is asleep: night over the sky, that lifts while it fills (games/dreamrooms/dream.ts) ---- */
+.dr-night {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(74% 40% at 50% 47%, rgba(142, 108, 232, 0.62) 0%, rgba(110, 82, 206, 0) 74%), radial-gradient(70% 34% at 12% 92%, rgba(226, 104, 184, 0.34) 0%, rgba(226, 104, 184, 0) 72%),
+    linear-gradient(180deg, #171243 0%, #2c2172 46%, #4b3595 100%);
+  transition: opacity 1400ms ease-out;
+}
+.dr-night i {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, #fff 0 1.3px, transparent 1.9px), radial-gradient(circle, #ffe9b8 0 1.6px, transparent 2.2px), radial-gradient(circle, #d8c8ff 0 1px, transparent 1.6px);
+  background-size: 131px 149px, 211px 187px, 89px 107px;
+  background-position: 12px 24px, 90px 70px, 40px 61px;
+  animation: drTwinkle 4.8s ease-in-out infinite;
+}
+.dr-night i.b {
+  background-size: 173px 163px, 257px 223px, 113px 97px;
+  background-position: 66px 92px, 20px 142px, 71px 18px;
+  animation-delay: -2.4s;
+}
+/* everything is flying */
+.dr-whirl {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(70% 46% at 50% 46%, rgba(255, 214, 120, 0) 40%, rgba(196, 130, 255, 0.42) 100%);
+  animation: fadeIn 380ms ease-out;
+}
+
+/* Dudley's paw, bottom left */
+.dr-magic-at {
+  position: absolute;
+  left: 12px;
+  bottom: calc(var(--safe-bottom) + 14px);
+  width: 64px;
+  height: 78px;
+  z-index: 4;
+  transition: transform 420ms var(--ease-out), opacity 300ms;
+}
+.dr-magic {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 78px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.dr-magic svg {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 64px;
+  filter: drop-shadow(0 4px 0 rgba(40, 24, 98, 0.5));
+  transition: transform 160ms;
+}
+.dr-magic:active svg {
+  transform: scale(0.92);
+}
+.dr-magic-ring {
+  transition: stroke-dashoffset 520ms var(--ease-out);
+}
+.dr-magic-paw {
+  fill: #a99cf0;
+  transition: fill 400ms;
+}
+.dr-magic b {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 1px 8px 2px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: #4a3aa6;
+  color: #fff;
+  font: 800 11px var(--font-ui);
+  white-space: nowrap;
+}
+.dr-magic-glow {
+  position: absolute;
+  left: -28px;
+  top: -28px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 226, 130, 0.95), rgba(222, 140, 255, 0.5) 55%, rgba(222, 140, 255, 0));
+  opacity: 0;
+  transition: opacity 300ms;
+}
+.dr-magic.ready .dr-magic-glow {
+  opacity: 1;
+  animation: hintBreath 1300ms ease-in-out infinite;
+}
+.dr-magic.ready svg {
+  animation: pawReady 1300ms ease-in-out infinite;
+}
+.dr-magic.ready .dr-magic-paw {
+  fill: #ffe28a;
+}
+.dr-magic.ready b {
+  background: linear-gradient(180deg, #ffc94a, #f29a1a);
+  color: #5a2408;
+}
+@keyframes pawReady {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  70% {
+    transform: scale(1.1) rotate(-9deg);
+  }
+  80% {
+    transform: scale(1.1) rotate(9deg);
+  }
+  90% {
+    transform: scale(1.04) rotate(-4deg);
+  }
+}
+.dr-magic-tip {
+  left: 8px;
+  bottom: 92px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dr-night i,
+  .dr-magic.ready svg,
+  .dr-magic.ready .dr-magic-glow {
+    animation: none;
+  }
+}
+/* in the new season the explanation hangs at the top: under the room there are things floating */
+.dr-tut-banner.up {
+  bottom: auto;
+  top: calc(var(--safe-top) + 126px);
+}
+/* every room sleeps in its own colour (NIGHTS in dream.ts) */
+.dr-night.n1 {
+  background: radial-gradient(74% 40% at 50% 47%, rgba(74, 150, 236, 0.6) 0%, rgba(60, 120, 210, 0) 74%), radial-gradient(70% 34% at 12% 92%, rgba(126, 104, 232, 0.4) 0%, rgba(126, 104, 232, 0) 72%),
+    linear-gradient(180deg, #0a1a48 0%, #123a7c 46%, #2a5ca8 100%);
+}
+.dr-night.n2 {
+  background: radial-gradient(74% 40% at 50% 47%, rgba(64, 178, 176, 0.52) 0%, rgba(50, 140, 160, 0) 74%), radial-gradient(70% 34% at 12% 92%, rgba(90, 120, 226, 0.42) 0%, rgba(90, 120, 226, 0) 72%),
+    linear-gradient(180deg, #08203f 0%, #0f4461 46%, #216c80 100%);
+}
+.dr-night.n3 {
+  background: radial-gradient(74% 40% at 50% 47%, rgba(222, 92, 186, 0.5) 0%, rgba(190, 70, 170, 0) 74%), radial-gradient(70% 34% at 88% 92%, rgba(255, 128, 128, 0.34) 0%, rgba(255, 128, 128, 0) 72%),
+    linear-gradient(180deg, #2a0f42 0%, #591f6c 46%, #8a3a88 100%);
+}
+.dr-night.n4 {
+  background: radial-gradient(74% 40% at 50% 47%, rgba(92, 116, 244, 0.6) 0%, rgba(80, 90, 220, 0) 74%), radial-gradient(70% 34% at 88% 92%, rgba(190, 110, 240, 0.36) 0%, rgba(190, 110, 240, 0) 72%),
+    linear-gradient(180deg, #0d1247 0%, #1f2a80 46%, #3f4ab4 100%);
+}
+/* between the night and the day: the sky catches fire */
+.dr-dawn {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(76% 40% at 50% 47%, rgba(255, 226, 214, 0.72) 0%, rgba(255, 200, 200, 0) 76%), linear-gradient(180deg, #7a62dc 0%, #b57be4 26%, #f08fc4 54%, #ffab97 78%, #ffd08c 100%);
+  transition: opacity 1400ms ease-out;
+}
+/* (a sunrise that goes with the night before it, or they turn grey together) */
+.dr-dawn.n1 {
+  background: radial-gradient(76% 40% at 50% 47%, rgba(236, 236, 255, 0.72) 0%, rgba(220, 210, 255, 0) 76%), linear-gradient(180deg, #4f8fe8 0%, #8fa8f6 28%, #c9a9f0 54%, #f8b2d0 78%, #ffcfb0 100%);
+}
+.dr-dawn.n2 {
+  background: radial-gradient(76% 40% at 50% 47%, rgba(226, 255, 240, 0.72) 0%, rgba(200, 246, 230, 0) 76%), linear-gradient(180deg, #37a6cf 0%, #62cbd0 30%, #9fe3c4 56%, #dff0ac 80%, #ffe39a 100%);
+}
+.dr-dawn.n3 {
+  background: radial-gradient(76% 40% at 50% 47%, rgba(255, 226, 220, 0.72) 0%, rgba(255, 200, 200, 0) 76%), linear-gradient(180deg, #a45fd6 0%, #de74c4 28%, #ff8db0 54%, #ffab90 78%, #ffd28a 100%);
+}
+@media (max-height: 620px) {
+  .dr-tut-banner.up span {
+    display: none;
   }
 }

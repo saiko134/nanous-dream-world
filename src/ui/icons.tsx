@@ -4,6 +4,8 @@
  * dark plum outlines, a soft gloss highlight.
  */
 import type { CSSProperties, ReactNode } from 'react';
+import { MOON_ON } from '../config/seasons';
+import { SoftHome, SoftLocker, SoftPlay, SoftShop, TabDefs } from './tabIcons';
 
 const OUT = '#3a2560';
 
@@ -18,6 +20,7 @@ export function SvgDefs() {
   return (
     <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden>
       <defs>
+        {MOON_ON && <TabDefs />}
         {lg('g-gold', [
           [0, '#fff4c4'],
           [0.45, '#f6cb72'],
@@ -442,7 +445,7 @@ export const HangerIcon = (p: IconProps) => (
 /* Large illustrated tab icons                                          */
 /* ================================================================== */
 
-export const TabPlayIcon = (p: IconProps) => (
+const DayPlay = (p: IconProps) => (
   <Svg {...p} vb={64}>
     <ellipse cx="32" cy="58" rx="20" ry="3.5" fill="#000" opacity="0.2" />
     <path d="M12 56V30a20 20 0 0 1 40 0v26z" fill="url(#g-gold)" stroke={OUT} strokeWidth="2.6" strokeLinejoin="round" />
@@ -455,7 +458,7 @@ export const TabPlayIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const TabHomeIcon = (p: IconProps) => (
+const DayHome = (p: IconProps) => (
   <Svg {...p} vb={64}>
     <ellipse cx="32" cy="58" rx="21" ry="3.5" fill="#000" opacity="0.2" />
     <rect x="42" y="10" width="7" height="14" rx="2" fill="url(#g-bord)" stroke={OUT} strokeWidth="2.2" />
@@ -470,7 +473,7 @@ export const TabHomeIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const TabLockerIcon = (p: IconProps) => (
+const DayLocker = (p: IconProps) => (
   <Svg {...p} vb={64}>
     <ellipse cx="32" cy="58" rx="22" ry="3.5" fill="#000" opacity="0.2" />
     <rect x="10" y="8" width="44" height="48" rx="6" fill="url(#g-lav)" stroke={OUT} strokeWidth="2.6" />
@@ -486,7 +489,7 @@ export const TabLockerIcon = (p: IconProps) => (
   </Svg>
 );
 
-export const TabShopIcon = (p: IconProps) => (
+const DayShop = (p: IconProps) => (
   <Svg {...p} vb={64}>
     <ellipse cx="32" cy="58" rx="20" ry="3.5" fill="#000" opacity="0.2" />
     <path d="M22 20v-4a10 10 0 0 1 20 0v4" fill="none" stroke={OUT} strokeWidth="6" strokeLinecap="round" />
@@ -497,3 +500,9 @@ export const TabShopIcon = (p: IconProps) => (
     <ellipse cx="27.5" cy="34" rx="2.6" ry="1.6" fill="#fff" opacity="0.7" />
   </Svg>
 );
+
+/** the signs of the navigation bar: softer ones since the season with the moon */
+export const TabPlayIcon = MOON_ON ? SoftPlay : DayPlay;
+export const TabHomeIcon = MOON_ON ? SoftHome : DayHome;
+export const TabLockerIcon = MOON_ON ? SoftLocker : DayLocker;
+export const TabShopIcon = MOON_ON ? SoftShop : DayShop;

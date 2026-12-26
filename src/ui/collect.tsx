@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNav } from '../app/nav';
+import { useMenu, useNav } from '../app/nav';
 import { passOver, rewardName, rewardRarity, waitingTiers, type PassReward } from '../config/battlepass';
 import { COLLECTABLE, collected, collectorProgress, waitingMilestones } from '../config/collector';
 import { RARITIES } from '../config/cosmetics';
@@ -36,9 +36,9 @@ function parcels(): Parcel[] {
 }
 /** what waits to be picked up right now */
 export function useParcels(): Parcel[] {
-  const pass = useGame((s) => s.pass);
-  const flags = useGame((s) => s.flags);
-  const n = useGame(collected);
+  const pass = useMenu((s) => s.pass);
+  const flags = useMenu((s) => s.flags);
+  const n = useMenu(collected);
   const { over } = useSeason();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(parcels, [pass, flags, n, over]);
@@ -89,6 +89,67 @@ export function CollectBar() {
         </small>
       </span>
       <span className="cb-go">OPEN</span>
+    </button>
+  );
+}
+
+/** a present without hard lines, with a golden ribbon: the evening garden asks for something softer than the parcels on the table */
+function SoftGift({ color, deep }: { color: string; deep: string }) {
+  const id = `sg-${color.slice(1)}`;
+  return (
+    <svg viewBox="0 0 100 100" className="cl-box" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={color} />
+          <stop offset="1" stopColor={deep} />
+        </linearGradient>
+        <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff0b0" />
+          <stop offset="0.5" stopColor="#ffc94f" />
+          <stop offset="1" stopColor="#e0902c" />
+        </linearGradient>
+      </defs>
+      <path d="M14 46h72v40a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8z" fill={`url(#${id})`} stroke={deep} strokeWidth="1.500" />
+      <path d="M62 46h24v40a8 8 0 0 1-8 8H62z" fill="#160a4a" opacity="0.16" />
+      <path d="M20 52v30" stroke="#fff" strokeWidth="3.500" opacity="0.4" />
+      <path d="M41 46h18v48H41z" fill={`url(#${id}g)`} />
+      <path d="M45 48v44" stroke="#fff" strokeWidth="2.500" opacity="0.6" />
+      <rect x="8" y="30" width="84" height="20" rx="7" fill={`url(#${id})`} stroke={deep} strokeWidth="1.500" />
+      <path d="M14 34.500h72" stroke="#fff" strokeWidth="3" opacity="0.5" />
+      <path d="M8.500 48h83" stroke="#160a4a" strokeWidth="3" opacity="0.14" />
+      <path d="M40 30h20v20H40z" fill={`url(#${id}g)`} />
+      <path d="M44 31.500v17" stroke="#fff" strokeWidth="2.500" opacity="0.6" />
+      <g fill={`url(#${id}g)`} stroke="#c67c22" strokeWidth="1.500">
+        <path d="M49 28C34 30 18 26 18 15 18 5 32 2 40 11c4.500 5 7.500 11 9 17z" />
+        <path d="M51 28c15 2 31-2 31-13C82 5 68 2 60 11c-4.500 5-7.500 11-9 17z" />
+      </g>
+      <path d="M44 25C35 25 25 22 25 15.500 25 10.500 32 9 37 14c3.500 3.500 5.500 7 7 11zM56 25c9 0 19-3 19-9.500C75 10.500 68 9 63 14c-3.500 3.500-5.500 7-7 11z" fill="#c67c22" opacity="0.5" />
+      <path d="M22.500 13c1-4.500 6-6 10-4M66 8.500c3-2 8-1.500 10 1" stroke="#fff" strokeWidth="2.500" fill="none" opacity="0.85" />
+      <rect x="42" y="20" width="16" height="14" rx="6" fill={`url(#${id}g)`} stroke="#c67c22" strokeWidth="1.500" />
+      <path d="M46 24.500h5" stroke="#fff" strokeWidth="2.500" opacity="0.9" />
+    </svg>
+  );
+}
+
+/** A parcel in Dudley's garden, for what collecting brought. (The rewards of the pass have their own place, right below.) */
+export function HubGift() {
+  const push = useNav((s) => s.push);
+  const list = useParcels().filter((p) => p.at);
+  if (!list.length) return null;
+  return (
+    <button
+      className="hub-gift"
+      onClick={() => {
+        sfx('open');
+        haptic('medium');
+        push({ kind: 'collect', album: true });
+      }}
+      aria-label={list.length === 1 ? 'Open your present' : `Open your ${list.length} presents`}
+    >
+      <i aria-hidden />
+      <SoftGift color="#5c93ff" deep="#2f52cf" />
+      {list.length > 1 && <em>{list.length}</em>}
+      <small>OPEN</small>
     </button>
   );
 }
@@ -173,11 +234,12 @@ function ParcelCard({ p, open, delay, onOpen }: { p: Parcel; open: boolean; dela
 }
 
 /** Everything that waits, wrapped up. `onLeave` closes whatever is underneath as well (a finished level). */
-export function CollectSheet({ onClose, onLeave }: { onClose: () => void; onLeave?: () => void }) {
+export function CollectSheet({ onClose, onLeave, album }: { onClose: () => void; onLeave?: () => void; /** only the presents for collecting */ album?: boolean }) {
   const push = useNav((s) => s.push);
   const claimTier = useGame((s) => s.claimTier);
   const claimMilestone = useGame((s) => s.claimMilestone);
-  const waiting = useParcels();
+  const parcels = useParcels();
+  const waiting = useMemo(() => (album ? parcels.filter((p) => p.at) : parcels), [parcels, album]);
   const chests = useGame((s) => chestsToOpen(s.road));
   // what was on the table when it opened; a present for collecting may join while the parcels are opened
   const [table, setTable] = useState(waiting);
@@ -267,8 +329,8 @@ export function CollectSheet({ onClose, onLeave }: { onClose: () => void; onLeav
     document.body,
   );
 }
-export function CollectScreen() {
-  return <CollectSheet onClose={useNav((s) => s.pop)} />;
+export function CollectScreen({ album }: { album?: boolean }) {
+  return <CollectSheet onClose={useNav((s) => s.pop)} album={album} />;
 }
 
 /* ---------------- how far the collection is ---------------- */

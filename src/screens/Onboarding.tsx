@@ -6,6 +6,7 @@ import { Btn, burstAt } from '../ui/components';
 import { useGame } from '../core/store';
 import { useNav } from '../app/nav';
 import { NAME_MAX, validateName } from '../core/names';
+import { MOON_ON } from '../config/seasons';
 import { sfx, haptic } from '../core/feedback';
 import { HAS_BACKUP } from '../services/backup';
 import { RestoreScreen } from './Backup';
@@ -13,7 +14,7 @@ import { RestoreScreen } from './Backup';
 const STORY = [
   { title: 'High above the clouds…', text: 'a little black cat called Dudley dreams up whole worlds.' },
   { title: 'Every dream needs a dreamer', text: 'Help Dudley fill cozy rooms, stock dreamy fridges and jump to the moon.' },
-  { title: 'Make it yours', text: 'Earn coins, dress up Dudley and climb the trophy board.' },
+  { title: 'Make it yours', text: MOON_ON ? 'Dress up Dudley, and fill his moon all the way to 100%.' : 'Earn coins, dress up Dudley and climb the trophy board.' },
 ];
 
 export function Onboarding() {

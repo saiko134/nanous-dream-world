@@ -14,6 +14,8 @@ import { formatTime } from '../../core/util';
 import { sfx, haptic } from '../../core/feedback';
 import { HomeGainRow } from '../../ui/home';
 import { RoadGainRow } from '../../ui/road';
+import { MoonGainRow } from '../../ui/moonHub';
+import { MOON_ON } from '../../config/seasons';
 import { usePortrait } from '../../cat/portraits';
 
 /** Little house glyph in the same outlined style as the icon set. */
@@ -281,6 +283,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
             </div>
           ))}
         </div>
+        {MOON_ON && <MoonGainRow show={step >= 4} onOpen={onHome} />}
         <div className={`rs-rewards ${step >= 4 ? 'show' : ''}`}>
           <div className="rs-reward">
             <TrophyIcon />

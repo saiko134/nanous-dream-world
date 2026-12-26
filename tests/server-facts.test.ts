@@ -8,7 +8,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { ACCESSORIES, SKINS } from '../src/config/cosmetics';
 import { LEVEL_GAMES, levelCount, levelId } from '../src/config/games';
 import { MAX_PLACED, STICKER_SIZE, STICKERS } from '../src/config/stickers';
-import { CARD_STATS } from '../src/services/playerCard';
+import { CARD_STATS, DREAM_MAX } from '../src/services/playerCard';
+import { LONDON_STARTS, MOON_ON } from '../src/config/seasons';
 import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY } from '../src/config/rewards';
 import { roomLevel } from '../src/games/dreamrooms/levels';
 import { fridgeLevel } from '../src/games/fridgedreams/levels';
@@ -66,6 +67,7 @@ test('the server knows every outfit, accessory and sticker of the game', () => {
   expect(list(/all_skins\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual(SKINS.map((s) => s.id).sort());
   expect(list(/all_wear\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual(ACCESSORIES.map((a) => a.id).sort());
   expect(list(/all_stickers\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual(STICKERS.map((s) => s.id).sort());
+  expect(JSON.parse(sql.match(/all_dream\s+constant jsonb := '([^']*)'/)![1])).toEqual(DREAM_MAX);
   expect(list(/all_stats\s+constant text\[\] := array\[([^\]]*)\]/)).toEqual([...CARD_STATS].sort());
   expect(sql).toContain(`limit ${MAX_PLACED}\n`.replace('\n', sql.includes('\r\n') ? '\r\n' : '\n'));
   expect(sql).toContain(`least(${STICKER_SIZE.max}, greatest(${STICKER_SIZE.min}, `);
@@ -90,7 +92,10 @@ test('the goals leave room above the fastest possible run', () => {
 
 test('the database turns points into the same trophies as the game', () => {
   const sql = readFileSync(path('../supabase/setup.sql'), 'utf8');
-  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, public.paced(p.id, 'db', coalesce(b.points, 0) / ${POINTS_PER_TROPHY.dreamblocks}))`);
-  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, public.paced(p.id, 'dw', coalesce(w.points, 0) / ${POINTS_PER_TROPHY.dreamwars}))`);
-  expect(sql).toContain(`least(${ENDLESS_MAX_TROPHIES}, public.paced(p.id, 'dj', coalesce(j.points, 0) / ${POINTS_PER_TROPHY.dudleyjump}))`);
+  // 5,000 until the season of London begins, 10,000 from then on
+  expect(sql).toContain(`when now() >= timestamptz '${new Date(LONDON_STARTS).toISOString().slice(0, 19).replace('T', ' ')}+00' then 10000 else 5000 end as top`);
+  expect(ENDLESS_MAX_TROPHIES).toBe(MOON_ON ? 10000 : 5000);
+  expect(sql).toContain(`least(c.top, public.paced(p.id, 'db', coalesce(b.points, 0) / ${POINTS_PER_TROPHY.dreamblocks}))`);
+  expect(sql).toContain(`least(c.top, public.paced(p.id, 'dw', coalesce(w.points, 0) / ${POINTS_PER_TROPHY.dreamwars}))`);
+  expect(sql).toContain(`least(c.top, public.paced(p.id, 'dj', coalesce(j.points, 0) / ${POINTS_PER_TROPHY.dudleyjump}))`);
 });

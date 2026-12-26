@@ -10,6 +10,7 @@ import { TAB, useNav, type GameSession, type Overlay } from './app/nav';
 import { useGame } from './core/store';
 import { leaderboard, startScoreSync } from './services/leaderboard';
 import { Splash } from './screens/Splash';
+import { DreamSplash } from './screens/DreamSplash';
 import { Onboarding } from './screens/Onboarding';
 import { Hub } from './screens/Hub';
 import { BattlePassScreen } from './screens/BattlePass';
@@ -109,6 +110,8 @@ function OverlayView({ o }: { o: Overlay }) {
   }
 }
 
+const Start = MOON_ON ? DreamSplash : Splash;
+
 function GameLoading() {
   return (
     <div className="full-screen game-loading">
@@ -187,7 +190,7 @@ export function App() {
     <div className="app-root">
       <SvgDefs />
       <MoonDefs />
-      {phase === 'splash' && <Splash onDone={() => setPhase(hasProfile ? 'hub' : 'intro')} />}
+      {phase === 'splash' && <Start onDone={() => setPhase(hasProfile ? 'hub' : 'intro')} />}
       {phase === 'intro' && <Onboarding />}
       {phase === 'hub' && hasProfile && <Hub hidden={!!session} />}
       {phase === 'hub' && !session && overlays.map((o, i) => <OverlayView key={`${o.kind}-${i}`} o={o} />)}

@@ -212,6 +212,8 @@ export interface SaveState {
   pace: Pace | null;
   /** the present the server has for this player: it is in the next chest, once */
   present: { id: string; open: boolean } | null;
+  /** games that were put back to an earlier level and that this save has followed (core/putBack.ts) */
+  putBacks: string[];
   pass: PassState;
   ownedStickers: StickerId[];
   /** the stickers on the player's own podium block */
@@ -431,6 +433,7 @@ const initialState = (): SaveState => ({
   looks: [],
   pace: null,
   present: null,
+  putBacks: [],
   pass: freshPass(),
   ownedStickers: [],
   podium: [],
@@ -1080,7 +1083,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, ownedStyle, records, blocks, wars, jump } = s;
-        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, pass, ownedStickers, podium, favs, home, road, wheel } = s;
+        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, putBacks, pass, ownedStickers, podium, favs, home, road, wheel } = s;
         return {
           saveVersion,
           profile,
@@ -1102,6 +1105,7 @@ export const useGame = create<SaveState & Actions>()(
           looks,
           pace,
           present,
+          putBacks,
           pass,
           ownedStickers,
           podium,
@@ -1139,6 +1143,7 @@ export const useGame = create<SaveState & Actions>()(
         const { style, ...clothes } = merged.equipped ?? {};
         const own = ownCode(style, merged);
         merged.equipped = own ? { ...clothes, style: own } : clothes;
+        merged.putBacks = (Array.isArray(p.putBacks) ? p.putBacks : []).filter((x) => typeof x === 'string');
         merged.pass = cleanPass(p.pass);
         merged.ownedStickers = Array.from(new Set(Array.isArray(merged.ownedStickers) ? merged.ownedStickers : [])).filter((x) => x in STICKER_MAP);
         merged.podium = cleanPodium(p.podium, merged.ownedStickers);

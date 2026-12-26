@@ -226,6 +226,64 @@ end;
 $$;
 revoke all on function public.give_pieces(text) from public, anon, authenticated;
 
+-- One game of one player back to an earlier level (added in 2.6.1). Only the
+-- owner does this, in the SQL editor: select public.put_back('name', 'fd', 2);
+-- makes level 2 of Fridge Dreams (dr, cs or fd) the next one to play. The
+-- trophies of the levels after it go along; everything else stays.
+-- The results also live in the save on the device of the player. As long as
+-- that save has not followed (submit_score tells it to), results of those
+-- levels are not taken in. "before" keeps what there was, so it can be undone.
+create table if not exists public.put_backs (
+  id           uuid primary key default gen_random_uuid(),
+  player_id    uuid not null references auth.users (id) on delete cascade,
+  game         text not null check (game in ('dr', 'cs', 'fd')),
+  level        integer not null check (level >= 1),
+  before       jsonb not null,
+  since        timestamptz not null default now(),
+  followed_at  timestamptz
+);
+create index if not exists put_backs_player on public.put_backs (player_id);
+
+create or replace function public.put_back(who text, what text, to_level integer)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  uid      uuid;
+  found_n  integer;
+  had      jsonb;
+  kept     bigint;
+  key      uuid;
+begin
+  select count(*) into found_n from public.players p where p.name = who;
+  if found_n <> 1 then
+    raise exception '% players have this name', found_n;
+  end if;
+  select p.id into uid from public.players p where p.name = who;
+
+  select jsonb_build_object(
+    'results', (
+      select coalesce(jsonb_agg(to_jsonb(r) - 'player_id' order by r.level_id), '[]'::jsonb) from public.level_results r
+      where r.player_id = uid and r.level_id like what || '-%' and right(r.level_id, 3)::int >= to_level
+    ),
+    'pace', (select t.start -> what from public.trophy_pace t where t.player_id = uid),
+    'saves', (select coalesce(jsonb_agg(jsonb_build_object('dream', b.dream_id, 'saved_at', b.saved_at, 'save', b.save)), '[]'::jsonb) from public.dream_backups b where b.player_id = uid)
+  ) into had;
+  insert into public.put_backs (player_id, game, level, before) values (uid, what, to_level, had) returning id into key;
+
+  delete from public.level_results r
+  where r.player_id = uid and r.level_id like what || '-%' and right(r.level_id, 3)::int >= to_level;
+
+  -- who earns at another pace goes on at that pace from here
+  select coalesce(sum(r.trophies), 0) into kept from public.level_results r where r.player_id = uid and r.level_id like what || '-%';
+  update public.trophy_pace t set start = jsonb_set(t.start, array[what], jsonb_build_array(kept, public.paced(uid, what, kept))) where t.player_id = uid;
+
+  return jsonb_build_object('id', key, 'levels', jsonb_array_length(had -> 'results'), 'left', kept);
+end;
+$$;
+revoke all on function public.put_back(text, text, integer) from public, anon, authenticated;
+
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
 -- (a view holds no data of its own: it is made afresh every time)
@@ -317,8 +375,9 @@ alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
 alter table public.wars_results   enable row level security;
 alter table public.jump_results   enable row level security;
--- no rules at all for these seven: closed to everybody
+-- no rules at all for these eight: closed to everybody
 alter table public.trophy_pace    enable row level security;
+alter table public.put_backs      enable row level security;
 alter table public.chest_presents enable row level security;
 alter table public.dream_backups  enable row level security;
 alter table public.player_devices enable row level security;
@@ -338,7 +397,7 @@ drop policy if exists "jumps are public" on public.jump_results;
 create policy "jumps are public" on public.jump_results for select to anon, authenticated using (true);
 
 revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard from anon, authenticated;
-revoke all on public.trophy_pace, public.chest_presents, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
+revoke all on public.trophy_pace, public.put_backs, public.chest_presents, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
 grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard to anon, authenticated;
 
 -- which player a device plays as: itself, unless it woke up a dream from another device
@@ -390,6 +449,7 @@ declare
   -- what counts for completion and does not follow from the results, and how much of it there is
   all_dream    constant jsonb := '{"extra": 78, "hearts": 2320, "cosy": 2230, "wishes": 27, "plushes": 6, "style": 27}';
   card       jsonb;
+  done       jsonb;
   uid        uuid := auth.uid();
   clean      text;
   flat       text;
@@ -505,6 +565,10 @@ begin
     set name = excluded.name, skin = excluded.skin, accessories = excluded.accessories,
         podium = coalesce(stuck, cur.podium), about = coalesce(card, cur.about), updated_at = now();
 
+  -- a game that was put back to an earlier level: has this save followed?
+  done := case when jsonb_typeof(payload -> 'followed') = 'array' then payload -> 'followed' else '[]'::jsonb end;
+  update public.put_backs b set followed_at = now() where b.player_id = uid and b.followed_at is null and done ? b.id::text;
+
   -- levels: skip impossible claims, work out the trophies, keep improvements
   insert into public.level_results as cur (player_id, level_id, trophies, time_ms, moves, updated_at)
   select uid, x.level_id, x.trophies, x.ms::int, x.mv::int, now()
@@ -535,6 +599,10 @@ begin
     join public.level_facts f on f.level_id = c.lid and f.level_id not like 'jd-%'
     where (c.ms is null or c.ms between f.min_ms and 86400000)
       and (c.mv is null or c.mv between coalesce(f.min_moves, 1) and 100000)
+      and not exists (
+        select 1 from public.put_backs b
+        where b.player_id = uid and not done ? b.id::text and f.level_id like b.game || '-%' and right(f.level_id, 3)::int >= b.level
+      )
     order by f.level_id, 4 desc
   ) x
   on conflict (player_id, level_id) do update
@@ -610,7 +678,11 @@ begin
   -- the game shows the same numbers as the board
   return jsonb_build_object('ok', true, 'player', uid)
     || coalesce((select jsonb_build_object('pace', jsonb_build_object('rate', t.rate, 'start', t.start)) from public.trophy_pace t where t.player_id = uid), '{}'::jsonb)
-    || coalesce((select jsonb_build_object('present', c.id) from public.chest_presents c where c.player_id = uid), '{}'::jsonb);
+    || coalesce((select jsonb_build_object('present', c.id) from public.chest_presents c where c.player_id = uid), '{}'::jsonb)
+    || coalesce((
+      select jsonb_build_object('put_back', jsonb_agg(jsonb_build_object('id', b.id, 'game', b.game, 'level', b.level) order by b.since))
+      from public.put_backs b where b.player_id = uid having count(*) > 0
+    ), '{}'::jsonb);
 end;
 $$;
 

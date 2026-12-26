@@ -34,6 +34,19 @@ export interface UpdateEntry {
 
 const LOG: UpdateEntry[] = [
   {
+    version: '2.6.1',
+    date: 'December 27, 2026',
+    title: 'Wake up in a dream',
+    // together with the season; the moon stays the big picture, for who has not seen it yet
+    from: LONDON_STARTS,
+    show: { skins: ['dreamCatcher', 'dreamLegend', 'dreamKeeper'], size: 140, button: 'See my moon', to: { kind: 'moon' } },
+    items: [
+      { tag: 'new', text: 'A whole new start screen! Dudley sleeps on his cloud, in your own outfit, while the moon fills up with light. Then he wakes up, high above a sea of clouds, under the northern lights.' },
+      { tag: 'new', text: 'All six games float around him in dream bubbles. Swipe to give them a spin, and watch your finger leave stardust.' },
+      { tag: 'new', text: 'Tap to start, and Dudley flies straight through the moon into the game. Oh, and keep an eye out for the star whale.' },
+    ],
+  },
+  {
     version: '2.6.0',
     date: 'December 27, 2026',
     title: 'The road to 100%',

@@ -10,6 +10,22 @@ import { wait } from '../core/util';
 import { imagesReady } from '../core/imageCache';
 
 
+/** What has to be there before the game begins, one thing at a time. */
+export function loadingSteps(): (() => unknown)[] {
+  const s = useGame.getState();
+  const look = { skin: s.equippedSkin, accessories: s.equipped };
+  return [
+    () => Promise.all([document.fonts?.ready, imagesReady]),
+    () => catPortrait(look, 'head', 128),
+    () => catPortrait(look, 'full', 256),
+    // the three on the banner of the pass
+    () => catPortrait({ skin: 'drDuddley' }, 'full', 256),
+    () => catPortrait({ skin: 'crimsonHex' }, 'full', 128),
+    () => catPortrait({ skin: 'pantherPrincess' }, 'full', 128),
+  ];
+}
+
+/** (until London 2027 begins; after that: DreamSplash.tsx) */
 export function Splash({ onDone }: { onDone: () => void }) {
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
@@ -19,18 +35,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const s = useGame.getState();
-      const look = { skin: s.equippedSkin, accessories: s.equipped };
-      const steps: (() => unknown)[] = [
-        () => Promise.all([document.fonts?.ready, imagesReady]),
-        () => setCat(catPortrait({ skin: 'original' }, 'loaf', 384)),
-        () => catPortrait(look, 'head', 128),
-        () => catPortrait(look, 'full', 256),
-        // the three on the banner of the pass
-        () => catPortrait({ skin: 'drDuddley' }, 'full', 256),
-        () => catPortrait({ skin: 'crimsonHex' }, 'full', 128),
-        () => catPortrait({ skin: 'pantherPrincess' }, 'full', 128),
-      ];
+      const [first, ...rest] = loadingSteps();
+      const steps = [first, () => setCat(catPortrait({ skin: 'original' }, 'loaf', 384)), ...rest];
       for (let i = 0; i < steps.length; i++) {
         await wait(60);
         if (!alive) return;

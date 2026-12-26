@@ -12,6 +12,10 @@ vi.hoisted(() => {
 });
 import { totalTrophies, useGame, type SaveState } from '../src/core/store';
 import { COLUMN, byHighScore, entryFromRow, leaderboard, newPresent, payloadOf, rank, readPace, scoreOf, type BoardFilter } from '../src/services/leaderboard';
+import { follow } from '../src/services/leaderboard';
+import { readPutBacks } from '../src/core/putBack';
+import { useNav } from '../src/app/nav';
+import { exportSave, importSave, isLevelUnlocked, loadResume, nextLevelIndex, saveResume } from '../src/core/store';
 import { cardOf } from '../src/services/playerCard';
 import { sortLevel } from '../src/games/colorsort/levels';
 
@@ -298,6 +302,98 @@ test('a present for one player: the owner gives it, the game hears of it once, a
   expect(newPresent(id, { id, open: true })).toBeNull();
   expect(newPresent(id, { id, open: false })).toBeNull();
   for (const nothing of [undefined, null, '', 7]) expect(newPresent(nothing, null)).toBeNull();
+});
+
+test('a game put back to an earlier level: also when the old save keeps coming', async () => {
+  const EVE = '00000000-0000-4000-8000-00000000000e';
+  await db.exec(`insert into auth.users values ('${EVE}')`);
+  const g = () => useGame.getState();
+  g().resetAll();
+  const rec = { completed: true, trophies: 40, challenges: [true, true] as [boolean, boolean], bestTimeMs: 3_000_000, bestMoves: 60, plays: 1 };
+  const ids = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}-${String(i + 1).padStart(3, '0')}`);
+  const all = [...ids('fd', 47), ...ids('dr', 6), ...ids('cs', 1)];
+  useGame.setState({ profile: { id: EVE, name: 'Eve', createdAt: 1 }, coins: 777, records: Object.fromEntries(all.map((id) => [id, rec])) as SaveState['records'] });
+  const send = async (save: object = {}) => {
+    await later(EVE, 100);
+    return ((await submit(EVE, { ...payloadOf(g()), ...save })).rows[0] as any).submit_score;
+  };
+  const others = async () => (await as(null, () => db.query<any>('select * from public.leaderboard where player_id <> $1 order by name', [EVE]))).rows;
+  const everybody = await others();
+  expect(await send()).toEqual({ ok: true, player: EVE });
+  const before = await row(EVE);
+  expect(before).toMatchObject({ fd_completed: 47, dr_completed: 6, cs_completed: 1 });
+  const first = (await db.query<any>("select trophies from public.level_results where player_id = $1 and level_id = 'fd-001'", [EVE])).rows[0].trophies;
+
+  // only the owner can do it, for one player who exists, and nobody can look it up
+  await expect(as(EVE, () => db.query("select public.put_back('Eve', 'fd', 2)"))).rejects.toThrow(/permission denied/);
+  await expect(as(BOB, () => db.query('select * from public.put_backs'))).rejects.toThrow(/permission denied/);
+  await expect(db.query("select public.put_back('Nobody', 'fd', 2)")).rejects.toThrow(/0 players/);
+  await expect(db.query("select public.put_back('Eve', 'xx', 2)")).rejects.toThrow(/check/);
+  expect(await row(EVE)).toEqual(before);
+
+  const did = (await db.query<any>("select public.put_back('Eve', 'fd', 2) as r")).rows[0].r;
+  expect(did).toMatchObject({ levels: 46, left: first });
+  const after = await row(EVE);
+  expect(after).toMatchObject({ fd_completed: 1, fd_trophies: first, dr_trophies: before.dr_trophies, cs_trophies: before.cs_trophies });
+  expect(after.total_trophies).toBe(before.total_trophies - before.fd_trophies + first);
+  // what there was is kept
+  expect((await db.query<any>('select before, followed_at from public.put_backs')).rows).toMatchObject([{ followed_at: null, before: { results: expect.objectContaining({ length: 46 }) } }]);
+
+  // the game still has everything, or is an older version: nothing of it comes back, the other games go on
+  const old = await send({ followed: undefined, results: [...payloadOf(g()).results, { level_id: 'dr-007', challenges: [true, true], time_ms: 3_000_000, moves: null }] });
+  expect(old.put_back).toEqual([{ id: did.id, game: 'fd', level: 2 }]);
+  expect(await row(EVE)).toMatchObject({ fd_completed: 1, fd_trophies: first, dr_completed: 7 });
+
+  // the game follows, but not in the middle of a level
+  const back = readPutBacks(old.put_back);
+  const wholeSave = exportSave();
+  saveResume('fridgedreams', 47, {});
+  useNav.setState({ session: { game: 'fridgedreams', level: 47, key: 1 } });
+  follow(back);
+  follow(back);
+  expect(nextLevelIndex(g(), 'fridgedreams')).toBe(47);
+  useNav.setState({ session: null });
+  const followed = () => {
+    expect(nextLevelIndex(g(), 'fridgedreams')).toBe(1);
+    expect([0, 1, 2, 46, 47].map((i) => isLevelUnlocked(g(), 'fridgedreams', i))).toEqual([true, true, false, false, false]);
+    expect(g()).toMatchObject({ coins: 777, putBacks: [did.id] });
+    expect(Object.keys(g().records)).toHaveLength(8);
+  };
+  followed();
+  expect(loadResume('fridgedreams')).toBeNull();
+
+  // from now on everything counts again, and hearing of it once more changes nothing
+  useGame.setState({ records: { ...g().records, 'fd-002': rec } as SaveState['records'] });
+  await send();
+  expect(await row(EVE)).toMatchObject({ fd_completed: 2 });
+  expect((await db.query<any>('select followed_at from public.put_backs')).rows[0].followed_at).not.toBeNull();
+  follow(back);
+  expect(nextLevelIndex(g(), 'fridgedreams')).toBe(2);
+
+  // an old backup from before it: that one has to follow as well
+  expect(importSave(wholeSave)).toBe(true);
+  expect(nextLevelIndex(g(), 'fridgedreams')).toBe(47);
+  follow(readPutBacks((await send()).put_back));
+  followed();
+  expect(await row(EVE)).toMatchObject({ fd_completed: 2 });
+
+  // and nobody else notices anything
+  expect(await others()).toEqual(everybody);
+  for (const odd of [undefined, null, 'x', [null], [{ id: 'a', game: 'xx', level: 2 }], [{ id: 'a', game: 'fd', level: 0 }]]) expect(readPutBacks(odd)).toEqual([]);
+  g().resetAll();
+});
+
+test('put back for who earns at another pace: it goes on at that pace', async () => {
+  const FAY = '00000000-0000-4000-8000-00000000000f';
+  await db.exec(`insert into auth.users values ('${FAY}')`);
+  const results = (n: number) => Array.from({ length: n }, (_, i) => ({ level_id: `dr-${String(i + 1).padStart(3, '0')}`, challenges: [true, true], time_ms: 3_000_000, moves: null }));
+  await submit(FAY, { name: 'Fay', results: results(5) });
+  await db.query("select public.set_pace('Fay', 0.5)");
+  const { id } = (await db.query<any>("select public.put_back('Fay', 'dr', 2) as r")).rows[0].r;
+  expect(await row(FAY)).toMatchObject({ dr_trophies: 40, dr_completed: 1 });
+  await later(FAY, 100);
+  await submit(FAY, { name: 'Fay', results: results(3), followed: [id] });
+  expect(await row(FAY)).toMatchObject({ dr_trophies: 80, dr_completed: 3 });
 });
 
 test('a finished level shows what really counts', () => {

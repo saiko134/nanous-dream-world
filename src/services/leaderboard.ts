@@ -19,7 +19,9 @@ import { ENDLESS_GAMES, GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, levelId,
 import { ENDLESS_MAX_TROPHIES, TROPHIES_MAX_PER_LEVEL, type Pace } from '../config/rewards';
 import { SKIN_MAP, type SkinId, type Worn } from '../config/cosmetics';
 import { cleanPodium, type PlacedSticker } from '../config/stickers';
-import { completedCount, endlessOf, gameTrophies, useGame, type SaveState } from '../core/store';
+import { clearResume, completedCount, endlessOf, gameTrophies, loadResume, useGame, type SaveState } from '../core/store';
+import { followPutBacks, newPutBacks, readPutBacks, type PutBack } from '../core/putBack';
+import { useNav } from '../app/nav';
 import { moonOf, rankAt, rankOf } from '../core/moon';
 import { cardOf, cleanCard, type Carded, type PlayerCard } from './playerCard';
 import { ONLINE, call, playerId, server } from './server';
@@ -69,7 +71,7 @@ export interface LeaderboardService {
 }
 
 /** what the board needs to know about the local player */
-type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'pace' | 'equippedSkin' | 'equipped' | 'podium'> & Carded;
+type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'pace' | 'putBacks' | 'equippedSkin' | 'equipped' | 'podium'> & Carded;
 
 export const GAME_MAX_TROPHIES = (g: GameId) => (isLevelGame(g) ? levelCount(g) * TROPHIES_MAX_PER_LEVEL : ENDLESS_MAX_TROPHIES);
 
@@ -201,6 +203,7 @@ export function payloadOf(save: BoardSave) {
     blocks: { points: save.blocks.lifetime, best: save.blocks.best },
     wars: { points: save.wars.lifetime, best: save.wars.best },
     jump: { points: save.jump.lifetime, best: save.jump.best },
+    followed: save.putBacks,
   };
 }
 
@@ -249,15 +252,33 @@ class OnlineLeaderboardService implements LeaderboardService {
   async submit(save: BoardSave) {
     // (when the dream is awake on another device the server leaves everything as it is; services/backup notices that too)
     if (!save.profile) return;
-    const r = await call<{ ok: boolean; player?: string; pace?: unknown; present?: unknown }>('submit_score', { payload: payloadOf(save) });
+    const r = await call<{ ok: boolean; player?: string; pace?: unknown; present?: unknown; put_back?: unknown }>('submit_score', { payload: payloadOf(save) });
     // the game counts like the board does
     if (r?.ok) {
       const pace = readPace(r.pace);
       if (JSON.stringify(pace) !== JSON.stringify(useGame.getState().pace)) useGame.setState({ pace });
       const present = newPresent(r.present, useGame.getState().present);
       if (present) useGame.setState({ present });
+      follow(readPutBacks(r.put_back));
     }
   }
+}
+
+/** Follows what was put back on the server; never in the middle of a level, then it waits until the player is back in the menu. */
+export function follow(list: PutBack[]) {
+  if (!newPutBacks(useGame.getState(), list).length) return;
+  const now = () => {
+    const fresh = newPutBacks(useGame.getState(), list);
+    if (!fresh.length) return;
+    useGame.setState(followPutBacks(useGame.getState(), fresh));
+    for (const b of fresh) if ((loadResume(b.game)?.levelIndex ?? -1) >= b.level) clearResume(b.game);
+  };
+  if (!useNav.getState().session) return now();
+  const stop = useNav.subscribe((s) => {
+    if (s.session) return;
+    stop();
+    now();
+  });
 }
 
 export const leaderboard: LeaderboardService = ONLINE ? new OnlineLeaderboardService() : new OfflineLeaderboardService();

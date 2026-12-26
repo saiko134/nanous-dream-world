@@ -155,7 +155,10 @@ describe('the ranks', () => {
 });
 
 test('the news about it begins with the season', () => {
-  expect(UPDATES[0]).toMatchObject({ version: '2.6.0' });
+  const at = UPDATES.findIndex((u) => u.version === '2.6.0');
+  expect(at).toBeGreaterThanOrEqual(0);
+  // it is the big picture on top, also when a small update came after it
+  expect(UPDATES[0].show).toEqual(UPDATES[at].show);
 });
 
 test('what was reached in Doomsday and never picked up is not lost', () => {

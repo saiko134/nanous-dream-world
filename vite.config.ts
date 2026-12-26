@@ -58,7 +58,7 @@ function serviceWorkerPlugin(): Plugin {
 
 export default defineConfig({
   // solving every level takes a while on GitHub's slower machines
-  test: { testTimeout: 60000 },
+  test: { testTimeout: 60000, hookTimeout: 60000 },
   base: './',
   plugins: [react(), serviceWorkerPlugin()],
   build: {

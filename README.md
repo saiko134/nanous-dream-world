@@ -43,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (543): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (545): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -67,6 +67,7 @@ npm run preview      # http://localhost:4173
 
 **Hub**
 - Bovenbalk met profiel, trophies, munten, leaderboard en instellingen.
+- Vanaf Londen 2027 een levend startscherm (`src/scenes/dreamSky.ts`, `dreamToys.ts`, `src/screens/DreamSplash.tsx`): tijdens het laden slaapt Dudley op zijn wolk en loopt de maan vol licht. Daarna wordt hij wakker boven een wolkenzee, met noorderlicht, een sterrenwalvis en de zes spellen in droombellen. Vegen draait de bellen, tikken laat hem door de maan het spel in vliegen. Zonder 3D blijven het logo en de knop gewoon werken.
 - Een geanimeerde droomtuin bovenaan (`src/scenes/garden.ts`): Dudley zit in zijn eigen outfit op een fluwelen kussen boven de wolken, tussen bloesembomen, met een kasteel in de verte. Alles reageert op tikken: bomen verliezen blaadjes, de lantaarn gaat uit en aan, het kussen veert, de wolken deinen, het kasteel steekt vuurwerk af, en de blokjes en het vliegtuigje starten een spel. Bij een hoge hoed doet de camera vanzelf een stapje terug.
 - De banner van de gratis **Doomsday-pass**: de drie outfits, je tier, hoeveel beloningen er klaarliggen en hoe lang hij nog open is.
 - Zes spelkaarten met een geanimeerd voorbeeld, het huidige level (of je beste score), voortgang, een speelknop en een levelkaart. Met de ster op een kaart maak je een spel favoriet; favorieten staan bovenaan.
@@ -266,7 +267,7 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 543 geslaagd.
+- **Unit- en leveltests**: 545 geslaagd.
   - Dream Rooms, vernieuwd (11): in elke kamer cadeaus, magie die ongeveer de helft aan jou overlaat, licht dat aan het eind bijna overal is, en een eigen gedrag voor elk ding.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.

@@ -115,10 +115,18 @@ accessories and stickers and adds the table `chest_presents` with
 `give_pieces()`. Run `setup.sql` once more **before** 2.5.0 goes online; the
 previous version keeps working with it.
 
-Two functions are for the owner only, in the SQL Editor:
+**Version 2.6.1** adds the table `put_backs` with `put_back()`, and teaches
+`submit_score()` about it. Run `setup.sql` once more **before** 2.6.1 goes
+online; the previous version keeps working with it.
+
+Three functions are for the owner only, in the SQL Editor:
 
 - `select public.set_pace('name', 0.5);` lets a player earn trophies at another
   pace from now on (1 = as usual).
 - `select public.give_pieces('name');` puts every missing piece of the first
   painting in the next chest that player opens. Once per player; running it
   again changes nothing.
+- `select public.put_back('name', 'fd', 2);` puts one game (`dr`, `cs` or
+  `fd`) back to a level: that one is the next to play, and the trophies of the
+  levels after it go along. The game on the player's device follows the next
+  time it sends its scores (`followed_at`). What there was stays in `before`.

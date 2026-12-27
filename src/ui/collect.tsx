@@ -156,7 +156,7 @@ export function HubGift() {
 
 /* ---------------- the table with parcels ---------------- */
 
-function Box({ color, deep }: { color: string; deep: string }) {
+export function Box({ color, deep }: { color: string; deep: string }) {
   return (
     <svg viewBox="0 0 100 100" className="cl-box" aria-hidden>
       <ellipse cx="50" cy="93" rx="36" ry="6" fill="#0b0720" opacity="0.45" />

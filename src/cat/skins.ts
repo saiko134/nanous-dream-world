@@ -12,6 +12,7 @@ import { GEAR } from './outfits/gear';
 import { LONDON_SKINS } from './outfits/london';
 import { LONDONWEAR } from './outfits/londonwear';
 import { MOONWEAR, MOON_SKINS } from './outfits/moon';
+import { CLOCKWEAR } from './outfits/clock';
 import { WHISKERWEAR, WHISKERWICK_SKINS } from './outfits/whiskerwick';
 import { LUCKY } from './outfits/lucky';
 import { SHOPWEAR } from './outfits/shopwear';
@@ -378,7 +379,7 @@ export function buildLook(cat: Cat, look: CatLook): LookBuild {
   for (const slot of ACCESSORY_SLOTS) {
     const id = look.accessories?.[slot];
     if (!id || occupied.includes(slot)) continue;
-    const seasonal = GEAR[id] ?? SHOPWEAR[id] ?? LUCKY[id] ?? LONDONWEAR[id] ?? WHISKERWEAR[id] ?? DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id] ?? MOONWEAR[id];
+    const seasonal = GEAR[id] ?? SHOPWEAR[id] ?? LUCKY[id] ?? LONDONWEAR[id] ?? WHISKERWEAR[id] ?? DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id] ?? MOONWEAR[id] ?? CLOCKWEAR[id];
     if (!seasonal) accessory(cat, id, parts);
     else {
       const u = seasonal(cat, parts);

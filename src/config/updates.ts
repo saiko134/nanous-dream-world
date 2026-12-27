@@ -6,6 +6,7 @@
 import type { Overlay } from '../app/nav';
 import type { SkinId } from './cosmetics';
 import type { GameId } from './games';
+import { BEN, benNow } from './bigben';
 import { LONDON_STARTS, seasonNow } from './seasons';
 
 export type UpdateTag = 'new' | 'better' | 'fixed';
@@ -23,6 +24,7 @@ export interface UpdateEntry {
     /** Dudley hopping past the seven places of Dudley Jump */ jump?: boolean;
     /** a street full of the new places in Fridge Dreams */ street?: boolean;
     /** Dudley's easel, where one painting after the other gets its colours */ easel?: boolean;
+    /** the great clock, fast asleep in the evening */ clock?: boolean;
     /** the mirror of the Locker, with Dudley in your own outfit */ mirror?: boolean;
     button: string;
     to: Overlay | GameId | 'home' | 'locker' | 'shop';
@@ -33,6 +35,21 @@ export interface UpdateEntry {
 }
 
 const LOG: UpdateEntry[] = [
+  {
+    version: '2.7.0',
+    date: 'December 27, 2026',
+    title: 'Wake Big Ben together',
+    // not a word about it before the clock begins
+    from: BEN.starts,
+    show: { skins: [], clock: true, button: 'To Big Ben', to: { kind: 'clock' } },
+    items: [
+      { tag: 'new', text: 'Big Ben has fallen fast asleep next to Dudley, and nobody can wake him alone. Until January 6 all players turn one great clock, together!' },
+      { tag: 'new', text: 'Every level you finish is a cog for the clock, also one you play again. Points in Dream Blocks, Dream Wars and Dudley Jump turn cogs as well.' },
+      { tag: 'new', text: 'Twelve times the bell strikes, and every time there is a present for everybody: coins, chests, a sticker, wings that really tick, and two showpieces for Dudley\'s house.' },
+      { tag: 'new', text: 'The list next to the clock shows everybody who helped, with their own Dudley and all the cogs they turned.' },
+      { tag: 'better', text: 'Is the clock done and is there still a present of yours in it? It waits for you until London 2027 ends.' },
+    ],
+  },
   {
     version: '2.6.1',
     date: 'December 27, 2026',
@@ -397,7 +414,8 @@ const LOG: UpdateEntry[] = [
 
 /** what this build is; the news of a season stays out of the log until it begins */
 export const BUILD_VERSION = LOG[0].version;
-export const UPDATES = LOG.filter((u) => !u.from || seasonNow() >= u.from);
+export const updatesAt = (t: number) => LOG.filter((u) => !u.from || t >= u.from);
+export const UPDATES = updatesAt(Math.max(seasonNow(), benNow()));
 export const APP_VERSION = UPDATES[0].version;
 /** save flag that remembers which update the player has already read */
 export const SEEN_FLAG = `seen-update-${APP_VERSION}`;

@@ -565,7 +565,11 @@ export class House {
       this.rooms.put(off ? rest : { ...rest, off: 1 });
       sfx(off ? 'homeLampOn' : 'homeLampOff');
       this.hooks.switched(this.rooms.items.get(it.t.n)!.t);
-    } else if (TUNES[kind]) TUNES[kind].forEach((p, i) => sfx('chime', { pitch: p, delay: i * 0.16, gain: 0.7 }));
+    } else if (kind === 'bbTower') {
+      sfx('benStrike', { gain: 0.8, minGap: 500 });
+      sfx('benChime', { delay: 0.7, gain: 0.7, minGap: 3000 });
+    } else if (kind === 'bbCogs') sfx('cogTurn');
+    else if (TUNES[kind]) TUNES[kind].forEach((p, i) => sfx('chime', { pitch: p, delay: i * 0.16, gain: 0.7 }));
     else if (kind === 'drumKit' || kind === 'drum' || kind === 'taikoDrum') [0, 0.16, 0.32, 0.4, 0.56].forEach((d, i) => sfx('homeKnock', { pitch: i % 2 ? 1.3 : 0.7, delay: d }));
     else if (touch === 'squeak') sfx('homeSqueak', { pitch: 0.9 + Math.random() * 0.3 });
     else if (touch === 'soft') sfx('homeBoing', { pitch: 0.9 + Math.random() * 0.25 });

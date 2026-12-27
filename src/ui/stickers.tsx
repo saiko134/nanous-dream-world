@@ -9,6 +9,7 @@
 import { memo, useId, type CSSProperties, type ReactNode } from 'react';
 import { MAX_PLACED, STICKER_SHARE, type PlacedSticker, type StickerId } from '../config/stickers';
 import { lin, rad, url, word, type Art } from './stickerKit';
+import { CLOCK_ART } from './stickersClock';
 import { LONDON_ART } from './stickersLondon';
 import { ROAD_ART } from './stickersRoad';
 
@@ -306,7 +307,7 @@ function CLAW(i: number) {
   return `M${x + 3} ${y0} C${x + 10} ${y0 + 30} ${x + 5} ${y1 - 34} ${x - 14} ${y1} C${x - 10} ${y1 - 36} ${x - 8} ${y0 + 34} ${x + 3} ${y0} Z`;
 }
 
-const ART = { ...PASS_ART, ...ROAD_ART, ...LONDON_ART } as Record<StickerId, Art>;
+const ART = { ...PASS_ART, ...ROAD_ART, ...LONDON_ART, ...CLOCK_ART } as Record<StickerId, Art>;
 
 /** One sticker, `size` pixels wide (or 100 % of its box without a size). */
 export const Sticker = memo(function Sticker({ id, size, className, style }: { id: StickerId; size?: number; className?: string; style?: CSSProperties }) {

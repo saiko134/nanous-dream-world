@@ -22,7 +22,8 @@ import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY } from '../src/config/rewards';
 import { LONDON_STARTS, MOON_ON } from '../src/config/seasons';
 import { STICKERS } from '../src/config/stickers';
 import { STYLE_EXTRAS } from '../src/config/style';
-import { UPDATES } from '../src/config/updates';
+import { updatesAt } from '../src/config/updates';
+import { BEN } from '../src/config/bigben';
 import { OF, factsOf, moonFrom, moonOf, rankAt, rankOf, waitingSteps, watchMoon, type MoonFacts } from '../src/core/moon';
 import { useGame, type SaveState } from '../src/core/store';
 import { ART_COUNT, WISH_LEVELS, artFlag, starFlag } from '../src/games/colorsort/special';
@@ -155,10 +156,12 @@ describe('the ranks', () => {
 });
 
 test('the news about it begins with the season', () => {
-  const at = UPDATES.findIndex((u) => u.version === '2.6.0');
+  const news = updatesAt(BEN.starts - 1);
+  const at = news.findIndex((u) => u.version === '2.6.0');
   expect(at).toBeGreaterThanOrEqual(0);
-  // it is the big picture on top, also when a small update came after it
-  expect(UPDATES[0].show).toEqual(UPDATES[at].show);
+  // it is the big picture on top until Big Ben takes its place, also when a small update came after it
+  expect(news[0].show).toEqual(news[at].show);
+  expect(updatesAt(BEN.starts)[0].show?.clock).toBe(true);
 });
 
 test('what was reached in Doomsday and never picked up is not lost', () => {

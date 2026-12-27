@@ -3,6 +3,7 @@
  * <SvgDefs/> so they render with consistent lighting: light from the top-left,
  * dark plum outlines, a soft gloss highlight.
  */
+import { cogPath } from '../three/cog';
 import type { CSSProperties, ReactNode } from 'react';
 import { MOON_ON } from '../config/seasons';
 import { SoftHome, SoftLocker, SoftPlay, SoftShop, TabDefs } from './tabIcons';
@@ -111,6 +112,17 @@ export const CoinIcon = (p: IconProps) => (
     <path d="M27.5 15.5a9 9 0 1 0 6 13 7.3 7.3 0 1 1-6-13z" fill="#fff7d6" stroke="#b07a22" strokeWidth="1.4" />
     <path d="M18 18l1 2.4 2.5.3-1.9 1.6.6 2.5-2.2-1.4-2.2 1.4.6-2.5-1.9-1.6 2.5-.3z" fill="#fff7d6" />
     <Gloss cx={17} cy={13} rx={8} ry={4} />
+  </Svg>
+);
+
+const COG = cogPath(24, 24, 21, 9, 0.22);
+/** a cog of the great clock */
+export const CogIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d={COG} fill="url(#g-gold)" stroke={OUT} strokeWidth="2.4" strokeLinejoin="round" />
+    <circle cx="24" cy="24" r="11.5" fill="none" stroke="#fff0bd" strokeWidth="2" opacity="0.75" />
+    <circle cx="24" cy="24" r="6.5" fill="#6a3fb5" stroke={OUT} strokeWidth="2.2" />
+    <path d="M11 17q4-7 11-8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" fill="none" opacity="0.75" />
   </Svg>
 );
 

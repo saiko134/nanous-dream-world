@@ -25,6 +25,7 @@ import { useNav } from '../app/nav';
 import { moonOf, rankAt, rankOf } from '../core/moon';
 import { cardOf, cleanCard, type Carded, type PlayerCard } from './playerCard';
 import { ONLINE, call, playerId, server } from './server';
+import { hearClock } from './bigben';
 
 /** moon: the way to 100% · all: the trophies of all games */
 export type BoardFilter = 'moon' | 'all' | GameId;
@@ -71,7 +72,7 @@ export interface LeaderboardService {
 }
 
 /** what the board needs to know about the local player */
-type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'pace' | 'putBacks' | 'equippedSkin' | 'equipped' | 'podium'> & Carded;
+type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'pace' | 'putBacks' | 'equippedSkin' | 'equipped' | 'podium' | 'ben'> & Carded;
 
 export const GAME_MAX_TROPHIES = (g: GameId) => (isLevelGame(g) ? levelCount(g) * TROPHIES_MAX_PER_LEVEL : ENDLESS_MAX_TROPHIES);
 
@@ -204,6 +205,7 @@ export function payloadOf(save: BoardSave) {
     wars: { points: save.wars.lifetime, best: save.wars.best },
     jump: { points: save.jump.lifetime, best: save.jump.best },
     followed: save.putBacks,
+    ...(save.ben.cogs ? { clock: { id: save.ben.id, cogs: save.ben.cogs } } : {}),
   };
 }
 
@@ -252,7 +254,7 @@ class OnlineLeaderboardService implements LeaderboardService {
   async submit(save: BoardSave) {
     // (when the dream is awake on another device the server leaves everything as it is; services/backup notices that too)
     if (!save.profile) return;
-    const r = await call<{ ok: boolean; player?: string; pace?: unknown; present?: unknown; put_back?: unknown }>('submit_score', { payload: payloadOf(save) });
+    const r = await call<{ ok: boolean; player?: string; pace?: unknown; present?: unknown; put_back?: unknown; clock?: unknown }>('submit_score', { payload: payloadOf(save) });
     // the game counts like the board does
     if (r?.ok) {
       const pace = readPace(r.pace);
@@ -260,6 +262,7 @@ class OnlineLeaderboardService implements LeaderboardService {
       const present = newPresent(r.present, useGame.getState().present);
       if (present) useGame.setState({ present });
       follow(readPutBacks(r.put_back));
+      hearClock(r.clock, r.player);
     }
   }
 }
@@ -291,7 +294,7 @@ let unsent = true;
 let sending: Promise<void> | null = null;
 
 /** Send what the server does not have yet; one request at a time. */
-function sendScores(): Promise<void> {
+export function sendScores(): Promise<void> {
   if (sending) return sending;
   const save = useGame.getState();
   if (!unsent || !save.profile) return Promise.resolve();
@@ -329,7 +332,8 @@ export function startScoreSync(): () => void {
     const now = moonOf(s).full;
     const fuller = now !== full;
     full = now;
-    if (SENT.some((k) => s[k] !== prev[k])) {
+    // (what the others turned comes in through the same field: only the own cogs are news)
+    if (SENT.some((k) => s[k] !== prev[k]) || s.ben.cogs > Math.max(prev.ben.cogs, s.ben.sent)) {
       unsent = true;
       plan(6000);
     } else if (fuller) {

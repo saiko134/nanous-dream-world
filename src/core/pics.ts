@@ -1,14 +1,14 @@
 /** Made by scripts/bake-pics.mjs: which ready-made picture belongs to what. Do not edit. */
 export const PICS = {
  "stamps": {
-  "cats": "72558c549ec8",
+  "cats": "647c09fe3452",
   "rooms": "dd49bac46355",
   "fridges": "48c89aa953c6",
-  "wars": "58d5833837bd",
-  "home": "f87e16aff70c",
+  "wars": "ed6823f7f17d",
+  "home": "efbe889cf563",
   "album": "8e911ee818e7",
   "art": "e8eab19e92be",
-  "jump": "9629bace637b"
+  "jump": "6ac4083dfb86"
  },
  "cards": {
   "dreamrooms": [
@@ -1906,6 +1906,7 @@ export const PICS = {
   "acc|cactusHat": "acc-cactusHat.cb1a66",
   "acc|captainHat": "acc-captainHat.7a35cb",
   "acc|chefHat": "acc-chefHat.bcf932",
+  "acc|clockWings": "acc-clockWings.e9e3e4",
   "acc|cloudShoes": "acc-cloudShoes.a5b8e1",
   "acc|crownJewels": "acc-crownJewels.32595b",
   "acc|cucumberMask": "acc-cucumberMask.ab7d0c",
@@ -2306,6 +2307,8 @@ export const PICS = {
   "decor|barrel": "decor-barrel.57d3fe",
   "decor|basket": "decor-basket.b6e12a",
   "decor|bathBombs": "decor-bathbombs.8a2291",
+  "decor|bbCogs": "decor-bbcogs.4e682b",
+  "decor|bbTower": "decor-bbtower.0684b4",
   "decor|bbq": "decor-bbq.7d2263",
   "decor|beachBall": "decor-beachball.b62462",
   "decor|beachTowel": "decor-beachtowel.21b594",

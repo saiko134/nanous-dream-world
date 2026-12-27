@@ -11,15 +11,16 @@ export type StickerId = 'kaboom' | 'portal' | 'hexHeart' | 'meow' | 'thunder' | 
   | 'blossom' | 'bigWave' | 'donut' | 'rocketCat' | 'snowGlobe' | 'goldenAnkh' | 'rainbow' | 'sushiCat' | 'ufo' | 'treasure' | 'ghostCat' | 'zoomies'
   | 'redBus' | 'teaPot' | 'rainyDay' | 'cheerio' | 'phoneBox' | 'nightBus' | 'mindTheCat'
   | 'fishAndChips' | 'percy' | 'potion' | 'loveBus' | 'spellBook' | 'bigClock' | 'riverBridge'
-  | 'partyBus' | 'guardCat' | 'royalBus' | 'crownPaw' | 'goldTicket';
+  | 'partyBus' | 'guardCat' | 'royalBus' | 'crownPaw' | 'goldTicket'
+  | 'teamCog';
 
 export interface StickerDef {
   id: StickerId;
   name: string;
   rarity: Rarity;
   tagline: string;
-  /** where it comes from: the Doomsday pass (when it says nothing), the London pass, or a big chest on the Dream Road */
-  from?: 'road' | 'london';
+  /** where it comes from: the Doomsday pass (when it says nothing), the London pass, a big chest on the Dream Road, or the great clock */
+  from?: 'road' | 'london' | 'clock';
 }
 
 export const STICKERS: StickerDef[] = [
@@ -64,6 +65,7 @@ export const STICKERS: StickerDef[] = [
   { id: 'royalBus', name: 'The Royal Bus', rarity: 'legendary', from: 'london', tagline: 'It waves at you.' },
   { id: 'crownPaw', name: 'By Royal Paw', rarity: 'mythic', from: 'london', tagline: 'Signed, sealed and slightly chewed.' },
   { id: 'goldTicket', name: 'London 2027', rarity: 'mythic', from: 'london', tagline: 'I was there. All one hundred tiers.' },
+  { id: 'teamCog', name: 'Teamwork', rarity: 'epic', from: 'clock', tagline: 'One cog does nothing. All of them wake a tower.' },
 ];
 
 export const STICKER_MAP = Object.fromEntries(STICKERS.map((s) => [s.id, s])) as Record<StickerId, StickerDef>;

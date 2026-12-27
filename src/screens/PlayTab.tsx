@@ -17,6 +17,7 @@ import { GameLogo, MainLogo } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
 import { HEADLINERS, LAST_TIER, PASS, tierProgress, waitingTiers } from '../config/battlepass';
 import { EnergyIcon, PASS_TINT, PassLogo, RewardArt } from '../ui/pass';
+import { BenButton, useBen } from '../ui/bigben';
 import { CollectBar, HubGift } from '../ui/collect';
 import { Goals } from '../ui/goals';
 import { HubChest, RoadBanner } from '../ui/road';
@@ -58,6 +59,7 @@ export function PlayTab({ active }: { active: boolean }) {
   const api = useRef<CatStageApi | null>(null);
   const startGame = useNav((s) => s.startGame);
   const ready = useMenu((s) => roadCalls(s.road) > 0);
+  const clock = useBen().on;
 
   const openPortal = (name: string) => {
     const game = GAME_IDS.find((g) => name === `portal-${g}`);
@@ -71,13 +73,14 @@ export function PlayTab({ active }: { active: boolean }) {
   return (
     <>
     <div className="play-tab" onScroll={(e) => setSeen(e.currentTarget.scrollTop < e.currentTarget.clientHeight * 0.24)}>
-      <div className="island-wrap">
+      <div className={`island-wrap ${clock ? 'has-clock' : ''}`}>
         <CatStage env="garden" look={look} active={active && seen} fade={24} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
         <div className="island-logo">
           <MainLogo width={176} />
         </div>
         <HomeThought />
         {MOON_ON ? <HubGift /> : <HubChest />}
+        <BenButton />
         <WheelButton />
       </div>
       {MOON_ON ? (

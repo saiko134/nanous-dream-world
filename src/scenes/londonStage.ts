@@ -61,8 +61,8 @@ const cobbles = () =>
     }
   });
 
-/** the city at the other side of the river, with light behind hundreds of windows */
-const skyline = () =>
+/** the city at the other side of the river, with light behind hundreds of windows; without the clock tower where that one stands in front */
+export const skyline = (tower = true) =>
   canvas(2048, 700, (g) => {
     const r = mulberry32(27);
     const win = (x: number, y: number, w: number, h: number, step = 17, chance = 0.5) => {
@@ -116,43 +116,45 @@ const skyline = () =>
       g.stroke();
     }
     // the clock tower, lit up
-    const s = g.createLinearGradient(1130, 0, 1212, 0);
-    s.addColorStop(0, '#ffdf9a');
-    s.addColorStop(1, '#a8743c');
-    g.fillStyle = s;
-    g.fillRect(1134, 210, 74, 490);
-    g.fillRect(1126, 200, 90, 84);
-    g.fillStyle = '#5a4a9c';
-    g.beginPath();
-    g.moveTo(1124, 200);
-    g.lineTo(1171, 74);
-    g.lineTo(1218, 200);
-    g.fill();
-    g.fillStyle = '#ffd98a';
-    g.fillRect(1167, 52, 8, 34);
-    g.fillStyle = '#fffbe6';
-    g.shadowColor = '#ffe9a0';
-    g.shadowBlur = 34;
-    g.beginPath();
-    g.arc(1171, 243, 33, 0, TAU);
-    g.fill();
-    g.shadowBlur = 0;
-    g.strokeStyle = '#3a2a5c';
-    g.lineWidth = 5;
-    g.beginPath();
-    g.arc(1171, 243, 33, 0, TAU);
-    g.moveTo(1171, 243);
-    g.lineTo(1171, 219);
-    g.moveTo(1171, 243);
-    g.lineTo(1186, 253);
-    g.stroke();
-    g.strokeStyle = 'rgba(90,50,30,.55)';
-    g.lineWidth = 4;
-    for (let x = 1146; x < 1206; x += 15) {
+    if (tower) {
+      const s = g.createLinearGradient(1130, 0, 1212, 0);
+      s.addColorStop(0, '#ffdf9a');
+      s.addColorStop(1, '#a8743c');
+      g.fillStyle = s;
+      g.fillRect(1134, 210, 74, 490);
+      g.fillRect(1126, 200, 90, 84);
+      g.fillStyle = '#5a4a9c';
       g.beginPath();
-      g.moveTo(x, 292);
-      g.lineTo(x, 690);
+      g.moveTo(1124, 200);
+      g.lineTo(1171, 74);
+      g.lineTo(1218, 200);
+      g.fill();
+      g.fillStyle = '#ffd98a';
+      g.fillRect(1167, 52, 8, 34);
+      g.fillStyle = '#fffbe6';
+      g.shadowColor = '#ffe9a0';
+      g.shadowBlur = 34;
+      g.beginPath();
+      g.arc(1171, 243, 33, 0, TAU);
+      g.fill();
+      g.shadowBlur = 0;
+      g.strokeStyle = '#3a2a5c';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.arc(1171, 243, 33, 0, TAU);
+      g.moveTo(1171, 243);
+      g.lineTo(1171, 219);
+      g.moveTo(1171, 243);
+      g.lineTo(1186, 253);
       g.stroke();
+      g.strokeStyle = 'rgba(90,50,30,.55)';
+      g.lineWidth = 4;
+      for (let x = 1146; x < 1206; x += 15) {
+        g.beginPath();
+        g.moveTo(x, 292);
+        g.lineTo(x, 690);
+        g.stroke();
+      }
     }
     // the bridge with its two towers
     g.fillStyle = '#e8cfa0';

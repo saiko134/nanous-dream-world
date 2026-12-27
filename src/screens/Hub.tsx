@@ -10,6 +10,9 @@ import { canTurn } from '../core/wheel';
 import { fetchPost } from '../services/houses';
 import { SEEN_FLAG } from '../config/updates';
 import { MOON_ON, seasonNow } from '../config/seasons';
+import { BEN_AWAKE, BEN_SEEN } from '../config/bigben';
+import { isTicking } from '../core/bigben';
+import { lookAtClock } from '../services/bigben';
 import { PASS_ENDS, SEASON_FLAG, dayKey, passOver, waitingTiers } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
@@ -20,6 +23,7 @@ import { SkyBackdrop } from '../ui/Logo';
 import { SKIN_MAP } from '../config/cosmetics';
 import { sfx, haptic } from '../core/feedback';
 import { preparePass } from '../ui/pass';
+import { useBen } from '../ui/bigben';
 import { useParcels } from '../ui/collect';
 import { chestsToOpen, roadCalls } from '../core/road';
 import { fetchPictures } from '../pwa/register';
@@ -88,7 +92,7 @@ export function TopBar() {
 export function BottomNav() {
   const tab = useNav((s) => s.tab);
   const setTab = useNav((s) => s.setTab);
-  const badges: Record<number, number> = { [TAB.play]: useParcels().length + useMenu((s) => roadCalls(s.road) + (canTurn(s.wheel) ? 1 : 0)), [TAB.locker]: useMenu((s) => s.newItems.length), [TAB.home]: useHomeCalls() };
+  const badges: Record<number, number> = { [TAB.play]: useParcels().length + useBen().waiting.length + useMenu((s) => roadCalls(s.road) + (canTurn(s.wheel) ? 1 : 0)), [TAB.locker]: useMenu((s) => s.newItems.length), [TAB.home]: useHomeCalls() };
   // other things on the shelves today
   const newShop = useMenu((s) => !s.flags[seenFlag(shopDay())]);
   const [bounce, setBounce] = useState(-1);
@@ -300,7 +304,7 @@ export function Hub({ hidden }: { hidden: boolean }) {
     const waiting = passOver() ? 0 : waitingTiers(s.pass).length;
     const pile = waiting > reminded && (waiting > 1 || PASS_ENDS - seasonNow() < 2 * 86400_000);
     const chests = chestsToOpen(s.road);
-    const what = ny.eve && !s.flags[eveFlag(ny.year)] ? 'newyear' : !s.flags[SEASON_FLAG] && played && !passOver() ? 'season' : !s.flags[SEEN_FLAG] ? 'updates' : pile ? 'collect' : played && chests > told ? 'chests' : played && offered !== dayKey() && canTurn(s.wheel) ? 'wheel' : null;
+    const what = ny.eve && !s.flags[eveFlag(ny.year)] ? 'newyear' : !s.flags[SEASON_FLAG] && played && !passOver() ? 'season' : played && MOON_ON && isTicking(s.ben) && !s.flags[BEN_SEEN] ? 'clock' : !s.flags[SEEN_FLAG] ? 'updates' : pile ? 'collect' : played && chests > told ? 'chests' : played && offered !== dayKey() && canTurn(s.wheel) ? 'wheel' : null;
     // opened chests make room for a new reminder
     told = Math.min(told, chests);
     if (!what || announced) return;
@@ -327,6 +331,27 @@ export function Hub({ hidden }: { hidden: boolean }) {
     }, 1300);
     return () => clearTimeout(t);
   }, [push, active, risen]);
+
+  // the great clock: how it is doing, now and then, and the moment it wakes up
+  const clock = useBen();
+  useEffect(() => {
+    if (!active || !clock.on) return;
+    const look = () => !document.hidden && void lookAtClock(90_000);
+    const first = setTimeout(look, 3500);
+    const timer = setInterval(look, 120_000);
+    return () => (clearTimeout(first), clearInterval(timer));
+  }, [active, clock.on]);
+  const woken = useGame((s) => !!s.flags[BEN_AWAKE]);
+  const awake = clock.on && clock.read.hour >= 12 && !woken;
+  useEffect(() => {
+    if (!active || !awake) return;
+    const t = setTimeout(() => {
+      const n = useNav.getState();
+      if (n.session || n.overlays.length || mustUpdate()) return;
+      push({ kind: 'clock' });
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [push, active, awake]);
 
   // a screen that covers the hub completely: stop drawing the hub behind it
   const [gone, setGone] = useState(false);

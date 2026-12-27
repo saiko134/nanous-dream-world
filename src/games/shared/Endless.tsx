@@ -11,6 +11,7 @@ import { Btn, CountUp, burstAt, coinShower } from '../../ui/components';
 import { CheckIcon, CoinIcon, CrownIcon, RestartIcon, TabPlayIcon, TrophyIcon } from '../../ui/icons';
 import { EnergyGain, toMenu } from './GameUI';
 import { HomeGainRow } from '../../ui/home';
+import { CogGainRow } from '../../ui/bigben';
 import { RoadGainRow } from '../../ui/road';
 import { MoonGainRow } from '../../ui/moonHub';
 import { MOON_ON } from '../../config/seasons';
@@ -132,6 +133,7 @@ export function EndlessResults({
         <HomeGainRow gain={summary.home} show={step >= 3} onOpen={onHome} />
         <EnergyGain gain={summary.pass} show={step >= 3} onOpen={onHome} />
         <RoadGainRow gain={summary.road} show={step >= 3} onOpen={onHome} />
+        <CogGainRow cogs={summary.cogs} show={step >= 3} onOpen={onHome} />
         <div className="rs-facts">
           {facts.map((f, i) => (
             <span key={i}>

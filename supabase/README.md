@@ -119,6 +119,22 @@ previous version keeps working with it.
 `submit_score()` about it. Run `setup.sql` once more **before** 2.6.1 goes
 online; the previous version keeps working with it.
 
+**Version 2.7.0 (Big Ben)** adds the tables `great_clocks` and `clock_cogs`
+with `great_clock()`, and teaches `submit_score()` to count cogs. Run
+`setup.sql` once more **before** 2.7.0 goes online; the previous version keeps
+working with it. Running it again never touches a clock that is there already.
+
+The days and the number of cogs of the clock are one row in `great_clocks`, and
+every game follows it within a few minutes, without a new version:
+
+- `update public.great_clocks set goal = 3000 where id = 'bigben2027';` more
+  (or fewer) cogs until twelve o'clock. Hours that struck stay struck.
+- `update public.great_clocks set ends = '2027-01-08 19:00+00' where id = 'bigben2027';`
+  a few days longer. (`starts` can be moved the same way; only the entry in the
+  update log keeps its own date.)
+- `select p.name, k.cogs from public.clock_cogs k join public.players p on p.id = k.player_id order by k.cogs desc;`
+  who turned how many.
+
 Three functions are for the owner only, in the SQL Editor:
 
 - `select public.set_pace('name', 0.5);` lets a player earn trophies at another

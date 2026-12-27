@@ -1120,6 +1120,38 @@ export const SFX = {
     noise(a, t, { dur: 0.022, gain: 0.16 * k, type: 'bandpass', freq: 2600 * p, Q: 2, attack: 0.001, wet: 0.4 });
     return 0.04;
   },
+  /** Big Ben: one stroke of a very big bell (gain: from far away) */
+  benStrike: (a, t, o) => {
+    const k = o.gain ?? 1;
+    const f = 164.8 * ((o.pitch as number) ?? 1);
+    if (k > 0.6) a.duck(0.3, 2.4);
+    // the hammer, and then everything a bell of thirteen tons has to say
+    noise(a, t, { dur: 0.05, gain: 0.2 * k, type: 'bandpass', freq: 1500, Q: 0.9, wet: 0.3 });
+    tone(a, t, { freq: f * 1.02, freqEnd: f, dur: 0.12, gain: 0.2 * k, type: 'triangle', wet: 0.3 });
+    ([[0.5, 5.2, 0.17], [1, 4.4, 0.2], [1.189, 3.4, 0.12], [1.5, 2.6, 0.06], [2, 3, 0.13], [2.52, 1.7, 0.05], [3.01, 1.5, 0.05], [4.1, 1, 0.035], [5.43, 0.6, 0.025]] as const).forEach(([p, dur, g], i) => {
+      tone(a, t, { freq: f * p, dur, gain: g * k, attack: 0.004, wet: 0.9, pan: (i % 2 ? 1 : -1) * 0.12 });
+      // two that are almost the same: that slow beating in the air
+      if (i < 5) tone(a, t, { freq: f * p * 1.0035, dur: dur * 0.9, gain: g * 0.55 * k, attack: 0.006, wet: 0.9 });
+    });
+    return 3;
+  },
+  /** the little bells before the big one: a tune of our own */
+  benChime: (a, t, o) => {
+    const k = o.gain ?? 1;
+    [659.25, 830.61, 987.77, 739.99, 1108.73, 987.77].forEach((f, i) => bell(a, t + i * 0.17, f, 1.5, 0.085 * k, [1, 2, 2.4, 3.01], (i - 2.5) * 0.12, 1));
+    return 1.2;
+  },
+  /** a cog clicks into place */
+  cogTurn: (a, t, o) => {
+    const p = (o.pitch as number) ?? 1;
+    const k = o.gain ?? 1;
+    for (let i = 0; i < 3; i++) {
+      noise(a, t + i * 0.07, { dur: 0.03, gain: 0.14 * k, type: 'bandpass', freq: (1500 + i * 420) * p, Q: 3, attack: 0.001, wet: 0.3 });
+      tone(a, t + i * 0.07, { type: 'square', freq: (520 + i * 130) * p, freqEnd: 260 * p, dur: 0.03, gain: 0.035 * k, attack: 0.001, wet: 0.3 });
+    }
+    bell(a, t + 0.2, 1174.66 * p, 0.5, 0.06 * k, [1, 2.32, 4.2], 0, 0.7);
+    return 0.3;
+  },
   /** the fuse is lit */
   fuse: (a, t, o) => {
     const p = (o.pitch as number) ?? 1;

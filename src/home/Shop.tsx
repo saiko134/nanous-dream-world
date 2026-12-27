@@ -10,6 +10,7 @@ import { useNav } from '../app/nav';
 import { dayOf, type HomeState } from '../core/care';
 import { haptic, sfx } from '../core/feedback';
 import { have, levelOf, openWishes, wishProgress } from '../core/layout';
+import { hidesPrize } from '../core/bigben';
 import { useGame } from '../core/store';
 import { formatNumber } from '../core/util';
 import { Btn, burstAt } from '../ui/components';
@@ -67,6 +68,7 @@ export function FurnitureShop({
     chips.current?.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [dep, q, fresh]);
 
+  const shows = (f: Furniture) => !hidesPrize(useGame.getState().ben, f.id, have(home, f.id));
   // cheap things first, and what the shop does not sell yet at the end
   const sorted = (list: Furniture[]) =>
     [...list].sort(
@@ -74,7 +76,7 @@ export function FurnitureShop({
     );
   const groups: { title: string; note?: string; list: Furniture[] }[] = useMemo(() => {
     if (dep === 'wish' && wish) return [{ title: wish.text, note: `Comes true: +${wish.coins} coins`, list: sorted(FURNITURE.filter((f) => f.price !== null && helps(home, wish, f))) }];
-    if (dep !== 'today' && dep !== 'wish') return [{ title: CATS.find((c) => c.id === dep)!.name, list: sorted(FURNITURE.filter((f) => f.cat === dep)) }];
+    if (dep !== 'today' && dep !== 'wish') return [{ title: CATS.find((c) => c.id === dep)!.name, list: sorted(FURNITURE.filter((f) => f.cat === dep && shows(f))) }];
     const open = openWishes(home).filter((w) => !w.paper && wishProgress(home, w)[0] < wishProgress(home, w)[1]);
     return [
       { title: "Today's offers", note: '30% off, only today', list: offers.map((id) => FURN_MAP[id]) },
@@ -90,7 +92,7 @@ export function FurnitureShop({
   }, [dep, wish, level, offers]);
   const inDep = !q && dep !== 'today' && dep !== 'wish';
   const shown = q
-    ? CATS.map((c) => ({ title: c.name, note: undefined, list: sorted(FURNITURE.filter((f) => f.cat === c.id && matches(f.id, q))) })).filter((g) => g.list.length)
+    ? CATS.map((c) => ({ title: c.name, note: undefined, list: sorted(FURNITURE.filter((f) => f.cat === c.id && shows(f) && matches(f.id, q))) })).filter((g) => g.list.length)
     : inDep && fresh
       ? groups.map((g) => ({ ...g, list: g.list.filter((f) => !have(home, f.id)) }))
       : groups;

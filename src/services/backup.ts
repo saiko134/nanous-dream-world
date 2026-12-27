@@ -88,8 +88,8 @@ function memo(): Memo | null {
 
 /** Everything of value in a save as one number: is there something the server does not have? */
 export function markOf(s: SaveState): number {
-  const { profile, coins, records, blocks, wars, jump, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, ownedStyle, looks, podium, favs, pass, road, home, profileBackground } = s;
-  const parts = [profile, coins, records, blocks, wars, jump, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, podium, favs, profileBackground, ...(looks?.length ? [looks] : []), ...(ownedStyle?.length ? [ownedStyle] : [])];
+  const { profile, coins, records, blocks, wars, jump, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, ownedStyle, looks, podium, favs, pass, road, home, profileBackground, ben } = s;
+  const parts = [profile, coins, records, blocks, wars, jump, ownedSkins, ownedAccessories, ownedStickers, equippedSkin, equipped, podium, favs, profileBackground, ...(looks?.length ? [looks] : []), ...(ownedStyle?.length ? [ownedStyle] : []), ...(ben?.cogs || ben?.opened.length ? [ben.cogs, ben.opened] : [])];
   // (not what changes by itself when a new day begins)
   return hashString(JSON.stringify([...parts, pass.energy, pass.claimed, road.steps, road.opened, road.pics, road.prizes, home.owned, home.extra, home.stuff, home.placed, home.house, home.wishes, home.hearts, home.pantry, home.stamps]));
 }

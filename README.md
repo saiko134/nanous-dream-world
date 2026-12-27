@@ -43,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (545): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (564): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -108,7 +108,7 @@ npm run preview      # http://localhost:4173
 - De pass sluit in de nacht van 26 op 27 december 2026 om 00:00 (`PASS.starts` en `PASS.ends`). Een klokje telt af op de banner en in de pass. Daarna is hij dicht: geen energie, geen missies, en wat was verdiend maar niet opgehaald, komt bij het begin van het volgende seizoen vanzelf in de verzameling (`leftBehind`).
 - Alle spellen geven energie, en elke dag zijn er drie missies. Er is niets te koop. Alles staat in `src/config/battlepass.ts`.
 - **Volgend seizoen: London 2027.** Begint op de seconde dat Doomsday sluit en duurt ruim een maand (27 december 2026 00:00 tot 28 januari 2027 21:00, `src/config/seasons.ts`): 100 tiers met vijf outfits (op 20, 40, 60, 80 en 100), 21 accessoires, 19 stickers, 12 meubels, ogen, kisten en munten. Het spel schakelt vanzelf over. Harry Dudley en Dudley Granger zijn leerlingen van Whiskerwick, een eigen toverschool (`src/cat/outfits/whiskerwick.ts`), met losse spullen van de school in de pass (bril, sjaal, bezem, toverstok, uil) en twee in de winkel (een sterrenhoed en een toverdrankje). Hun ids blijven `barnabyWick` en `juniperQuill` (zo kennen saves en de server ze). De namen zijn een woordgrap; de school, het wapen en de rest zijn eigen ontwerpen, zonder namen of logo's uit bestaande boeken of films.
-- Het nieuwe seizoen vast bekijken: `?sandbox&london`. De klok loopt dan vooruit en alle 100 beloningen liggen klaar. Met `&gift` erbij zit het cadeau (alle ontbrekende stukjes) in de eerste kist, en met `&moon=60` is de maan al voor 60% vol. Dit werkt alleen met de tijdelijke save.
+- Het nieuwe seizoen vast bekijken: `?sandbox&london`. De klok loopt dan vooruit en alle 100 beloningen liggen klaar. Met `&gift` erbij zit het cadeau (alle ontbrekende stukjes) in de eerste kist, met `&moon=60` is de maan al voor 60% vol, en met `&clock=1200` loopt de Big Ben al, met 1200 tandwielen en een paar voorbeeldhelpers. Dit werkt alleen met de tijdelijke save.
 - Met de stickers versier je je eigen podiumblok op het leaderboard: slepen, draaien en groter of kleiner maken. Iedereen ziet het resultaat.
 
 **De weg naar 100%: Dudley's maan (vanaf London 2027)**
@@ -116,6 +116,13 @@ npm run preview      # http://localhost:4173
 - Alleen dingen die iedereen altijd kan halen zijn nodig. Spullen uit een pass of schilderij hoeven niet, maar tellen wel mee voor de 75.
 - Op 20, 40, 60, 80 en 100% krijg je een rang met een eigen teken, een outfit of accessoire dat nergens anders te krijgen is, een pronkstuk voor zijn huis en munten. Een rang die je hebt gehaald raak je nooit meer kwijt.
 - Alles hiervan gaat aan op de seconde dat het seizoen begint (`MOON_ON` in `src/config/seasons.ts`), net als de regel in de update log (`from` in `src/config/updates.ts`).
+
+**Samen de Big Ben wakker maken (27 december 2026 11:00 t/m 6 januari 2027 20:00)**
+- Een tijdelijk evenement voor alle spelers samen. De Big Ben slaapt, en alle tandwielen van alle spelers tellen op bij één klok. Een gehaald level is één tandwiel (elk level telt één keer mee, ook een level dat je nog eens speelt), net als 600 punten in Dream Blocks en 15.000 punten in Dream Wars of Dudley Jump.
+- Bij elk vol uur slaat de bel en is er een cadeau voor iedereen: munten, kisten, een sticker, tikkende vleugels en twee pronkstukken voor zijn huis. Bij twaalf uur is hij klaarwakker. Wat nog dicht is, blijft liggen tot het einde van London 2027 en wordt daarna vanzelf uitgepakt.
+- Op het klokscherm staat iedereen die hielp, met de eigen Dudley, de naam en het aantal tandwielen.
+- Er zijn 2500 tandwielen nodig. Afgaand op wat er in december samen werd gespeeld is dat ongeveer een week. Het getal en de dagen staan op de server (`great_clocks`) en zijn daar te veranderen zonder nieuwe versie; zie `supabase/README.md`.
+- De regels staan in `src/config/bigben.ts` en `src/core/bigben.ts`, het scherm in `src/screens/Clock.tsx`, de toren in `src/scenes/benTower.ts`. Voor de begindatum is er in het spel niets van te zien.
 
 **Dream Road (eindeloos)**
 - Elke energie die je verdient is ook een stap op de weg, ook als de pass vol of voorbij is. Om de paar levels staat er een kist (na het begin elke 300 stappen), en elke vijfde kist is een grote. De weg houdt nooit op en heeft geen klok.
@@ -267,7 +274,7 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 545 geslaagd.
+- **Unit- en leveltests**: 564 geslaagd.
   - Dream Rooms, vernieuwd (11): in elke kamer cadeaus, magie die ongeveer de helft aan jou overlaat, licht dat aan het eind bijna overal is, en een eigen gedrag voor elk ding.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.
@@ -279,6 +286,7 @@ npm run preview      # http://localhost:4173
   - Dudley's huis (17): de meters, het slapen, snacks, vriendschap, dagtaken, de stempelkaart en alle meubels.
   - Save-omzetting (4) en het starten van het geluid (1).
   - De back-up (20): de code, de regels op de server, twee toestellen, geen internet, opnieuw beginnen, en een oude of nieuwere versie van het spel.
+  - De Big Ben (19): de regels, de cadeaus, de lijst met helpers, en het databasescript: iedereen draait aan dezelfde klok, niemand kan meer tandwielen insturen dan er te spelen zijn, en voor het begin telt er niets.
   - De ranglijstserver: het databasescript draait in een lokale Postgres en houdt onmogelijke scores, foute namen en directe schrijfacties tegen.
 - **Productie-QA** (`scripts/screenshots.mjs`):
   - Serveert `dist/` onder `/nanous-dream-world/`, zoals GitHub Pages dat doet.

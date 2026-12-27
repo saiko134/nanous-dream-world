@@ -32,6 +32,9 @@ import { SAVE_VERSION, exportSave, importSave, loadResume, saveResume, useGame }
 import { backupNow, cardOfDream, checkMoved, findDream, forgetDream, keepThisOne, sayGoodbye, useBackup, wakeDream } from '../src/services/backup';
 import { localVault, type Vault } from '../src/services/vault';
 
+/** every answer also says how the great clock is doing (tests/bigben.test.ts) */
+const CLOCK = expect.objectContaining({ total: expect.any(Number) });
+
 describe('the code of a dream', () => {
   test('is random, has no lookalikes, and can be typed in any way', () => {
     const many = new Set(Array.from({ length: 500 }, makeCode));
@@ -197,7 +200,7 @@ describe('the server', () => {
     await b.open(code, 'take');
     expect((await board()).filter((r) => r.name === 'Nina')).toMatchObject([{ player_id: id(7), dr_completed: 4 }]);
     await later();
-    expect(await play(id(8), 'Nina', 6, 'cozy')).toEqual({ ok: true, player: id(7) });
+    expect(await play(id(8), 'Nina', 6, 'cozy')).toEqual({ ok: true, clock: CLOCK, player: id(7) });
     expect((await board()).filter((r) => r.name === 'Nina')).toMatchObject([{ player_id: id(7), dr_completed: 6, skin: 'cozy' }]);
     // the old phone is behind now: it does not put its old outfit back
     await later();
@@ -246,7 +249,7 @@ describe('the server', () => {
   });
 
   test('somebody without a backup plays on as before', async () => {
-    expect(await play(id(14), 'Quin', 2)).toEqual({ ok: true, player: id(14) });
+    expect(await play(id(14), 'Quin', 2)).toEqual({ ok: true, clock: CLOCK, player: id(14) });
   });
 });
 

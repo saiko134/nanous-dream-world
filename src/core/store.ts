@@ -28,6 +28,8 @@ import { FINALE_COINS, HAT, HAT_FLAG, HAT_YEAR, finaleFlag, newYear } from '../c
 import { cleanStuff, cosyOf, fitsSlot, have, isOpen, levelOf, type Thing } from './layout';
 import { afterGame, cleanHome, dayOf, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
 import { SET_MAP, type AlbumSet } from '../config/album';
+import { BEN_GONE, benNow } from '../config/bigben';
+import { cleanBen, cogsOfRun, freshBen, hoursWaiting, openHours, turnByLevel, turnByPoints, type BenState } from './bigben';
 import type { ChestKind } from '../config/road';
 import { cleanRoad, countOnRoad, feedRoad, finished, freshRoad, giveMissing, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
 
@@ -141,6 +143,8 @@ export interface HomeGain {
 }
 
 export interface EndlessSummary<Run> {
+  /** cogs for the great clock */
+  cogs: number;
   pass: PassGain;
   road: RoadGain;
   home: HomeGain;
@@ -180,6 +184,8 @@ export interface RewardSummary {
   firstClear: boolean;
   newRecord: boolean;
   run: RunResult;
+  /** cogs for the great clock */
+  cogs: number;
   pass: PassGain;
   road: RoadGain;
   home: HomeGain;
@@ -226,6 +232,8 @@ export interface SaveState {
   road: RoadState;
   /** the free turn of every day */
   wheel: WheelState;
+  /** the great clock that everybody turns together (core/bigben.ts) */
+  ben: BenState;
 }
 
 /** what came out of a chest */
@@ -272,6 +280,8 @@ interface Actions {
   claimTier(tier: number): PassReward | null;
   /** picks up a present for collecting; false when it is not there (any more) */
   claimMilestone(at: number): boolean;
+  /** unpacks the present of an hour of the great clock; null when it did not strike yet, or was unpacked before */
+  openHour(hour: number): PassReward[] | null;
   /** the reward of a step on the way to 100%; null when it was not reached yet, or opened before */
   openMoon(at: number): MoonStep | null;
   /** a present out of the Wish Jar of Color Sort; null when it is not there (any more) */
@@ -441,6 +451,7 @@ const initialState = (): SaveState => ({
   home: freshHome(),
   road: freshRoad(),
   wheel: freshWheel(),
+  ben: freshBen(),
 });
 
 /* ---------------- outfits to keep ---------------- */
@@ -518,6 +529,9 @@ function putAway(s: SaveState, r: PassReward): Partial<SaveState> {
   if (r.kind === 'style') return { newItems, ownedStyle: add(s.ownedStyle, r.id) };
   return { newItems, ownedStickers: add(s.ownedStickers, r.id) };
 }
+
+/** the same for a few of them */
+const putAllAway = (s: SaveState, list: PassReward[]): Partial<SaveState> => list.reduce<Partial<SaveState>>((got, r) => ({ ...got, ...putAway({ ...s, ...got }, r) }), {});
 
 /** The games in the order of the front page: favourites first. */
 export const gameOrder = (favs: GameId[]): GameId[] => [...favs, ...GAME_IDS.filter((g) => !favs.includes(g))];
@@ -664,6 +678,7 @@ export const useGame = create<SaveState & Actions>()(
         };
         // keep the union of challenge flags for display only when it doesn't change trophies
         const records = { ...s.records, [id]: rec };
+        const ben = turnByLevel(s.ben, id);
         const next: SaveState = {
           ...s,
           records,
@@ -684,6 +699,7 @@ export const useGame = create<SaveState & Actions>()(
           records,
           coins: next.coins,
           stats: next.stats,
+          ben,
           profileBackground: game === 'dreamrooms' && firstClear && !s.profileBackground ? id : s.profileBackground,
         });
         return {
@@ -696,6 +712,7 @@ export const useGame = create<SaveState & Actions>()(
           firstClear,
           newRecord: runTrophies > before,
           run,
+          cogs: ben.cogs - s.ben.cogs,
           pass: fed.gain,
           road: walked.gain,
           home: brought.gain,
@@ -709,6 +726,7 @@ export const useGame = create<SaveState & Actions>()(
           stats: lines ? { ...s.stats, linesCleared: s.stats.linesCleared + lines } : s.stats,
           pass: countTowards(s.pass, lines ? { points, lines } : { points }),
           road: countOnRoad(s.road, lines ? { points, lines } : { points }),
+          ben: turnByPoints(s.ben, 'dreamblocks', points),
         });
       },
 
@@ -740,7 +758,7 @@ export const useGame = create<SaveState & Actions>()(
           blocks: next.blocks,
           stats: next.stats,
         });
-        return { run, newBest, best: next.blocks.best, previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
+        return { run, cogs: cogsOfRun(s.ben, 'dreamblocks', run.points), newBest, best: next.blocks.best, previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
       },
 
       scoreWars(points, pops, bosses) {
@@ -749,6 +767,7 @@ export const useGame = create<SaveState & Actions>()(
           wars: { ...s.wars, lifetime: s.wars.lifetime + points, pops: s.wars.pops + pops, bosses: s.wars.bosses + bosses },
           pass: countTowards(s.pass, { warPoints: points, pops }),
           road: countOnRoad(s.road, { warPoints: points, pops }),
+          ben: turnByPoints(s.ben, 'dreamwars', points),
         });
       },
 
@@ -769,7 +788,7 @@ export const useGame = create<SaveState & Actions>()(
           wars: { ...s.wars, best: Math.max(previousBest, run.points), runs: s.wars.runs + 1, wave: Math.max(s.wars.wave, run.wave) },
           stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
         });
-        return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
+        return { run, cogs: cogsOfRun(s.ben, 'dreamwars', run.points), newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
       },
 
       scoreJump(points, twinkles, stomps) {
@@ -779,6 +798,7 @@ export const useGame = create<SaveState & Actions>()(
           jump: { ...s.jump, lifetime: s.jump.lifetime + points, twinkles: s.jump.twinkles + twinkles, stomps: s.jump.stomps + stomps },
           pass: countTowards(s.pass, today),
           road: countOnRoad(s.road, today),
+          ben: turnByPoints(s.ben, 'dudleyjump', points),
         });
       },
 
@@ -799,7 +819,7 @@ export const useGame = create<SaveState & Actions>()(
           jump: { ...s.jump, best: Math.max(previousBest, run.points), runs: s.jump.runs + 1, height: Math.max(s.jump.height, run.height) },
           stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins, playTimeMs: s.stats.playTimeMs + run.timeMs },
         });
-        return { run, newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
+        return { run, cogs: cogsOfRun(s.ben, 'dudleyjump', run.points), newBest, best: Math.max(previousBest, run.points), previousBest, coins, pass: fed.gain, road: walked.gain, home: brought.gain };
       },
 
       addStats(delta) {
@@ -862,6 +882,14 @@ export const useGame = create<SaveState & Actions>()(
           ...(skin ? { ownedSkins: [...s.ownedSkins, skin], newItems: [...s.newItems, skin] } : {}),
         });
         return true;
+      },
+
+      openHour(hour) {
+        const s = get();
+        const h = hoursWaiting(s.ben).find((x) => x.hour === hour);
+        if (!h) return null;
+        set({ ...putAllAway(s, h.rewards), ben: openHours(s.ben, [hour]) });
+        return h.rewards;
       },
 
       openMoon(at) {
@@ -1083,7 +1111,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, ownedStyle, records, blocks, wars, jump } = s;
-        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, putBacks, pass, ownedStickers, podium, favs, home, road, wheel } = s;
+        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, putBacks, pass, ownedStickers, podium, favs, home, road, wheel, ben } = s;
         return {
           saveVersion,
           profile,
@@ -1113,6 +1141,7 @@ export const useGame = create<SaveState & Actions>()(
           home,
           road,
           wheel,
+          ben,
         };
       },
       migrate: (persisted, version) => {
@@ -1152,6 +1181,12 @@ export const useGame = create<SaveState & Actions>()(
         merged.home = cleanHome(merged.home);
         merged.road = p.road ? cleanRoad(p.road) : startRoad(merged.pass);
         merged.wheel = cleanWheel(p.wheel);
+        merged.ben = cleanBen(p.ben);
+        // the great clock is gone: presents that nobody unpacked are put away
+        if (benNow() >= BEN_GONE) {
+          const left = hoursWaiting(merged.ben);
+          if (left.length) Object.assign(merged, putAllAway(merged, left.flatMap((h) => h.rewards)), { ben: openHours(merged.ben, left.map((h) => h.hour)) });
+        }
         // a new season: what was reached in the old one and still waited there is put away
         for (const r of leftBehind(p.pass)) Object.assign(merged, putAway(merged, r));
         // a prize that has been collected is never lost

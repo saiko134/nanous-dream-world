@@ -15,14 +15,14 @@ import { SkyBackdrop } from '../ui/Logo';
 import { PodiumBlock } from '../ui/PodiumBlock';
 import { MoonValue } from '../ui/moon';
 import { useMoon } from '../core/moon';
-import { MOON_ON } from '../config/seasons';
 import { EnergyIcon } from '../ui/pass';
+import { MOON_ON } from '../config/seasons';
 import { ChestPic } from '../ui/road';
 import { Sticker } from '../ui/stickers';
 import { useSeason } from '../ui/useSeason';
 
 /** how many are still to be won, in the pass and on the road */
-const missing = (owned: readonly string[], road: boolean) => STICKERS.filter((x) => (x.from === 'road') === road && !owned.includes(x.id)).length;
+const missing = (owned: readonly string[], road: boolean) => STICKERS.filter((x) => x.from === (road ? 'road' : MOON_ON ? 'london' : undefined) && !owned.includes(x.id)).length;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** straight and quarter turns pull a little, so level is easy to hit */
 const snap = (deg: number) => {

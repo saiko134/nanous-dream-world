@@ -111,7 +111,7 @@ export interface Item {
   /** how far it is lifted off the ground (while you move it) */
   lift: number;
   glows: Glow[];
-  anims: { o: THREE.Object3D; anim: string; ph: number }[];
+  anims: { o: THREE.Object3D; anim: string; ph: number; /** tapped: −1 a moment ago, otherwise when */ rung?: number }[];
   screens: SoftMaterial[];
   win: Win | null;
   /** a wheel that is still turning */
@@ -537,6 +537,7 @@ export class Rooms {
     this.pops = this.pops.filter((p) => p.o !== it.group);
     this.pops.push({ o: it.group, t: 0, size: growth(it.t.s), soft: true });
     if (!it.t.off) for (const l of it.glows) l.mat.emissiveIntensity = 2.4;
+    for (const a of it.anims) a.rung = -1;
   }
 
   /** only the rooms the camera can see are drawn */
@@ -596,6 +597,8 @@ export class Rooms {
 
   private animate(s: Item['anims'][number], dt: number, t: number) {
     const { o, anim, ph } = s;
+    if (s.rung === -1) s.rung = t;
+    const since = s.rung === undefined ? 99 : t - s.rung;
     if (anim === 'sway') o.rotation.z = Math.sin(t * 1.2 + ph) * 0.018;
     else if (anim === 'swing') o.rotation.x = Math.sin(t * 1.1 + ph) * 0.04;
     else if (anim === 'bob') o.position.y = 0.05 + Math.sin(t * 1.3 + ph) * 0.05;
@@ -604,6 +607,14 @@ export class Rooms {
         const { tag, home } = c.userData;
         if (tag === 'spin') c.rotation.y += dt * 0.7;
         else if (tag === 'hand') c.rotation.z -= dt * 0.6;
+        else if (tag === 'cog') c.rotation.z += dt * (c.userData.k as number) * (0.55 + 5 * Math.exp(-since * 1.1));
+        else if (tag === 'bell') c.rotation.z = Math.sin(since * 4.1) * 0.62 * Math.exp(-since * 0.55);
+        else if (tag === 'hour' || tag === 'minute') {
+          // the real time
+          const now = new Date();
+          const m = now.getMinutes() + now.getSeconds() / 60;
+          c.rotation.z = -((tag === 'hour' ? (now.getHours() % 12) + m / 60 : m / 5) / 12) * Math.PI * 2;
+        }
         else if (tag === 'fish') {
           // back and forth behind the glass
           const [x, y, z] = home as [number, number, number];

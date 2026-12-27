@@ -284,6 +284,60 @@ end;
 $$;
 revoke all on function public.put_back(text, text, integer) from public, anon, authenticated;
 
+-- Wake Big Ben (added in 2.7.0): one clock that everybody turns together.
+-- The cogs of all players count together; the hours, and the present that comes
+-- with each of them, are in src/config/bigben.ts. The owner can change the clock
+-- in the SQL editor, before it starts or while it runs:
+--   update public.great_clocks set goal = 3000 where id = 'bigben2027';
+-- (that is why running this script again leaves a clock that is there alone).
+create table if not exists public.great_clocks (
+  id      text primary key check (char_length(id) <= 40),
+  starts  timestamptz not null,
+  ends    timestamptz not null check (ends > starts),
+  goal    integer not null check (goal between 100 and 10000000)
+);
+insert into public.great_clocks (id, starts, ends, goal) values
+  ('bigben2027', '2026-12-27 10:00:00+00', '2027-01-06 19:00:00+00', 2500)
+on conflict (id) do nothing;
+
+create table if not exists public.clock_cogs (
+  player_id   uuid not null references public.players (id) on delete cascade,
+  clock       text not null references public.great_clocks (id) on delete cascade,
+  cogs        integer not null check (cogs >= 0),
+  updated_at  timestamptz not null default now(),
+  primary key (player_id, clock)
+);
+
+-- The clock as everybody sees it, with what every single player has turned.
+create or replace function public.clock_now(me uuid)
+returns jsonb
+language sql
+stable
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'id', c.id,
+    'starts', floor(extract(epoch from c.starts) * 1000)::bigint,
+    'ends', floor(extract(epoch from c.ends) * 1000)::bigint,
+    'goal', c.goal,
+    'total', (select coalesce(sum(k.cogs), 0) from public.clock_cogs k where k.clock = c.id),
+    'mine', coalesce((select k.cogs from public.clock_cogs k where k.clock = c.id and k.player_id = me), 0),
+    'helpers', coalesce((
+      select jsonb_agg(h.helper order by h.cogs desc, h.name)
+      from (
+        select k.cogs, p.name, jsonb_build_object('id', p.id, 'name', p.name, 'skin', p.skin, 'accessories', p.accessories, 'cogs', k.cogs) as helper
+        from public.clock_cogs k join public.players p on p.id = k.player_id
+        where k.clock = c.id and k.cogs > 0
+        order by k.cogs desc, p.name
+        limit 100
+      ) h), '[]'::jsonb)
+  )
+  from public.great_clocks c
+  order by c.starts desc
+  limit 1;
+$$;
+revoke all on function public.clock_now(uuid) from public, anon, authenticated;
+
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
 -- (a view holds no data of its own: it is made afresh every time)
@@ -375,7 +429,9 @@ alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
 alter table public.wars_results   enable row level security;
 alter table public.jump_results   enable row level security;
--- no rules at all for these eight: closed to everybody
+-- no rules at all for these ten: closed to everybody
+alter table public.great_clocks   enable row level security;
+alter table public.clock_cogs     enable row level security;
 alter table public.trophy_pace    enable row level security;
 alter table public.put_backs      enable row level security;
 alter table public.chest_presents enable row level security;
@@ -397,7 +453,7 @@ drop policy if exists "jumps are public" on public.jump_results;
 create policy "jumps are public" on public.jump_results for select to anon, authenticated using (true);
 
 revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard from anon, authenticated;
-revoke all on public.trophy_pace, public.put_backs, public.chest_presents, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
+revoke all on public.great_clocks, public.clock_cogs, public.trophy_pace, public.put_backs, public.chest_presents, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
 grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard to anon, authenticated;
 
 -- which player a device plays as: itself, unless it woke up a dream from another device
@@ -438,12 +494,12 @@ declare
                                         'bowlerRose', 'unionScarf', 'unionShades', 'shinySpats', 'pocketWatch', 'timeForTea', 'magnifier', 'lampTail', 'percyPigeon',
                                         'bagpipes', 'grandRuff', 'stormBrolly', 'crownJewels', 'topDeck', 'friendLocket', 'sleepMask', 'chefHat', 'builderHat',
                                         'goldenKey', 'partyHat', 'roundSpecs', 'schoolScarf', 'practiceBroom', 'firstWand', 'postOwl', 'wizardHat',
-                                        'potionTail', 'moonLantern', 'auroraWings'];
+                                        'potionTail', 'moonLantern', 'auroraWings', 'clockWings'];
   all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish',
                                         'ironMask', 'donut', 'rainbow', 'blossom', 'ghostCat', 'zoomies', 'bigWave', 'sushiCat', 'snowGlobe',
                                         'rocketCat', 'ufo', 'goldenAnkh', 'treasure', 'redBus', 'teaPot', 'rainyDay', 'cheerio', 'phoneBox',
                                         'nightBus', 'mindTheCat', 'fishAndChips', 'percy', 'potion', 'loveBus', 'spellBook', 'bigClock', 'riverBridge',
-                                        'partyBus', 'guardCat', 'royalBus', 'crownPaw', 'goldTicket'];
+                                        'partyBus', 'guardCat', 'royalBus', 'crownPaw', 'goldTicket', 'teamCog'];
   all_stats    constant text[] := array['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
                                         'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'];
   -- what counts for completion and does not follow from the results, and how much of it there is
@@ -464,6 +520,8 @@ declare
   jumped     public.jump_results%rowtype;
   roof       bigint;
   total      bigint;
+  tower      public.great_clocks%rowtype;
+  turned     public.clock_cogs%rowtype;
 begin
   if uid is null then
     raise exception 'sign in first' using errcode = '28000';
@@ -670,13 +728,32 @@ begin
     end if;
   end if;
 
+  -- Big Ben: cogs grow only as fast as somebody can really play (one in ten
+  -- seconds, and never more than 300 for every day the clock has been running).
+  -- What was turned in the last minutes may come in a little later.
+  if jsonb_typeof(payload -> 'clock' -> 'cogs') = 'number' then
+    select * into tower from public.great_clocks c where c.id = payload -> 'clock' ->> 'id' and now() >= c.starts and now() < c.ends + interval '12 hours';
+    claim := trunc((payload -> 'clock' ->> 'cogs')::numeric);
+    if tower.id is not null and claim > 0 then
+      select * into turned from public.clock_cogs k where k.player_id = uid and k.clock = tower.id;
+      roof := least(
+        300 * ceil(extract(epoch from least(now(), tower.ends) - tower.starts) / 86400),
+        coalesce(turned.cogs, 0) + 5 + floor(extract(epoch from now() - coalesce(turned.updated_at, tower.starts)) / 10)
+      )::bigint;
+      total := greatest(coalesce(turned.cogs, 0), least(claim, roof)::bigint);
+      insert into public.clock_cogs (player_id, clock, cogs, updated_at) values (uid, tower.id, total, now())
+      on conflict (player_id, clock) do update set cogs = excluded.cogs, updated_at = now()
+        where excluded.cogs > public.clock_cogs.cogs;
+    end if;
+  end if;
+
   -- a rank somebody has reached stays
   update public.players p set dream_peak = l.completion
   from public.leaderboard l
   where l.player_id = uid and p.id = uid and l.completion > p.dream_peak;
 
   -- the game shows the same numbers as the board
-  return jsonb_build_object('ok', true, 'player', uid)
+  return jsonb_build_object('ok', true, 'player', uid, 'clock', public.clock_now(uid))
     || coalesce((select jsonb_build_object('pace', jsonb_build_object('rate', t.rate, 'start', t.start)) from public.trophy_pace t where t.player_id = uid), '{}'::jsonb)
     || coalesce((select jsonb_build_object('present', c.id) from public.chest_presents c where c.player_id = uid), '{}'::jsonb)
     || coalesce((
@@ -688,6 +765,27 @@ $$;
 
 revoke all on function public.submit_score(jsonb) from public, anon;
 grant execute on function public.submit_score(jsonb) to authenticated;
+
+-- Looking at Big Ben, without sending anything.
+create or replace function public.great_clock()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  me  uuid := auth.uid();
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '28000';
+  end if;
+  me := public.player_of(me);
+  return jsonb_build_object('ok', true, 'player', me, 'clock', public.clock_now(me));
+end;
+$$;
+revoke all on function public.great_clock() from public, anon;
+grant execute on function public.great_clock() to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Backups. A dream is played on one device at a time: the last one that woke

@@ -44,6 +44,8 @@ export type Overlay =
   | { kind: 'leaderboard' }
   /** Dudley's moon: how far you are on the way to 100%, and what it brings */
   | { kind: 'moon' }
+  /** the great clock that everybody turns together */
+  | { kind: 'clock' }
   /** a new rank: the night it is celebrated */
   | { kind: 'moonrise' }
   | { kind: 'profile' }

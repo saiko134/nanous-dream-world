@@ -13,6 +13,7 @@ import { PER_WORLD, levelCount, levelName, worldOf, type LevelGameId } from '../
 import { formatTime } from '../../core/util';
 import { sfx, haptic } from '../../core/feedback';
 import { HomeGainRow } from '../../ui/home';
+import { CogGainRow } from '../../ui/bigben';
 import { RoadGainRow } from '../../ui/road';
 import { MoonGainRow } from '../../ui/moonHub';
 import { MOON_ON } from '../../config/seasons';
@@ -303,6 +304,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
         <HomeGainRow gain={summary.home} show={step >= 4} onOpen={onHome} />
         <EnergyGain gain={summary.pass} show={step >= 4} onOpen={onHome} />
         <RoadGainRow gain={summary.road} show={step >= 4} onOpen={onHome} />
+        <CogGainRow cogs={summary.cogs} show={step >= 4} onOpen={onHome} />
         <div className="rs-facts">
           <span>
             <CheckIcon /> {time}

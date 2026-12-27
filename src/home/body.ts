@@ -13,6 +13,7 @@ import './plush';
 import './prizes';
 import './london';
 import './moon';
+import './bigben';
 import './paintings';
 
 export const ROOM_W = 6;

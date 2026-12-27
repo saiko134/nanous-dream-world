@@ -437,7 +437,8 @@ export type AccessoryId =
   | 'wizardHat'
   | 'potionTail'
   | 'moonLantern'
-  | 'auroraWings';
+  | 'auroraWings'
+  | 'clockWings';
 
 export interface AccessoryDef {
   id: AccessoryId;
@@ -446,8 +447,8 @@ export interface AccessoryDef {
   rarity: Rarity;
   /** null: a reward, never for sale */
   price: number | null;
-  /** where a reward comes from: the Doomsday pass (when it says nothing), the London pass, a chest on the Dream Road, Dudley's house, New Year's Eve, or the way to 100% */
-  from?: 'london' | 'road' | 'home' | 'newyear' | 'moon';
+  /** where a reward comes from: the Doomsday pass (when it says nothing), the London pass, a chest on the Dream Road, Dudley's house, New Year's Eve, the way to 100%, or the great clock */
+  from?: 'london' | 'road' | 'home' | 'newyear' | 'moon' | 'clock';
   tagline: string;
 }
 
@@ -545,6 +546,8 @@ export const ACCESSORIES: AccessoryDef[] = [
   // on the way to 100% (config/moon.ts)
   { id: 'moonLantern', name: 'Moon Lantern', slot: 'paws', rarity: 'legendary', price: null, from: 'moon', tagline: 'A little piece of the night, on a stick.' },
   { id: 'auroraWings', name: 'Aurora Wings', slot: 'back', rarity: 'mythic', price: null, from: 'moon', tagline: 'Woven from northern light. Dry clean only.' },
+  // for everybody, when Big Ben strikes six (config/bigben.ts)
+  { id: 'clockWings', name: 'Clockwork Wings', slot: 'back', rarity: 'legendary', price: null, from: 'clock', tagline: 'Wound up by all of us together.' },
 ];
 
 /** what he has on: one thing per place, and his own eyes, ears and tail (src/config/style.ts) written down as one short text */

@@ -19,6 +19,9 @@ import { exportSave, importSave, isLevelUnlocked, loadResume, nextLevelIndex, sa
 import { cardOf } from '../src/services/playerCard';
 import { sortLevel } from '../src/games/colorsort/levels';
 
+/** every answer also says how the great clock is doing (tests/bigben.test.ts) */
+const CLOCK = expect.objectContaining({ total: expect.any(Number) });
+
 const path = decodeURIComponent(new URL('../supabase/setup.sql', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const ANN = '00000000-0000-4000-8000-00000000000a';
 const BOB = '00000000-0000-4000-8000-00000000000b';
@@ -269,7 +272,7 @@ test('another pace: what is there stays, what comes after counts half, and nobod
 
   // everybody else gets no pace at all
   await later(ANN, 10);
-  expect(((await submit(ANN, { name: 'Ann Lee' })).rows[0] as any).submit_score).toEqual({ ok: true, player: ANN });
+  expect(((await submit(ANN, { name: 'Ann Lee' })).rows[0] as any).submit_score).toEqual({ ok: true, clock: CLOCK, player: ANN });
   expect(readPace(undefined)).toBeNull();
 });
 
@@ -277,7 +280,7 @@ test('a present for one player: the owner gives it, the game hears of it once, a
   const DOT = '00000000-0000-4000-8000-00000000000d';
   await db.exec(`insert into auth.users values ('${DOT}')`);
   const sent = async (uid: string, name: string) => ((await submit(uid, { name })).rows[0] as any).submit_score;
-  expect(await sent(DOT, 'Dot')).toEqual({ ok: true, player: DOT });
+  expect(await sent(DOT, 'Dot')).toEqual({ ok: true, clock: CLOCK, player: DOT });
   const board = async () => (await as(null, () => db.query<any>('select * from public.leaderboard order by name'))).rows;
   const before = await board();
 
@@ -294,8 +297,8 @@ test('a present for one player: the owner gives it, the game hears of it once, a
 
   await later(DOT, 10);
   await later(ANN, 10);
-  expect(await sent(DOT, 'Dot')).toEqual({ ok: true, player: DOT, present: id });
-  expect(await sent(ANN, 'Ann Lee')).toEqual({ ok: true, player: ANN });
+  expect(await sent(DOT, 'Dot')).toEqual({ ok: true, clock: CLOCK, player: DOT, present: id });
+  expect(await sent(ANN, 'Ann Lee')).toEqual({ ok: true, clock: CLOCK, player: ANN });
 
   // the game: new, waiting, unpacked
   expect(newPresent(id, null)).toEqual({ id, open: true });
@@ -319,7 +322,7 @@ test('a game put back to an earlier level: also when the old save keeps coming',
   };
   const others = async () => (await as(null, () => db.query<any>('select * from public.leaderboard where player_id <> $1 order by name', [EVE]))).rows;
   const everybody = await others();
-  expect(await send()).toEqual({ ok: true, player: EVE });
+  expect(await send()).toEqual({ ok: true, clock: CLOCK, player: EVE });
   const before = await row(EVE);
   expect(before).toMatchObject({ fd_completed: 47, dr_completed: 6, cs_completed: 1 });
   const first = (await db.query<any>("select trophies from public.level_results where player_id = $1 and level_id = 'fd-001'", [EVE])).rows[0].trophies;

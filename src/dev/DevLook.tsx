@@ -68,7 +68,7 @@ export function DevLook({ route }: { route: string }) {
         for (const v of views)
           out.push(
             shoot(
-              { skin, accessories: { head: head || undefined, face: g('face'), neck: g('neck') } } as CatLook,
+              { skin, accessories: { head: head || undefined, face: g('face'), neck: g('neck'), back: g('back') } } as CatLook,
               v,
               (g('pose') ?? 'sit') as CatPose,
               size,

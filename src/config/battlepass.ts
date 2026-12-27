@@ -294,7 +294,7 @@ export function rewardTagline(r: PassReward): string {
   if (r.kind === 'accessory') return ACCESSORY_MAP[r.id].tagline;
   if (r.kind === 'sticker') return STICKER_MAP[r.id].tagline;
   if (r.kind === 'style') return STYLE_MAP[r.id].tagline;
-  if (r.kind === 'decor') return "For Dudley's house. Only in this pass.";
+  if (r.kind === 'decor') return FURN_MAP[r.id]?.from?.startsWith('Big Ben') ? "For Dudley's house. It waits in his cupboard." : "For Dudley's house. Only in this pass.";
   if (r.kind === 'chest') return 'Opens on the Dream Road, right away.';
   return 'Spend them in the shop.';
 }

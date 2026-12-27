@@ -5,6 +5,9 @@ import { useGame } from '../core/store';
 import { SEEN_FLAG, UPDATES, type UpdateTag } from '../config/updates';
 import { Btn, CatAvatar, Modal } from '../ui/components';
 import { ChestPic } from '../ui/road';
+import { BenArt } from '../ui/bigben';
+import { CogIcon } from '../ui/icons';
+import { isThere } from '../core/bigben';
 import { HomePic } from '../ui/home';
 import { GameLogo, SleepyCloud } from '../ui/Logo';
 import { getImage } from '../core/imageCache';
@@ -41,7 +44,9 @@ export function UpdatesScreen() {
   const setFlag = useGame((s) => s.setFlag);
   const latest = UPDATES[0].show;
   const to = latest?.to;
-  const show = typeof to === 'object' && to.kind === 'backup' && !HAS_BACKUP ? undefined : latest;
+  const there = useGame((s) => isThere(s.ben));
+  const nowhere = typeof to === 'object' && ((to.kind === 'backup' && !HAS_BACKUP) || (to.kind === 'clock' && !there));
+  const show = nowhere ? undefined : latest;
   const asleep = usePortrait({ skin: 'original' }, 'sleep', 384);
   useEffect(() => setFlag(SEEN_FLAG), [setFlag]);
 
@@ -148,7 +153,22 @@ export function UpdatesScreen() {
               <CatAvatar look={look} kind="full" size={150} ring={false} first className="um-cat" />
             </div>
           )}
-          {i === 0 && u.show && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
+          {i === 0 && u.show?.clock && (
+            <div className="upd-show is-clock" aria-hidden>
+              {Array.from({ length: 9 }, (_, k) => (
+                <CogIcon key={k} className="uc-cog" />
+              ))}
+              <BenArt at={5.4} />
+              <span className="ben-zz">
+                <b>z</b>
+                <b>z</b>
+              </span>
+              {(['captainCosmo', 'original', 'rockStar', 'strawberry'] as const).map((skin) => (
+                <CatAvatar key={skin} look={{ skin }} kind="full" size={74} ring={false} />
+              ))}
+            </div>
+          )}
+          {i === 0 && u.show && !u.show.clock && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />

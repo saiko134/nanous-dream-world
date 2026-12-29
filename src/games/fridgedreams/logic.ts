@@ -9,6 +9,7 @@
  */
 import { GOODS, cellsOf, type Cell, type GoodId } from './goods';
 import type { StorageId } from './storages';
+import type { Note } from './notes';
 
 export type BayKind = 'shelf' | 'drawer' | 'door' | 'freezer';
 
@@ -57,6 +58,8 @@ export interface FridgeLevel {
   spare: number;
   parMs: number;
   parRepacks: number;
+  /** what Dudley asks for here, in some of the levels (notes.ts) */
+  note: Note | null;
 }
 
 export type Refusal = 'cold' | 'notcold' | 'fresh' | 'full' | 'floating';

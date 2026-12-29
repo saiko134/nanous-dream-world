@@ -10,6 +10,7 @@ import { FRIEND_GOAL, HOUSE_GOAL, MOON_STEPS, PART_IDS, THINGS_GOAL, WEIGHT, ope
 import { ENDLESS_MAX_TROPHIES } from '../config/rewards';
 import { collected } from '../config/collector';
 import { ART_COUNT, WISH_LEVELS } from '../games/colorsort/special';
+import { NOTE_LEVELS } from '../games/fridgedreams/noteList';
 import { friendship } from './care';
 import { tally } from './goals';
 import { plushCount } from './plush';
@@ -34,7 +35,8 @@ export interface MoonFacts {
 export const OF: Record<PartId, number> = {
   dreamrooms: levelCount('dreamrooms') * 3,
   colorsort: levelCount('colorsort') * 3 + EXTRA_STARS,
-  fridgedreams: levelCount('fridgedreams') * 3,
+  // (and a star for every note of his)
+  fridgedreams: levelCount('fridgedreams') * 3 + NOTE_LEVELS.length,
   dreamblocks: ENDLESS_MAX_TROPHIES,
   dreamwars: ENDLESS_MAX_TROPHIES,
   dudleyjump: ENDLESS_MAX_TROPHIES,

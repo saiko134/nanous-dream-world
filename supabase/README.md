@@ -124,6 +124,12 @@ with `great_clock()`, and teaches `submit_score()` to count cogs. Run
 `setup.sql` once more **before** 2.7.0 goes online; the previous version keeps
 working with it. Running it again never touches a clock that is there already.
 
+**Version 2.8.0 (Dudley's notes)** teaches `submit_score()` and the
+`leaderboard` view the 50 new stars of Fridge Dreams (`about.dream.notes`), and
+renews the list of level facts. Run `setup.sql` once more **before** 2.8.0 goes
+online; the previous version keeps working with it, and results of the levels
+as they were stay valid.
+
 The days and the number of cogs of the clock are one row in `great_clocks`, and
 every game follows it within a few minutes, without a new version:
 

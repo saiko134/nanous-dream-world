@@ -6,9 +6,16 @@
  * made from. What already stands somewhere else is looked at once more: when
  * the rest still fits around it, that becomes the plan. Only when it really is
  * in the way it has to come out again.
+ *
+ * With a note of Dudley on the door the plan makes that come true as well. When
+ * it went wrong already, only what has to move for it moves.
  */
 import { GOODS, cellsOf, type GoodId } from './goods';
 import { EMPTY, Fridge, TIN, type Spot } from './logic';
+import { CUSHION, isBeside, noteState, onCushion, standsOn, type Note } from './notes';
+
+/** (in the search only) where his cushion lies */
+const BED = -3;
 
 export interface Help {
   /** which thing */
@@ -26,9 +33,30 @@ export class Helper {
   private plan: Spot[];
   /** this one has to come out: nothing is put on top of it any more */
   private clearing = -1;
+  /** the plan counts on these to come out */
+  private lifted = new Set<number>();
 
   constructor(private f: Fridge) {
     this.plan = f.level.solution.map((s) => ({ ...s }));
+  }
+
+  /** A new plan around everything that already stands well. */
+  private think() {
+    const { f } = this;
+    const { note } = f.level;
+    this.lifted.clear();
+    if (note)
+      for (const lift of lifts(f, note)) {
+        const g = lift.size ? without(f, lift) : f;
+        const way = g && complete(g, note);
+        if (!way) continue;
+        this.lifted = lift;
+        return way;
+      }
+    if (!note || !f.done) return complete(f);
+    // all inside and still not what he asked: then it has to be the packing the note was made from, whatever has to move
+    this.lifted = new Set(f.spots.keys());
+    return f.level.solution.map((s) => ({ ...s }));
   }
 
   /** Which planned places are still free, and what stands where nothing like it should? */
@@ -54,10 +82,11 @@ export class Helper {
   next(): Help | null {
     const { f } = this;
     const { things } = f.level;
-    if (f.done) return null;
+    const { note } = f.level;
+    if (f.done && (!note || noteState(f.level, f.spots, note).mood === 'done')) return null;
     let m = this.match();
-    if (m.wrong.length) {
-      const other = complete(f);
+    if (m.wrong.length ? !m.wrong.every((i) => this.lifted.has(i)) : f.done) {
+      const other = this.think();
       if (other) {
         this.plan = other;
         m = this.match();
@@ -112,20 +141,61 @@ export class Helper {
   }
 }
 
+/** What could come out to make his note come true: first nothing, then only what is wrong, then a bit more. */
+function lifts(f: Fridge, n: Note): Set<number>[] {
+  const l = f.level;
+  const { spots } = f;
+  /** and whatever stands on it */
+  const pile = (list: number[]) => {
+    const all = new Set(list.filter((i) => spots[i]));
+    for (const i of all) for (const up of f.carries(i)) all.add(up);
+    return all;
+  };
+  const { parts, mood } = noteState(l, spots, n);
+  const inBay = (b: number) => spots.flatMap((s, i) => (s?.bay === b ? [i] : []));
+  const wrong = n.kind === 'nap' ? onCushion(l, n, spots) : n.kind === 'bare' ? n.things.flatMap((i) => f.carries(i)) : n.kind === 'tower' ? [n.things[0]] : n.things.filter((_, k) => !parts[k]);
+  const bays = new Set(n.kind === 'nap' || n.kind === 'shelf' ? [n.bay] : n.things.flatMap((i) => (spots[i] ? [spots[i]!.bay] : [])));
+  const room = [...bays].flatMap(inBay);
+  const first = mood === 'broken' ? [] : [new Set<number>()];
+  return [...first, pile(wrong), pile([...n.things, ...wrong]), pile([...n.things, ...wrong, ...room])].filter((s, k, all) => k === 0 || s.size !== all[k - 1].size);
+}
+/** the same fridge, with some things back in the basket */
+function without(f: Fridge, out: Set<number>): Fridge {
+  return new Fridge(f.level, { ...f.save(), spots: f.spots.map((s, i) => (out.has(i) ? null : s)) });
+}
+
 /**
- * Is there still a way to get everything in without moving what stands? Looks
- * for a while and gives up in time: then the plan of the level is good enough.
+ * Is there still a way to get everything in without moving what stands (and to
+ * do what the note asks)? Looks for a while and gives up in time: then the
+ * plan of the level is good enough.
  */
-export function complete(f: Fridge, limit = 1400): Spot[] | null {
+export function complete(f: Fridge, note: Note | null = null, limit = 1400): Spot[] | null {
   const { bays, things } = f.level;
+  if (note && noteState(f.level, f.spots, note).mood === 'broken') return null;
   const grids = f.grids.map((g) => g.slice());
+  // nothing goes where he wants to sleep
+  if (note?.kind === 'nap') {
+    const { w, h } = bays[note.bay];
+    for (let y = 0; y < h; y++) for (let x = note.x; x < note.x + CUSHION; x++) grids[note.bay][y * w + x] = BED;
+  }
+  const own = (i: number) => Number(!!note && note.things.includes(i));
   const spots: (Spot | null)[] = f.spots.map((s) => (s ? { ...s } : null));
   const todo: number[][] = [];
   things.forEach((t, i) => {
     if (!spots[i]) (todo[Math.max(0, t.basket - f.basket)] ??= []).push(i);
   });
-  const queue = todo.filter(Boolean).map((l) => l.sort((a, b) => areaOf(things[b].good) - areaOf(things[a].good)));
-  const flat = (q: number) => q === TIN || (q >= 0 && GOODS[things[q].good].top);
+  const queue = todo.filter(Boolean).map((l) => l.sort((a, b) => own(b) - own(a) || areaOf(things[b].good) - areaOf(things[a].good)));
+  const flat = (q: number) => q === TIN || (q >= 0 && GOODS[things[q].good].top && !(note?.kind === 'bare' && own(q)));
+  /** is this what he asked for? */
+  const wanted = (i: number, s: Spot): boolean => {
+    if (!note || !own(i)) return true;
+    const [a, b] = note.things;
+    const then = () => spots.map((q, k) => (k === i ? s : q));
+    if (note.kind === 'shelf') return s.bay === note.bay;
+    if (note.kind === 'fight') return !note.things.some((k) => k !== i && spots[k]?.bay === s.bay);
+    if (note.kind === 'friends') return !spots[i === a ? b : a] || isBeside(f.level, then(), a, b);
+    return note.kind !== 'tower' || i === b || (!!spots[b] && standsOn(f.level, then(), a, b));
+  };
   let seen = 0;
 
   /** cells that something can still stand in, for frozen food and for the rest */
@@ -171,7 +241,7 @@ export function complete(f: Fridge, limit = 1400): Spot[] | null {
             if (y + cy === b.h - 1) v += 0.8;
             else if (!GOODS[g].top && !c.cells.some((q) => q[0] === cx && q[1] === cy + 1)) v -= 2 * (b.h - 1 - y - cy);
           }
-          if (ok) out.push({ s: { bay, x, y, turned }, v });
+          if (ok && wanted(i, { bay, x, y, turned })) out.push({ s: { bay, x, y, turned }, v });
         }
     });
     return out;

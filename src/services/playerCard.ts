@@ -12,6 +12,7 @@ import { EXTRA_STARS, FRIEND_HEARTS, HOUSE_COSY } from '../core/moon';
 import { plushCount } from '../core/plush';
 import type { SaveState } from '../core/store';
 import { ART_COUNT, WISH_LEVELS, artFlag, starFlag } from '../games/colorsort/special';
+import { NOTE_LEVELS, notesIn } from '../games/fridgedreams/notePrizes';
 
 /** also listed in supabase/setup.sql (checked by tests/server-facts) */
 export const CARD_STATS = ['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs', 'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'] as const;
@@ -21,7 +22,7 @@ export type CardStat = (typeof CARD_STATS)[number];
  * What the board cannot know from the results itself, for Dudley's moon: also
  * listed in supabase/setup.sql, which never takes more than there is to get.
  */
-export const DREAM_MAX = { extra: EXTRA_STARS, hearts: FRIEND_HEARTS, cosy: HOUSE_COSY, wishes: WISHES.length, plushes: PLUSHES.length, style: STYLE_EXTRAS.length } as const;
+export const DREAM_MAX = { extra: EXTRA_STARS, notes: NOTE_LEVELS.length, hearts: FRIEND_HEARTS, cosy: HOUSE_COSY, wishes: WISHES.length, plushes: PLUSHES.length, style: STYLE_EXTRAS.length } as const;
 export type DreamFacts = Record<keyof typeof DREAM_MAX, number>;
 
 export interface PlayerCard {
@@ -38,6 +39,7 @@ export type Carded = Pick<SaveState, 'stats' | 'blocks' | 'wars' | 'jump' | 'own
 function dreamOf(s: Carded): DreamFacts {
   const has: DreamFacts = {
     extra: WISH_LEVELS.filter((l) => s.flags[starFlag(l)]).length + Array.from({ length: ART_COUNT }, (_, i) => i).filter((i) => s.flags[artFlag(i)]).length,
+    notes: notesIn(s.flags),
     hearts: s.home.hearts,
     cosy: s.home.cosy,
     wishes: s.home.wishes.length,

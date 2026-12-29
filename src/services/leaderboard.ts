@@ -177,7 +177,7 @@ export function entryFromRow(row: Record<string, any>, myId: string | null): Boa
     full,
     // (a rank stays, also when there are more levels to finish later on)
     step: rankAt(Math.max(full, row.dream_peak ?? 0)),
-    stars: { dreamrooms: row.dr_stars ?? 0, colorsort: (row.cs_stars ?? 0) + (card?.dream?.extra ?? 0), fridgedreams: row.fd_stars ?? 0 },
+    stars: { dreamrooms: row.dr_stars ?? 0, colorsort: (row.cs_stars ?? 0) + (card?.dream?.extra ?? 0), fridgedreams: (row.fd_stars ?? 0) + (card?.dream?.notes ?? 0) },
     best: { dreamblocks: row.db_best ?? 0, dreamwars: row.dw_best ?? 0, dudleyjump: row.dj_best ?? 0 },
     podium: cleanPodium(row.podium),
     joined: Date.parse(row.joined_at) || null,

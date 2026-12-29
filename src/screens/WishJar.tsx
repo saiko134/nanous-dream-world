@@ -1,5 +1,5 @@
 /** Dudley's Wish Jar: a star for every level where one of his wishes came true, and what the stars are worth. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import '../styles/jar.css';
 import { rewardName, type PassReward } from '../config/battlepass';
 import { haptic, sfx } from '../core/feedback';
@@ -72,10 +72,63 @@ function Jar({ stars }: { stars: number }) {
   );
 }
 
+/** The presents for so many stars, and a button for the ones you have earned. Also for his notes in Fridge Dreams. */
+export function StarGifts({ gifts, stars, taken: isTaken, claim, sign, from }: { gifts: { at: number; reward: PassReward }[]; stars: number; taken: (at: number) => boolean; claim: (at: number) => PassReward | null; sign: ReactNode; /** what lights up when a present comes out */ from: string }) {
+  const [got, setGot] = useState<PassReward | null>(null);
+  return (
+    <>
+      <ul className="jar-gifts">
+        {gifts.map((g) => {
+          const taken = isTaken(g.at);
+          const ready = stars >= g.at && !taken;
+          return (
+            <li key={g.at} className={taken ? 'is-got' : ready ? 'is-ready' : ''}>
+              <span className="jar-at">
+                {sign} {g.at}
+              </span>
+              <span className="jar-pic">
+                <RewardArt reward={g.reward} size={54} />
+              </span>
+              <b>{rewardName(g.reward)}</b>
+              {taken ? (
+                <CheckIcon size={26} />
+              ) : ready ? (
+                <Btn
+                  size="s"
+                  variant="gold"
+                  shine
+                  sound={null}
+                  onClick={() => {
+                    const r = claim(g.at);
+                    if (!r) return;
+                    setGot(r);
+                    sfx('unlock');
+                    haptic('success');
+                    confetti(40, ['#ffd23f', '#ff9ac8', '#8fd8ff', '#ffffff']);
+                    burstAt(document.querySelector(from), 20, 120);
+                  }}
+                >
+                  TAKE IT
+                </Btn>
+              ) : (
+                <i>{g.at - stars} to go</i>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {got && (
+        <p className="jar-got" role="status">
+          {rewardName(got)}: {got.kind === 'coins' ? 'in your purse!' : got.kind === 'decor' ? 'in the cupboard of his house!' : 'in your Locker!'}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function WishJar({ onClose }: { onClose: () => void }) {
   const flags = useGame((s) => s.flags);
   const claimWish = useGame((s) => s.claimWish);
-  const [got, setGot] = useState<PassReward | null>(null);
   const stars = starsIn(flags);
   const next = WISH_GIFTS.find((g) => stars < g.at);
   return (
@@ -99,51 +152,7 @@ export function WishJar({ onClose }: { onClose: () => void }) {
           </small>
         </div>
       </div>
-      <ul className="jar-gifts">
-        {WISH_GIFTS.map((g) => {
-          const taken = !!flags[giftFlag(g.at)];
-          const ready = stars >= g.at && !taken;
-          return (
-            <li key={g.at} className={taken ? 'is-got' : ready ? 'is-ready' : ''}>
-              <span className="jar-at">
-                <WishStar size={19} /> {g.at}
-              </span>
-              <span className="jar-pic">
-                <RewardArt reward={g.reward} size={54} />
-              </span>
-              <b>{rewardName(g.reward)}</b>
-              {taken ? (
-                <CheckIcon size={26} />
-              ) : ready ? (
-                <Btn
-                  size="s"
-                  variant="gold"
-                  shine
-                  sound={null}
-                  onClick={() => {
-                    const r = claimWish(g.at);
-                    if (!r) return;
-                    setGot(r);
-                    sfx('unlock');
-                    haptic('success');
-                    confetti(40, ['#ffd23f', '#ff9ac8', '#8fd8ff', '#ffffff']);
-                    burstAt(document.querySelector('.jar-art'), 20, 120);
-                  }}
-                >
-                  TAKE IT
-                </Btn>
-              ) : (
-                <i>{g.at - stars} to go</i>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {got && (
-        <p className="jar-got" role="status">
-          {rewardName(got)}: {got.kind === 'coins' ? 'in your purse!' : got.kind === 'decor' ? 'in the cupboard of his house!' : 'in your Locker!'}
-        </p>
-      )}
+      <StarGifts gifts={WISH_GIFTS} stars={stars} taken={(at) => !!flags[giftFlag(at)]} claim={claimWish} sign={<WishStar size={19} />} from=".jar-art" />
     </Modal>
   );
 }

@@ -12,12 +12,14 @@ import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type 
 import { audio, type MusicTheme } from '../../core/audio/engine';
 import { PauseMenu, ResultsPanel } from '../shared/GameUI';
 import { HintButton } from '../shared/Hint';
+import { NoteAsk, NoteBar, NoteCard, NoteThanks } from './NoteUI';
+import { noteCoins, noteFlag } from './notePrizes';
 import { Btn } from '../../ui/components';
-import { PauseIcon, UndoIcon } from '../../ui/icons';
+import { CoinIcon, PauseIcon, StarIcon, UndoIcon } from '../../ui/icons';
 import { formatTime } from '../../core/util';
 import { levelName, worldIndex } from '../../config/games';
 
-const EMPTY: FridgeSnapshot = { phase: 'intro', placed: 0, total: 1, fill: 0, basket: 0, baskets: 1, waiting: 0, repacks: 0, canUndo: false, holding: false, help: false, toast: null, word: null };
+const EMPTY: FridgeSnapshot = { phase: 'intro', placed: 0, total: 1, fill: 0, basket: 0, baskets: 1, waiting: 0, repacks: 0, canUndo: false, holding: false, help: false, toast: null, word: null, note: null, stuck: false, thanks: false };
 const noSub = () => () => {};
 const noSnap = () => EMPTY;
 
@@ -27,11 +29,16 @@ export default function FridgeScreen({ level }: { level: number }) {
   const [game, setGame] = useState<FridgeGame | null>(null);
   const [paused, setPaused] = useState(false);
   const [asking, setAsking] = useState(false);
+  /** his note was read out; again: a tap on the note above the cabinet */
+  const [told, setTold] = useState<'no' | 'again' | 'yes'>('no');
   const [summary, setSummary] = useState<RewardSummary | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const look = usePlayerLook();
   const def = useMemo(() => fridgeLevel(level), [level]);
   const place = STORAGES[def.storage];
+  const { note } = def;
+  /** his note never came true here before: there is a star to get */
+  const [fresh] = useState(() => !useGame.getState().flags[noteFlag(level)]);
   const startGame = useNav((s) => s.startGame);
   const endGame = useNav((s) => s.endGame);
   const push = useNav((s) => s.push);
@@ -45,8 +52,15 @@ export default function FridgeScreen({ level }: { level: number }) {
       onSave: (s) => saveResume('fridgedreams', level, s),
       onPacked: () => useGame.getState().addStats({ groceriesPacked: 1 }),
       onComplete: (r) => {
-        const run: RunResult = { challenges: [r.repacks <= def.parRepacks, r.timeMs <= def.parMs], timeMs: Math.round(r.timeMs), misses: r.repacks, hintsUsed: r.hints };
         const st = useGame.getState();
+        const run: RunResult = {
+          challenges: [r.repacks <= def.parRepacks, r.timeMs <= def.parMs],
+          timeMs: Math.round(r.timeMs),
+          misses: r.repacks,
+          hintsUsed: r.hints,
+          note: r.note ? (st.flags[noteFlag(level)] ? 'again' : 'star') : undefined,
+        };
+        if (r.note) st.setFlag(noteFlag(level));
         const sum = st.completeLevel('fridgedreams', level, run);
         st.addStats({ playTimeMs: Math.round(r.timeMs) });
         clearResume('fridgedreams');
@@ -67,9 +81,14 @@ export default function FridgeScreen({ level }: { level: number }) {
     if (!r || !game) return;
     const W = r.width;
     const H = r.height;
-    const top = W < 500 ? Math.max(84, Math.min(118, H * 0.137)) : 118;
     const safe = 10;
     const wide = Math.min(W - 8, 620);
+    // (below the notch, when there is one)
+    const row = parseFloat(getComputedStyle(screenRef.current!.querySelector('.fd-top')!).paddingTop) + 50;
+    // his note hangs between the buttons and the cabinet, and he sits beside it
+    const paper = H < 620 ? 50 : W < 600 ? 58 : 74;
+    const top = note ? row + paper + 16 : Math.max(W < 500 ? Math.max(84, Math.min(118, H * 0.137)) : 118, row + 22);
+    const seat = (W - wide) / 2 + (W < 350 ? 36 : 43);
     // how high the fridge would be if it could use the full width
     const natural = (wide * (def.H + 1.1)) / (def.W + 1.35);
     const trayMin = Math.max(128, H * 0.2);
@@ -80,10 +99,16 @@ export default function FridgeScreen({ level }: { level: number }) {
     game.setLayout({
       fridge: { x: (W - wide) / 2, y: top + lift, w: wide, h: fh },
       tray: { x: (W - wide) / 2 + 12, y: H - trayH - safe, w: wide - 24, h: trayH - 6 },
+      cat: note ? { x: seat, y: top + lift - paper - 14 } : undefined,
     });
+    if (note) {
+      const left = seat + (W < 350 ? 38 : 47);
+      const css: Record<string, number> = { l: left, t: top + lift - paper - 8, w: (W + wide) / 2 - 7 - left, h: paper };
+      for (const k in css) screenRef.current!.style.setProperty(`--fn-${k}`, `${Math.round(css[k])}px`);
+    }
     screenRef.current!.style.setProperty('--fd-floor', `${Math.round(game.floorY())}px`);
     screenRef.current!.style.setProperty('--fd-tray', `${Math.round(trayH)}px`);
-  }, [game, def]);
+  }, [game, def, note]);
   useLayoutEffect(() => {
     relayout();
     const ro = new ResizeObserver(relayout);
@@ -91,9 +116,12 @@ export default function FridgeScreen({ level }: { level: number }) {
     return () => ro.disconnect();
   }, [relayout]);
 
+  const playing = snap.phase === 'play';
+  // nothing happens before his note has been read
+  const telling = !!note && playing && told !== 'yes';
   useEffect(() => {
-    game?.setPaused(paused || asking);
-  }, [game, paused, asking]);
+    game?.setPaused(paused || asking || telling);
+  }, [game, paused, asking, telling]);
   useEffect(() => {
     if (!snap.toast) return setToast(null);
     setToast(snap.toast.text);
@@ -102,11 +130,10 @@ export default function FridgeScreen({ level }: { level: number }) {
   }, [snap.toast]);
 
   // short lessons, each shown the first time it matters: dragging, turning, ice, and every new kind of place
-  const playing = snap.phase === 'play';
   const canTurn = def.things.some((t, i) => GOODS[t.good].turn && t.startTurned !== def.solution[i].turned);
   const frozen = def.things.some((t) => GOODS[t.good].cold);
   const seen = `fd-at-${def.storage}`;
-  const lesson = !playing
+  const lesson = !playing || telling || snap.stuck
     ? null
     : !flags['fd-drag'] && snap.placed < 1
       ? 'drag'
@@ -131,7 +158,7 @@ export default function FridgeScreen({ level }: { level: number }) {
   const pct = Math.round(snap.fill * 100);
 
   return (
-    <div className={`game-screen fd-screen fd-w${worldIndex(level)} fd-scene-${place.scene}`} ref={screenRef}>
+    <div className={`game-screen fd-screen fd-w${worldIndex(level)} fd-scene-${place.scene} ${note ? 'has-note' : ''}`} ref={screenRef}>
       <div className="fd-kitchen" aria-hidden>
         <i className="fd-tiles" />
         <i className="fd-window" />
@@ -174,6 +201,11 @@ export default function FridgeScreen({ level }: { level: number }) {
           </div>
         </div>
       </header>
+
+      {note && snap.note && <NoteBar level={def} note={note} view={snap.note} hidden={snap.phase === 'intro' || telling || snap.phase === 'done'} onOpen={() => playing && setTold('again')} />}
+      {note && snap.stuck && playing && <NoteAsk level={def} note={note} hidden={snap.holding || telling} onFinish={() => game?.finishAnyway()} />}
+      {note && snap.thanks && <NoteThanks level={def} note={note} coins={noteCoins(fresh ? 'star' : 'again')} star={fresh} />}
+      {note && telling && !paused && <NoteCard level={def} note={note} first={fresh} again={told === 'again'} coins={noteCoins(fresh ? 'star' : 'again')} onGo={() => setTold('yes')} />}
 
       {snap.word && playing && (
         <div className={`fd-word ${snap.word.big ? 'big' : ''}`} key={`w${snap.word.id}`} style={{ left: snap.word.x, top: snap.word.y }}>
@@ -233,6 +265,18 @@ export default function FridgeScreen({ level }: { level: number }) {
           game="fridgedreams"
           level={level}
           summary={summary}
+          first={
+            note &&
+            (summary.run.note ? (
+              <div className="rs-noted">
+                <StarIcon size={26} /> Dudley’s note came true <b>+{noteCoins(summary.run.note)}</b> <CoinIcon size={20} />
+              </div>
+            ) : (
+              <div className="rs-noted is-not">
+                <StarIcon size={26} empty /> {fresh ? 'His note still has a star for you' : 'Dudley’s note: maybe next time'}
+              </div>
+            ))
+          }
           notes={[`${def.parRepacks} or less`, `under ${formatTime(def.parMs)}`]}
           onNext={() => startGame('fridgedreams', level + 1)}
           onReplay={restart}

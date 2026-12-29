@@ -116,6 +116,13 @@
   animation: none;
   filter: grayscale(0.7) opacity(0.75);
 }
+/* a note stays in colour as long as it still has a star for you */
+.lm-node.is-done .lm-note:not(.is-in) svg {
+  filter: none;
+}
+.lm-node.is-done .lm-note.is-in svg {
+  filter: opacity(0.55);
+}
 .ls-wish {
   display: flex;
   align-items: center;

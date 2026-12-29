@@ -23,6 +23,7 @@ import { LONDON_STARTS, MOON_ON } from '../src/config/seasons';
 import { STICKERS } from '../src/config/stickers';
 import { STYLE_EXTRAS } from '../src/config/style';
 import { updatesAt } from '../src/config/updates';
+import { NOTE_LEVELS, noteFlag } from '../src/games/fridgedreams/notePrizes';
 import { BEN } from '../src/config/bigben';
 import { OF, factsOf, moonFrom, moonOf, rankAt, rankOf, waitingSteps, watchMoon, type MoonFacts } from '../src/core/moon';
 import { useGame, type SaveState } from '../src/core/store';
@@ -60,7 +61,7 @@ function dream(seed: number, k: number): SaveState {
     ...start,
     profile: { id: `00000000-0000-4000-8000-${String(seed).padStart(12, '0')}`, name: `Player ${seed}`, createdAt: 1 },
     records,
-    flags: Object.fromEntries([...some(WISH_LEVELS).map((l) => [starFlag(l), true]), ...some(Array.from({ length: ART_COUNT }, (_, i) => i)).map((i) => [artFlag(i), true])]),
+    flags: Object.fromEntries([...some(WISH_LEVELS).map((l) => [starFlag(l), true]), ...some(Array.from({ length: ART_COUNT }, (_, i) => i)).map((i) => [artFlag(i), true]), ...some([...NOTE_LEVELS]).map((l) => [noteFlag(l), true])]),
     blocks: { ...start.blocks, ...run('dreamblocks') },
     wars: { ...start.wars, ...run('dreamwars') },
     jump: { ...start.jump, ...run('dudleyjump') },
@@ -76,7 +77,7 @@ describe('how full it is', () => {
   test('the parts make 100 together, and nothing in it can run out', () => {
     expect(MOON_ON).toBe(true);
     expect(PART_IDS.reduce((n, id) => n + WEIGHT[id], 0)).toBe(100);
-    expect(OF).toEqual({ dreamrooms: 375, colorsort: 828, fridgedreams: 750, dreamblocks: 10_000, dreamwars: 10_000, dudleyjump: 10_000, friend: 2320, house: 2230, wishes: 33, things: 75 });
+    expect(OF).toEqual({ dreamrooms: 375, colorsort: 828, fridgedreams: 800, dreamblocks: 10_000, dreamwars: 10_000, dudleyjump: 10_000, friend: 2320, house: 2230, wishes: 33, things: 75 });
     expect(ENDLESS_MAX_TROPHIES).toBe(10_000);
     // what goes away again with a season is never needed for the 75
     const passing = new Set(Object.values(SEASONS).flatMap((s) => tiersOf(s).flatMap((t) => ('id' in t.reward ? [t.reward.id as string] : []))));
@@ -100,7 +101,7 @@ describe('how full it is', () => {
     for (let k = 0; k <= 60; k++) {
       const part = (n: number) => Math.floor((n * k) / 60);
       const now = moonFrom({
-        stars: { dreamrooms: part(375), colorsort: part(828), fridgedreams: part(750) },
+        stars: { dreamrooms: part(375), colorsort: part(828), fridgedreams: part(800) },
         trophies: { dreamblocks: part(10_000), dreamwars: part(10_000), dudleyjump: part(10_000) },
         hearts: part(2320), cosy: part(2230), wishes: part(27), plushes: part(6), things: part(75),
       }).full;
@@ -156,12 +157,13 @@ describe('the ranks', () => {
 });
 
 test('the news about it begins with the season', () => {
-  const news = updatesAt(BEN.starts - 1);
+  // (what came later has no date of its own)
+  const news = updatesAt(BEN.starts - 1).filter((u) => u.from || parseFloat(u.version) < 2.8);
   const at = news.findIndex((u) => u.version === '2.6.0');
   expect(at).toBeGreaterThanOrEqual(0);
   // it is the big picture on top until Big Ben takes its place, also when a small update came after it
   expect(news[0].show).toEqual(news[at].show);
-  expect(updatesAt(BEN.starts)[0].show?.clock).toBe(true);
+  expect(updatesAt(BEN.starts).find((u) => u.from === BEN.starts)!.show?.clock).toBe(true);
 });
 
 test('what was reached in Doomsday and never picked up is not lost', () => {
@@ -236,6 +238,17 @@ describe('the server', () => {
     expect(entryFromRow(after, null).step).toBe(rankAt(before.completion));
   });
 
+  test('an update of the server never takes a rank from somebody who has not played since', async () => {
+    const id = saves[N - 5].profile!.id;
+    const before = await row(id);
+    await db.exec(`update public.players set dream_peak = 0 where id = '${id}';`);
+    await db.exec(readFileSync('supabase/setup.sql', 'utf8'));
+    await db.exec(`delete from public.level_results where player_id = '${id}';`);
+    const after = await row(id);
+    expect(after.completion).toBeLessThan(before.completion);
+    expect(after.dream_peak).toBe(before.completion);
+  });
+
   test('gives 5,000 trophies a game at most until the season begins, and 10,000 from that second on', async () => {
     const most = async () => (await db.query<any>('select max(greatest(db_trophies, dw_trophies, dj_trophies)) as n from public.leaderboard')).rows[0].n;
     vi.setSystemTime(LONDON_STARTS - 1000);
@@ -252,7 +265,7 @@ describe('the server', () => {
     await db.query('select public.submit_score($1::jsonb)', [JSON.stringify({ name: 'Player 1', about: { dream: Object.fromEntries(Object.keys(DREAM_MAX).map((k) => [k, 1e9])), completion: 10_000 }, completion: 10_000, dream_peak: 10_000 })]);
     const r = await row(id);
     expect(r.about.dream).toEqual(DREAM_MAX);
-    // the stars of wishes and paintings, friendship, the house, wishes and plushies, and the eyes in the collection
-    expect(r.completion).toBe(Math.floor(((20 * 78) / 828 + 15 + (10 * DREAM_MAX.style) / 75) * 100));
+    // the stars of wishes and paintings, the ones of his notes, friendship, the house, wishes and plushies, and the eyes in the collection
+    expect(r.completion).toBe(Math.floor(((20 * 78) / 828 + (20 * 50) / 800 + 15 + (10 * DREAM_MAX.style) / 75) * 100));
   });
 });

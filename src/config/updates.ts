@@ -25,6 +25,7 @@ export interface UpdateEntry {
     /** a street full of the new places in Fridge Dreams */ street?: boolean;
     /** Dudley's easel, where one painting after the other gets its colours */ easel?: boolean;
     /** the great clock, fast asleep in the evening */ clock?: boolean;
+    /** Dudley next to one of his notes */ note?: boolean;
     /** the mirror of the Locker, with Dudley in your own outfit */ mirror?: boolean;
     button: string;
     to: Overlay | GameId | 'home' | 'locker' | 'shop';
@@ -35,6 +36,20 @@ export interface UpdateEntry {
 }
 
 const LOG: UpdateEntry[] = [
+  {
+    version: '2.8.0',
+    date: 'December 29, 2026',
+    title: 'A note from Dudley',
+    show: { skins: [], note: true, button: 'Show me the levels', to: { kind: 'levels', game: 'fridgedreams' } },
+    items: [
+      { tag: 'new', text: 'Dudley leaves notes in Fridge Dreams! In 50 levels he asks for something special: put two friends side by side, fill his golden shelf, build a tower, keep things apart, or leave his cushion free, so he can take a nap in there.' },
+      { tag: 'new', text: 'He reads his note out before you begin and holds on to it while you pack. Everything he means has a star on it, and you see right away when it is good, or not yet.' },
+      { tag: 'new', text: 'Every note that comes true is a star and 60 coins, and it goes on the door of his fridge. The door has presents too, all the way up to a Rainbow Food Truck.' },
+      { tag: 'new', text: 'The 50 stars count for 100%, so your moon may be a tiny bit less full today. Your rank stays yours. Did you finish a level with a note before? Play it again: the star is waiting under MISSED on the map.' },
+      { tag: 'better', text: 'Fridge Dreams stops getting harder after level 100. Levels 101 to 250 have been packed all over again, a good deal friendlier. Your trophies and stars stay yours.' },
+      { tag: 'better', text: 'A hint in Fridge Dreams knows what is on the note, and helps you there as well.' },
+    ],
+  },
   {
     version: '2.7.0',
     date: 'December 27, 2026',

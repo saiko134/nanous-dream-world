@@ -209,6 +209,8 @@ export interface ResultsProps {
   level: number;
   summary: RewardSummary;
   extra?: ReactNode;
+  /** right below the stars: a star of its own */
+  first?: ReactNode;
   /** per challenge: a short tip shown instead of the reward when it was missed (e.g. how to earn it) */
   notes?: (string | undefined)[];
   onNext: () => void;
@@ -217,7 +219,7 @@ export interface ResultsProps {
   onView?: () => void;
 }
 
-export function ResultsPanel({ game, level, summary, extra, notes, onNext, onReplay, onHome, onView }: ResultsProps) {
+export function ResultsPanel({ game, level, summary, extra, first, notes, onNext, onReplay, onHome, onView }: ResultsProps) {
   const [step, setStep] = useState(0);
   const look = { skin: useGame((s) => s.equippedSkin), accessories: useGame((s) => s.equipped) };
   const portrait = usePortrait(look, 'full', 256);
@@ -284,6 +286,7 @@ export function ResultsPanel({ game, level, summary, extra, notes, onNext, onRep
             </div>
           ))}
         </div>
+        {first}
         {MOON_ON && <MoonGainRow show={step >= 4} onOpen={onHome} />}
         <div className={`rs-rewards ${step >= 4 ? 'show' : ''}`}>
           <div className="rs-reward">

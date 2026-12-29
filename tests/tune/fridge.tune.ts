@@ -9,10 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { FRIDGE_COUNT, buildFridge, progress } from '../../src/games/fridgedreams/levels';
 import { fridgeTheme } from '../../src/games/fridgedreams/storages';
 import { mulberry32 } from '../../src/core/util';
-import { neat } from '../fridgePlayer';
-
-/** how often a tidy player without a plan should get everything in at the first try */
-export const ease = (t: number) => 0.8 * Math.pow(1 - t, 1.7) + 0.03;
+import { ease, neat, stubborn } from '../fridgePlayer';
 
 test('pick', { timeout: 600_000 }, () => {
   const [k, n] = (process.env.PART ?? '0/1').split('/').map(Number);
@@ -21,7 +18,7 @@ test('pick', { timeout: 600_000 }, () => {
   const todo = process.env.LIST ? process.env.LIST.split(',').map((x) => Number(x) - 1) : Array.from({ length: FRIDGE_COUNT }, (_, i) => i).slice(Number(process.env.FROM ?? 0));
   for (const i of todo.filter((_, q) => q % n === k)) {
     const want = ease(progress(i));
-    let best = { v: 0, share: 0, want, score: -1e9 };
+    const list: { v: number; share: number; score: number }[] = [];
     for (let v = 0; v < Number(process.env.VARIANTS ?? 14); v++) {
       let l;
       try {
@@ -47,10 +44,20 @@ test('pick', { timeout: 600_000 }, () => {
         (l.bays.some((_, b) => !l.solution.some((s) => s.bay === b)) ? 3 : 0) +
         (kinds.size / l.things.length) * 4 -
         Math.max(0, most - 2) * 2 -
+        // (always enough different things)
+        Math.max(0, 0.75 - kinds.size / l.things.length) * 60 -
         (l.things.length > 40 ? 5 : 0);
-      if (score > best.score) best = { v, share, want, score };
+      list.push({ v, share, score });
     }
-    out[i] = { v: best.v, share: best.share, want: best.want };
+    list.sort((a, b) => b.score - a.score);
+    // whoever keeps trying must get there: a filling with only one way to do it is no fun
+    const patient = (v: number) => {
+      const r = mulberry32(i * 17 + v);
+      const l = buildFridge(i, v);
+      return Array.from({ length: 10 }, () => stubborn(l, r, 2500)).filter((m) => m >= 0).length;
+    };
+    const best = list.slice(0, 12).find((q) => patient(q.v) >= 9) ?? list[0];
+    out[i] = { v: best.v, share: best.share, want };
   }
   writeFileSync(`${process.env.OUT ?? '.'}/fridge-${k}.json`, JSON.stringify(out));
 });

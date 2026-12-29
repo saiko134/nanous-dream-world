@@ -17,6 +17,7 @@ import { ROOM_COUNT } from '../games/dreamrooms/levels';
 import { fridgeThumb, goodThumb } from '../games/fridgedreams/thumbs';
 import { FRIDGE_COUNT, fridgeLevel } from '../games/fridgedreams/levels';
 import type { GoodId } from '../games/fridgedreams/goods';
+import { NOTE_LEVELS } from '../games/fridgedreams/noteList';
 import { cardStrip } from '../games/dreamwars/cardStrip';
 import { drawBoss, drawPlane, drawSheet } from '../games/dreamwars/studio';
 import { BOSSES, type BossKind } from '../games/dreamwars/world';
@@ -36,6 +37,9 @@ const goodsOf = (i: number) => {
     .slice(0, 3)
     .map((a) => `good|${a.good}|0`);
 };
+
+/** everything Dudley writes about on his notes, in the very colour it has there */
+const noteGoods = () => NOTE_LEVELS.map(fridgeLevel).flatMap((l) => l.note!.things.map((i) => `good|${l.things[i].good}|${l.things[i].v}`));
 
 const list = (g: Group): string[] => {
   if (g === 'art') return ALBUM.map((s) => `art|${s.id}`);
@@ -61,7 +65,7 @@ const list = (g: Group): string[] => {
           .map((q) => q.key),
       ),
     ];
-  return [...range(FRIDGE_COUNT).map((i) => `level|fridgedreams:${i}`), ...new Set(range(FRIDGE_COUNT).flatMap(goodsOf))];
+  return [...range(FRIDGE_COUNT).map((i) => `level|fridgedreams:${i}`), ...new Set([...range(FRIDGE_COUNT).flatMap(goodsOf), ...noteGoods()])];
 };
 
 /** a big picture made smaller: smooth edges without any trick on the phone */

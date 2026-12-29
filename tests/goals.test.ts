@@ -20,7 +20,7 @@ describe('all the stars', () => {
     for (const g of LEVEL_GAMES) {
       const t = tally({ records: {}, flags: {} }, g);
       expect(t.levels.length).toBe(levelCount(g));
-      expect(t.of).toBe(levelCount(g) * 3 + (g === 'colorsort' ? WISH_LEVELS.length + ART_COUNT : 0));
+      expect(t.of).toBe(levelCount(g) * 3 + (g === 'colorsort' ? WISH_LEVELS.length + ART_COUNT : g === 'fridgedreams' ? 50 : 0));
       expect([t.stars, t.missing.length, percent(t)]).toEqual([0, 0, 0]);
     }
   });

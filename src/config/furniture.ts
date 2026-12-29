@@ -221,6 +221,14 @@ export const WISH_DECOR: [kind: string, name: string][] = [
   ['hLightTree~night', 'Tree of Wishes'],
 ];
 
+/** for the stars of Dudley's notes in Fridge Dreams (src/games/fridgedreams/notePrizes.ts) */
+export const NOTE_DECOR: [kind: string, name: string][] = [
+  ['cookieJar~gold', 'Golden Cookie Jar'],
+  ['weddingCake~sakura', 'Blossom Wedding Cake'],
+  ['chocolateFountain~gold', 'Golden Choco Fountain'],
+  ['foodTruck~rainbow', 'Rainbow Food Truck'],
+];
+
 export interface Furniture extends Decor {
   cat: Cat;
   /** a prize: where it comes from */
@@ -290,6 +298,7 @@ export const FURNITURE: Furniture[] = [
   ...LONDON_DECOR.map(([id, name]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: 'London 2027 pass', pieces: [[id, 0, 0]] })),
   ...([1, 2] as const).map((v): Furniture => ({ id: PAINTED[v], slot: '', name: VOLUMES[v].name, price: null, cat: 'prize', from: `Finish this painting in the album before ${lastDay(v)}`, pieces: [[PAINTED[v], 0, 1.4]] })),
   ...WISH_DECOR.map(([id, name]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: 'The Wish Jar in Color Sort', pieces: [[id, 0, 0]] })),
+  ...NOTE_DECOR.map(([id, name]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: 'Dudley’s notes in Fridge Dreams', pieces: [[id, 0, 0]] })),
   ...CLOCK_DECOR.map(([id, name, hour]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: `Big Ben, ${hour} o'clock`, pieces: [[id, 0, 0]] })),
   ...MOON_DECOR.map(([id, name, at]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: `Fill Dudley's moon to ${at}%`, pieces: [[id, 0, 0]] })),
   ...PLUSHES.map((x): Furniture => ({ id: x.id, slot: '', name: x.name, price: null, cat: 'prize', from: `Beat ${BOSS_NAMES[x.boss]} in Dream Wars`, pieces: [[x.id, 0, 0]] })),

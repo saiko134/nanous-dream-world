@@ -14,6 +14,7 @@ import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY } from '../src/config/rewards';
 import { roomLevel } from '../src/games/dreamrooms/levels';
 import { fridgeLevel } from '../src/games/fridgedreams/levels';
 import { sortLevel } from '../src/games/colorsort/levels';
+import { EARLIER_FRIDGE } from './earlierFridge';
 import { EARLIER, EARLIER_FROM } from './earlierSort';
 
 const path = (p: string) => decodeURIComponent(new URL(p, import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
@@ -37,7 +38,8 @@ function facts() {
       } else {
         const l = fridgeLevel(i);
         // every grocery is one drag
-        out[levelId(g, i)] = { minMs: l.things.length * 300, parMs: l.parMs };
+        const [least, par] = EARLIER_FRIDGE[i];
+        out[levelId(g, i)] = { minMs: Math.min(least, l.things.length * 300), parMs: Math.max(par, l.parMs) };
       }
     }
   return out;

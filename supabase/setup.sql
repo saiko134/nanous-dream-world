@@ -341,6 +341,20 @@ revoke all on function public.clock_now(uuid) from public, anon, authenticated;
 -- Ranking view. security_invoker makes it respect the read rules below.
 -- The points-to-trophies rule mirrors src/config/rewards.ts (a test checks it).
 -- (a view holds no data of its own: it is made afresh every time)
+-- A new version can make 100% a little further away. Whoever has not played
+-- since then keeps the rank everybody could see until now.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'leaderboard' and column_name = 'dream_peak'
+  ) then
+    update public.players p set dream_peak = l.dream_peak
+    from public.leaderboard l
+    where l.player_id = p.id and l.dream_peak > p.dream_peak;
+  end if;
+end $$;
+
 drop view if exists public.leaderboard;
 create view public.leaderboard
 with (security_invoker = true) as
@@ -407,7 +421,7 @@ cross join lateral (
   from (values
     (20, coalesce(r.dr_s, 0)::bigint, 375),
     (20, coalesce(r.cs_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'extra')::int, 0), 828),
-    (20, coalesce(r.fd_s, 0)::bigint, 750),
+    (20, coalesce(r.fd_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'notes')::int, 0), 800),
     (5, t.db, 10000),
     (5, t.dw, 10000),
     (5, t.dj, 10000),
@@ -503,7 +517,7 @@ declare
   all_stats    constant text[] := array['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
                                         'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'];
   -- what counts for completion and does not follow from the results, and how much of it there is
-  all_dream    constant jsonb := '{"extra": 78, "hearts": 2320, "cosy": 2230, "wishes": 27, "plushes": 6, "style": 27}';
+  all_dream    constant jsonb := '{"extra": 78, "notes": 50, "hearts": 2320, "cosy": 2230, "wishes": 27, "plushes": 6, "style": 27}';
   card       jsonb;
   done       jsonb;
   uid        uuid := auth.uid();
@@ -1234,54 +1248,54 @@ insert into public.level_facts (level_id, min_ms, par_ms, min_moves, par_moves) 
   ('cs-246',6250,null,25,40), ('cs-247',6250,null,25,60), ('cs-248',5750,null,23,56), ('cs-249',6250,null,25,47), ('cs-250',4750,null,19,75),
   ('fd-001',2700,90000,null,null), ('fd-002',3000,95000,null,null), ('fd-003',2100,75000,null,null), ('fd-004',2400,80000,null,null), ('fd-005',2100,75000,null,null),
   ('fd-006',2100,75000,null,null), ('fd-007',2700,90000,null,null), ('fd-008',2700,90000,null,null), ('fd-009',2700,90000,null,null), ('fd-010',2400,80000,null,null),
-  ('fd-011',2700,90000,null,null), ('fd-012',3600,110000,null,null), ('fd-013',2400,80000,null,null), ('fd-014',3600,110000,null,null), ('fd-015',3900,120000,null,null),
+  ('fd-011',2700,90000,null,null), ('fd-012',3300,110000,null,null), ('fd-013',2400,80000,null,null), ('fd-014',3600,110000,null,null), ('fd-015',3900,120000,null,null),
   ('fd-016',2400,80000,null,null), ('fd-017',2700,90000,null,null), ('fd-018',3000,95000,null,null), ('fd-019',3300,105000,null,null), ('fd-020',3600,110000,null,null),
   ('fd-021',3900,120000,null,null), ('fd-022',3600,110000,null,null), ('fd-023',3600,110000,null,null), ('fd-024',3000,95000,null,null), ('fd-025',3900,120000,null,null),
   ('fd-026',3900,130000,null,null), ('fd-027',3300,110000,null,null), ('fd-028',3300,110000,null,null), ('fd-029',3300,110000,null,null), ('fd-030',3600,120000,null,null),
   ('fd-031',3900,130000,null,null), ('fd-032',3600,120000,null,null), ('fd-033',4200,140000,null,null), ('fd-034',3300,110000,null,null), ('fd-035',3900,130000,null,null),
   ('fd-036',3600,120000,null,null), ('fd-037',3600,120000,null,null), ('fd-038',3900,130000,null,null), ('fd-039',4200,140000,null,null), ('fd-040',4800,155000,null,null),
-  ('fd-041',4200,140000,null,null), ('fd-042',4200,140000,null,null), ('fd-043',3900,130000,null,null), ('fd-044',5100,165000,null,null), ('fd-045',5100,165000,null,null),
+  ('fd-041',4200,140000,null,null), ('fd-042',4200,140000,null,null), ('fd-043',3900,130000,null,null), ('fd-044',5100,165000,null,null), ('fd-045',4200,165000,null,null),
   ('fd-046',3900,130000,null,null), ('fd-047',5700,180000,null,null), ('fd-048',5100,165000,null,null), ('fd-049',4800,155000,null,null), ('fd-050',4200,140000,null,null),
   ('fd-051',4200,150000,null,null), ('fd-052',3600,130000,null,null), ('fd-053',5400,185000,null,null), ('fd-054',5400,185000,null,null), ('fd-055',3900,140000,null,null),
   ('fd-056',5400,185000,null,null), ('fd-057',5700,195000,null,null), ('fd-058',4800,170000,null,null), ('fd-059',4500,160000,null,null), ('fd-060',5700,195000,null,null),
   ('fd-061',6000,205000,null,null), ('fd-062',6300,215000,null,null), ('fd-063',5100,180000,null,null), ('fd-064',5100,180000,null,null), ('fd-065',4200,150000,null,null),
   ('fd-066',5700,195000,null,null), ('fd-067',5700,195000,null,null), ('fd-068',5400,185000,null,null), ('fd-069',5700,195000,null,null), ('fd-070',5700,195000,null,null),
-  ('fd-071',6600,225000,null,null), ('fd-072',5700,195000,null,null), ('fd-073',6000,205000,null,null), ('fd-074',4800,170000,null,null), ('fd-075',5400,185000,null,null),
+  ('fd-071',6600,225000,null,null), ('fd-072',5700,195000,null,null), ('fd-073',5100,205000,null,null), ('fd-074',4800,170000,null,null), ('fd-075',5400,185000,null,null),
   ('fd-076',5400,205000,null,null), ('fd-077',7500,275000,null,null), ('fd-078',6000,225000,null,null), ('fd-079',5700,215000,null,null), ('fd-080',6000,225000,null,null),
   ('fd-081',6000,225000,null,null), ('fd-082',6000,225000,null,null), ('fd-083',6000,225000,null,null), ('fd-084',5700,215000,null,null), ('fd-085',5400,205000,null,null),
   ('fd-086',6300,235000,null,null), ('fd-087',6900,255000,null,null), ('fd-088',5400,205000,null,null), ('fd-089',6900,255000,null,null), ('fd-090',6000,225000,null,null),
   ('fd-091',5700,215000,null,null), ('fd-092',6300,235000,null,null), ('fd-093',7800,285000,null,null), ('fd-094',7200,265000,null,null), ('fd-095',6300,235000,null,null),
   ('fd-096',6900,255000,null,null), ('fd-097',6000,225000,null,null), ('fd-098',5400,205000,null,null), ('fd-099',8100,295000,null,null), ('fd-100',8100,295000,null,null),
-  ('fd-101',7500,300000,null,null), ('fd-102',6900,275000,null,null), ('fd-103',7500,300000,null,null), ('fd-104',6600,265000,null,null), ('fd-105',6600,265000,null,null),
-  ('fd-106',6900,275000,null,null), ('fd-107',6600,265000,null,null), ('fd-108',6900,275000,null,null), ('fd-109',6300,255000,null,null), ('fd-110',8700,340000,null,null),
-  ('fd-111',7500,300000,null,null), ('fd-112',6900,275000,null,null), ('fd-113',8100,320000,null,null), ('fd-114',9000,355000,null,null), ('fd-115',7500,300000,null,null),
-  ('fd-116',7800,310000,null,null), ('fd-117',7500,300000,null,null), ('fd-118',7200,285000,null,null), ('fd-119',9600,375000,null,null), ('fd-120',7500,300000,null,null),
-  ('fd-121',7500,300000,null,null), ('fd-122',9600,375000,null,null), ('fd-123',7200,285000,null,null), ('fd-124',6300,255000,null,null), ('fd-125',8100,320000,null,null),
-  ('fd-126',5400,220000,null,null), ('fd-127',6000,240000,null,null), ('fd-128',6600,265000,null,null), ('fd-129',6000,240000,null,null), ('fd-130',5100,210000,null,null),
-  ('fd-131',5700,230000,null,null), ('fd-132',6600,265000,null,null), ('fd-133',6000,240000,null,null), ('fd-134',5100,210000,null,null), ('fd-135',6600,265000,null,null),
-  ('fd-136',5400,220000,null,null), ('fd-137',5400,220000,null,null), ('fd-138',6000,240000,null,null), ('fd-139',6300,255000,null,null), ('fd-140',6900,275000,null,null),
-  ('fd-141',6600,265000,null,null), ('fd-142',6600,265000,null,null), ('fd-143',7800,310000,null,null), ('fd-144',7500,300000,null,null), ('fd-145',8400,330000,null,null),
-  ('fd-146',6300,255000,null,null), ('fd-147',6300,255000,null,null), ('fd-148',8100,320000,null,null), ('fd-149',6000,240000,null,null), ('fd-150',6300,255000,null,null),
-  ('fd-151',4800,200000,null,null), ('fd-152',6300,255000,null,null), ('fd-153',5700,230000,null,null), ('fd-154',6900,275000,null,null), ('fd-155',5700,230000,null,null),
-  ('fd-156',5400,220000,null,null), ('fd-157',6000,240000,null,null), ('fd-158',4800,200000,null,null), ('fd-159',6300,255000,null,null), ('fd-160',7800,310000,null,null),
-  ('fd-161',6000,240000,null,null), ('fd-162',7500,300000,null,null), ('fd-163',6000,240000,null,null), ('fd-164',5400,220000,null,null), ('fd-165',7200,285000,null,null),
-  ('fd-166',6300,255000,null,null), ('fd-167',6300,255000,null,null), ('fd-168',7800,310000,null,null), ('fd-169',6000,240000,null,null), ('fd-170',8100,320000,null,null),
-  ('fd-171',6900,275000,null,null), ('fd-172',8100,320000,null,null), ('fd-173',8100,320000,null,null), ('fd-174',8400,330000,null,null), ('fd-175',6900,275000,null,null),
-  ('fd-176',4800,200000,null,null), ('fd-177',5700,230000,null,null), ('fd-178',6300,255000,null,null), ('fd-179',4800,200000,null,null), ('fd-180',5400,220000,null,null),
-  ('fd-181',6300,255000,null,null), ('fd-182',6600,265000,null,null), ('fd-183',5700,230000,null,null), ('fd-184',6600,265000,null,null), ('fd-185',6600,265000,null,null),
-  ('fd-186',7200,285000,null,null), ('fd-187',7500,300000,null,null), ('fd-188',7200,285000,null,null), ('fd-189',6900,275000,null,null), ('fd-190',6300,255000,null,null),
-  ('fd-191',7500,300000,null,null), ('fd-192',6000,240000,null,null), ('fd-193',8400,330000,null,null), ('fd-194',7500,300000,null,null), ('fd-195',7500,300000,null,null),
-  ('fd-196',7500,300000,null,null), ('fd-197',7500,300000,null,null), ('fd-198',7500,300000,null,null), ('fd-199',8400,330000,null,null), ('fd-200',7200,285000,null,null),
-  ('fd-201',6000,240000,null,null), ('fd-202',6300,255000,null,null), ('fd-203',6000,240000,null,null), ('fd-204',6300,255000,null,null), ('fd-205',7200,285000,null,null),
-  ('fd-206',6600,265000,null,null), ('fd-207',6300,255000,null,null), ('fd-208',7200,285000,null,null), ('fd-209',7200,285000,null,null), ('fd-210',5400,220000,null,null),
-  ('fd-211',6900,275000,null,null), ('fd-212',6300,255000,null,null), ('fd-213',7500,300000,null,null), ('fd-214',6900,275000,null,null), ('fd-215',6600,265000,null,null),
-  ('fd-216',6600,265000,null,null), ('fd-217',8100,320000,null,null), ('fd-218',7200,285000,null,null), ('fd-219',8700,340000,null,null), ('fd-220',7500,300000,null,null),
-  ('fd-221',6000,240000,null,null), ('fd-222',7800,310000,null,null), ('fd-223',6900,275000,null,null), ('fd-224',8100,320000,null,null), ('fd-225',6600,265000,null,null),
-  ('fd-226',6300,255000,null,null), ('fd-227',6300,255000,null,null), ('fd-228',6900,275000,null,null), ('fd-229',6300,255000,null,null), ('fd-230',5400,220000,null,null),
-  ('fd-231',6300,255000,null,null), ('fd-232',6000,240000,null,null), ('fd-233',6300,255000,null,null), ('fd-234',6000,240000,null,null), ('fd-235',6600,265000,null,null),
-  ('fd-236',6600,265000,null,null), ('fd-237',5400,220000,null,null), ('fd-238',6900,275000,null,null), ('fd-239',8400,330000,null,null), ('fd-240',7200,285000,null,null),
-  ('fd-241',7500,300000,null,null), ('fd-242',8400,330000,null,null), ('fd-243',6900,275000,null,null), ('fd-244',7200,285000,null,null), ('fd-245',8700,340000,null,null),
-  ('fd-246',7500,300000,null,null), ('fd-247',8100,320000,null,null), ('fd-248',6900,275000,null,null), ('fd-249',7800,310000,null,null), ('fd-250',7200,285000,null,null)
+  ('fd-101',6900,300000,null,null), ('fd-102',5400,275000,null,null), ('fd-103',7500,300000,null,null), ('fd-104',6000,265000,null,null), ('fd-105',6600,265000,null,null),
+  ('fd-106',6300,275000,null,null), ('fd-107',6300,265000,null,null), ('fd-108',6300,275000,null,null), ('fd-109',5400,255000,null,null), ('fd-110',7800,340000,null,null),
+  ('fd-111',6300,300000,null,null), ('fd-112',5700,275000,null,null), ('fd-113',6600,320000,null,null), ('fd-114',6600,355000,null,null), ('fd-115',6300,300000,null,null),
+  ('fd-116',6900,310000,null,null), ('fd-117',4800,300000,null,null), ('fd-118',6000,285000,null,null), ('fd-119',6300,375000,null,null), ('fd-120',6900,300000,null,null),
+  ('fd-121',5700,300000,null,null), ('fd-122',6900,375000,null,null), ('fd-123',6300,285000,null,null), ('fd-124',5100,255000,null,null), ('fd-125',6000,320000,null,null),
+  ('fd-126',5400,225000,null,null), ('fd-127',5700,240000,null,null), ('fd-128',6600,265000,null,null), ('fd-129',5400,240000,null,null), ('fd-130',5100,215000,null,null),
+  ('fd-131',5700,245000,null,null), ('fd-132',5700,265000,null,null), ('fd-133',6000,265000,null,null), ('fd-134',4500,210000,null,null), ('fd-135',6300,265000,null,null),
+  ('fd-136',5400,245000,null,null), ('fd-137',5100,220000,null,null), ('fd-138',6000,240000,null,null), ('fd-139',5700,255000,null,null), ('fd-140',6900,275000,null,null),
+  ('fd-141',6300,265000,null,null), ('fd-142',5400,265000,null,null), ('fd-143',6300,310000,null,null), ('fd-144',5700,300000,null,null), ('fd-145',8100,330000,null,null),
+  ('fd-146',6300,255000,null,null), ('fd-147',5100,255000,null,null), ('fd-148',7500,320000,null,null), ('fd-149',5400,240000,null,null), ('fd-150',5400,255000,null,null),
+  ('fd-151',4800,225000,null,null), ('fd-152',6300,255000,null,null), ('fd-153',5700,230000,null,null), ('fd-154',6900,275000,null,null), ('fd-155',5700,245000,null,null),
+  ('fd-156',5400,225000,null,null), ('fd-157',5700,240000,null,null), ('fd-158',4800,200000,null,null), ('fd-159',5400,255000,null,null), ('fd-160',7500,310000,null,null),
+  ('fd-161',6000,240000,null,null), ('fd-162',5700,300000,null,null), ('fd-163',6000,240000,null,null), ('fd-164',5100,220000,null,null), ('fd-165',7200,285000,null,null),
+  ('fd-166',5700,255000,null,null), ('fd-167',5700,255000,null,null), ('fd-168',7800,310000,null,null), ('fd-169',4800,240000,null,null), ('fd-170',7200,320000,null,null),
+  ('fd-171',6300,275000,null,null), ('fd-172',5700,320000,null,null), ('fd-173',6900,320000,null,null), ('fd-174',6000,330000,null,null), ('fd-175',5700,275000,null,null),
+  ('fd-176',4800,215000,null,null), ('fd-177',5700,230000,null,null), ('fd-178',6300,285000,null,null), ('fd-179',4800,205000,null,null), ('fd-180',5400,220000,null,null),
+  ('fd-181',6300,255000,null,null), ('fd-182',6300,265000,null,null), ('fd-183',5700,230000,null,null), ('fd-184',6300,265000,null,null), ('fd-185',5700,265000,null,null),
+  ('fd-186',6900,285000,null,null), ('fd-187',5400,300000,null,null), ('fd-188',6600,285000,null,null), ('fd-189',6000,275000,null,null), ('fd-190',6300,255000,null,null),
+  ('fd-191',6600,300000,null,null), ('fd-192',4500,240000,null,null), ('fd-193',7200,330000,null,null), ('fd-194',4800,300000,null,null), ('fd-195',5700,300000,null,null),
+  ('fd-196',6600,300000,null,null), ('fd-197',6000,300000,null,null), ('fd-198',6600,300000,null,null), ('fd-199',6000,330000,null,null), ('fd-200',6300,285000,null,null),
+  ('fd-201',5400,240000,null,null), ('fd-202',5100,255000,null,null), ('fd-203',6000,245000,null,null), ('fd-204',5100,255000,null,null), ('fd-205',6600,285000,null,null),
+  ('fd-206',6000,265000,null,null), ('fd-207',5400,255000,null,null), ('fd-208',6600,285000,null,null), ('fd-209',6300,285000,null,null), ('fd-210',5400,220000,null,null),
+  ('fd-211',6900,275000,null,null), ('fd-212',6000,255000,null,null), ('fd-213',7500,300000,null,null), ('fd-214',6300,275000,null,null), ('fd-215',6600,265000,null,null),
+  ('fd-216',5700,265000,null,null), ('fd-217',5700,320000,null,null), ('fd-218',6000,285000,null,null), ('fd-219',6900,340000,null,null), ('fd-220',6900,300000,null,null),
+  ('fd-221',4800,240000,null,null), ('fd-222',4500,310000,null,null), ('fd-223',5400,275000,null,null), ('fd-224',6300,320000,null,null), ('fd-225',5700,265000,null,null),
+  ('fd-226',6300,255000,null,null), ('fd-227',6000,255000,null,null), ('fd-228',6900,275000,null,null), ('fd-229',4800,255000,null,null), ('fd-230',5400,220000,null,null),
+  ('fd-231',6300,255000,null,null), ('fd-232',5400,240000,null,null), ('fd-233',6300,255000,null,null), ('fd-234',5700,240000,null,null), ('fd-235',6300,265000,null,null),
+  ('fd-236',6300,265000,null,null), ('fd-237',3900,220000,null,null), ('fd-238',6600,275000,null,null), ('fd-239',6900,330000,null,null), ('fd-240',6000,285000,null,null),
+  ('fd-241',5700,300000,null,null), ('fd-242',6000,330000,null,null), ('fd-243',6300,275000,null,null), ('fd-244',5700,285000,null,null), ('fd-245',7500,340000,null,null),
+  ('fd-246',6300,300000,null,null), ('fd-247',5400,320000,null,null), ('fd-248',6000,275000,null,null), ('fd-249',5700,310000,null,null), ('fd-250',4800,285000,null,null)
 on conflict (level_id) do update
   set min_ms = excluded.min_ms, par_ms = excluded.par_ms, min_moves = excluded.min_moves, par_moves = excluded.par_moves;
 -- facts:end

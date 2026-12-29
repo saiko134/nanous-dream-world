@@ -43,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (564): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (578): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -216,15 +216,17 @@ npm run preview      # http://localhost:4173
 
 **Fridge Dreams**
 - 250 levels met 295 soorten zelfgemaakte 3D-spullen: boodschappen, speelgoed, boeken, kleding, planten, pannen en meer. Lange, platte, hoge en hoekige vormen. Er zijn vijftien soorten plekken om te vullen: woonkamerkast, keukenkastjes, badkamerkast, speelgoedwinkel, boetiek, dierenwinkel, tuinwinkel, voorraadkast, marktkraam, bakkerij, ijskar, picknickmand, broodtrommel, drankkoeler en koelkast. Hoogstens een op de zes levels is een koelkast.
-- De eerste levels beginnen rustig met 7 tot 10 boodschappen en het loopt op tot 32.
+- De eerste levels beginnen rustig met 7 tot 10 boodschappen en het loopt op tot 27.
 - Sleep de boodschappen uit de mand naar een plank. Er moet iets onder staan en je mag stapelen. Dozen en pakken met een draaisymbool zet je met een tik rechtop of plat.
-- Het vriesvak (alleen diepvries), de groentela (alleen groente en fruit; elders een mand of krat voor zachte spullen of planten), deurvakken en tussenschotten komen er stap voor stap bij. Een automatische speler bewaakt hoe moeilijk het is: in de eerste wereld lukt slordig stapelen vaak nog, in de vijfde bijna nooit. Vanaf wereld zes begint elke wereld iets rustiger en blijft het daarna pittig.
+- Het vriesvak (alleen diepvries), de groentela (alleen groente en fruit; elders een mand of krat voor zachte spullen of planten), deurvakken en tussenschotten komen er stap voor stap bij. Een automatische speler bewaakt hoe moeilijk het is: in de eerste wereld lukt slordig stapelen vaak nog, vanaf de vierde bijna nooit.
 - Alles klikt vast: pakken schuiven één voor één naar achteren, volle planken lichten op, en aan het eind vult de kat de laatste gaatjes met visjes en vallen de deuren dicht.
+- Tot level 100 wordt het steeds een beetje moeilijker. Daarna niet meer: de levels wisselen, maar geen wereld is moeilijker dan de vierde (`progress` in `src/games/fridgedreams/levels.ts`).
+- In 50 levels ligt er een **briefje van Dudley** met een opdracht: twee dingen naast elkaar, alles op zijn gouden plank, een toren, niets erbovenop, drie dingen apart, of zijn kussen vrijhouden voor een dutje. Hij leest het voor voordat je begint en het blijft naast hem hangen. Alles waar het over gaat heeft een ster, en je ziet tijdens het slepen al of een plek goed of fout is. Zit alles erin maar klopt het briefje niet, dan vraagt hij eerst of je nog iets wilt verplaatsen. Lukt het, dan krijg je een ster en 60 munten; op de koelkastdeur boven de levels hangen al je briefjes, met cadeaus bij 3 tot 50 sterren. Automatische spelers hebben de opdrachten gekozen: te doen als je eraan denkt, en bijna nooit vanzelf goed (`tests/tune/notes.tune.ts`).
 - Er is geen tijdslimiet. Terugpakken, verplaatsen en ongedaan maken kan altijd, dus vastlopen kan niet.
 
 **Voortgang en oude saves**
 - Een save uit de versie met 5 levels per wereld wordt automatisch omgezet. Afgemaakte levels, trophies, het opgehangen kunstwerk en de profielachtergrond blijven bewaard en staan op de juiste plek in de grotere werelden. Afgemaakte levels blijven altijd speelbaar.
-- **Alles halen (100%)**: elk level heeft drie sterren (halen en twee uitdagingen); in Color Sort tellen ook de wensen en de schilderijen mee. Een gouden level is helemaal af, een zilveren mist nog iets, en onder MISSED staat per wereld wat dat is (`src/core/goals.ts`).
+- **Alles halen (100%)**: elk level heeft drie sterren (halen en twee uitdagingen); in Color Sort tellen ook de wensen en de schilderijen mee, in Fridge Dreams de 50 briefjes van Dudley. Een gouden level is helemaal af, een zilveren mist nog iets, en onder MISSED staat per wereld wat dat is (`src/core/goals.ts`).
 - De levelkaart toont per wereld een balk met een vakje per level en een stippelpad dat goud kleurt waar je al geweest bent. Je eigen kat zit op het level waar je verder speelt. Elke levelnaam staat op een zacht pilletje, zodat hij op elke wereldkleur leesbaar is. Het laatste level van elke wereld draagt een kroontje. De wereld waarin je speelt staat open; de andere klap je open met een tik.
 - In het pauzemenu laat een klein schuifje per tegel zien of muziek, geluid en trillen aan of uit staan.
 - Speel je het laatste level van een wereld voor het eerst uit, dan meldt het resultaatscherm met een glanzende banner in de kleuren van de volgende wereld dat die nu open is.
@@ -274,7 +276,7 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 564 geslaagd.
+- **Unit- en leveltests**: 578 geslaagd.
   - Dream Rooms, vernieuwd (11): in elke kamer cadeaus, magie die ongeveer de helft aan jou overlaat, licht dat aan het eind bijna overal is, en een eigen gedrag voor elk ding.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.

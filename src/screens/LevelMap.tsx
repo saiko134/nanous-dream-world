@@ -14,6 +14,9 @@ import { goalsOf, percent, stateOf, tally, type Goal, type Tally } from '../core
 import { sfx } from '../core/feedback';
 import { useThumbnail } from '../games/registry';
 import { WISH_LEVELS, artFlag, artOf, giftsReady, roomsReady, starFlag } from '../games/colorsort/special';
+import { NOTE_ROWS } from '../games/fridgedreams/noteList';
+import { noteFlag, noteGiftsReady } from '../games/fridgedreams/notePrizes';
+import { NoteDoor, NoteMark } from './NoteDoor';
 import { WishJar, WishStar } from './WishJar';
 
 const ArtPicture = lazy(() => import('../games/colorsort/ArtPicture').then((m) => ({ default: m.ArtPicture })));
@@ -42,9 +45,10 @@ function twoLines(name: string) {
   );
 }
 
-/** One star of a level; the wish and the painting of Color Sort have a sign of their own. */
+/** One star of a level; a wish, a painting and a note have a sign of their own. */
 function GoalStar({ goal, size }: { goal: Goal; size: number }) {
   if (goal.kind === 'art') return <BrushIcon size={size} className={goal.got ? '' : 'is-empty'} />;
+  if (goal.kind === 'note') return <NoteMark size={size} className={goal.got ? '' : 'is-empty'} />;
   if (goal.kind === 'wish') return <WishStar size={size} className={goal.got ? '' : 'is-empty'} />;
   return <StarIcon size={size} empty={!goal.got} className={goal.got ? '' : 'is-empty'} />;
 }
@@ -176,6 +180,11 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
               {roomsReady(flags).length > 0 && <i />}
             </span>
           </span>
+        ) : game === 'fridgedreams' ? (
+          <span className="lm-gallery">
+            <Btn round variant="gold" icon={<NoteMark size={31} />} sound="open" onClick={() => setJar(true)} ariaLabel="Dudley's notes" />
+            {noteGiftsReady(flags).length > 0 && <i />}
+          </span>
         ) : (
           <span style={{ width: 46 }} />
         )}
@@ -269,6 +278,12 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
                             <WishStar size={25} />
                           </span>
                         )}
+                        {/* here Dudley left a note; it is bright until its star is yours */}
+                        {game === 'fridgedreams' && NOTE_ROWS.has(i) && (
+                          <span className={`lm-crown lm-wish lm-note ${flags[noteFlag(i)] ? 'is-in' : ''}`} aria-hidden>
+                            <NoteMark size={27} />
+                          </span>
+                        )}
                         {/* "you are here": the player's cat waits on the next level */}
                         {i === next && unlocked && (
                           <span className="lm-you" aria-hidden>
@@ -308,7 +323,7 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
           );
         })}
       </div>
-      {jar && <WishJar onClose={() => setJar(false)} />}
+      {jar && (game === 'fridgedreams' ? <NoteDoor onClose={() => setJar(false)} /> : <WishJar onClose={() => setJar(false)} />)}
       {open !== null && <LevelSheet game={game} index={open} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -326,6 +341,7 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
   const art = game === 'colorsort' ? artOf(index) : -1;
   const painted = useGame((s) => !!s.flags[artFlag(art)]);
   const inJar = useGame((s) => !!s.flags[starFlag(index)]);
+  const noted = useGame((s) => !!s.flags[noteFlag(index)]);
   const thumb = useThumbnail(game, index, art < 0 && (game === 'colorsort' || !!rec?.completed));
 
   const play = () => {
@@ -358,6 +374,11 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
       {game === 'colorsort' && WISH_LEVELS.includes(index) && (
         <p className="ls-wish">
           <WishStar size={22} /> {inJar ? 'His wish came true here: the star is in the jar' : 'Dudley makes a wish here: a star for his jar'}
+        </p>
+      )}
+      {game === 'fridgedreams' && NOTE_ROWS.has(index) && (
+        <p className="ls-wish">
+          <NoteMark size={23} /> {noted ? 'You did what his note asked: the star is yours' : 'Dudley left a note here: do what it says for a star'}
         </p>
       )}
       <div className="ls-goals">

@@ -6,7 +6,7 @@ import { SEEN_FLAG, UPDATES, type UpdateTag } from '../config/updates';
 import { Btn, CatAvatar, Modal } from '../ui/components';
 import { ChestPic } from '../ui/road';
 import { BenArt } from '../ui/bigben';
-import { CogIcon } from '../ui/icons';
+import { CogIcon, HeartIcon, StarIcon } from '../ui/icons';
 import { isThere } from '../core/bigben';
 import { HomePic } from '../ui/home';
 import { GameLogo, SleepyCloud } from '../ui/Logo';
@@ -168,7 +168,23 @@ export function UpdatesScreen() {
               ))}
             </div>
           )}
-          {i === 0 && u.show && !u.show.clock && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
+          {i === 0 && u.show?.note && (
+            <div className="upd-show is-note" aria-hidden>
+              <i />
+              <CatAvatar look={{ skin: 'original' }} kind="full" size={136} ring={false} className="ut-cat" />
+              <span className="ut-paper">
+                <b>“Best friends”</b>
+                <span>
+                  <img src={getImage('good|sandwich|0')} alt="" draggable={false} />
+                  <HeartIcon size={27} />
+                  <img src={getImage('good|broccoli|0')} alt="" draggable={false} />
+                </span>
+                <small>side by side, please!</small>
+                <StarIcon size={42} />
+              </span>
+            </div>
+          )}
+          {i === 0 && u.show && !u.show.note && !u.show.clock && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />

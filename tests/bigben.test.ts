@@ -130,8 +130,8 @@ describe('the clock', () => {
       expect([hidesPrize(b, id, 0, early), hidesPrize(b, id, 0, on), hidesPrize(b, id, 0, BEN_GONE), hidesPrize(b, id, 1, BEN_GONE)]).toEqual([true, false, true, false]);
     }
     expect(hidesPrize(b, 'moonThrone', 0, early)).toBe(false);
-    expect(updatesAt(early).some((u) => /Big Ben/.test(JSON.stringify(u)))).toBe(false);
-    expect(updatesAt(on)[0]).toMatchObject({ title: 'Wake Big Ben together', show: { to: { kind: 'clock' } } });
+    expect(updatesAt(early).some((u) => u.from && /Big Ben/.test(JSON.stringify(u)))).toBe(false);
+    expect(updatesAt(on).find((u) => u.version === '2.7.0')).toMatchObject({ title: 'Wake Big Ben together', show: { to: { kind: 'clock' } } });
   });
 
   test('a strange save does no harm', () => {

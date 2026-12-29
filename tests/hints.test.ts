@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Fridge } from '../src/games/fridgedreams/logic';
 import { FRIDGE_COUNT, fridgeLevel } from '../src/games/fridgedreams/levels';
 import { Helper, complete } from '../src/games/fridgedreams/help';
+import { noteHolds } from '../src/games/fridgedreams/notes';
+import { NOTE_LEVELS } from '../src/games/fridgedreams/noteList';
 import { SORT_COUNT, sortLevel } from '../src/games/colorsort/levels';
 import { Sort } from '../src/games/colorsort/logic';
 import { wayOut } from '../src/games/colorsort/solver';
@@ -13,7 +15,7 @@ function follow(f: Fridge, max: number) {
   const h = new Helper(f);
   let slow = 0;
   for (let n = 0; n < max; n++) {
-    if (f.done) return { steps: n, slow };
+    if (f.done && (!f.level.note || noteHolds(f.level, f.spots))) return { steps: n, slow };
     if (!f.waiting.length && f.nextBasket()) continue;
     const t = performance.now();
     const q = h.next();
@@ -67,6 +69,25 @@ describe('Fridge Dreams', () => {
     if (process.env.SHOW) throw new Error(`slowest ${slow.toFixed(1)} ms, ${moved} moved`);
     expect(slow).toBeLessThan(400);
     expect(moved).toBeLessThan(FRIDGE_COUNT * 18);
+  });
+
+  it('and what Dudley asks on his note comes true, also when it went wrong first', () => {
+    const r = mulberry32(8);
+    let moved = 0;
+    let slow = 0;
+    for (const i of NOTE_LEVELS)
+      for (let k = 0; k < 6; k++) {
+        const f = new Fridge(fridgeLevel(i));
+        mess(f, 3 + Math.floor(r() * 20), r);
+        const q = follow(f, 500);
+        expect(q.steps, `level ${i + 1}`).toBeLessThan(500);
+        expect(noteHolds(f.level, f.spots), `level ${i + 1}`).toBe(true);
+        moved += f.repacks;
+        slow = Math.max(slow, q.slow);
+      }
+    if (process.env.SHOW) throw new Error(`${(moved / NOTE_LEVELS.length / 6).toFixed(1)} moved, slowest ${slow.toFixed(1)} ms`);
+    expect(moved / NOTE_LEVELS.length / 6).toBeLessThan(18);
+    expect(slow).toBeLessThan(500);
   });
 
   it('leaves alone what can stay', () => {

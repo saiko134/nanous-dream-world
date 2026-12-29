@@ -8,6 +8,8 @@ import { PLUSHES, WISHES } from '../config/furniture';
 import { ENDLESS_GAMES, LEVEL_GAMES, levelCount, levelId } from '../config/games';
 import { POINTS_PER_TROPHY } from '../config/rewards';
 import { WISH_LEVELS, artFlag, artOf, starFlag } from '../games/colorsort/special';
+import { NOTE_ROWS } from '../games/fridgedreams/noteList';
+import { noteFlag } from '../games/fridgedreams/notePrizes';
 import { FRIEND_HEARTS, HOUSE_COSY, OF, moonOf } from './moon';
 import { useGame, type SaveState } from './store';
 
@@ -20,6 +22,7 @@ function filled(s: SaveState, k: number): Partial<SaveState> {
       records[levelId(g, i)] = { completed: true, trophies: 40, challenges: [true, true], bestTimeMs: 61_000, plays: 1 } as SaveState['records'][string];
       if (g === 'colorsort' && artOf(i) >= 0) flags[artFlag(artOf(i))] = true;
       else if (g === 'colorsort' && WISH_LEVELS.includes(i)) flags[starFlag(i)] = true;
+      else if (g === 'fridgedreams' && NOTE_ROWS.has(i)) flags[noteFlag(i)] = true;
     }
   const run = (g: (typeof ENDLESS_GAMES)[number]) => ({ lifetime: Math.ceil(OF[g] * k * POINTS_PER_TROPHY[g]), best: Math.round(4000 * (1 + k * 6)), runs: 12 });
   const things = Math.round(OF.things * k);

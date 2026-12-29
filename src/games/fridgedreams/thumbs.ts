@@ -6,6 +6,8 @@ import { FridgeScene, FridgeView, WALL, makeThing, spotCenter } from './fridgeSc
 import { GoodsFactory } from './models';
 import { fridgeLevel } from './levels';
 import { GOOD_IDS, GOODS, type GoodId } from './goods';
+import { CUSHION } from './notes';
+import { cushionModel, goldenShelf } from './noteModels';
 
 let factory: GoodsFactory | null = null;
 const goods = () => (factory ??= new GoodsFactory());
@@ -27,6 +29,14 @@ export function fridgeThumb(index: number, w = 360, h = 300): string {
       f.things.add(g);
     }
   });
+  // what his note was about stays to be seen
+  const { note } = level;
+  if (note?.kind === 'shelf') f.root.add(goldenShelf(level.bays[note.bay]));
+  if (note?.kind === 'nap') {
+    const c = cushionModel();
+    c.position.set(level.bays[note.bay].x + note.x + CUSHION / 2, level.bays[note.bay].y, 0);
+    f.root.add(c);
+  }
   const view = new FridgeView(0.15);
   view.fit(w, h, { x0: -WALL, x1: level.W + WALL, y0: -WALL, y1: f.top }, { x: 14, y: 10, w: w - 28, h: h - 20 });
   const url = snapshot(f.scene, view.camera, w, h, 'image/webp');

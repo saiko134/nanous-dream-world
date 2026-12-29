@@ -10,6 +10,7 @@ import { holdFlag, isSeenFlag, seenFlag, type ShopThing } from '../config/shop';
 import { STYLE_MAP, cleanOwnedStyle, decodeStyle, encodeStyle, isFree, ownStyle, type CatStyle } from '../config/style';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { giftFlag, giftsReady, wishCoins } from '../games/colorsort/special';
+import { noteCoins, noteGiftFlag, noteGiftsReady, type NoteRun } from '../games/fridgedreams/notePrizes';
 import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, paced, trophiesFor, warsCoins, type Pace } from '../config/rewards';
 import { uuid } from './util';
 import { validateName } from './names';
@@ -172,6 +173,8 @@ export interface RunResult {
   hintsUsed: number;
   /** Color Sort: wishes of Dudley that came true */
   wishes?: number;
+  /** Fridge Dreams: his note came true, for its star or once more */
+  note?: NoteRun;
 }
 
 export interface RewardSummary {
@@ -286,6 +289,8 @@ interface Actions {
   openMoon(at: number): MoonStep | null;
   /** a present out of the Wish Jar of Color Sort; null when it is not there (any more) */
   claimWish(at: number): PassReward | null;
+  /** the same for the stars of his notes in Fridge Dreams */
+  claimNote(at: number): PassReward | null;
   setPodium(list: PlacedSticker[]): void;
   /** stars a game, or takes the star away again */
   toggleFav(game: GameId): void;
@@ -663,7 +668,7 @@ export const useGame = create<SaveState & Actions>()(
         const prevCh = prev?.challenges ?? [false, false];
         const newChallenges = (run.challenges[0] && !prevCh[0] ? 1 : 0) + (run.challenges[1] && !prevCh[1] ? 1 : 0);
         const stars = (run.challenges[0] ? 1 : 0) + (run.challenges[1] ? 1 : 0);
-        const base = coinsFor(index, firstClear, newChallenges) + wishCoins(run.wishes ?? 0, firstClear);
+        const base = coinsFor(index, firstClear, newChallenges) + wishCoins(run.wishes ?? 0, firstClear) + noteCoins(run.note);
         const brought = bringHome(s.home, base, goodies(game, { firstClear, stars, index }));
         const coins = base + brought.gain.bonus;
         const best = Math.max(before, runTrophies);
@@ -912,12 +917,16 @@ export const useGame = create<SaveState & Actions>()(
         const s = get();
         const gift = giftsReady(s.flags).find((x) => x.at === at);
         if (!gift) return null;
-        const flags = { ...s.flags, [giftFlag(at)]: true };
-        const r = gift.reward;
-        if (r.kind === 'coins') set({ flags, coins: s.coins + r.amount, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + r.amount } });
-        else if (r.kind === 'decor') set({ flags, home: withDecor(s.home, r.id) });
-        else if (r.kind === 'style') set({ flags, ownedStyle: add(s.ownedStyle, r.id), newItems: add(s.newItems, r.id) });
-        return r;
+        set({ flags: { ...s.flags, [giftFlag(at)]: true }, ...putAway(s, gift.reward) });
+        return gift.reward;
+      },
+
+      claimNote(at) {
+        const s = get();
+        const gift = noteGiftsReady(s.flags).find((x) => x.at === at);
+        if (!gift) return null;
+        set({ flags: { ...s.flags, [noteGiftFlag(at)]: true }, ...putAway(s, gift.reward) });
+        return gift.reward;
       },
 
       setPodium(list) {

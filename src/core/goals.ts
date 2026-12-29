@@ -1,15 +1,17 @@
 /**
  * Everything there is to get in the levels, and what somebody still misses:
  * for the level map, and for who wants it all. Every level has three stars
- * (finish it, and its two challenges). Some levels of Color Sort hold one
- * more: a wish of Dudley, or a painting for his gallery.
+ * (finish it, and its two challenges). Some levels hold one more: a wish of
+ * Dudley or a painting for his gallery (Color Sort), a note of his (Fridge Dreams).
  */
 import { levelCount, levelId, type LevelGameId } from '../config/games';
 import { CHALLENGES } from '../config/rewards';
 import { WISH_LEVELS, artFlag, artOf, starFlag } from '../games/colorsort/special';
+import { NOTE_ROWS } from '../games/fridgedreams/noteList';
+import { noteFlag } from '../games/fridgedreams/notePrizes';
 import type { SaveState } from './store';
 
-export type GoalKind = 'done' | 'first' | 'second' | 'wish' | 'art';
+export type GoalKind = 'done' | 'first' | 'second' | 'wish' | 'art' | 'note';
 export interface Goal {
   kind: GoalKind;
   /** in two or three words */
@@ -27,6 +29,7 @@ export function goalsOf(s: Progress, game: LevelGameId, level: number): Goal[] {
     { kind: 'first', short: a.short, got: !!rec?.challenges[0] },
     { kind: 'second', short: b.short, got: !!rec?.challenges[1] },
   ];
+  if (game === 'fridgedreams' && NOTE_ROWS.has(level)) list.push({ kind: 'note', short: "Dudley's note", got: !!s.flags[noteFlag(level)] });
   if (game !== 'colorsort') return list;
   const art = artOf(level);
   if (art >= 0) list.push({ kind: 'art', short: 'The painting', got: !!s.flags[artFlag(art)] });

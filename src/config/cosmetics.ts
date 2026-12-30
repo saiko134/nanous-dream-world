@@ -28,7 +28,7 @@ export type UnlockRule =
   | { type: 'plush' }
   /** a reward on the way to 100% (which step: src/config/moon.ts); never for sale */
   | { type: 'moon' }
-  /** part of a set in the shop (WIDOW_SET), never on its own */
+  /** part of a set in the shop (WIDOW_SET, SPIDER_SET), never on its own */
   | { type: 'shop' };
 
 export type SkinId =
@@ -65,7 +65,8 @@ export type SkinId =
   | 'barnabyWick'
   | 'juniperQuill'
   | 'bigDudley'
-  | 'blackWidow';
+  | 'blackWidow'
+  | 'spiderMan';
 
 export interface SkinDef {
   id: SkinId;
@@ -221,6 +222,14 @@ export const SKINS: SkinDef[] = [
     tagline: 'Quiet as a shadow. Hungry as a cat.',
     unlock: { type: 'shop' },
     theme: ['#ff4a5e', '#1a0c14'],
+  },
+  {
+    id: 'spiderMan',
+    name: 'Spider-Man',
+    rarity: 'mythic',
+    tagline: 'With great fluff comes great responsibility.',
+    unlock: { type: 'shop' },
+    theme: ['#ff4a5a', '#1b3a8f'],
   },
   {
     id: 'herMeowjesty',
@@ -454,7 +463,12 @@ export type AccessoryId =
   | 'arrowNecklace'
   | 'twinBatons'
   | 'widowsBite'
-  | 'littleWidow';
+  | 'littleWidow'
+  | 'spideyMask'
+  | 'webShooters'
+  | 'spiderSense'
+  | 'ironLegs'
+  | 'spiderDrone';
 
 export interface AccessoryDef {
   id: AccessoryId;
@@ -570,6 +584,12 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'twinBatons', name: 'Twin Batons', slot: 'back', rarity: 'legendary', price: 7500, tagline: 'For very secret missions. Like the fridge.' },
   { id: 'widowsBite', name: "Widow's Bite", slot: 'paws', rarity: 'epic', price: 5500, tagline: 'A little sting. A lot of style.' },
   { id: 'littleWidow', name: 'Little Widow', slot: 'tail', rarity: 'epic', price: 4000, tagline: 'Eight legs, one hourglass, zero manners.' },
+  // the Spider-Man set (SPIDER_SET): first only together, after its week also one by one (config/shop.ts)
+  { id: 'spideyMask', name: 'Spidey Mask', slot: 'face', rarity: 'legendary', price: 8000, tagline: 'Big white eyes. He had those already.' },
+  { id: 'webShooters', name: 'Web-Shooters', slot: 'paws', rarity: 'epic', price: 5500, tagline: 'Homemade. Thwip! Mostly at the curtains.' },
+  { id: 'spiderSense', name: 'Spider-Sense', slot: 'head', rarity: 'epic', price: 3500, tagline: 'It tingles when somebody opens the fridge.' },
+  { id: 'ironLegs', name: 'Iron Legs', slot: 'back', rarity: 'legendary', price: 7500, tagline: 'Four more legs. Still lands on his feet.' },
+  { id: 'spiderDrone', name: 'Spider-Drone', slot: 'tail', rarity: 'epic', price: 4500, tagline: 'A tiny friend who films his best side.' },
 ];
 
 /** what he has on: one thing per place, and his own eyes, ears and tail (src/config/style.ts) written down as one short text */
@@ -623,6 +643,7 @@ export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   dreamLegend: ['head', 'neck', 'back', 'paws', 'tail'],
   // everything of the set goes on top of it
   blackWidow: [],
+  spiderMan: [],
 };
 
 export interface CollectionDef {
@@ -666,7 +687,19 @@ export const WIDOW_SET: CollectionDef = {
   skinWorth: 12000,
   theme: ['#ff4a5e', '#1a0c14'],
 };
-export const ALL_SETS: CollectionDef[] = [...COLLECTIONS, WIDOW_SET];
+/** The Peter Purrker Bundle, with the Spider-Man suit: one week for less after the week of Black Widow, then now and then the set of the day (config/shop.ts) */
+export const SPIDER_SET: CollectionDef = {
+  id: 'spider-man',
+  name: 'Peter Purrker Bundle',
+  tagline: 'Friendly neighbourhood cat. Swings by when there are snacks.',
+  accessories: ['spideyMask', 'webShooters', 'spiderSense', 'ironLegs', 'spiderDrone'],
+  discount: 0,
+  skin: 'spiderMan',
+  price: 15000,
+  skinWorth: 12000,
+  theme: ['#ff4a5a', '#1b3a8f'],
+};
+export const ALL_SETS: CollectionDef[] = [...COLLECTIONS, WIDOW_SET, SPIDER_SET];
 export const SHOP_SET_MAP = Object.fromEntries(ALL_SETS.map((c) => [c.id, c])) as Record<string, CollectionDef>;
 
 /** what a set costs you: what is still missing (`full`), and what you pay for it */

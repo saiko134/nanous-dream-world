@@ -14,7 +14,7 @@ import { useAccessoryPicture, usePortrait, type PortraitKind } from '../cat/port
 import { HEADLINERS, TIERS } from '../config/battlepass';
 import type { StickerId } from '../config/stickers';
 import { ACCESSORY_MAP, RARITIES, SHOP_SET_MAP, SKIN_MAP, SKIN_OCCUPIES, type AccessoryId, type AccessorySlot, type CollectionDef, type Rarity } from '../config/cosmetics';
-import { OFFER, about, discountOf, heldIn, keyOf, offerOn, priceOf, priceOfSet, shelves, shopDay, shopNow, type Shelves, type ShopThing } from '../config/shop';
+import { about, discountOf, heldIn, keyOf, offerAt, priceOf, priceOfSet, shelves, shopDay, shopNow, type Offer as Week, type Shelves, type ShopThing } from '../config/shop';
 import { KIND_NAME, STYLE_MAP, decodeStyle, encodeStyle, type StyleKind } from '../config/style';
 import { sfx, haptic } from '../core/feedback';
 import { useGame, type ShopItem } from '../core/store';
@@ -81,7 +81,7 @@ export function ShopTab({ active }: { active: boolean }) {
   }, [active, today.day, seeShop]);
   // the clock of the offer: only while somebody can see it
   const [now, setNow] = useState(shopNow);
-  const deal = offerOn(now);
+  const deal = offerAt(now);
   useEffect(() => {
     if (!active || !deal) return;
     setNow(shopNow());
@@ -111,7 +111,7 @@ export function ShopTab({ active }: { active: boolean }) {
           </span>
         </header>
 
-        {deal && <OfferCard now={now} onOpen={setOffer} />}
+        {deal && <OfferCard week={deal} now={now} onOpen={setOffer} />}
 
         <Window x={today.star} price={priceOf(today.star, today)} mine={isMine(today.star, s)} look={tryOn(today.star, mine)} onOpen={() => open(today.star)} />
 
@@ -355,15 +355,15 @@ function Pieces({ c }: { c: CollectionDef }) {
   );
 }
 
-/** for one week: the Dudley Romanoff Bundle, for less */
-function OfferCard({ now, onOpen }: { now: number; onOpen: (o: Offer) => void }) {
+/** for one week: a bundle with a suit, for less */
+function OfferCard({ week, now, onOpen }: { week: Week; now: number; onOpen: (o: Offer) => void }) {
   const s = useMenu((x) => x);
-  const c = OFFER.set;
+  const c = week.set;
   const { full, price, off } = priceOfSet(c, s.ownedAccessories, s.ownedSkins, now);
   const mine = full === 0;
   return (
     <button
-      className={`sh-offer ${mine ? 'is-mine' : ''}`}
+      className={`sh-offer is-${c.id} ${mine ? 'is-mine' : ''}`}
       onClick={() => {
         sfx('open');
         haptic('soft');
@@ -372,7 +372,7 @@ function OfferCard({ now, onOpen }: { now: number; onOpen: (o: Offer) => void })
     >
       <span className="sho-web" aria-hidden />
       <span className="sho-ribbon">
-        <SparkleIcon size={15} /> LIMITED TIME · <b>{timeLeft(OFFER.ends - now)}</b>
+        <SparkleIcon size={15} /> LIMITED TIME · <b>{timeLeft(week.ends - now)}</b>
       </span>
       <span className="sho-doll">
         <CatAvatar look={setLook(c)} size={176} kind="full" ring={false} first />
@@ -380,7 +380,9 @@ function OfferCard({ now, onOpen }: { now: number; onOpen: (o: Offer) => void })
       <span className="sho-tell">
         <RarityChip rarity="mythic" />
         <b className="t-stroke">{c.name}</b>
-        <small>The Black Widow suit and five things to wear. Also one by one, with anything.</small>
+        <small>
+          The {SKIN_MAP[c.skin!].name} suit and {WORDS[c.accessories.length] ?? c.accessories.length} things to wear. Also one by one, with anything.
+        </small>
         <Pieces c={c} />
         {mine ? (
           <span className="sh-mine">
@@ -397,6 +399,8 @@ function OfferCard({ now, onOpen }: { now: number; onOpen: (o: Offer) => void })
     </button>
   );
 }
+
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'];
 
 /** some things are not for sale: they are earned */
 export function PassCard() {

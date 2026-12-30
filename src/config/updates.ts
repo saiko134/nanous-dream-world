@@ -38,6 +38,17 @@ export interface UpdateEntry {
 
 const LOG: UpdateEntry[] = [
   {
+    version: '2.10.0',
+    date: 'December 30, 2026',
+    title: 'The Peter Purrker Bundle',
+    show: { skins: ['spiderMan'], wear: { head: 'spiderSense', face: 'spideyMask', back: 'ironLegs', paws: 'webShooters', tail: 'spiderDrone' }, button: 'To the shop', to: 'shop' },
+    items: [
+      { tag: 'new', text: 'Spider-Man swings into the shop! Five new things: a mask with big white eyes, homemade Web-Shooters that go thwip, a Spider-Sense that tingles, four Iron Legs for his back, and a little Spider-Drone that follows his tail.' },
+      { tag: 'new', text: 'From January 1 they come by in the daily shop, one by one. Wear them with any outfit you like.' },
+      { tag: 'new', text: 'Now and then the whole Peter Purrker Bundle is the set of the day: all five things and his new red and blue suit, which you can only get with the bundle.' },
+    ],
+  },
+  {
     version: '2.9.0',
     date: 'December 30, 2026',
     title: 'The Dudley Romanoff Bundle',

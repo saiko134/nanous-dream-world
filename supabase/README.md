@@ -135,6 +135,10 @@ five things to the lists of `submit_score()`, so other players see them on the
 leaderboard. Run `setup.sql` once more **before** 2.9.0 goes online; nothing
 else changes.
 
+**Version 2.10.0 (the Peter Purrker Bundle)** does the same for the Spider-Man
+suit and its five things. Run `setup.sql` once more **before** 2.10.0 goes
+online; nothing else changes.
+
 The days and the number of cogs of the clock are one row in `great_clocks`, and
 every game follows it within a few minutes, without a new version:
 

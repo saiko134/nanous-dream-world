@@ -1,6 +1,6 @@
 /**
  * Development tool: one look from every side at once, to judge an outfit.
- *   #/dev/look?skin=drDuddley&head=ironCrown&face=…&neck=…&views=front,side&pose=sit&size=640
+ *   #/dev/look?skin=drDuddley&head=ironCrown&face=…&neck=…&views=front,side&pose=sit&size=640&wait=2 (seconds later)
  */
 import { useEffect, useState } from 'react';
 import * as THREE from 'three';
@@ -25,7 +25,7 @@ const VIEWS: Record<string, [number, number, number, number, number]> = {
   body: [0.12, 1.2, 3.4, 0.62, 26],
 };
 
-export function shoot(look: CatLook, view: string, pose: CatPose, size: number, action?: CatAction, at = 0.4) {
+export function shoot(look: CatLook, view: string, pose: CatPose, size: number, action?: CatAction, at = 0.4, wait = 0) {
   const scene = new THREE.Scene();
   useEnv(scene, 0.5);
   scene.add(dreamyLights({ area: 3, shadowSize: 1024 }).group);
@@ -34,7 +34,7 @@ export function shoot(look: CatLook, view: string, pose: CatPose, size: number, 
   cat.fx.voice = false;
   cat.setPose(pose, 0);
   cat.lookAt(new THREE.Vector3(0.3, 1.6, 6));
-  for (let i = 0; i < 50; i++) cat.update(1 / 30);
+  for (let i = 0; i < 50 + wait * 30; i++) cat.update(1 / 30);
   if (action) {
     cat.play(action);
     for (let i = 0; i < at * 60; i++) cat.update(1 / 60);
@@ -74,6 +74,7 @@ export function DevLook({ route }: { route: string }) {
               size,
               g('action') as CatAction,
               Number(g('at') ?? 0.4),
+              Number(g('wait') ?? 0),
             ),
           );
     setUrls(out);

@@ -144,6 +144,7 @@ const PAINT: Record<SkinId, Paint> = {
   dreamLegend: { main: '#2a1a78', light: '#ffe28a', trim: '#ffd45e', nose: '#ff9ad4' },
   bigDudley: { main: '#c9a56a', light: '#fff0cf', trim: '#f4c867', nose: '#2b3f7a' },
   blackWidow: { main: '#23252f', light: '#6c7388', trim: '#d0142b', nose: '#ff3048' },
+  spiderMan: { main: '#c3121f', light: '#ff5a64', trim: '#1d3687', nose: '#1d3687' },
 };
 
 /** Three pictures next to each other: Dudley flying straight, leaning, leaning far. */

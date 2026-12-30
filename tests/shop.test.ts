@@ -1,12 +1,12 @@
-/** The shop: other things every day, nothing back too soon, no whole outfits (but one, in its bundle), and one thing kept for you. */
+/** The shop: other things every day, nothing back too soon, no whole outfits (but two, in their bundles), and one thing kept for you. */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.hoisted(() => {
   const m = new Map<string, string>();
   (globalThis as any).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 });
-import { ACCESSORY_MAP, COLLECTIONS, SHOP_ACCESSORIES, SKINS, WIDOW_SET } from '../src/config/cosmetics';
-import { BACK_DAY, DAILY, OFFER, PER_DAY, about, discountOf, heldIn, keyOf, offerOn, priceOf, priceOfSet, shelves, shopDay, thingOf } from '../src/config/shop';
+import { ACCESSORY_MAP, COLLECTIONS, SHOP_ACCESSORIES, SKINS, SPIDER_SET, WIDOW_SET } from '../src/config/cosmetics';
+import { DAILY, OFFERS, PER_DAY, SPIDER_DAY, about, backDay, discountOf, heldIn, keyOf, offerAt, priceOf, priceOfSet, shelves, shopDay, thingOf } from '../src/config/shop';
 import { STYLE_MAP, cleanStyle, decodeStyle, encodeStyle, ownStyle } from '../src/config/style';
 import { useGame } from '../src/core/store';
 
@@ -37,7 +37,7 @@ describe('every day something else', () => {
 
   test('everything has its turn, and there is always something cheap and something to dream of', () => {
     const seen = new Set<string>();
-    for (let d = day0; d < day0 + 30; d++) {
+    for (let d = day0; d < day0 + 60; d++) {
       const s = shelves(d);
       for (const x of allOf(d)) seen.add(keyOf(x));
       const prices = [s.star, ...s.things].map((x) => about(x).price!);
@@ -48,12 +48,15 @@ describe('every day something else', () => {
     for (const id of DAILY) expect(seen, id).toContain(`accessory/${id}`);
   });
 
-  test('whole outfits are never for sale (but the one that comes with its bundle), and the things everybody knows are only in the sets', () => {
-    expect(SKINS.filter((s) => s.unlock.type === 'shop').map((s) => s.id)).toEqual(['blackWidow']);
+  test('whole outfits are never for sale (but the ones that come with their bundles), and the things everybody knows are only in the sets', () => {
+    expect(SKINS.filter((s) => s.unlock.type === 'shop').map((s) => s.id)).toEqual(['blackWidow', 'spiderMan']);
     expect(WIDOW_SET.skin).toBe('blackWidow');
+    expect(SPIDER_SET.skin).toBe('spiderMan');
     expect(COLLECTIONS.some((c) => c.skin)).toBe(false);
-    expect(new Set(WIDOW_SET.accessories.map((a) => ACCESSORY_MAP[a].slot)).size).toBe(5);
-    for (const a of WIDOW_SET.accessories) expect(ACCESSORY_MAP[a].price, a).toBeGreaterThan(0);
+    for (const set of [WIDOW_SET, SPIDER_SET]) {
+      expect(new Set(set.accessories.map((a) => ACCESSORY_MAP[a].slot)).size).toBe(5);
+      for (const a of set.accessories) expect(ACCESSORY_MAP[a].price, a).toBeGreaterThan(0);
+    }
     const old = ['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace'] as const;
     for (const id of old) {
       expect(DAILY).not.toContain(id);
@@ -79,35 +82,73 @@ describe('every day something else', () => {
 });
 
 describe('the Dudley Romanoff Bundle', () => {
-  const at = (y: number, m: number, d: number, h = 12) => shopDay(new Date(y, m, d, h));
-  const bundle = (x: { set: { id: string } }) => x.set.id === WIDOW_SET.id;
+  const o = OFFERS[0];
+  const set = WIDOW_SET;
+  const back = new Date(2027, 0, 7);
+  const bundle = (x: { set: { id: string } }) => x.set.id === set.id;
 
   test('one week for less: 10,000 instead of 15,000', () => {
-    expect(OFFER.ends - OFFER.starts).toBeGreaterThanOrEqual(7 * 86400_000);
-    expect(offerOn(OFFER.starts - 1)).toBe(false);
-    expect(offerOn(OFFER.starts)).toBe(true);
-    expect(offerOn(OFFER.ends - 1)).toBe(true);
-    expect(offerOn(OFFER.ends)).toBe(false);
-    const week = priceOfSet(WIDOW_SET, [], ['original'], OFFER.ends - 1);
+    expect(o.set).toBe(set);
+    expect(o.ends - o.starts).toBeGreaterThanOrEqual(7 * 86400_000);
+    expect(offerAt(o.starts - 1)).not.toBe(o);
+    expect(offerAt(o.starts)).toBe(o);
+    expect(offerAt(o.ends - 1)).toBe(o);
+    expect(offerAt(o.ends)).not.toBe(o);
+    const week = priceOfSet(set, [], ['original'], o.ends - 1);
     expect([week.full, week.price, Math.round(week.off * 100)]).toEqual([15000, 10000, 33]);
-    expect(priceOfSet(WIDOW_SET, [], ['original'], OFFER.ends)).toEqual({ full: 15000, price: 15000, off: 0 });
+    for (const t of [o.starts - 1, o.ends]) expect(priceOfSet(set, [], ['original'], t)).toEqual({ full: 15000, price: 15000, off: 0 });
     // the five things alone cost more than the whole bundle
-    expect(WIDOW_SET.accessories.reduce((n, a) => n + ACCESSORY_MAP[a].price!, 0)).toBeGreaterThan(15000);
+    expect(set.accessories.reduce((n, a) => n + ACCESSORY_MAP[a].price!, 0)).toBeGreaterThan(15000);
   });
 
   test('its things only come on the shelves after the week, and then they all come by soon', () => {
-    expect(BACK_DAY).toBe(shopDay(new Date(2027, 0, 7)));
-    for (let d = at(2026, 11, 20); d < BACK_DAY; d++) {
-      for (const x of allOf(d)) expect(WIDOW_SET.accessories, `day ${d}`).not.toContain(x.id);
+    const b = backDay(o);
+    expect(b).toBe(shopDay(back));
+    for (let d = shopDay(new Date(2026, 11, 20, 12)); d < b; d++) {
+      for (const x of allOf(d)) expect(set.accessories, `day ${d}`).not.toContain(x.id);
       expect(bundle(shelves(d))).toBe(false);
     }
     const seen = new Map<string, number>();
-    for (let d = BACK_DAY; d < BACK_DAY + 30; d++) for (const x of allOf(d)) if (!seen.has(x.id)) seen.set(x.id, d - BACK_DAY);
-    for (const a of WIDOW_SET.accessories) expect(seen.get(a), a).toBeLessThan(5);
-    // and the whole bundle is the set of the day, one day out of eleven
-    const days = Array.from({ length: 33 }, (_, i) => BACK_DAY + i).filter((d) => bundle(shelves(d)));
-    expect(days).toHaveLength(3);
-    expect(days[0] - BACK_DAY).toBeLessThan(11);
+    for (let d = b; d < b + 30; d++) for (const x of allOf(d)) if (!seen.has(x.id)) seen.set(x.id, d - b);
+    for (const a of set.accessories) expect(seen.get(a), a).toBeLessThan(5);
+    // and the whole bundle is the set of the day now and then (not the very first day: it was just cheaper)
+    const days = Array.from({ length: 60 }, (_, k) => b + k).filter((d) => bundle(shelves(d)));
+    expect(days.length).toBeGreaterThanOrEqual(4);
+    expect(days[0] - b).toBeGreaterThan(0);
+    expect(days[0] - b).toBeLessThan(12);
+  });
+});
+
+describe('the Peter Purrker Bundle: just in the shop, no week of its own', () => {
+  const bundle = (x: { set: { id: string } }) => x.set.id === SPIDER_SET.id;
+  const spidey = (d: number) => allOf(d).filter((x) => SPIDER_SET.accessories.includes(x.id as never));
+
+  test('it is never cheaper: 15,000, also during the week of Black Widow', () => {
+    expect(OFFERS.map((o) => o.set)).toEqual([WIDOW_SET]);
+    for (let t = Date.UTC(2026, 11, 28); t < Date.UTC(2027, 1, 28); t += 3 * 3600_000) {
+      expect(offerAt(t)?.set).not.toBe(SPIDER_SET);
+      expect(priceOfSet(SPIDER_SET, [], ['original'], t)).toEqual({ full: 15000, price: 15000, off: 0 });
+    }
+  });
+
+  test('from 1 January its things come by one by one: a new one every day at first, never all together', () => {
+    expect(SPIDER_DAY).toBe(shopDay(new Date(2027, 0, 1, 12)));
+    for (let d = shopDay(new Date(2026, 11, 20, 12)); d < SPIDER_DAY; d++) {
+      expect(spidey(d), `day ${d}`).toEqual([]);
+      expect(bundle(shelves(d))).toBe(false);
+    }
+    const first = new Map<string, number>();
+    for (let d = SPIDER_DAY; d < SPIDER_DAY + 90; d++) {
+      // one or two at most on a day
+      expect(spidey(d).length, `day ${d - SPIDER_DAY}`).toBeLessThanOrEqual(2);
+      for (const x of spidey(d)) if (!first.has(x.id)) first.set(x.id, d - SPIDER_DAY);
+    }
+    expect([...first.values()].sort()).toEqual([0, 1, 2, 3, 4]);
+    // and the whole bundle with the suit is now and then the set of the day, but not on the very first day
+    const days = Array.from({ length: 60 }, (_, k) => SPIDER_DAY + k).filter((d) => bundle(shelves(d)));
+    expect(days.length).toBeGreaterThanOrEqual(4);
+    expect(days[0] - SPIDER_DAY).toBeGreaterThan(0);
+    expect(days[0] - SPIDER_DAY).toBeLessThan(7);
   });
 });
 
@@ -138,7 +179,7 @@ describe('buying', () => {
 
   test('the bundle: the suit and five things at once, at the price of that moment', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(OFFER.ends - 3 * 86400_000));
+    vi.setSystemTime(new Date(OFFERS[0].ends - 3 * 86400_000));
     useGame.setState({ coins: 30000 });
     const item = { kind: 'collection', id: WIDOW_SET.id } as const;
     expect(g().buy(item, 15000).ok).toBe(false);
@@ -152,7 +193,7 @@ describe('buying', () => {
     // after the week: whoever has the hair already pays less for the rest
     g().resetAll();
     g().createProfile('Sam');
-    vi.setSystemTime(new Date(OFFER.ends + 86400_000));
+    vi.setSystemTime(new Date(OFFERS[0].ends + 86400_000));
     useGame.setState({ coins: 30000 });
     expect(g().buy({ kind: 'accessory', id: 'widowHair' }, 8000).ok).toBe(true);
     expect(priceOfSet(WIDOW_SET, g().ownedAccessories, g().ownedSkins).price).toBe(12000);
@@ -160,6 +201,14 @@ describe('buying', () => {
     expect(g().buy(item, 12000).ok).toBe(true);
     expect(g().coins).toBe(10000);
     expect(g().ownedSkins).toContain('blackWidow');
+    // Spider-Man costs what it costs, and comes with his suit
+    const spidey = { kind: 'collection', id: SPIDER_SET.id } as const;
+    useGame.setState({ coins: 30000 });
+    expect(g().buy(spidey, 10000).ok).toBe(false);
+    expect(g().buy(spidey, 15000).ok).toBe(true);
+    expect(g().coins).toBe(15000);
+    expect(g().ownedSkins).toContain('spiderMan');
+    for (const a of SPIDER_SET.accessories) expect(g().ownedAccessories).toContain(a);
     // the old sets still cost what they did
     const c = COLLECTIONS[0];
     useGame.setState({ coins: 30000 });

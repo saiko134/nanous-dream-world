@@ -156,9 +156,18 @@ describe('the ranks', () => {
   });
 });
 
+/** is version a older than b? (2.10 comes after 2.9) */
+const older = (a: string, b: string) => {
+  const x = a.split('.').map(Number);
+  const y = b.split('.').map(Number);
+  const i = x.findIndex((n, k) => n !== y[k]);
+  return i >= 0 && x[i] < y[i];
+};
+
 test('the news about it begins with the season', () => {
   // (what came later has no date of its own)
-  const news = updatesAt(BEN.starts - 1).filter((u) => u.from || parseFloat(u.version) < 2.8);
+  expect([older('2.10.0', '2.8.0'), older('2.7.0', '2.8.0'), older('2.8.0', '2.8.0')]).toEqual([false, true, false]);
+  const news = updatesAt(BEN.starts - 1).filter((u) => u.from || older(u.version, '2.8.0'));
   const at = news.findIndex((u) => u.version === '2.6.0');
   expect(at).toBeGreaterThanOrEqual(0);
   // it is the big picture on top until Big Ben takes its place, also when a small update came after it

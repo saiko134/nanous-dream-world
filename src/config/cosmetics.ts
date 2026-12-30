@@ -15,7 +15,7 @@ export const RARITIES: Record<Rarity, { label: string; order: number; color: str
   mythic: { label: 'Mythic', order: 4, color: '#ff9bd0', deep: '#7b2fa6', glow: 'rgba(255,155,208,.8)' },
 };
 
-/** An outfit is always a prize: the shop sells loose things only. Nothing ever turns up in the Locker by itself. */
+/** An outfit is a prize, with one exception: the Black Widow suit comes with its set from the shop. Nothing ever turns up in the Locker by itself. */
 export type UnlockRule =
   | { type: 'default' }
   /** a present for collecting (src/config/collector.ts) */
@@ -27,7 +27,9 @@ export type UnlockRule =
   /** the reward for all six boss plushies in the house (src/config/furniture.ts); never for sale */
   | { type: 'plush' }
   /** a reward on the way to 100% (which step: src/config/moon.ts); never for sale */
-  | { type: 'moon' };
+  | { type: 'moon' }
+  /** part of a set in the shop (WIDOW_SET), never on its own */
+  | { type: 'shop' };
 
 export type SkinId =
   | 'original'
@@ -62,7 +64,8 @@ export type SkinId =
   | 'palaceGuard'
   | 'barnabyWick'
   | 'juniperQuill'
-  | 'bigDudley';
+  | 'bigDudley'
+  | 'blackWidow';
 
 export interface SkinDef {
   id: SkinId;
@@ -210,6 +213,14 @@ export const SKINS: SkinDef[] = [
     tagline: 'Always on time. Loudly.',
     unlock: { type: 'pass' },
     theme: ['#ffe3a8', '#2b3f7a'],
+  },
+  {
+    id: 'blackWidow',
+    name: 'Black Widow',
+    rarity: 'mythic',
+    tagline: 'Quiet as a shadow. Hungry as a cat.',
+    unlock: { type: 'shop' },
+    theme: ['#ff4a5e', '#1a0c14'],
   },
   {
     id: 'herMeowjesty',
@@ -438,7 +449,12 @@ export type AccessoryId =
   | 'potionTail'
   | 'moonLantern'
   | 'auroraWings'
-  | 'clockWings';
+  | 'clockWings'
+  | 'widowHair'
+  | 'arrowNecklace'
+  | 'twinBatons'
+  | 'widowsBite'
+  | 'littleWidow';
 
 export interface AccessoryDef {
   id: AccessoryId;
@@ -548,6 +564,12 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'auroraWings', name: 'Aurora Wings', slot: 'back', rarity: 'mythic', price: null, from: 'moon', tagline: 'Woven from northern light. Dry clean only.' },
   // for everybody, when Big Ben strikes six (config/bigben.ts)
   { id: 'clockWings', name: 'Clockwork Wings', slot: 'back', rarity: 'legendary', price: null, from: 'clock', tagline: 'Wound up by all of us together.' },
+  // the Black Widow set (WIDOW_SET): first only together, after its week also one by one (config/shop.ts)
+  { id: 'widowHair', name: 'Red Waves', slot: 'head', rarity: 'legendary', price: 8000, tagline: 'Red as a warning light. Soft as a cushion.' },
+  { id: 'arrowNecklace', name: 'Arrow Necklace', slot: 'neck', rarity: 'epic', price: 3000, tagline: 'A present from his best friend. He never takes it off.' },
+  { id: 'twinBatons', name: 'Twin Batons', slot: 'back', rarity: 'legendary', price: 7500, tagline: 'For very secret missions. Like the fridge.' },
+  { id: 'widowsBite', name: "Widow's Bite", slot: 'paws', rarity: 'epic', price: 5500, tagline: 'A little sting. A lot of style.' },
+  { id: 'littleWidow', name: 'Little Widow', slot: 'tail', rarity: 'epic', price: 4000, tagline: 'Eight legs, one hourglass, zero manners.' },
 ];
 
 /** what he has on: one thing per place, and his own eyes, ears and tail (src/config/style.ts) written down as one short text */
@@ -599,6 +621,8 @@ export const SKIN_OCCUPIES: Partial<Record<SkinId, AccessorySlot[]>> = {
   dreamCatcher: ['head', 'neck', 'back', 'paws', 'tail'],
   dreamKeeper: ['head', 'neck', 'back', 'paws'],
   dreamLegend: ['head', 'neck', 'back', 'paws', 'tail'],
+  // everything of the set goes on top of it
+  blackWidow: [],
 };
 
 export interface CollectionDef {
@@ -608,6 +632,12 @@ export interface CollectionDef {
   accessories: AccessoryId[];
   /** Discount applied to the summed price of the items not yet owned. */
   discount: number;
+  /** an outfit that comes with the set, and only with it */
+  skin?: SkinId;
+  /** a set with an outfit has a price of its own (for all of it; less for what is missing) */
+  price?: number;
+  /** what the outfit counts for when a part of the set is yours already */
+  skinWorth?: number;
   theme: [string, string];
 }
 
@@ -623,6 +653,32 @@ export const COLLECTIONS: CollectionDef[] = [
   { id: 'fairy-tale', name: 'Fairy Tale', tagline: 'Half unicorn, half dragon, all cat.', accessories: ['unicornHorn', 'pearlNecklace', 'dragonWings'], discount: 0.25, theme: ['#ffc4ea', '#a8324f'] },
   { id: 'space-trip', name: 'Space Trip', tagline: 'Back before breakfast.', accessories: ['littleUfo', 'bellCollar', 'tailRocket'], discount: 0.25, theme: ['#9ff0d8', '#2a2a78'] },
 ];
+
+/** The Dudley Romanoff Bundle, with the Black Widow suit: one week in the shop for less, after that now and then the set of the day (config/shop.ts) */
+export const WIDOW_SET: CollectionDef = {
+  id: 'black-widow',
+  name: 'Dudley Romanoff Bundle',
+  tagline: 'Zipped up, belted and ready for a secret mission. To the fridge.',
+  accessories: ['widowHair', 'arrowNecklace', 'twinBatons', 'widowsBite', 'littleWidow'],
+  discount: 0,
+  skin: 'blackWidow',
+  price: 15000,
+  skinWorth: 12000,
+  theme: ['#ff4a5e', '#1a0c14'],
+};
+export const ALL_SETS: CollectionDef[] = [...COLLECTIONS, WIDOW_SET];
+export const SHOP_SET_MAP = Object.fromEntries(ALL_SETS.map((c) => [c.id, c])) as Record<string, CollectionDef>;
+
+/** what a set costs you: what is still missing (`full`), and what you pay for it */
+export function setPrice(c: CollectionDef, ownedAcc: readonly AccessoryId[], ownedSkins: readonly SkinId[]) {
+  const missing = c.accessories.filter((a) => !ownedAcc.includes(a));
+  const value = (list: readonly AccessoryId[], skin: boolean) => list.reduce((n, a) => n + (ACCESSORY_MAP[a].price ?? 0), 0) + (skin && c.skin ? (c.skinWorth ?? 0) : 0);
+  const skin = !!c.skin && !ownedSkins.includes(c.skin);
+  const left = value(missing, skin);
+  if (c.price === undefined) return { full: left, price: Math.round((left * (1 - c.discount)) / 10) * 10 };
+  const part = Math.round((c.price * left) / value(c.accessories, true) / 10) * 10;
+  return { full: part, price: part };
+}
 
 /** what the outfits cost that were in the shop before version 2.5.0 (only to read old saves) */
 export const ONCE_SOLD: Partial<Record<SkinId, number>> = { cozy: 500, dreamer: 700, strawberry: 900, angel: 1200, royal: 2000, celestial: 3500 };

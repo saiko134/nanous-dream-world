@@ -4,7 +4,7 @@
  * when stored pictures are made again, so raise it with every release.
  */
 import type { Overlay } from '../app/nav';
-import type { SkinId } from './cosmetics';
+import type { SkinId, Worn } from './cosmetics';
 import type { GameId } from './games';
 import { BEN, benNow } from './bigben';
 import { LONDON_STARTS, seasonNow } from './seasons';
@@ -19,6 +19,7 @@ export interface UpdateEntry {
   show?: {
     skins: SkinId[];
     /** a smaller size for outfits that carry a lot */ size?: number;
+    /** what they wear with it (then there is no chest beside them: it came from the shop) */ wear?: Worn;
     bosses?: boolean;
     /** Dudley's living room, with furniture out of the shop */ house?: boolean;
     /** Dudley hopping past the seven places of Dudley Jump */ jump?: boolean;
@@ -36,6 +37,18 @@ export interface UpdateEntry {
 }
 
 const LOG: UpdateEntry[] = [
+  {
+    version: '2.9.0',
+    date: 'December 30, 2026',
+    title: 'The Dudley Romanoff Bundle',
+    show: { skins: ['blackWidow'], wear: { head: 'widowHair', neck: 'arrowNecklace', back: 'twinBatons', paws: 'widowsBite', tail: 'littleWidow' }, button: 'To the shop', to: 'shop' },
+    items: [
+      { tag: 'new', text: 'Black Widow is in the shop! The Dudley Romanoff Bundle has the suit, red waves of hair, the arrow necklace, two batons for his back, Widow\'s Bites that crackle blue, and a very small spider for the tip of his tail.' },
+      { tag: 'new', text: 'This week only, the whole bundle costs 10,000 coins instead of 15,000. The offer ends on January 6.' },
+      { tag: 'new', text: 'Every piece is yours on its own as well: wear the hair, the bites or the little spider with any other outfit.' },
+      { tag: 'new', text: 'After this week the five things come back in the shop one by one, and now and then the whole bundle is the set of the day.' },
+    ],
+  },
   {
     version: '2.8.0',
     date: 'December 29, 2026',

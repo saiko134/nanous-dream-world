@@ -143,6 +143,7 @@ const PAINT: Record<SkinId, Paint> = {
   dreamKeeper: { main: '#3a2a9c', light: '#c9a4ff', trim: '#ffd47a', nose: '#b07bff' },
   dreamLegend: { main: '#2a1a78', light: '#ffe28a', trim: '#ffd45e', nose: '#ff9ad4' },
   bigDudley: { main: '#c9a56a', light: '#fff0cf', trim: '#f4c867', nose: '#2b3f7a' },
+  blackWidow: { main: '#23252f', light: '#6c7388', trim: '#d0142b', nose: '#ff3048' },
 };
 
 /** Three pictures next to each other: Dudley flying straight, leaning, leaning far. */

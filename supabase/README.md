@@ -130,6 +130,11 @@ renews the list of level facts. Run `setup.sql` once more **before** 2.8.0 goes
 online; the previous version keeps working with it, and results of the levels
 as they were stay valid.
 
+**Version 2.9.0 (the Dudley Romanoff Bundle)** adds the Black Widow suit and its
+five things to the lists of `submit_score()`, so other players see them on the
+leaderboard. Run `setup.sql` once more **before** 2.9.0 goes online; nothing
+else changes.
+
 The days and the number of cogs of the clock are one row in `great_clocks`, and
 every game follows it within a few minutes, without a new version:
 

@@ -4,9 +4,9 @@
  */
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { ACCESSORY_MAP, ACCESSORY_SLOTS, COLLECTIONS, MAX_LOOKS, ONCE_SOLD, SKIN_MAP, type AccessoryId, type AccessorySlot, type SavedLook, type SkinId, type Worn } from '../config/cosmetics';
+import { ACCESSORY_MAP, ACCESSORY_SLOTS, SHOP_SET_MAP, MAX_LOOKS, ONCE_SOLD, SKIN_MAP, type AccessoryId, type AccessorySlot, type SavedLook, type SkinId, type Worn } from '../config/cosmetics';
 import { LONDON_PREVIEW } from '../config/seasons';
-import { holdFlag, isSeenFlag, seenFlag, type ShopThing } from '../config/shop';
+import { holdFlag, isSeenFlag, priceOfSet, seenFlag, type ShopThing } from '../config/shop';
 import { STYLE_MAP, cleanOwnedStyle, decodeStyle, encodeStyle, isFree, ownStyle, type CatStyle } from '../config/style';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { giftFlag, giftsReady, wishCoins } from '../games/colorsort/special';
@@ -641,18 +641,24 @@ export const useGame = create<SaveState & Actions>()(
           return { ok: true };
         }
         let accs: AccessoryId[] = [];
+        // (Black Widow comes with a suit of its own)
+        let suit: SkinId | null = null;
         if (item.kind === 'accessory') accs = [item.id];
         else {
-          const c = COLLECTIONS.find((x) => x.id === item.id);
+          const c = Object.hasOwn(SHOP_SET_MAP, item.id) ? SHOP_SET_MAP[item.id] : null;
           if (!c) return { ok: false, reason: 'Unknown collection.' };
           accs = c.accessories.filter((k) => !s.ownedAccessories.includes(k));
-          if (!accs.length) return { ok: false, reason: 'You already own this collection.' };
+          suit = c.skin && !s.ownedSkins.includes(c.skin) ? c.skin : null;
+          if (!accs.length && !suit) return { ok: false, reason: 'You already own this collection.' };
+          // the week of an offer can end while you are looking
+          if (price !== priceOfSet(c, s.ownedAccessories, s.ownedSkins).price) return { ok: false, reason: 'The price has changed. Have another look!' };
         }
         if (s.coins < price) return { ok: false, reason: 'Not enough coins.' };
         set({
           coins: s.coins - price,
           ownedAccessories: [...s.ownedAccessories, ...accs],
-          newItems: [...s.newItems, ...accs],
+          ...(suit ? { ownedSkins: [...s.ownedSkins, suit] } : {}),
+          newItems: [...s.newItems, ...accs, ...(suit ? [suit] : [])],
           stats: { ...s.stats, purchases: s.stats.purchases + 1 },
         });
         return { ok: true };

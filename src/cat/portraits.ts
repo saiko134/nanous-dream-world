@@ -132,7 +132,7 @@ export function drawPortrait(look: CatLook, kind: PortraitKind, size: number): s
 /** only what is on this layer is drawn in a picture of a single accessory */
 const ALONE = 1;
 /** how a thing is turned towards you, where the front is not its best side */
-const TURN: Partial<Record<AccessoryId, [yaw: number, pitch: number]>> = { explorerPack: [2.75, 0.16], midnightCape: [2.8, 0.1], balloonBunch: [0.2, 0.02], dragonWings: [0.12, 0.05], tailLight: [0.5, 0.2], snailShell: [1.85, 0.12], ukulele: [3.0, 0.05], tailRocket: [2.2, 0.2], bubbleGum: [0.5, 0.1], paperWings: [0.12, 0.05], hourglass: [0.2, 0.05], stormBrolly: [0.4, 0.3], bagpipes: [2.7, 0.08], magnifier: [0.15, 0.05], topDeck: [0.5, 0.3], timeForTea: [0.4, 0.26] };
+const TURN: Partial<Record<AccessoryId, [yaw: number, pitch: number]>> = { explorerPack: [2.75, 0.16], midnightCape: [2.8, 0.1], balloonBunch: [0.2, 0.02], dragonWings: [0.12, 0.05], tailLight: [0.5, 0.2], snailShell: [1.85, 0.12], ukulele: [3.0, 0.05], tailRocket: [2.2, 0.2], bubbleGum: [0.5, 0.1], paperWings: [0.12, 0.05], hourglass: [0.2, 0.05], stormBrolly: [0.4, 0.3], bagpipes: [2.7, 0.08], magnifier: [0.15, 0.05], topDeck: [0.5, 0.3], timeForTea: [0.4, 0.26], twinBatons: [2.8, 0.14], widowHair: [0.45, 0.2], littleWidow: [0.25, 0.35], arrowNecklace: [0.1, 0.4] };
 
 const itemKey = (id: AccessoryId, size: number) => `acc|${id}|${size}`;
 

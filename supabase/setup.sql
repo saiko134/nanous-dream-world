@@ -497,7 +497,7 @@ declare
   all_skins    constant text[] := array['original', 'cozy', 'dreamer', 'strawberry', 'angel', 'royal', 'celestial', 'gardenGnome', 'bumblebee',
                                         'rockStar', 'windUp', 'moonJelly', 'phoenix', 'palaceGuard', 'barnabyWick', 'juniperQuill', 'bigDudley', 'herMeowjesty',
                                         'crimsonHex', 'pantherPrincess', 'drDuddley', 'sundaeBest', 'tidalKing', 'frostPrince', 'captainCosmo', 'sakuraShogun', 'sunPharaoh',
-                                        'captainBlackpaw', 'moonwing', 'finalBoss', 'dreamCatcher', 'dreamKeeper', 'dreamLegend'];
+                                        'captainBlackpaw', 'moonwing', 'finalBoss', 'dreamCatcher', 'dreamKeeper', 'dreamLegend', 'blackWidow'];
   all_wear     constant text[] := array['pinkBow', 'bellCollar', 'bowTie', 'heartGlasses', 'flowerCrown', 'pearlNecklace', 'legWarmers', 'tailBow', 'rainBoots',
                                         'explorerPack', 'balloonBunch', 'tailRings', 'goldBangles', 'rollerSkates', 'midnightCape', 'tailLight', 'dragonWings', 'sunHat',
                                         'grandMoustache', 'flowerLei', 'cactusHat', 'starGlasses', 'firstPlace', 'holidayCamera', 'bunnySlippers', 'bubbleGum', 'ukulele',
@@ -508,7 +508,8 @@ declare
                                         'bowlerRose', 'unionScarf', 'unionShades', 'shinySpats', 'pocketWatch', 'timeForTea', 'magnifier', 'lampTail', 'percyPigeon',
                                         'bagpipes', 'grandRuff', 'stormBrolly', 'crownJewels', 'topDeck', 'friendLocket', 'sleepMask', 'chefHat', 'builderHat',
                                         'goldenKey', 'partyHat', 'roundSpecs', 'schoolScarf', 'practiceBroom', 'firstWand', 'postOwl', 'wizardHat',
-                                        'potionTail', 'moonLantern', 'auroraWings', 'clockWings'];
+                                        'potionTail', 'moonLantern', 'auroraWings', 'clockWings', 'widowHair', 'arrowNecklace',
+                                        'twinBatons', 'widowsBite', 'littleWidow'];
   all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish',
                                         'ironMask', 'donut', 'rainbow', 'blossom', 'ghostCat', 'zoomies', 'bigWave', 'sushiCat', 'snowGlobe',
                                         'rocketCat', 'ufo', 'goldenAnkh', 'treasure', 'redBus', 'teaPot', 'rainyDay', 'cheerio', 'phoneBox',

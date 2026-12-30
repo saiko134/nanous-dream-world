@@ -200,11 +200,11 @@ export function UpdatesScreen() {
               <span className={`upd-row ${u.show.skins.length < 4 ? 'is-few' : ''}`} style={{ ['--mid' as string]: (u.show.skins.length - 1) / 2, ...(u.show.size ? { ['--gap' as string]: '33%' } : {}) }}>
                 {u.show.skins.map((id, n) => (
                   <span key={id} style={{ ['--n' as string]: n }}>
-                    <CatAvatar look={{ skin: id }} kind="full" size={u.show!.size ?? (u.show!.skins.length < 4 ? 172 : 84)} ring={false} />
+                    <CatAvatar look={{ skin: id, accessories: u.show!.wear }} kind="full" size={u.show!.size ?? (u.show!.skins.length < 4 ? 172 : 84)} ring={false} />
                   </span>
                 ))}
               </span>
-              <ChestPic kind="big" open size={104} className="upd-chest" />
+              {!u.show.wear && <ChestPic kind="big" open size={104} className="upd-chest" />}
             </div>
           )}
           <ul>

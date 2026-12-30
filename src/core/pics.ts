@@ -1,14 +1,14 @@
 /** Made by scripts/bake-pics.mjs: which ready-made picture belongs to what. Do not edit. */
 export const PICS = {
  "stamps": {
-  "cats": "647c09fe3452",
+  "cats": "7701039d756d",
   "rooms": "dd49bac46355",
   "fridges": "a6c01e4aaf00",
-  "wars": "ed6823f7f17d",
+  "wars": "79e5d9d69c5b",
   "home": "459267aaad55",
   "album": "8e911ee818e7",
-  "art": "e8eab19e92be",
-  "jump": "6ac4083dfb86"
+  "art": "b7173aae1207",
+  "jump": "07a75dddfcdc"
  },
  "cards": {
   "dreamrooms": [
@@ -1892,6 +1892,7 @@ export const PICS = {
   ]
  },
  "pics": {
+  "acc|arrowNecklace": "acc-arrowNecklace.2b971a",
   "acc|auroraWings": "acc-auroraWings.892785",
   "acc|bagpipes": "acc-bagpipes.7febe4",
   "acc|balloonBunch": "acc-balloonBunch.6c64ed",
@@ -1937,6 +1938,7 @@ export const PICS = {
   "acc|legWarmers": "acc-legWarmers.1bc49c",
   "acc|littleOctopus": "acc-littleOctopus.0d33f1",
   "acc|littleUfo": "acc-littleUfo.713df2",
+  "acc|littleWidow": "acc-littleWidow.9696d5",
   "acc|magnifier": "acc-magnifier.9472f0",
   "acc|midnightCape": "acc-midnightCape.9d7a9f",
   "acc|moonLantern": "acc-moonLantern.bac8e4",
@@ -1978,12 +1980,15 @@ export const PICS = {
   "acc|timeForTea": "acc-timeForTea.7080bd",
   "acc|toadstool": "acc-toadstool.baf09a",
   "acc|topDeck": "acc-topDeck.f36967",
+  "acc|twinBatons": "acc-twinBatons.0e41f7",
   "acc|ukulele": "acc-ukulele.cad3f7",
   "acc|unicornHorn": "acc-unicornHorn.4cb20d",
   "acc|unionBoots": "acc-unionBoots.5f3c18",
   "acc|unionScarf": "acc-unionScarf.7ec4b2",
   "acc|unionShades": "acc-unionShades.02e52b",
   "acc|villainMonocle": "acc-villainMonocle.692f6b",
+  "acc|widowHair": "acc-widowHair.c2cfae",
+  "acc|widowsBite": "acc-widowsBite.5d1b6d",
   "acc|wizardHat": "acc-wizardHat.8915f9",
   "album|blossom-1": "album-blossom-1.92595c",
   "album|blossom-2": "album-blossom-2.749277",
@@ -2135,6 +2140,8 @@ export const PICS = {
   "cat|barnabyWick||||head": "cat-barnabyWick-head.399f27",
   "cat|bigDudley||||full": "cat-bigDudley-full.c015b2",
   "cat|bigDudley||||head": "cat-bigDudley-head.f51678",
+  "cat|blackWidow||||full": "cat-blackWidow-full.82af9e",
+  "cat|blackWidow||||head": "cat-blackWidow-head.b3cba0",
   "cat|bumblebee||||full": "cat-bumblebee-full.ca18e0",
   "cat|bumblebee||||head": "cat-bumblebee-head.64f274",
   "cat|captainBlackpaw||||full": "cat-captainBlackpaw-full.f8ad5a",
@@ -2200,6 +2207,7 @@ export const PICS = {
   "cat|original|toadstool|||bust": "cat-originaltoadstool-bust.352f80",
   "cat|original|topDeck|||bust": "cat-originaltopDeck-bust.6407e5",
   "cat|original|unicornHorn|||bust": "cat-originalunicornHorn-bust.43b940",
+  "cat|original|widowHair|||bust": "cat-originalwidowHair-bust.c717aa",
   "cat|original|wizardHat|||bust": "cat-originalwizardHat-bust.3f64f3",
   "cat|original||bubbleGum||bust": "cat-originalbubbleGum-bust.5ab084",
   "cat|original||cucumberMask||bust": "cat-originalcucumberMask-bust.5b49ab",
@@ -2215,6 +2223,7 @@ export const PICS = {
   "cat|original||starVisor||bust": "cat-originalstarVisor-bust.ac00f7",
   "cat|original||unionShades||bust": "cat-originalunionShades-bust.797e2e",
   "cat|original||villainMonocle||bust": "cat-originalvillainMonocle-bust.39e9fc",
+  "cat|original|||arrowNecklace|bust": "cat-originalarrowNecklace-bust.7992f9",
   "cat|original|||bellCollar|bust": "cat-originalbellCollar-bust.25ab5a",
   "cat|original|||bowTie|bust": "cat-originalbowTie-bust.3c5ca6",
   "cat|original|||emeraldCowl|bust": "cat-originalemeraldCowl-bust.7a3236",
@@ -3299,6 +3308,7 @@ export const PICS = {
   "jump|cat|angel": "jump-cat-angel.b82898",
   "jump|cat|barnabyWick": "jump-cat-barnabyWick.9b7b0d",
   "jump|cat|bigDudley": "jump-cat-bigDudley.59f58c",
+  "jump|cat|blackWidow": "jump-cat-blackWidow.0899bd",
   "jump|cat|bumblebee": "jump-cat-bumblebee.229d06",
   "jump|cat|captainBlackpaw": "jump-cat-captainBlackpaw.b5dc20",
   "jump|cat|captainCosmo": "jump-cat-captainCosmo.32e0cd",
@@ -3723,6 +3733,7 @@ export const PICS = {
   "wars|plane|angel": "wars-plane-angel.e948b2",
   "wars|plane|barnabyWick": "wars-plane-barnabyWick.1f7d17",
   "wars|plane|bigDudley": "wars-plane-bigDudley.93d35b",
+  "wars|plane|blackWidow": "wars-plane-blackWidow.a626d8",
   "wars|plane|bumblebee": "wars-plane-bumblebee.8f68b8",
   "wars|plane|captainBlackpaw": "wars-plane-captainBlackpaw.76cbc5",
   "wars|plane|captainCosmo": "wars-plane-captainCosmo.b98153",

@@ -12,6 +12,7 @@ import { useGame, saveResume, loadResume, clearResume, type RewardSummary, type 
 import { audio, type MusicTheme } from '../../core/audio/engine';
 import { GameTopBar, PauseMenu, ResultsPanel } from '../shared/GameUI';
 import { HintButton } from '../shared/Hint';
+import { RoomVisit } from '../../ui/story';
 import { Btn, burstAt } from '../../ui/components';
 import { BackIcon, ZoomIcon, StarIcon } from '../../ui/icons';
 import { levelName, worldIndex } from '../../config/games';
@@ -355,6 +356,7 @@ export default function DreamRoomsScreen({ level }: { level: number }) {
         </div>
       )}
 
+      {snap.phase === 'view' && <RoomVisit seed={level + new Date().getDate()} />}
       {snap.phase === 'view' && (
         <div className="dr-view-ui">
           <Btn variant="cream" icon={<BackIcon />} onClick={() => game?.leaveView()}>

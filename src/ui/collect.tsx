@@ -14,7 +14,7 @@ import { chestsToOpen, chestsWaiting } from '../core/road';
 import { useGame } from '../core/store';
 import { Btn, CountUp, burstAt, coinShower } from './components';
 import { confetti } from './confetti';
-import { CheckIcon, ClockIcon, CloseIcon, CoinIcon, HangerIcon } from './icons';
+import { CheckIcon, CloseIcon, CoinIcon, HangerIcon } from './icons';
 import { RewardArt, isWorn, wearReward } from './pass';
 import { ChestPic } from './road';
 import { useSeason } from './useSeason';
@@ -45,56 +45,9 @@ export function useParcels(): Parcel[] {
 }
 
 const shine = (r: PassReward) => RARITIES[rewardRarity(r)];
-const best = (l: Parcel[]) => l.reduce((a, b) => (shine(b.reward).order > shine(a.reward).order ? b : a));
-
-/* ---------------- on the front page ---------------- */
-
-/** The bar under the island. Only there when something waits. */
-export function CollectBar() {
-  const push = useNav((s) => s.push);
-  const list = useParcels();
-  const clock = useSeason();
-  if (!list.length) return null;
-  const top = best(list);
-  const rest = list.filter((p) => p !== top).slice(0, 2);
-  const pass = list.some((p) => p.tier);
-  return (
-    <button
-      className={`collect-bar ${pass && clock.soon ? 'is-soon' : ''}`}
-      onClick={() => {
-        sfx('open');
-        haptic('soft');
-        push({ kind: 'collect' });
-      }}
-      aria-label={`${list.length} presents to open`}
-    >
-      <i className="cb-rays" aria-hidden />
-      <span className="cb-pics" aria-hidden>
-        {[...rest, top].map((p, i, all) => (
-          <span key={p.key} className={i === all.length - 1 ? 'is-top' : ''} style={{ ['--i' as string]: i, ['--n' as string]: all.length }}>
-            <RewardArt reward={p.reward} size={i === all.length - 1 ? 62 : 46} />
-          </span>
-        ))}
-      </span>
-      <span className="cb-text">
-        <b>{list.length === 1 ? (top.reward.kind === 'coins' ? 'A present for you!' : `${rewardName(top.reward)} is yours!`) : `${list.length} presents are yours!`}</b>
-        <small>
-          {pass ? (
-            <>
-              <ClockIcon /> {clock.soon ? `Last chance: ${clock.left}` : `Pick up within ${clock.left}`}
-            </>
-          ) : (
-            'For your collection'
-          )}
-        </small>
-      </span>
-      <span className="cb-go">OPEN</span>
-    </button>
-  );
-}
 
 /** a present without hard lines, with a golden ribbon: the evening garden asks for something softer than the parcels on the table */
-function SoftGift({ color, deep }: { color: string; deep: string }) {
+export function SoftGift({ color, deep }: { color: string; deep: string }) {
   const id = `sg-${color.slice(1)}`;
   return (
     <svg viewBox="0 0 100 100" className="cl-box" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
@@ -128,29 +81,6 @@ function SoftGift({ color, deep }: { color: string; deep: string }) {
       <rect x="42" y="20" width="16" height="14" rx="6" fill={`url(#${id}g)`} stroke="#c67c22" strokeWidth="1.500" />
       <path d="M46 24.500h5" stroke="#fff" strokeWidth="2.500" opacity="0.9" />
     </svg>
-  );
-}
-
-/** A parcel in Dudley's garden, for what collecting brought. (The rewards of the pass have their own place, right below.) */
-export function HubGift() {
-  const push = useNav((s) => s.push);
-  const list = useParcels().filter((p) => p.at);
-  if (!list.length) return null;
-  return (
-    <button
-      className="hub-gift"
-      onClick={() => {
-        sfx('open');
-        haptic('medium');
-        push({ kind: 'collect', album: true });
-      }}
-      aria-label={list.length === 1 ? 'Open your present' : `Open your ${list.length} presents`}
-    >
-      <i aria-hidden />
-      <SoftGift color="#5c93ff" deep="#2f52cf" />
-      {list.length > 1 && <em>{list.length}</em>}
-      <small>OPEN</small>
-    </button>
   );
 }
 

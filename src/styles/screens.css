@@ -672,49 +672,11 @@
   flex-shrink: 0;
 }
 /* the island keeps a decent size; the last games are one swipe away, and show enough of themselves to invite it */
-.island-wrap {
-  position: relative;
-  flex: 1 0 clamp(146px, 22.6vh, 250px);
-  margin: 0 -12px;
-}
-.island-wrap > .cat-stage {
-  position: absolute !important;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: -30px;
-  width: auto;
-  height: auto;
-}
-.island-logo {
-  position: absolute;
-  left: max(4px, calc(50% - 330px));
-  top: 0;
-  pointer-events: none;
-  z-index: 2;
-}
-@media (max-height: 760px) {
-  .island-logo {
-    zoom: 0.8;
-  }
-  .island-wrap {
-    flex-basis: 146px;
-  }
-}
 @media (max-height: 690px) {
-  .island-logo {
-    zoom: 0.74;
-  }
-  .island-wrap > .cat-stage {
-    bottom: -18px;
-  }
   .hub-thought {
     left: calc(50% + min(8.5%, 92px) + 24px);
     bottom: 50%;
     zoom: 0.78;
-  }
-  .island-wrap {
-    flex-basis: 112px;
   }
   .play-tab {
     gap: 7px;
@@ -747,9 +709,6 @@
     30% { transform: translateY(-21px) scale(1.1, 1.34); }
     60% { transform: translateY(-12px) scale(1.3, 1.14); }
     100% { transform: translateY(-15px) scale(1.22); }
-  }
-  .island-wrap {
-    flex-basis: 112px;
   }
   .play-tab {
     padding-bottom: 14px;
@@ -1063,9 +1022,6 @@
   }
 }
 @media (max-height: 600px) {
-  .island-wrap {
-    flex-basis: 82px;
-  }
   .gc-preview {
     height: 54px;
   }

@@ -13,7 +13,7 @@ import { haptic, sfx } from '../core/feedback';
 import { pct } from '../core/moon';
 import { useGame } from '../core/store';
 import { formatNumber } from '../core/util';
-import { GAME_MAX_TROPHIES, byHighScore, leaderboard, myEntry, type BoardFilter, type BoardResult, type RankedEntry } from '../services/leaderboard';
+import { GAME_MAX_TROPHIES, byHighScore, leaderboard, myEntry, storyTrophies, type BoardFilter, type BoardResult, type RankedEntry } from '../services/leaderboard';
 import { Btn, CatAvatar } from '../ui/components';
 import { GAME_LOOK } from '../ui/gameLook';
 import { BackIcon, BrushIcon, CrownIcon, InfoIcon, StarIcon, TrophyIcon } from '../ui/icons';
@@ -22,6 +22,7 @@ import { DudleyMoon, MoonBar, MoonMini, MoonPct, MoonValue, RankEmblem, RankName
 import { RewardArt } from '../ui/pass';
 import { PodiumBlock } from '../ui/PodiumBlock';
 import { Sticker } from '../ui/stickers';
+import { STORY_DOT } from '../ui/storyArt';
 import { Glitter } from './Leaderboard';
 
 /** the winner comes last */
@@ -261,7 +262,8 @@ function Row({ e, filter, onOpen, at = 99 }: { e: RankedEntry; filter: BoardFilt
         ) : (
           <small>
             {filter === 'all' ? (
-              <span className="lb-split" aria-label={GAME_IDS.map((g) => `${GAMES[g].short} ${e.trophies[g]}`).join(', ')}>
+              <span className="lb-split" aria-label={[`Story ${storyTrophies(e)}`, ...GAME_IDS.map((g) => `${GAMES[g].short} ${e.trophies[g]}`)].join(', ')}>
+                {storyTrophies(e) > 0 && <i style={{ flexGrow: storyTrophies(e), background: STORY_DOT }} />}
                 {e.score > 0 ? GAME_IDS.filter((g) => e.trophies[g] > 0).map((g) => <i key={g} style={{ flexGrow: e.trophies[g], background: GAME_LOOK[g].dot }} />) : 'Just started'}
               </span>
             ) : isLevelGame(filter) ? (

@@ -131,38 +131,6 @@ export function BenArt({ at, className }: { at: number; className?: string }) {
   );
 }
 
-/** On the front page, just as far from Dudley as the wheel is on the other side. */
-export function BenButton() {
-  const push = useNav((s) => s.push);
-  const { on, waiting, left, soon, read } = useBen();
-  if (!on) return null;
-  const open = waiting.length > 0;
-  const at = read.hour + (read.hour >= 12 ? 0 : read.part);
-  return (
-    <button
-      className={`ben-btn ${open ? 'is-open' : soon ? 'is-soon' : ''}`}
-      onClick={() => {
-        sfx('open');
-        sfx('benStrike', { gain: 0.45, delay: 0.06 });
-        haptic('medium');
-        push({ kind: 'clock' });
-      }}
-      aria-label={open ? `Big Ben: ${waiting.length === 1 ? 'a present waits' : `${waiting.length} presents wait`}` : `Wake Big Ben, ${left} left`}
-    >
-      <i aria-hidden />
-      <BenArt at={at} />
-      {read.hour < 12 && (
-        <span className="ben-zz" aria-hidden>
-          <b>z</b>
-          <b>z</b>
-        </span>
-      )}
-      {waiting.length > 1 && <em>{waiting.length}</em>}
-      <small>{open ? 'OPEN' : left.split(' ')[0] === '0h' ? left.split(' ')[1] : left.split(' ')[0]}</small>
-    </button>
-  );
-}
-
 /** What this run did for the clock. */
 export function CogGainRow({ cogs = 0, show, onOpen }: { cogs?: number; show: boolean; onOpen: () => void }) {
   const push = useNav((s) => s.push);

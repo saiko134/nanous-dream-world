@@ -111,61 +111,111 @@ export function RoadScene() {
   );
 }
 
-const WINDOWS = Array.from({ length: 46 }, (_, i) => [(i * 53) % 236, 82 + ((i * 29) % 30)]);
+/** lit windows: a block of them, some dark */
+const Lit = ({ x, y, cols, rows, dx = 4, dy = 5, w = 1.6, h = 2.4, seed = 1 }: { x: number; y: number; cols: number; rows: number; dx?: number; dy?: number; w?: number; h?: number; seed?: number }) => (
+  <g fill="#ffd98a">
+    {Array.from({ length: cols * rows }, (_, i) => ((i * 7 + seed * 5) % 11 < 7 ? <rect key={i} x={x + (i % cols) * dx} y={y + Math.floor(i / cols) * dy} width={w} height={h} rx="0.500" opacity={0.6 + ((i * 3 + seed) % 5) * 0.1} /> : null))}
+  </g>
+);
+/** London in the evening: the big wheel, the bridge and Big Ben, with their lights on the river */
 export function LondonScene() {
   return (
-    <svg className="go-scene" viewBox="0 0 240 130" preserveAspectRatio="xMidYMax slice" aria-hidden>
+    <svg className="go-scene" viewBox="0 0 240 125" preserveAspectRatio="xMidYMax slice" aria-hidden>
       <defs>
         <linearGradient id="gl-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#3a1670" />
-          <stop offset="0.4" stopColor="#8a2f8f" />
-          <stop offset="0.68" stopColor="#ee6f86" />
-          <stop offset="0.86" stopColor="#ffc07a" />
+          <stop offset="0" stopColor="#2c1268" />
+          <stop offset="0.34" stopColor="#6a2a93" />
+          <stop offset="0.58" stopColor="#d8569a" />
+          <stop offset="0.74" stopColor="#ffb07c" />
         </linearGradient>
-        <linearGradient id="gl-back" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#8b3a92" />
-          <stop offset="1" stopColor="#b9518f" />
+        <linearGradient id="gl-far" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#8a3c98" />
+          <stop offset="1" stopColor="#a84a93" />
         </linearGradient>
-        <linearGradient id="gl-front" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#5a2380" />
-          <stop offset="1" stopColor="#3a1560" />
+        <linearGradient id="gl-stone" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#ffcf8c" />
+          <stop offset="0.4" stopColor="#d9843f" />
+          <stop offset="1" stopColor="#7a3566" />
+        </linearGradient>
+        <linearGradient id="gl-hall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#8d4470" />
+          <stop offset="1" stopColor="#d9854a" />
+        </linearGradient>
+        <linearGradient id="gl-river" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#a2468f" />
+          <stop offset="1" stopColor="#35166b" />
         </linearGradient>
         <radialGradient id="gl-halo">
-          <stop offset="0" stopColor="#fff3cf" stopOpacity="0.95" />
-          <stop offset="0.5" stopColor="#ffcf86" stopOpacity="0.5" />
-          <stop offset="1" stopColor="#ffb070" stopOpacity="0" />
+          <stop offset="0" stopColor="#ffe9b8" stopOpacity="0.95" />
+          <stop offset="0.45" stopColor="#ffbd78" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#ff9a78" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="gl-pink">
+          <stop offset="0" stopColor="#ff8fd0" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#ff8fd0" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect x="-200" width="640" height="130" fill="url(#gl-sky)" />
+      <rect x="-200" width="640" height="125" fill="url(#gl-sky)" />
       <g fill="#fff">
-        {[[12, 10], [52, 6], [98, 12], [132, 8], [150, 26], [226, 10], [28, 50], [70, 54]].map(([x, y], i) => (
-          <circle key={x} cx={x} cy={y} r={i % 2 ? 0.800 : 1.200} opacity="0.85" />
+        {[[8, 8], [34, 5], [70, 9], [104, 5], [128, 14], [150, 7], [140, 28], [212, 30], [228, 8], [116, 34]].map(([x, y], i) => (
+          <circle key={x} cx={x} cy={y} r={i % 2 ? 0.700 : 1.100} opacity="0.85" />
         ))}
       </g>
-      <circle cx="192" cy="64" r="60" fill="url(#gl-halo)" />
-      <g fill="none" stroke="#ffb7a0" opacity="0.65">
-        <circle cx="42" cy="80" r="19" strokeWidth="2" />
-        <circle cx="42" cy="80" r="15.500" strokeWidth="0.900" />
-        {Array.from({ length: 8 }, (_, i) => (
-          <path key={i} d="M42 80V61" strokeWidth="0.700" transform={`rotate(${i * 45} 42 80)`} />
+      <g fill="#ffb9c8" opacity="0.32">
+        <path d="M84 46c6-5 12-4 16-1 5-4 12-3 15 1 5-1 9 1 10 3H76c1-2 4-4 8-3z" />
+        <path d="M196 44c5-4 10-3 13-1 5-3 11-2 14 2 5-1 9 1 9 3h-44c1-3 4-5 8-4z" />
+      </g>
+      <circle cx="176" cy="66" r="58" fill="url(#gl-halo)" opacity="0.8" />
+      <path d="M-200 98V80h202v-6h12v8h16v-5h10v7h22v-9h7v-5l4-5 4 5v5h7v9h20V72h12v9h16v-4h18v9h56v-8h14v6h210v14z" fill="url(#gl-far)" opacity="0.9" />
+      {/* the big wheel */}
+      <circle cx="50" cy="66" r="42" fill="url(#gl-pink)" />
+      <g fill="none" stroke="#ffc4ea">
+        <path d="M50 66L38 98M50 66l12 32" stroke="#e58fd0" strokeWidth="2.600" strokeLinecap="round" />
+        <circle cx="50" cy="66" r="27" strokeWidth="2.400" />
+        <circle cx="50" cy="66" r="23" strokeWidth="0.900" opacity="0.8" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <path key={i} d="M50 66V40" strokeWidth="0.800" opacity="0.75" transform={`rotate(${i * 30} 50 66)`} />
         ))}
-        <path d="M42 80L32 112M42 80l10 32" strokeWidth="2" />
       </g>
-      <path d="M-200 130V88h204v-8h14v10h14v-6h12v8h20v-14h8v-6h6v6h8v14h14V78l5-12 5 12v18h20V84h18v-9h14v12h22v-8h20v10h196v41z" fill="url(#gl-back)" opacity="0.85" />
-      {/* the big clock */}
-      <g transform="translate(-27 27)">
-        <path d="M108 130V62h15v68z" fill="#6a2a86" />
-        <path d="M106 62h19v-3h-19z" fill="#ffcf7a" />
-        <path d="M107.500 59V44h16v15z" fill="#7d3596" />
-        <circle cx="115.500" cy="51.500" r="5.600" fill="#fff6d0" stroke="#ffcf7a" strokeWidth="1.300" />
-        <path d="M115.500 48.500v3l2.300 1.400" stroke="#4a1a60" strokeWidth="1" fill="none" strokeLinecap="round" />
-        <path d="M106.500 44h18l-5-9h-8z" fill="#4e1f78" />
-        <path d="M112 35l3.500-12 3.500 12z" fill="#4e1f78" />
-        <circle cx="115.500" cy="22.500" r="1.300" fill="#ffd56a" />
+      {Array.from({ length: 16 }, (_, i) => {
+        const a = (i / 16) * Math.PI * 2;
+        return <circle key={i} cx={+(50 + Math.cos(a) * 29).toFixed(2)} cy={+(66 + Math.sin(a) * 29).toFixed(2)} r="2.100" fill={i % 2 ? '#fff2c0' : '#ff9fdc'} stroke="#7b2f86" strokeWidth="0.700" />;
+      })}
+      <circle cx="50" cy="66" r="3.400" fill="#fff2c0" stroke="#c9589f" strokeWidth="1.200" />
+      {/* the houses of parliament */}
+      <path d="M118 98V79l2-5 2 5h6l2-5 2 5h6l2-5 2 5h6l2-5 2 5h7v19z" fill="url(#gl-hall)" />
+      <path d="M194 98V80l2-5 2 5h6l2-5 2 5h6V70l5-8 5 8v28z" fill="url(#gl-hall)" />
+      <Lit x={121} y={82} cols={10} rows={3} dx={3.8} />
+      <Lit x={197} y={83} cols={7} rows={3} dx={3.900} seed={3} />
+      {/* Big Ben */}
+      <g transform="translate(47.500 26) scale(0.735)">
+      <circle cx="176" cy="49" r="20" fill="url(#gl-halo)" />
+      <path d="M167 98V58h18v40z" fill="url(#gl-stone)" />
+      <path d="M170.500 62v34M174 62v34M178 62v34M181.500 62v34" stroke="#fff0c0" strokeWidth="0.900" opacity="0.6" />
+      <path d="M165.500 58.500v-3h21v3zM165.500 42v-2.800h21V42z" fill="#ffe2a0" stroke="#8a4560" strokeWidth="0.500" />
+      <path d="M166.500 55.500V42h19v13.500z" fill="url(#gl-stone)" />
+      <circle cx="176" cy="48.800" r="6" fill="#fffbe4" stroke="#ffcf5a" strokeWidth="1.500" />
+      <path d="M176 45.200v3.700l2.600 1.600" stroke="#5a2160" strokeWidth="1.100" fill="none" strokeLinecap="round" />
+      <path d="M166.500 39.200l3.500-7h12l3.500 7z" fill="#6a3580" />
+      <path d="M170.500 32.200v-3.400h11v3.400z" fill="#ffd98a" />
+      <path d="M170 28.800L176 13l6 15.800z" fill="#5a2c7a" />
+      <path d="M176 13l6 15.800h-4.500z" fill="#8a4a94" />
+      <path d="M176 13.500V8.500" stroke="#ffd56a" strokeWidth="1.200" strokeLinecap="round" />
+      <circle cx="176" cy="8" r="1.500" fill="#ffe08a" />
       </g>
-      <path d="M-200 130v-24h204v-7h16v9h18v-12h14v8h22v-6h14v10h26v-8h18v-7h12v11h24v-8h18v10h20v-7h14v10h200v21z" fill="url(#gl-front)" />
-      <g fill="#ffd98a">
-        {WINDOWS.map(([x, y], i) => (y > 100 || i % 3 ? <rect key={i} x={x} y={Math.max(y, 100) + (i % 4) * 4} width="1.800" height="2.400" rx="0.400" opacity={0.5 + (i % 3) * 0.22} /> : null))}
+      {/* the river with its lights, and the bridge */}
+      <rect x="-200" y="98" width="640" height="27" fill="url(#gl-river)" />
+      <g stroke="#ffd08a" strokeLinecap="round" opacity="0.75">
+        <path d="M168 102h16M170 105.500h11M166 109h17M171 113h9" strokeWidth="1.500" />
+        <path d="M122 102h9M138 104.500h12M200 103h12M206 107h9" strokeWidth="1" />
+      </g>
+      <path d="M34 102h32M38 105.500h22M33 109.500h30M42 114h16" stroke="#ff9fdc" strokeWidth="1.300" strokeLinecap="round" opacity="0.7" />
+      <path d="M70 98q6-7 12 0 6-7 12 0 6-7 12 0 6-7 12 0v3h-3q-4-5-7 0h-4q-4-5-7 0h-5q-4-5-7 0h-5q-4-5-7 0h-3z" fill="#6d2f7c" />
+      <path d="M68 94.500h52" stroke="#ffc98a" strokeWidth="1.800" />
+      <g fill="#fff0b8">
+        {[72, 84, 96, 108, 118].map((x) => (
+          <circle key={x} cx={x} cy="91.500" r="1.300" />
+        ))}
       </g>
     </svg>
   );

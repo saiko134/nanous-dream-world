@@ -171,6 +171,45 @@ const PLACE = mat(false);
 export type Material = keyof typeof PICK;
 
 export const SFX = {
+  /* ---------------- the story ---------------- */
+  /** one soft note; pitch is in hertz */
+  storyNote: (a, t, o) => {
+    const f = o.pitch ?? 440;
+    const g = o.gain ?? 1;
+    tone(a, t, { type: 'triangle', freq: f, dur: 1.5, gain: 0.17 * g, attack: 0.012 });
+    tone(a, t, { freq: f * 2, dur: 0.9, gain: 0.06 * g, attack: 0.006 });
+    tone(a, t, { freq: f * 3.01, dur: 0.35, gain: 0.022 * g });
+    return 1.5;
+  },
+  /** a tone you feel more than you hear */
+  storyWind: (a, t, o) => {
+    const g = o.gain ?? 1;
+    const p = o.pitch ?? 1;
+    noise(a, t, { dur: 2.6, gain: 0.2 * g, type: 'bandpass', freq: 260 * p, freqEnd: 620 * p, Q: 1.6, attack: 0.9, wet: 0.5 });
+    noise(a, t, { dur: 2.2, gain: 0.05 * g, type: 'bandpass', freq: 1300 * p, freqEnd: 900 * p, Q: 5, attack: 0.8, wet: 0.6 });
+    return 2.6;
+  },
+  storyHum: (a, t, o) => {
+    const f = o.pitch ?? 110;
+    const g = o.gain ?? 1;
+    tone(a, t, { type: 'triangle', freq: f, dur: 0.5, gain: 0.26 * g, attack: 0.03 });
+    tone(a, t, { freq: f * 2, dur: 0.4, gain: 0.07 * g, attack: 0.03 });
+    return 0.5;
+  },
+  /** a paw on a wooden floor */
+  storyTap: (a, t, o) => {
+    const g = o.gain ?? 1;
+    tone(a, t, { freq: 190 * (o.pitch ?? 1), freqEnd: 88, dur: 0.16, gain: 0.5 * g, glide: 0.08 });
+    tone(a, t, { type: 'triangle', freq: 620 * (o.pitch ?? 1), freqEnd: 300, dur: 0.05, gain: 0.12 * g });
+    return 0.2;
+  },
+  /** the smallest sneeze there is */
+  storySneeze: (a, t, o) => {
+    const g = o.gain ?? 1;
+    tone(a, t, { freq: 1500, freqEnd: 2300, dur: 0.12, gain: 0.05 * g, attack: 0.05 });
+    tone(a, t + 0.16, { type: 'triangle', freq: 2700, freqEnd: 900, dur: 0.13, gain: 0.16 * g, glide: 0.1 });
+    return 0.4;
+  },
   tap: (a, t, o) => {
     const p = o.pitch ?? 1;
     tone(a, t, { freq: 620 * p, freqEnd: 340 * p, dur: 0.09, gain: 0.2 * (o.gain ?? 1), wet: 0.2 });

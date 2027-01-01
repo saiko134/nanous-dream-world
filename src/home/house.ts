@@ -99,7 +99,7 @@ const TUNES: Record<string, number[]> = {
   speaker: [0, 4, 0, 4],
 };
 /** garden seats, and other things that are nicer to sit on than to look at */
-const SEATS = new Set(['parkBench', 'gardenChair', 'campChair', 'logSeat', 'stump', 'hayBale', 'giantYarn', 'toyChest', 'swingSet', 'bumperCar', 'circusBall', 'crate', 'hThrone']);
+const SEATS = new Set(['parkBench', 'gardenChair', 'campChair', 'logSeat', 'stump', 'hayBale', 'giantYarn', 'toyChest', 'swingSet', 'bumperCar', 'circusBall', 'crate', 'hThrone', 'stNest']);
 /** warm things, and things with fish in them */
 const WARM = new Set(['campfire', 'fireplace', 'candles', 'bbq']);
 const FISH = new Set(['hPond', 'hTank', 'aquarium', 'fishBowl', 'birdBath', 'paddlingPool', 'hGoldFountain', 'fountain']);

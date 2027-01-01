@@ -27,6 +27,7 @@ import {
 import { RARITIES, SKIN_MAP, SKIN_OCCUPIES, type AccessorySlot, type SkinId } from '../config/cosmetics';
 import { ENDLESS_GAMES, GAMES, isLevelGame } from '../config/games';
 import { CatStage, type CatStageApi } from '../cat/CatStage';
+import { STORY_LENGTH, storyOpen } from '../core/campaign';
 import { nextLevelIndex, useGame } from '../core/store';
 import { sfx, haptic } from '../core/feedback';
 import { Btn, CountUp, RarityChip, burstAt, coinShower } from '../ui/components';
@@ -435,12 +436,14 @@ const TierCard = memo(function TierCard({
 export function Missions({ day: kept, unit, word }: { day: PassState['day']; unit: ReactNode; word: string }) {
   const closeAll = useNav((s) => s.closeAll);
   const startGame = useNav((s) => s.startGame);
+  const push = useNav((s) => s.push);
+  const story = useGame((s) => storyOpen(s.records, s.camp) && (s.camp.done < STORY_LENGTH || s.camp.day === dayKey()));
   const today = dayKey();
   const left = useCountdown();
   const day = kept.date === today ? kept : { counts: {} as Partial<Record<Metric, number>>, done: [] as string[] };
   return (
     <div className="ps-missions hidden-scroll">
-      {missionsFor(today).map((m) => {
+      {missionsFor(today, story).map((m) => {
         const done = day.done.includes(m.id);
         const have = Math.min(m.goal, day.counts[m.metric] ?? 0);
         const game = m.game;
@@ -470,6 +473,7 @@ export function Missions({ day: kept, unit, word }: { day: PassState['day']; uni
                 onClick={() => {
                   // no game named: any will do, so back to the four of them
                   closeAll();
+                  if (m.metric === 'story') push({ kind: 'campaign', go: true });
                   if (game) startGame(game, isLevelGame(game) ? nextLevelIndex(useGame.getState(), game) : 0);
                 }}
               />

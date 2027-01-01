@@ -7,7 +7,7 @@ import { create } from 'zustand';
 import type { GameId, LevelGameId } from '../config/games';
 import type { CatLook } from '../cat/CatRig';
 import type { BoardFilter, RankedEntry } from '../services/leaderboard';
-import { useGame } from '../core/store';
+import { rememberGame, useGame } from '../core/store';
 import { holdJobs, setPlaying } from '../core/idle';
 import type { RoomId } from '../config/home';
 import { checkForUpdate, mustUpdate } from '../pwa/update';
@@ -59,7 +59,9 @@ export type Overlay =
   | { kind: 'restore' }
   | { kind: 'levels'; game: LevelGameId; focus?: number }
   /** Dudley's gallery with the paintings of Color Sort, opened at one of them */
-  | { kind: 'paintings'; focus?: number };
+  | { kind: 'paintings'; focus?: number }
+  /** the story; `go`: straight into the next mission instead of the quilt */
+  | { kind: 'campaign'; go?: boolean };
 
 
 export interface GameSession {
@@ -132,6 +134,7 @@ export const useNav = create<NavState>()((set, get) => ({
     setPlaying(true);
     // the results show how much fuller this game made the moon
     markMoon();
+    rememberGame(game);
     set({ session: { game, level, key: sessionKey++ } });
   },
   endGame: () => {

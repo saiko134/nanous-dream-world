@@ -7,6 +7,7 @@ import { ACCESSORIES, SKINS, type AccessoryId, type SkinId } from '../config/cos
 import { STICKERS, type StickerId } from '../config/stickers';
 import { tierAt } from '../config/battlepass';
 import { PLUSHES, WISHES } from '../config/furniture';
+import { STORY_LENGTH } from '../config/story';
 import { STYLE_EXTRAS } from '../config/style';
 import { EXTRA_STARS, FRIEND_HEARTS, HOUSE_COSY } from '../core/moon';
 import { plushCount } from '../core/plush';
@@ -22,7 +23,7 @@ export type CardStat = (typeof CARD_STATS)[number];
  * What the board cannot know from the results itself, for Dudley's moon: also
  * listed in supabase/setup.sql, which never takes more than there is to get.
  */
-export const DREAM_MAX = { extra: EXTRA_STARS, notes: NOTE_LEVELS.length, hearts: FRIEND_HEARTS, cosy: HOUSE_COSY, wishes: WISHES.length, plushes: PLUSHES.length, style: STYLE_EXTRAS.length } as const;
+export const DREAM_MAX = { story: STORY_LENGTH, extra: EXTRA_STARS, notes: NOTE_LEVELS.length, hearts: FRIEND_HEARTS, cosy: HOUSE_COSY, wishes: WISHES.length, plushes: PLUSHES.length, style: STYLE_EXTRAS.length } as const;
 export type DreamFacts = Record<keyof typeof DREAM_MAX, number>;
 
 export interface PlayerCard {
@@ -35,9 +36,10 @@ export interface PlayerCard {
   stats: Record<CardStat, number>;
 }
 
-export type Carded = Pick<SaveState, 'stats' | 'blocks' | 'wars' | 'jump' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'ownedStyle' | 'pass' | 'flags' | 'home'>;
+export type Carded = Pick<SaveState, 'stats' | 'blocks' | 'wars' | 'jump' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'ownedStyle' | 'pass' | 'flags' | 'home' | 'camp'>;
 function dreamOf(s: Carded): DreamFacts {
   const has: DreamFacts = {
+    story: s.camp.done,
     extra: WISH_LEVELS.filter((l) => s.flags[starFlag(l)]).length + Array.from({ length: ART_COUNT }, (_, i) => i).filter((i) => s.flags[artFlag(i)]).length,
     notes: notesIn(s.flags),
     hearts: s.home.hearts,

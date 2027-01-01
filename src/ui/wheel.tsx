@@ -1,11 +1,7 @@
 /** The Dream Wheel, painted: its slices, the little lights around it, and the small one on the front page. */
 import { useId } from 'react';
-import { useNav } from '../app/nav';
-import { haptic, sfx } from '../core/feedback';
-import { useGame } from '../core/store';
-import { SLICES, canTurn, isGolden, sliceAt } from '../core/wheel';
+import { SLICES, sliceAt } from '../core/wheel';
 import { formatNumber } from '../core/util';
-import { useCountdown } from './useCountdown';
 
 const TAU = Math.PI * 2;
 const at = (deg: number, r: number) => [r * Math.sin((deg / 360) * TAU), -r * Math.cos((deg / 360) * TAU)] as const;
@@ -122,27 +118,3 @@ export function WheelArt({ golden, won }: { golden: boolean; won?: number | null
   );
 }
 
-/** On the front page: it keeps turning until you have had your turn. */
-export function WheelButton() {
-  const push = useNav((s) => s.push);
-  const wheel = useGame((s) => s.wheel);
-  const left = useCountdown(false, true);
-  const free = canTurn(wheel);
-  return (
-    <button
-      className={`wheel-btn ${free ? 'is-free' : ''}`}
-      onClick={() => {
-        sfx('open');
-        haptic('light');
-        push({ kind: 'wheel' });
-      }}
-      aria-label={free ? 'Dream Wheel: your free turn is waiting' : `Dream Wheel: the next turn in ${left}`}
-    >
-      <span>
-        <WheelArt golden={isGolden(wheel.turns)} />
-      </span>
-      <i />
-      <small>{free ? 'FREE' : left.split(' ')[0] === '0h' ? left.split(' ')[1] : left.split(' ')[0]}</small>
-    </button>
-  );
-}

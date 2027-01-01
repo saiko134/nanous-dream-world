@@ -25,6 +25,7 @@ import { bodyShell, cloth, glowGold, gold, mesh, plain, satin, sleeves } from '.
 import { DOOMSDAY_ACCESSORIES, DOOMSDAY_SKINS } from './doomsday';
 import { ALBUM_SKINS } from './outfits';
 import { HOME_ACCESSORIES } from './outfits/homewear';
+import { STORY_WEAR } from './outfits/story';
 import { ROAD_ACCESSORIES } from './outfits/trinkets';
 
 export interface LookBuild {
@@ -381,7 +382,7 @@ export function buildLook(cat: Cat, look: CatLook): LookBuild {
   for (const slot of ACCESSORY_SLOTS) {
     const id = look.accessories?.[slot];
     if (!id || occupied.includes(slot)) continue;
-    const seasonal = GEAR[id] ?? SHOPWEAR[id] ?? LUCKY[id] ?? LONDONWEAR[id] ?? WHISKERWEAR[id] ?? DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id] ?? MOONWEAR[id] ?? CLOCKWEAR[id] ?? WIDOW_WEAR[id] ?? SPIDER_WEAR[id];
+    const seasonal = GEAR[id] ?? SHOPWEAR[id] ?? LUCKY[id] ?? LONDONWEAR[id] ?? WHISKERWEAR[id] ?? DOOMSDAY_ACCESSORIES[id] ?? ROAD_ACCESSORIES[id] ?? HOME_ACCESSORIES[id] ?? MOONWEAR[id] ?? CLOCKWEAR[id] ?? WIDOW_WEAR[id] ?? SPIDER_WEAR[id] ?? STORY_WEAR[id];
     if (!seasonal) accessory(cat, id, parts);
     else {
       const u = seasonal(cat, parts);

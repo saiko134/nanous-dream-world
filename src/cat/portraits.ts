@@ -14,7 +14,7 @@ import { addJob } from '../core/idle';
 
 /** eyes: his face from up close · tail: from the side, low down
  *  head: avatar framing · bust: closer, chest to ear tips (accessory tiles) · full: whole cat · loaf: lying down · sleep: eyes closed */
-export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf' | 'sleep' | 'eyes' | 'tail';
+export type PortraitKind = 'head' | 'bust' | 'full' | 'loaf' | 'sleep' | 'eyes' | 'tail' | /** seen from behind */ 'away';
 /** how to look at something he wears there */
 export const KIND_OF = { head: 'bust', face: 'bust', neck: 'bust', back: 'full', paws: 'full', tail: 'tail' } as const;
 /** crowns that need more air above them */
@@ -89,10 +89,11 @@ export function drawPortrait(look: CatLook, kind: PortraitKind, size: number): s
   const { scene, cat, ground } = studio(size <= 128 ? 'low' : 'high', look);
   const pose: CatPose = kind === 'loaf' || kind === 'sleep' ? kind : 'sit';
   cat.setPose(pose, 0);
-  cat.root.rotation.y = kind === 'tail' ? -0.85 : 0;
-  cat.lookAt(kind === 'tail' ? new THREE.Vector3(-3, 1.6, 5) : new THREE.Vector3(0.3, 1.6, 6));
+  const turn = kind === 'tail' ? -0.85 : kind === 'away' ? Math.PI - 0.35 : 0;
+  cat.root.rotation.y = turn;
+  cat.lookAt(kind === 'tail' ? new THREE.Vector3(-3, 1.6, 5) : kind === 'away' ? new THREE.Vector3(3.2, 2.2, -5) : new THREE.Vector3(0.3, 1.6, 6));
   for (let i = 0; i < 40; i++) cat.update(1 / 30);
-  cat.root.rotation.y = kind === 'tail' ? -0.85 : 0;
+  cat.root.rotation.y = turn;
   // (the loaf portrait naps on the splash cloud, which draws its own soft contact shadow)
   ground.visible = kind === 'full' || kind === 'tail';
 
@@ -199,7 +200,7 @@ export function useAccessoryPicture(id: AccessoryId, first = false): string | nu
   return usePicture(itemKey(id, 256), () => accessoryPicture(id), first);
 }
 
-function usePicture(key: string, make: () => string, first: boolean): string | null {
+export function usePicture(key: string, make: () => string, first: boolean): string | null {
   const [url, setUrl] = useState<string | null>(() => getImage(key) ?? null);
   useEffect(() => {
     let alive = true;

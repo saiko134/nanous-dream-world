@@ -1,28 +1,19 @@
-/** PLAY tab: the dream garden with the cat, the banner of the pass and all the games. */
+/** PLAY tab: Dudley by the sea, what there is today, the pass, the Dream Road and all the games. */
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CatStage, type CatStageApi } from '../cat/CatStage';
-import { useMenu, useNav, usePlayerLook } from '../app/nav';
+import { useMenu, useNav } from '../app/nav';
 import { useGame, completedCount, endlessOf, gameOrder, nextLevelIndex, gameTrophies, loadResume } from '../core/store';
-import { GAMES, GAME_IDS, NEW_GAMES, isLevelGame, levelCount, levelName, type GameId } from '../config/games';
+import { GAMES, NEW_GAMES, isLevelGame, levelCount, type GameId } from '../config/games';
 import { ENDLESS_MAX_TROPHIES } from '../config/rewards';
-import { MOON_ON } from '../config/seasons';
 import { Btn, burstAt } from '../ui/components';
-import { ClockIcon, FavIcon, MapIcon, PlayIcon, TrophyIcon } from '../ui/icons';
+import { FavIcon, MapIcon, PlayIcon } from '../ui/icons';
 import { FOOD_MAP } from '../config/home';
 import { cravedFrom } from '../core/care';
-import { FoodPic, HomeThought } from '../ui/home';
-import { WheelButton } from '../ui/wheel';
-import { useSeason } from '../ui/useSeason';
-import { GameLogo, MainLogo } from '../ui/Logo';
+import { FoodPic } from '../ui/home';
+import { GameLogo } from '../ui/Logo';
 import { GAME_LOOK } from '../ui/gameLook';
-import { HEADLINERS, LAST_TIER, PASS, tierProgress, waitingTiers } from '../config/battlepass';
-import { EnergyIcon, PASS_TINT, PassLogo, RewardArt } from '../ui/pass';
-import { BenButton, useBen } from '../ui/bigben';
-import { CollectBar, HubGift } from '../ui/collect';
 import { Goals } from '../ui/goals';
-import { HubChest, RoadBanner } from '../ui/road';
-import { percent, tally } from '../core/goals';
-import { roadCalls } from '../core/road';
+import { Hero, Strip } from '../ui/hero';
+import { tally } from '../core/goals';
 import { sfx, haptic } from '../core/feedback';
 import { GamePreview } from './GamePreview';
 import { formatNumber } from '../core/util';
@@ -50,132 +41,27 @@ function useGlide(order: GameId[]) {
 }
 
 export function PlayTab({ active }: { active: boolean }) {
-  const look = usePlayerLook();
   const favs = useGame((s) => s.favs);
   const order = gameOrder(favs);
   const cards = useGlide(order);
-  // the garden rests while it is scrolled out of sight
+  // the sea rests while it is scrolled out of sight
   const [seen, setSeen] = useState(true);
-  const api = useRef<CatStageApi | null>(null);
-  const startGame = useNav((s) => s.startGame);
-  const ready = useMenu((s) => roadCalls(s.road) > 0);
-  const clock = useBen().on;
-
-  const openPortal = (name: string) => {
-    const game = GAME_IDS.find((g) => name === `portal-${g}`);
-    if (!game) return;
-    sfx('whoosh');
-    haptic('medium');
-    api.current?.play('surprised');
-    setTimeout(() => startGame(game, isLevelGame(game) ? nextLevelIndex(useGame.getState(), game) : 0), 260);
-  };
-
   return (
     <>
-    <div className="play-tab" onScroll={(e) => setSeen(e.currentTarget.scrollTop < e.currentTarget.clientHeight * 0.24)}>
-      <div className={`island-wrap ${clock ? 'has-clock' : ''}`}>
-        <CatStage env="garden" look={look} active={active && seen} fade={24} onReady={(a) => (api.current = a)} onTapObject={openPortal} />
-        <div className="island-logo">
-          <MainLogo width={176} />
-        </div>
-        <HomeThought />
-        {MOON_ON ? <HubGift /> : <HubChest />}
-        <BenButton />
-        <WheelButton />
-      </div>
-      {MOON_ON ? (
+      <div className="play-tab" onScroll={(e) => setSeen(e.currentTarget.scrollTop < e.currentTarget.clientHeight * 0.34)}>
+        <Hero active={active && seen} />
+        <Strip />
         <Goals />
-      ) : (
-        <>
-          <CollectBar />
-          {/* whatever there is to open comes first */}
-          {ready && <RoadBanner />}
-          <SeasonBanner />
-          {!ready && <RoadBanner />}
-        </>
-      )}
-      <div className="game-cards" ref={cards}>
-        {order.map((g) => (
-          <GameCard key={g} game={g} fav={favs.includes(g)} />
-        ))}
+        <h2 className="games-head">Minigames</h2>
+        <div className="game-cards" ref={cards}>
+          {order.map((g) => (
+            <GameCard key={g} game={g} fav={favs.includes(g)} />
+          ))}
+        </div>
       </div>
-    </div>
-    {/* the cards melt away before they reach the icons */}
-    {MOON_ON && <i className="play-fade" aria-hidden />}
+      {/* the cards melt away before they reach the icons */}
+      <i className="play-fade" aria-hidden />
     </>
-  );
-}
-
-/** The pass on the front page: its three outfits, how far you are and what waits for you. */
-function SeasonBanner() {
-  const push = useNav((s) => s.push);
-  const pass = useMenu((s) => s.pass);
-  const clock = useSeason();
-  const waiting = clock.over ? 0 : waitingTiers(pass).length;
-  const p = tierProgress(pass.energy);
-  // the three best outfits, the very best one in front
-  const [left, right, front] = HEADLINERS.slice(-3).map((t) => t.reward);
-  if (clock.gone) return null;
-  return (
-    <button
-      className={`season-banner ${clock.over ? 'is-over' : ''}`}
-      onClick={() => {
-        sfx('open');
-        haptic('soft');
-        push({ kind: 'battlepass' });
-      }}
-      aria-label={`${PASS.name} pass, tier ${p.tier} of ${LAST_TIER}${waiting ? `, ${waiting} rewards to claim` : ''}, ${clock.over ? 'over' : `${clock.left} left`}`}
-    >
-      <span className="sb-sky" aria-hidden>
-        <i className="sb-swirl" />
-        <i className="ds-flash" />
-        {Array.from({ length: 6 }, (_, i) => (
-          <i key={i} className="ds-ember" style={{ left: `${40 + ((i * 23) % 58)}%`, animationDelay: `-${i * 1.1}s`, animationDuration: `${3.4 + (i % 3)}s`, ['--tint' as string]: PASS_TINT }} />
-        ))}
-      </span>
-      <span className="sb-cats" aria-hidden>
-        <span className="c1">
-          <RewardArt reward={left} size={84} />
-        </span>
-        <span className="c2">
-          <RewardArt reward={right} size={84} />
-        </span>
-        <span className="c0">
-          <RewardArt reward={front} size={116} />
-        </span>
-      </span>
-      <span className="sb-text">
-        <PassLogo width="100%" />
-        <span className="sb-state">
-          <EnergyIcon size={18} />
-          {clock.over ? (
-            <>
-              You reached <b>tier {p.tier}</b>
-            </>
-          ) : p.done ? (
-            <b>Complete!</b>
-          ) : pass.energy ? (
-            <>
-              Tier {p.tier} <b>/ {LAST_TIER}</b>
-            </>
-          ) : (
-            <>
-              Free pass <b>{LAST_TIER} rewards</b>
-            </>
-          )}
-        </span>
-        <span className="sb-bar">
-          <i style={{ width: `${Math.max(3, p.part * 100)}%` }} />
-        </span>
-      </span>
-      <span className="sb-chips">
-        <span className={`sb-time ${clock.soon && !clock.over ? 'is-soon' : ''}`}>
-          <ClockIcon />
-          {clock.over ? 'Season over' : clock.left}
-        </span>
-        {waiting > 0 && <span className="sb-claim">CLAIM {waiting}</span>}
-      </span>
-    </button>
   );
 }
 
@@ -184,7 +70,6 @@ function useCardFacts(game: GameId) {
   const save = useMenu((s) => s);
   const { records, flags } = save;
   const stars = useMemo(() => (isLevelGame(game) ? tally({ records, flags }, game) : null), [records, flags, game]);
-  const trophies = gameTrophies(save, game);
   if (!isLevelGame(game)) {
     const resume = !!loadResume(game, 0);
     const { best, runs } = endlessOf(save, game);
@@ -192,10 +77,8 @@ function useCardFacts(game: GameId) {
       level: 0,
       resume,
       fresh: !runs && !best,
-      small: resume ? 'Run paused' : 'Endless',
-      big: best ? `Best ${formatNumber(best)}` : 'Beat your best',
-      trophies,
-      part: trophies / ENDLESS_MAX_TROPHIES,
+      line: resume ? 'Run paused' : best ? `Best ${formatNumber(best)}` : 'Endless',
+      part: gameTrophies(save, game) / ENDLESS_MAX_TROPHIES,
     };
   }
   const done = completedCount(save, game);
@@ -209,10 +92,8 @@ function useCardFacts(game: GameId) {
     level,
     resume,
     fresh: !done && !resume,
-    small: missed.length ? `${percent(stars!)}% · ${missed.length} left` : all ? '100% done' : `Level ${level + 1}${resume ? ' · paused' : ''}`,
-    big: all && !missed.length ? GAMES[game].tagline : levelName(game, level),
-    trophies,
-    part: MOON_ON || all ? stars!.stars / stars!.of : done / total,
+    line: all && !missed.length ? '100% done' : `Level ${level + 1}`,
+    part: stars!.stars / stars!.of,
   };
 }
 
@@ -234,12 +115,6 @@ function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
     <div className={`game-card gc-${game} ${fav ? 'is-fav' : ''}`}>
       <button className="gc-preview" onClick={play} aria-label={`Play ${meta.name}`} tabIndex={-1}>
         <GamePreview game={game} />
-        {!MOON_ON && (
-          <span className="gc-trophies">
-            <TrophyIcon />
-            {formatNumber(f.trophies)}
-          </span>
-        )}
         <span className="gc-logo">
           <GameLogo game={game} width={132} />
         </span>
@@ -266,12 +141,8 @@ function GameCard({ game, fav }: { game: GameId; fav: boolean }) {
       {isLevelGame(game) && <Btn variant="cream" round size="s" className="gc-map" icon={<MapIcon />} ariaLabel={`${meta.name} levels`} onClick={() => push({ kind: 'levels', game })} />}
       <div className="gc-foot">
         <div className="gc-level">
-          <span className="gc-lvl-num">
-            {f.small}
-            {MOON_ON && !f.small.includes('%') && <em aria-label={`${Math.floor(f.part * 100)}% complete`}>{Math.floor(f.part * 100)}%</em>}
-          </span>
-          <span className="gc-lvl-name">{f.big}</span>
-          <span className={`bar ${look.bar}`}>
+          <span className="gc-lvl-name">{f.line}</span>
+          <span className={`bar ${look.bar}`} role="progressbar" aria-valuenow={Math.floor(f.part * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`${meta.name} complete`}>
             <i style={{ width: `${Math.max(3, f.part * 100)}%` }} />
           </span>
         </div>

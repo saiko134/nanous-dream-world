@@ -27,7 +27,7 @@ const farther = (z: number) => (FAR - z) / FAR;
 const DUSK = MOON_ON;
 const NIGHT = new THREE.Color('#2b0f74');
 const shade = (c: THREE.ColorRepresentation, k: number) => new THREE.Color(c).lerp(NIGHT, k);
-class EveningBuilder extends ModelBuilder {
+export class EveningBuilder extends ModelBuilder {
   private k: number;
   /** `k`: how much of the evening is in it, 0–1 */
   constructor(k: number, thrifty = false) {
@@ -136,7 +136,7 @@ const pointMaterial = (vertexShader: string, uniforms: Record<string, THREE.IUni
   new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, uniforms: { uTime: { value: 0 }, uPx: { value: 100 }, ...uniforms }, vertexShader, fragmentShader: POINT_FRAGMENT });
 
 /** Petals that sail down and stars that twinkle, for ever. */
-function drift(petals: number, stars: number, rnd: () => number) {
+export function drift(petals: number, stars: number, rnd: () => number) {
   const n = petals + stars;
   const pos = new Float32Array(n * 3);
   const info = new Float32Array(n * 3);
@@ -174,7 +174,7 @@ function drift(petals: number, stars: number, rnd: () => number) {
 }
 
 /** One burst of petals or stars, from a point: it is thrown up and falls down again. */
-class Burst {
+export class Burst {
   readonly pts: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   constructor(kind: 'petal' | 'star', n: number, rnd: () => number) {
     const dir = new Float32Array(n * 3);
@@ -821,7 +821,7 @@ function gate(w: number, h: number): THREE.Shape {
   s.lineTo(-w, 0);
   return s;
 }
-function glow(): THREE.Texture {
+export function glow(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;

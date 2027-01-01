@@ -15,29 +15,38 @@
  * tests/moon.test.ts compares the two.
  */
 import type { AccessoryId, SkinId } from './cosmetics';
+import { STORY_LENGTH } from './story';
 import type { EndlessGameId, LevelGameId } from './games';
 
-export type PartId = LevelGameId | EndlessGameId | 'friend' | 'house' | 'wishes' | 'things';
+export type PartId = LevelGameId | EndlessGameId | 'story' | 'friend' | 'house' | 'wishes' | 'things';
 /** friendship and house: this level is enough */
 export const FRIEND_GOAL = 20;
 export const HOUSE_GOAL = 20;
 /** so many different things to wear or to stick, whichever you like */
 export const THINGS_GOAL = 75;
 
-/** together 100 */
-export const WEIGHT: Record<PartId, number> = {
-  dreamrooms: 20,
-  colorsort: 20,
-  fridgedreams: 20,
-  dreamblocks: 5,
-  dreamwars: 5,
-  dudleyjump: 5,
-  friend: 5,
-  house: 5,
-  wishes: 5,
-  things: 10,
+/**
+ * How much everything weighs, in shares. The story comes out in parts and only
+ * what is out counts: 100 shares for every 50 missions, so it grows to a quarter
+ * of the moon while everything else keeps its own proportions.
+ */
+export const SHARE: Record<PartId, number> = {
+  story: STORY_LENGTH * 2,
+  dreamrooms: 300,
+  colorsort: 300,
+  fridgedreams: 300,
+  dreamblocks: 75,
+  dreamwars: 75,
+  dudleyjump: 75,
+  friend: 75,
+  house: 75,
+  wishes: 75,
+  things: 150,
 };
-export const PART_IDS = Object.keys(WEIGHT) as PartId[];
+export const PART_IDS = Object.keys(SHARE) as PartId[];
+export const SHARES = PART_IDS.reduce((n, id) => n + SHARE[id], 0);
+/** the same in percent, together 100 */
+export const WEIGHT = Object.fromEntries(PART_IDS.map((id) => [id, (SHARE[id] * 100) / SHARES])) as Record<PartId, number>;
 
 export interface MoonStep {
   at: 20 | 40 | 60 | 80 | 100;

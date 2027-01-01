@@ -653,38 +653,6 @@
 }
 
 /* ---------------- on the main menu ---------------- */
-.ben-btn {
-  position: absolute;
-  z-index: 3;
-  bottom: 22px;
-  left: calc(var(--cat) - var(--side));
-  --ben: var(--toy);
-  width: var(--ben);
-  height: calc(var(--ben) * 1.28);
-  margin-left: calc(var(--ben) / -2);
-  padding: 0;
-  border: 0;
-  background: none;
-}
-.ben-btn::before {
-  content: '';
-  position: absolute;
-  left: -4%;
-  right: -4%;
-  bottom: -9px;
-  height: 18px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(22, 6, 60, 0.65), rgba(22, 6, 60, 0));
-}
-.ben-btn > i {
-  position: absolute;
-  inset: 4% -24% 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 196, 110, 0.6), rgba(255, 170, 100, 0));
-}
-.ben-btn.is-open > i {
-  animation: ccGlow 1.3s ease-in-out infinite alternate;
-}
 .ben-art {
   position: relative;
   display: block;
@@ -693,18 +661,8 @@
   overflow: visible;
   filter: drop-shadow(0 2px 3px rgba(20, 4, 60, 0.45));
 }
-.ben-btn .ben-cog {
-  animation: benCog 6s steps(18) infinite;
-}
-.ben-btn .ben-cog.is-back {
-  animation-direction: reverse;
-}
 @keyframes benCog {
   to { transform: rotate(360deg); }
-}
-.ben-btn.is-open .ben-art {
-  transform-origin: 50% 96%;
-  animation: benHop 1.9s ease-in-out infinite;
 }
 @keyframes benHop {
   0%, 52%, 100% { transform: none; }
@@ -712,50 +670,6 @@
   20% { transform: rotate(4deg); }
   30% { transform: rotate(-3deg); }
   40% { transform: rotate(1.5deg); }
-}
-.ben-btn small {
-  position: absolute;
-  left: 50%;
-  bottom: -11px;
-  min-width: 56px;
-  padding: 2px 11px 3px;
-  border: 2px solid rgba(215, 190, 255, 0.75);
-  border-radius: 999px;
-  background: linear-gradient(180deg, #7b5ac4, #533591);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.15;
-  text-align: center;
-  white-space: nowrap;
-  transform: translateX(-50%);
-  box-shadow: 0 3px 7px rgba(20, 6, 50, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.4);
-}
-.ben-btn.is-soon small {
-  border-color: #fff;
-  background: linear-gradient(180deg, #ff7fae, #dd2f6f);
-}
-.ben-btn.is-open small {
-  border-color: #fff3cd;
-  background: linear-gradient(180deg, #ffe48f, #f0a732);
-  color: #52300a;
-}
-.ben-btn em {
-  position: absolute;
-  z-index: 1;
-  right: -7px;
-  top: 9%;
-  min-width: 25px;
-  height: 25px;
-  padding: 0 6px;
-  border: 2px solid #fff;
-  border-radius: 13px;
-  background: linear-gradient(180deg, #ff6d97, #dc2560);
-  color: #fff;
-  font-size: 14px;
-  font-style: normal;
-  font-weight: 800;
-  line-height: 20px;
 }
 .ben-zz b {
   position: absolute;
@@ -780,37 +694,7 @@
   100% { transform: translate(9px, -18px) scale(1.15) rotate(12deg); opacity: 0; }
 }
 /* the present for collecting moves up a little: the tower has its place while the clock is there */
-.has-clock .hub-gift {
-  --toy: 44px;
-  bottom: 12px;
-  left: calc(var(--cat) - var(--side) * 0.46);
-}
-.has-clock .hub-gift small {
-  min-width: 46px;
-  padding: 1px 7px 2px;
-  font-size: 11px;
-}
 /* room between the logo and the tower */
-@media (max-height: 890px) {
-  .ben-btn { --ben: 57px; bottom: 20px; }
-  .is-dusk .has-clock .island-logo { zoom: 0.88; }
-}
-@media (max-height: 760px) {
-  .ben-btn { --ben: 44px; bottom: 15px; }
-  .is-dusk .has-clock .island-logo { zoom: 0.66; }
-  .ben-btn small { min-width: 48px; padding: 1px 8px 2px; font-size: 11.5px; bottom: -9px; }
-  .ben-btn em { min-width: 21px; height: 21px; padding: 0 5px; font-size: 12px; line-height: 17px; }
-  .has-clock .hub-gift { --toy: 36px; bottom: 10px; }
-}
-@media (max-height: 690px) {
-  .ben-btn { --ben: 41px; }
-  .is-dusk .has-clock .island-logo { zoom: 0.55; }
-}
-@media (max-height: 640px) {
-  .ben-btn { --ben: 36px; bottom: 13px; }
-  .is-dusk .has-clock .island-logo { zoom: 0.58; }
-  .has-clock .hub-gift { --toy: 28px; }
-}
 
 /* ---------------- on the result screens ---------------- */
 .rs-cog {
@@ -876,7 +760,7 @@
   font-weight: 800;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ben-btn *, .ben-btn > i, .rs-cog svg { animation: none !important; }
+  .rs-cog svg { animation: none !important; }
 }
 /* one row more: on a short screen the small print makes room for it */
 @media (max-height: 700px) {

@@ -1,5 +1,5 @@
 /** What Dudley has to say about a player: his own numbers, made into small talk. */
-import type { RankedEntry, BoardEntry } from '../services/leaderboard';
+import { scoreOf, type RankedEntry, type BoardEntry } from '../services/leaderboard';
 import { GAMES, GAME_IDS, LEVEL_GAMES } from '../config/games';
 import { SKINS, SKIN_MAP } from '../config/cosmetics';
 import { RANKS } from '../config/moon';
@@ -10,14 +10,14 @@ import { formatNumber } from '../core/util';
 export function linesOf(e: BoardEntry | RankedEntry, own: boolean): string[] {
   const s = e.card?.stats;
   const all: (string | false | undefined)[] = [];
-  const total = GAME_IDS.reduce((n, g) => n + e.trophies[g], 0);
+  const total = scoreOf(e, 'all');
   const levels = LEVEL_GAMES.reduce((n, g) => n + e.completed[g], 0);
   const fav = GAME_IDS.reduce((a, g) => (e.trophies[g] > e.trophies[a] ? g : a), GAME_IDS[0]);
   all.push(own ? 'Hi! It’s me!' : `Hi! I’m the Dudley of ${e.name}.`);
   all.push(MOON_ON && e.step > 0 && `I’m the cat of a ${RANKS[e.step]}. Fancy!`);
   all.push(MOON_ON && e.full > 0 && (e.full >= 10000 ? 'Our moon is full. All of it!' : `Our moon is ${pct(e.full)} full.`));
   all.push(total > 0 && `${formatNumber(total)} trophies. All shiny!`);
-  all.push(total > 0 && `${GAMES[fav].name} is our best game.`);
+  all.push(e.trophies[fav] > 0 && `${GAMES[fav].name} is our best game.`);
   all.push(!!s?.meteors && `We popped ${formatNumber(s.meteors)} nightmares!`);
   all.push(!!s?.bosses && `${formatNumber(s.bosses)} bosses ran away from me.`);
   all.push(!!s?.height && `I once jumped ${formatNumber(s.height)} m high. Meow!`);

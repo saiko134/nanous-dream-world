@@ -1,0 +1,454 @@
+/* The main menu: the picture at the top (src/ui/hero.tsx), the strip under it, and the heading of the games */
+
+.hero {
+  position: relative;
+  z-index: 1;
+  height: clamp(244px, 36.600vh, 380px);
+  margin: 0 -12px;
+  /* the same place as catAt() in shore.ts */
+  --cat: calc(50% + min(19%, 190px));
+}
+.hero > .cat-stage {
+  position: absolute !important;
+  inset: 0 0 -22px;
+  width: auto;
+  height: auto;
+}
+/* a calm, dark side for the words */
+.hero-shade {
+  position: absolute;
+  inset: 0 44% 0 0;
+  background: radial-gradient(80% 66% at 20% 60%, rgba(28, 9, 74, 0.66), rgba(28, 9, 74, 0));
+  pointer-events: none;
+}
+.hero-words {
+  position: absolute;
+  z-index: 3;
+  left: max(16px, calc(50% - 330px));
+  bottom: 12px;
+  width: min(56%, 232px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  color: #fff;
+  pointer-events: none;
+}
+.hero-words button {
+  pointer-events: auto;
+}
+.hero-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hero-also {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0 0 2px;
+  border: 2.500px solid #fff6d8;
+  border-radius: 17px;
+  background: linear-gradient(180deg, #a07cf0, #6a42c4);
+  box-shadow: 0 4px 0 #3c2086, 0 9px 18px rgba(20, 4, 54, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+.hero-also:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #3c2086, inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+/* old Bobijn, who keeps him company */
+.hero-moth {
+  position: absolute;
+  z-index: 4;
+  right: max(4px, calc(50% - 350px));
+  bottom: 8px;
+}
+.hero-moth button {
+  position: relative;
+  display: block;
+  padding: 6px;
+  border: 0;
+  background: none;
+  filter: drop-shadow(0 2px 4px rgba(20, 4, 54, 0.7));
+  animation: mothHang 3.4s ease-in-out infinite;
+}
+.hero-moth.is-fresh button::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  width: 13px;
+  height: 13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #ff4f86;
+}
+.hero-moth p {
+  position: absolute;
+  right: 6px;
+  bottom: calc(100% + 2px);
+  width: 196px;
+  padding: 9px 13px 10px;
+  border-radius: 16px 16px 4px 16px;
+  background: #fffaf0;
+  box-shadow: 0 4px 14px rgba(16, 3, 44, 0.5);
+  color: #3a2850;
+  font-size: 15.500px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: pretty;
+  animation: pop-in 0.28s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+@keyframes mothHang {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-5px) rotate(4deg); }
+}
+.hero-words > .main-logo {
+  margin: 0 0 7px -6px;
+}
+.hero-small {
+  color: #ffe3b0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px #1f0b4c, 0 0 6px #1f0b4c;
+}
+.hero-big {
+  margin: 1px 0 9px;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.12;
+  text-wrap: balance;
+  text-shadow: 0 2px 2px #1f0b4c, 0 0 7px #1f0b4c, 0 0 2px #1f0b4c;
+}
+.hero-go {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 156px;
+  height: 50px;
+  padding: 0 16px 3px 20px;
+  overflow: hidden;
+  border: 2.500px solid #fff6d8;
+  border-radius: 25px;
+  background: linear-gradient(180deg, #fff0b0 0%, #ffcf5c 42%, #f2a02c 100%);
+  box-shadow: 0 4px 0 #a4581a, 0 9px 18px rgba(20, 4, 54, 0.5), 0 0 24px rgba(255, 190, 90, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.85);
+  color: #56300a;
+  font: 800 23px/1 var(--font-ui);
+  transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+}
+.hero-go:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #a4581a, 0 3px 8px rgba(20, 4, 54, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.7);
+}
+/* now and then a shine runs over it */
+.hero-go::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 34px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0));
+  transform: translateX(-70px) skewX(-18deg);
+  animation: heroShine 5.5s ease-in-out infinite;
+}
+@keyframes heroShine {
+  0%, 62% { transform: translateX(-70px) skewX(-18deg); }
+  86%, 100% { transform: translateX(280px) skewX(-18deg); }
+}
+.hero-road {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 166px;
+  height: 22px;
+  margin-top: 11px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #ffdf7e;
+}
+/* a finger needs more than such a thin line */
+.hero-road::before {
+  content: '';
+  position: absolute;
+  inset: -7px -8px -12px;
+}
+.hero-bar {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #1f0d4c;
+  box-shadow: 0 0 0 1.500px rgba(255, 232, 186, 0.85), 0 2px 7px rgba(16, 3, 44, 0.6);
+}
+.hero-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #fff3c0, #ffc94c 50%, #ee9a24);
+}
+.hero-road b {
+  min-width: 40px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: left;
+  text-shadow: 0 1px 2px #1f0b4c, 0 0 6px #1f0b4c;
+}
+.hero-road em {
+  padding: 3px 11px 4px;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff7fae, #dd2f6f);
+  color: #fff;
+  font: 800 12.500px/1 var(--font-ui);
+  animation: goCall 1.3s ease-in-out infinite;
+}
+.hero-moon {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--cat) - 84px);
+  top: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.hero .hub-thought {
+  z-index: 3;
+  left: calc(var(--cat) - 79px);
+  bottom: 60%;
+  width: 39px;
+  height: 35px;
+}
+.hero .hub-thought svg {
+  width: 22px;
+  height: 22px;
+}
+/* the little bubbles go to him, on the right */
+.hero .hub-thought::before {
+  left: auto;
+  right: -3px;
+}
+.hero .hub-thought::after {
+  left: auto;
+  right: -10px;
+}
+
+/* ---------------- the strip ---------------- */
+.strip {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  height: 62px;
+  border: 2px solid rgba(200, 162, 255, 0.62);
+  border-radius: 22px;
+  background: linear-gradient(180deg, #5a35a8, #371b7c);
+  box-shadow: 0 5px 14px rgba(12, 3, 40, 0.45), inset 0 1.500px 0 rgba(255, 255, 255, 0.28);
+}
+.st-cell {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #fff;
+  transition: transform 120ms var(--ease-out);
+}
+.st-cell:active {
+  transform: scale(0.95);
+}
+.st-cell + .st-cell::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 11px;
+  bottom: 11px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(205, 172, 255, 0.34);
+}
+.st-cell b {
+  max-width: min-content;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-shadow: 0 2px 2px rgba(24, 6, 66, 0.6);
+}
+.st-art {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 2px 3px rgba(20, 4, 60, 0.5));
+}
+.st-art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.st-clock .st-art > svg {
+  height: 50px;
+  width: 39px;
+}
+.st-art em {
+  position: absolute;
+  right: -7px;
+  top: -5px;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border: 2px solid #fff;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #ff6d97, #dc2560);
+  font: 800 12px/17px var(--font-ui);
+  text-align: center;
+}
+.st-gift.is-calling .st-art {
+  animation: rdHop 1.9s ease-in-out infinite;
+}
+.st-wheel.is-calling .st-art > svg {
+  animation: spinSlow 14s linear infinite;
+}
+.st-wheel:not(.is-calling) .st-art {
+  opacity: 0.8;
+}
+.st-clock.is-calling .st-art {
+  animation: rdHop 1.9s ease-in-out infinite;
+}
+
+/* ---------------- the heading of the games ---------------- */
+.games-head {
+  margin: 4px 4px -1px;
+  color: #fff;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-shadow: 0 2px 3px rgba(20, 5, 58, 0.6);
+}
+.hub.is-still :is(.hero-go::after, .hero-moth button, .st-art, .st-art > svg) {
+  animation-play-state: paused;
+}
+
+/* ---------------- smaller phones ---------------- */
+@media (max-height: 760px) {
+  .hero-words > .main-logo { zoom: 0.86; }
+  .hero-big { margin-bottom: 7px; font-size: 18px; }
+  .hero-go { height: 45px; min-width: 156px; font-size: 21px; }
+  .hero-also { width: 44px; height: 44px; border-radius: 15px; }
+  .hero-road { margin-top: 9px; }
+  .strip { height: 56px; }
+  .st-art { width: 39px; height: 39px; }
+  .st-clock .st-art > svg { width: 36px; height: 46px; }
+}
+@media (max-height: 640px) {
+  .hero { height: 236px; }
+  .hero-words > .main-logo { zoom: 0.76; }
+  .hero-go { height: 42px; }
+  .hero-moon { zoom: 0.84; }
+}
+@media (max-width: 345px) {
+  .hero-words { left: 12px; }
+  .hero-words > .main-logo { zoom: 0.74; }
+  .hero-go { min-width: 128px; padding-inline: 16px 12px; }
+  .hero-also { width: 42px; height: 42px; }
+  .hero-row { gap: 6px; }
+  .hero-road { width: 158px; }
+  .st-cell { gap: 5px; }
+  .st-cell b { font-size: 13px; }
+  .st-art { width: 34px; height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-go::after, .hero-moth button, .hero-road em, .st-art, .st-art > svg { animation: none !important; }
+}
+
+/* ---------------- the wish of today: next to the map, clear of the play button ---------------- */
+.play-tab .gc-wish {
+  top: 7px;
+  right: 47px;
+  zoom: 0.9;
+}
+.play-tab :is(.gc-dudleyjump, .gc-dreamwars, .gc-dreamblocks) .gc-wish {
+  right: 10px;
+}
+@media (max-height: 760px) {
+  .play-tab :is(.gc-fav, .gc-map.btn) { width: 27px; height: 27px; min-height: 27px; border-radius: 9px; }
+  .play-tab .gc-fav svg { width: 18px; height: 18px; }
+  /* on the edge of the card, off the logo */
+  .play-tab .gc-wish { zoom: 0.74; top: -15px; right: 56px; }
+}
+@media (max-height: 640px), (max-width: 345px) {
+  .goal-pass .go-title { width: 47%; }
+  .go-time { right: 5px; top: 5px; gap: 2px; padding: 1px 6px 1px 4px; font-size: 11px; }
+  .go-time svg { width: 11px; height: 11px; }
+  .go-foot { left: 6px; right: 7px; bottom: 6px; gap: 6px; }
+  :is(.go-tier, .go-open) { padding: 2px 9px 3px; font-size: 12px; }
+  .go-bar { height: 10px; }
+  .gr-open { padding: 3px 12px 4px; font-size: 13.500px; }
+  .gr-walk { right: 52%; }
+  .gr-cat { zoom: 0.66; }
+}
+@media (max-width: 345px) {
+  .goal-pass .go-title { width: 45%; }
+  .go-time { font-size: 10.500px; }
+  .go-time svg { display: none; }
+  .go-time { padding-left: 6px; }
+}
+@media (max-width: 385px) {
+  .goal-pass .go-title { width: 46%; }
+}
+@media (max-width: 345px) {
+  .hero-road { width: 146px; gap: 6px; }
+  .hero-road b { min-width: 36px; font-size: 15px; }
+}
+/* tablets and computers: the picture runs on, the rest stays together in the middle */
+@media (min-width: 600px) {
+  .play-tab > :not(.hero) { width: 100%; max-width: 760px; margin-inline: auto; }
+  .goal { height: 158px; }
+  .goal-pass .go-title { width: 46%; max-width: 180px; }
+  .goal-road .go-title b { font-size: 26px; }
+  .goal-road .go-sub { top: 40px; font-size: 15px; }
+  .gr-chest { zoom: 1.35; }
+  .gr-cat { zoom: 1.25; }
+  .gr-walk { bottom: 20px; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.7); }
+}
+.hero-moth p { transform-origin: 90% 110%; }
+/* with a second button next to it the big one is a little narrower, so Dudley and his lantern stay free */
+.hero-row:has(.hero-also) .hero-go { min-width: 0; padding-inline: 17px 11px; gap: 5px; }
+.hero-row:has(.hero-also) { gap: 7px; }
+@media (max-width: 385px) {
+  .hero-row:has(.hero-also) .hero-go { font-size: 20px; }
+  .hero-moth p { width: 172px; font-size: 15px; }
+}
+@media (max-width: 345px) {
+  .hero-row:has(.hero-also) .hero-go { font-size: 18px; padding-inline: 14px 8px; }
+  .hero-row .hero-also { width: 40px; height: 40px; border-radius: 14px; }
+  .hero-moth p { width: 150px; }
+}
+
+/* ---------------- two kittens who whisper in a finished room (src/campaign/visits.tsx) ---------------- */
+.st-whisper { position: absolute; z-index: 5; left: max(10px, calc(50% - 300px)); bottom: calc(var(--safe-bottom) + 96px); display: flex; pointer-events: none; animation: pop-in .5s .5s cubic-bezier(.3, 1.4, .5, 1) both; }
+.st-whisper span { display: block; margin-right: -12px; transform-origin: 50% 100%; transition: transform .25s var(--ease-out); filter: drop-shadow(0 3px 5px rgba(30, 10, 60, .4)); }
+.st-whisper span.is-on { transform: translateY(-5px) rotate(-3deg); }
+.st-whisper img { display: block; }
+.st-whisper p { position: absolute; bottom: calc(100% + 3px); width: max-content; max-width: 210px; padding: 7px 13px 8px; border-radius: 16px; background: #fffaf0; box-shadow: 0 3px 12px rgba(30, 10, 60, .35); color: #3a2850; font-size: 15.500px; font-weight: 700; font-style: italic; line-height: 1.2; animation: pop-in .25s cubic-bezier(.3, 1.5, .5, 1) both; }
+.st-whisper p.is-left { left: 10px; border-bottom-left-radius: 4px; }
+.st-whisper p.is-right { left: 62px; border-bottom-left-radius: 4px; }

@@ -17,6 +17,7 @@ import { PauseIcon, SparkleIcon } from '../../ui/icons';
 import { GameLogo } from '../../ui/Logo';
 import { EndlessResults, TrophyRing } from '../shared/Endless';
 import { PauseMenu } from '../shared/GameUI';
+import { storyVisits } from '../../ui/story';
 import { EMPTY, JumpGame, type Flag, type Helper, type JumpResult } from './engine';
 import { PLACES } from './places';
 import type { SpriteName } from './sheet';
@@ -94,6 +95,17 @@ export default function JumpScreen() {
     // the outfit cannot change while he is jumping
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Wren comes along after the second patch of the quilt, if you like
+  const rides = useGame((s) => s.camp.prizes.includes(2));
+  const along = useGame((s) => s.settings.rider !== false) && rides;
+  useEffect(() => {
+    if (!game) return;
+    if (!along) return void game.setRider(null);
+    let on = true;
+    void storyVisits().then((m) => void (on && game.setRider(m.wrenPicture())));
+    return () => void (on = false);
+  }, [game, along]);
 
   const snap = useSyncExternalStore(game?.subscribe ?? noSub, game?.getSnapshot ?? noSnap);
   const up = snap.phase === 'play';
@@ -242,6 +254,7 @@ export default function JumpScreen() {
           restartLabel="New jump"
           leaveLabel="Land & leave"
           note="Leaving ends this jump. Your points always count."
+          rider={rides}
           onResume={() => setPaused(false)}
           onRestart={again}
           onHome={home}

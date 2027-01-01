@@ -1,6 +1,7 @@
 /**
  * 3D environments the cat lives in outside the games:
  *  - garden:   the dream garden of the main menu (src/scenes/garden.ts)
+ *  - shore:    the rocks by the sea, at the top of the main menu (src/scenes/shore.ts)
  *  - island:   the floating dream island of the very first visit, with two portals
  *  - pedestal: the velvet showroom pedestal of the Shop
  *  - closet:   Dudley's dressing room in the Locker (src/scenes/closet.ts)
@@ -16,9 +17,10 @@ import type { dreamyLights } from '../three/stage';
 import { closet } from './closet';
 import { doom } from './doom';
 import { garden } from './garden';
+import { shore } from './shore';
 import { london } from './londonStage';
 
-export type EnvKind = 'garden' | 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom' | 'london' | 'closet';
+export type EnvKind = 'garden' | 'shore' | 'island' | 'pedestal' | 'cushion' | 'podium' | 'perch' | 'doom' | 'london' | 'closet';
 
 export interface EnvBuild {
   group: THREE.Group;
@@ -565,6 +567,8 @@ export function buildEnvironment(kind: EnvKind): EnvBuild {
   switch (kind) {
     case 'garden':
       return garden();
+    case 'shore':
+      return shore();
     case 'island':
       return island();
     case 'pedestal':

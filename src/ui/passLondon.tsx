@@ -4,7 +4,7 @@ import { memo, useId, type CSSProperties } from 'react';
 const FONT = { fontFamily: "'Baloo 2', sans-serif", fontWeight: 800 } as const;
 
 /** LONDON 2027: the first O is the face of a clock, the second one a coin with a crown */
-export const LondonLogo = memo(function LondonLogo({ width = 300, className, style }: { width?: number | string; className?: string; style?: CSSProperties }) {
+export const LondonLogo = memo(function LondonLogo({ width = 300, className, style, stacked }: { width?: number | string; /** the year under the name instead of after it */ stacked?: boolean; className?: string; style?: CSSProperties }) {
   const u = useId().replace(/[^a-zA-Z0-9]/g, '');
   const url = (n: string) => `url(#ld${u}${n})`;
   const letters = (p: object) => (
@@ -22,7 +22,7 @@ export const LondonLogo = memo(function LondonLogo({ width = 300, className, sty
   );
   const O = [86, 274];
   return (
-    <svg viewBox="0 0 450 108" width={width} className={`doom-logo london-logo ${className ?? ''}`} style={style} role="img" aria-label="London 2027">
+    <svg viewBox={stacked ? '0 0 382 156' : '0 0 450 108'} width={width} className={`doom-logo london-logo ${className ?? ''}`} style={style} role="img" aria-label="London 2027">
       <defs>
         <linearGradient id={`ld${u}f`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0.15" stopColor="#ffffff" />
@@ -44,7 +44,7 @@ export const LondonLogo = memo(function LondonLogo({ width = 300, className, sty
         {O.map((x) => (
           <circle key={x} cx={x} cy="50" r="42" />
         ))}
-        <rect x="372" y="8" width="76" height="86" rx="20" />
+        {stacked ? <rect x="114" y="86" width="156" height="68" rx="22" /> : <rect x="372" y="8" width="76" height="86" rx="20" />}
       </g>
       {letters({ fill: '#e0203c', stroke: '#e0203c', strokeWidth: 12, strokeLinejoin: 'round' })}
       {letters({ fill: '#3a0a30', stroke: '#3a0a30', strokeWidth: 6, strokeLinejoin: 'round' })}
@@ -76,14 +76,13 @@ export const LondonLogo = memo(function LondonLogo({ width = 300, className, sty
         <circle key={x} cx={x} cy={i === 1 ? 31.5 : 38.5} r="3.600" fill="#fffbe6" stroke="#7a3a08" strokeWidth="1.800" />
       ))}
       {/* the year, on the sign of a bus stop */}
-      <rect x="378" y="14" width="64" height="74" rx="14" fill={url('r')} stroke="#fff3dc" strokeWidth="4" />
-      <g {...FONT} fontSize="34" textAnchor="middle" fill="#fffaf0" stroke="#5a0818" strokeWidth="5" strokeLinejoin="round" paintOrder="stroke">
-        <text x="410" y="48">
-          20
-        </text>
-        <text x="410" y="79">
-          27
-        </text>
+      <rect {...(stacked ? { x: 120, y: 92, width: 144, height: 56 } : { x: 378, y: 14, width: 64, height: 74 })} rx="14" fill={url('r')} stroke="#fff3dc" strokeWidth="4" />
+      <g {...FONT} fontSize={stacked ? 50 : 34} textAnchor="middle" fill="#fffaf0" stroke="#5a0818" strokeWidth="5" strokeLinejoin="round" paintOrder="stroke">
+        {(stacked ? ([['2027', 192, 138]] as const) : ([['20', 410, 48], ['27', 410, 79]] as const)).map(([t, x, y]) => (
+          <text key={t} x={x} y={y}>
+            {t}
+          </text>
+        ))}
       </g>
     </svg>
   );

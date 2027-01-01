@@ -19,6 +19,7 @@ import './styles/update.css';
 import './styles/backup.css';
 import './styles/moon.css';
 import './styles/goals.css';
+import './styles/hero.css';
 import './styles/start.css';
 import './styles/bigben.css';
 import { createRoot } from 'react-dom/client';

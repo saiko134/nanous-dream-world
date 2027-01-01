@@ -127,7 +127,7 @@ async function make(key: string): Promise<{ name: string; data: string }> {
   if (type === 'food' || type === 'decor') return { name: `${type}-${p[0].toLowerCase()}`, data: await shrink(homePic(key, 320), 144, 144) };
   if (type === 'cat') {
     const [skin, head, face, neck, kind] = p as [SkinId, string, string, string, PortraitKind];
-    const size = { loaf: 384, sleep: 384, full: 288, bust: 192, head: 160, eyes: 192, tail: 192 }[kind];
+    const size = { loaf: 384, sleep: 384, full: 288, bust: 192, head: 160, eyes: 192, tail: 192, away: 128 }[kind];
     const accessories = Object.fromEntries(Object.entries({ head, face, neck }).filter(([, v]) => v)) as Partial<Record<'head' | 'face' | 'neck', AccessoryId>>;
     return { name: `cat-${skin}${head}${face}${neck ? neck : ''}-${kind}`, data: await shrink(catPortrait({ skin, accessories }, kind, size * 2), size, size) };
   }

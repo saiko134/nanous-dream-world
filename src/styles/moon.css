@@ -1570,7 +1570,3 @@
   .mo-prize { grid-template-columns: 128px 1fr; }
   .mo-prize .mo-cat { zoom: 0.88; }
 }
-@media (max-width: 345px) {
-  .cb-text b { font-size: 14px; line-height: 1.05; }
-  .cb-text small { display: none; }
-}

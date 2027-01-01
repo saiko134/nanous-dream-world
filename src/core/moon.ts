@@ -6,9 +6,10 @@ import { ACCESSORIES } from '../config/cosmetics';
 import { PLUSHES, WISHES, cosyFor, houseLevel } from '../config/furniture';
 import { ENDLESS_GAMES, LEVEL_GAMES, levelCount, type EndlessGameId, type LevelGameId } from '../config/games';
 import { heartsFor } from '../config/home';
-import { FRIEND_GOAL, HOUSE_GOAL, MOON_STEPS, PART_IDS, THINGS_GOAL, WEIGHT, openedFlag, reachedFlag, type MoonStep, type PartId } from '../config/moon';
+import { FRIEND_GOAL, HOUSE_GOAL, MOON_STEPS, PART_IDS, SHARE, SHARES, THINGS_GOAL, WEIGHT, openedFlag, reachedFlag, type MoonStep, type PartId } from '../config/moon';
 import { ENDLESS_MAX_TROPHIES } from '../config/rewards';
 import { collected } from '../config/collector';
+import { STORY_LENGTH } from '../config/story';
 import { ART_COUNT, WISH_LEVELS } from '../games/colorsort/special';
 import { NOTE_LEVELS } from '../games/fridgedreams/noteList';
 import { friendship } from './care';
@@ -23,6 +24,8 @@ export const HOUSE_COSY = cosyFor(HOUSE_GOAL);
 
 /** what the moon is made of */
 export interface MoonFacts {
+  /** missions of the story */
+  story: number;
   stars: Record<LevelGameId, number>;
   trophies: Record<EndlessGameId, number>;
   hearts: number;
@@ -33,6 +36,7 @@ export interface MoonFacts {
   things: number;
 }
 export const OF: Record<PartId, number> = {
+  story: STORY_LENGTH,
   dreamrooms: levelCount('dreamrooms') * 3,
   colorsort: levelCount('colorsort') * 3 + EXTRA_STARS,
   // (and a star for every note of his)
@@ -62,6 +66,7 @@ export interface Moon {
   parts: MoonPart[];
 }
 const haveOf = (f: MoonFacts, id: PartId): number => {
+  if (id === 'story') return f.story;
   if (id === 'friend') return f.hearts;
   if (id === 'house') return f.cosy;
   if (id === 'wishes') return f.wishes + f.plushes;
@@ -74,13 +79,13 @@ export function moonFrom(f: MoonFacts): Moon {
     const have = Math.max(0, Math.min(of, Math.floor(haveOf(f, id) || 0)));
     return { id, have, of, part: have / of, left: WEIGHT[id] * 100 * (1 - have / of) };
   });
-  const sum = parts.reduce((n, p) => n + (WEIGHT[p.id] * p.have) / p.of, 0);
+  const sum = parts.reduce((n, p) => n + (SHARE[p.id] * p.have) / p.of, 0);
   // (the tiny bit makes up for what a computer loses when it adds fractions)
-  return { full: parts.every((p) => p.have === p.of) ? 10000 : Math.min(9999, Math.floor(sum * 100 + 1e-6)), parts };
+  return { full: parts.every((p) => p.have === p.of) ? 10000 : Math.min(9999, Math.floor((sum * 10000) / SHARES + 1e-6)), parts };
 }
 
-type Counted = Pick<SaveState, 'records' | 'flags' | 'blocks' | 'wars' | 'jump' | 'pace' | 'home' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'ownedStyle'>;
-const KEYS = ['records', 'flags', 'blocks', 'wars', 'jump', 'pace', 'home', 'ownedSkins', 'ownedAccessories', 'ownedStickers', 'ownedStyle'] as const;
+type Counted = Pick<SaveState, 'records' | 'flags' | 'blocks' | 'wars' | 'jump' | 'pace' | 'home' | 'camp' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'ownedStyle'>;
+const KEYS = ['records', 'flags', 'blocks', 'wars', 'jump', 'pace', 'home', 'camp', 'ownedSkins', 'ownedAccessories', 'ownedStickers', 'ownedStyle'] as const;
 
 /* the levels take the longest to count and hardly ever change: remember them */
 let counted: { records: SaveState['records']; flags: SaveState['flags']; stars: MoonFacts['stars'] } | null = null;
@@ -90,6 +95,7 @@ function starsOf(s: Counted): MoonFacts['stars'] {
 }
 export function factsOf(s: Counted): MoonFacts {
   return {
+    story: s.camp.done,
     stars: starsOf(s),
     trophies: Object.fromEntries(ENDLESS_GAMES.map((g) => [g, gameTrophies(s, g)])) as MoonFacts['trophies'],
     hearts: Math.floor(s.home.hearts),
@@ -168,13 +174,14 @@ export function partText(p: MoonPart): string {
   if (p.id === 'friend') return `Friendship level ${Math.min(FRIEND_GOAL, friendship(p.have).level)} of ${FRIEND_GOAL}`;
   if (p.id === 'house') return `House level ${Math.min(HOUSE_GOAL, houseLevel(p.have).level)} of ${HOUSE_GOAL}`;
   const n = `${p.have.toLocaleString('en-US')} of ${p.of.toLocaleString('en-US')}`;
+  if (p.id === 'story') return `${n} missions`;
   if (p.id === 'wishes') return `${n} wishes and plushies`;
   if (p.id === 'things') return `${n} different things`;
   return p.id === 'dreamblocks' || p.id === 'dreamwars' || p.id === 'dudleyjump' ? `${n} trophies` : `${n} stars`;
 }
 /** what the smallest step in this part is worth: "1 star = 0.05%" */
 export function partWorth(id: PartId): string {
-  const [n, what] = id === 'friend' ? [100, 'hearts'] : id === 'house' ? [100, 'cosy points'] : id === 'wishes' ? [1, 'wish or plushie'] : id === 'things' ? [1, 'new thing'] : id === 'dreamblocks' || id === 'dreamwars' || id === 'dudleyjump' ? [100, 'trophies'] : [1, 'star'];
+  const [n, what] = id === 'friend' ? [100, 'hearts'] : id === 'house' ? [100, 'cosy points'] : id === 'wishes' ? [1, 'wish or plushie'] : id === 'things' ? [1, 'new thing'] : id === 'story' ? [1, 'mission'] : id === 'dreamblocks' || id === 'dreamwars' || id === 'dudleyjump' ? [100, 'trophies'] : [1, 'star'];
   const worth = (WEIGHT[id] * Number(n)) / OF[id];
   return `${n} ${what} = ${worth.toFixed(worth < 0.1 ? 3 : 2)}%`;
 }

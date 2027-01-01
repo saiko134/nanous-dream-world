@@ -606,6 +606,7 @@ export class Rooms {
       for (const c of o.children) {
         const { tag, home } = c.userData;
         if (tag === 'spin') c.rotation.y += dt * 0.7;
+        else if (tag === 'wind') c.rotation.y = Math.sin(t * 0.23 + ph) * 1.5 + Math.sin(t * 0.61) * 0.35 + Math.sin(t * 2.3) * 0.06 + Math.exp(-since * 0.9) * Math.sin(since * 7) * 1.6;
         else if (tag === 'hand') c.rotation.z -= dt * 0.6;
         else if (tag === 'cog') c.rotation.z += dt * (c.userData.k as number) * (0.55 + 5 * Math.exp(-since * 1.1));
         else if (tag === 'bell') c.rotation.z = Math.sin(since * 4.1) * 0.62 * Math.exp(-since * 0.55);

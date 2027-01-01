@@ -26,15 +26,16 @@ import { updatesAt } from '../src/config/updates';
 import { NOTE_LEVELS, noteFlag } from '../src/games/fridgedreams/notePrizes';
 import { BEN } from '../src/config/bigben';
 import { OF, factsOf, moonFrom, moonOf, rankAt, rankOf, waitingSteps, watchMoon, type MoonFacts } from '../src/core/moon';
-import { useGame, type SaveState } from '../src/core/store';
+import { totalTrophies, useGame, type SaveState } from '../src/core/store';
 import { ART_COUNT, WISH_LEVELS, artFlag, starFlag } from '../src/games/colorsort/special';
-import { entryFromRow, myEntry, payloadOf } from '../src/services/leaderboard';
+import { entryFromRow, myEntry, payloadOf, scoreOf } from '../src/services/leaderboard';
 import { DREAM_MAX } from '../src/services/playerCard';
 import { have } from '../src/core/layout';
 
 const g = useGame.getState;
 const start = g();
 const everything: MoonFacts = {
+  story: OF.story,
   stars: { dreamrooms: OF.dreamrooms, colorsort: OF.colorsort, fridgedreams: OF.fridgedreams },
   trophies: { dreamblocks: 10_000, dreamwars: 10_000, dudleyjump: 10_000 },
   hearts: OF.friend,
@@ -61,6 +62,7 @@ function dream(seed: number, k: number): SaveState {
     ...start,
     profile: { id: `00000000-0000-4000-8000-${String(seed).padStart(12, '0')}`, name: `Player ${seed}`, createdAt: 1 },
     records,
+    camp: { ...start.camp, done: Math.min(OF.story, Math.floor(rnd() * k * 60)) },
     flags: Object.fromEntries([...some(WISH_LEVELS).map((l) => [starFlag(l), true]), ...some(Array.from({ length: ART_COUNT }, (_, i) => i)).map((i) => [artFlag(i), true]), ...some([...NOTE_LEVELS]).map((l) => [noteFlag(l), true])]),
     blocks: { ...start.blocks, ...run('dreamblocks') },
     wars: { ...start.wars, ...run('dreamwars') },
@@ -76,8 +78,8 @@ function dream(seed: number, k: number): SaveState {
 describe('how full it is', () => {
   test('the parts make 100 together, and nothing in it can run out', () => {
     expect(MOON_ON).toBe(true);
-    expect(PART_IDS.reduce((n, id) => n + WEIGHT[id], 0)).toBe(100);
-    expect(OF).toEqual({ dreamrooms: 375, colorsort: 828, fridgedreams: 800, dreamblocks: 10_000, dreamwars: 10_000, dudleyjump: 10_000, friend: 2320, house: 2230, wishes: 33, things: 75 });
+    expect(PART_IDS.reduce((n, id) => n + WEIGHT[id], 0)).toBeCloseTo(100, 9);
+    expect(OF).toEqual({ story: 50, dreamrooms: 375, colorsort: 828, fridgedreams: 800, dreamblocks: 10_000, dreamwars: 10_000, dudleyjump: 10_000, friend: 2320, house: 2230, wishes: 33, things: 75 });
     expect(ENDLESS_MAX_TROPHIES).toBe(10_000);
     // what goes away again with a season is never needed for the 75
     const passing = new Set(Object.values(SEASONS).flatMap((s) => tiersOf(s).flatMap((t) => ('id' in t.reward ? [t.reward.id as string] : []))));
@@ -86,14 +88,17 @@ describe('how full it is', () => {
   });
 
   test('empty is 0, everything is exactly 100%, and one step short of it is not', () => {
-    const none = moonFrom({ stars: { dreamrooms: 0, colorsort: 0, fridgedreams: 0 }, trophies: { dreamblocks: 0, dreamwars: 0, dudleyjump: 0 }, hearts: 0, cosy: 0, wishes: 0, plushes: 0, things: 0 });
+    const none = moonFrom({ story: 0, stars: { dreamrooms: 0, colorsort: 0, fridgedreams: 0 }, trophies: { dreamblocks: 0, dreamwars: 0, dudleyjump: 0 }, hearts: 0, cosy: 0, wishes: 0, plushes: 0, things: 0 });
     expect(none.full).toBe(0);
     expect(moonFrom(everything).full).toBe(10_000);
     expect(moonFrom({ ...everything, things: 500, hearts: 99_999 }).full).toBe(10_000);
     expect(moonFrom({ ...everything, trophies: { ...everything.trophies, dreamwars: 9999 } }).full).toBe(9999);
     expect(moonFrom({ ...everything, stars: { ...everything.stars, colorsort: OF.colorsort - 1 } }).full).toBe(9997);
     // nonsense in a save counts for nothing
-    expect(moonFrom({ ...everything, hearts: NaN, cosy: -8 }).full).toBe(9000);
+    expect(moonFrom({ ...everything, hearts: NaN, cosy: -8 }).full).toBe(9062);
+    // the story is as heavy as it is long: a part of fifty missions is 6.25%
+    expect(moonFrom({ ...everything, story: 0 }).full).toBe(9375);
+    expect(moonFrom({ ...everything, story: 49 }).full).toBe(9987);
   });
 
   test('every little step makes it fuller, never emptier', () => {
@@ -101,6 +106,7 @@ describe('how full it is', () => {
     for (let k = 0; k <= 60; k++) {
       const part = (n: number) => Math.floor((n * k) / 60);
       const now = moonFrom({
+        story: part(50),
         stars: { dreamrooms: part(375), colorsort: part(828), fridgedreams: part(800) },
         trophies: { dreamblocks: part(10_000), dreamwars: part(10_000), dudleyjump: part(10_000) },
         hearts: part(2320), cosy: part(2230), wishes: part(27), plushes: part(6), things: part(75),
@@ -221,6 +227,8 @@ describe('the server', () => {
       const theirs = entryFromRow(r, null);
       expect(r.completion, s.profile!.name).toBe(moonFrom(factsOf(s)).full);
       expect(theirs.stars).toEqual(mine.stars);
+      expect(r.total_trophies, s.profile!.name).toBe(totalTrophies(s));
+      expect([scoreOf(theirs, 'all'), scoreOf(mine, 'all')]).toEqual([r.total_trophies, r.total_trophies]);
       expect(theirs.card!.dream).toEqual(mine.card!.dream);
       expect([theirs.full, theirs.step]).toEqual([mine.full, mine.step]);
       seen.push(r.completion);
@@ -274,7 +282,8 @@ describe('the server', () => {
     await db.query('select public.submit_score($1::jsonb)', [JSON.stringify({ name: 'Player 1', about: { dream: Object.fromEntries(Object.keys(DREAM_MAX).map((k) => [k, 1e9])), completion: 10_000 }, completion: 10_000, dream_peak: 10_000 })]);
     const r = await row(id);
     expect(r.about.dream).toEqual(DREAM_MAX);
-    // the stars of wishes and paintings, the ones of his notes, friendship, the house, wishes and plushies, and the eyes in the collection
-    expect(r.completion).toBe(Math.floor(((20 * 78) / 828 + (20 * 50) / 800 + 15 + (10 * DREAM_MAX.style) / 75) * 100));
+    expect(r.total_trophies).toBe(DREAM_MAX.story * 40);
+    // the story, the stars of wishes and paintings, the ones of his notes, friendship, the house, wishes and plushies, and the eyes in the collection
+    expect(r.completion).toBe(Math.floor(((100 + (300 * 78) / 828 + (300 * 50) / 800 + 225 + (150 * DREAM_MAX.style) / 75) / 1600) * 10000));
   });
 });

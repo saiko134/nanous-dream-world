@@ -210,6 +210,12 @@ export const CLOCK_DECOR: [kind: string, name: string, hour: string][] = [
   ['bbTower', 'Big Ben of Our Own', 'twelve'],
 ];
 
+/** out of the story, one for every finished patch (src/core/campaign.ts; the models: src/home/story.ts) */
+export const STORY_DECOR: [kind: string, name: string, patch: number][] = [
+  ['stNest', 'Nest of Rope', 1],
+  ['stWeathercock', 'The Old Weathercock', 2],
+];
+
 /** a finished painting of the album, in a golden frame for his wall (src/home/paintings.ts) */
 export const PAINTED: Record<Volume, string> = { 1: 'bigDream', 2: 'wildDream' };
 const lastDay = (vol: Volume) => new Date(VOLUMES[vol].until).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'Europe/Amsterdam' });
@@ -301,6 +307,7 @@ export const FURNITURE: Furniture[] = [
   ...NOTE_DECOR.map(([id, name]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: 'Dudley’s notes in Fridge Dreams', pieces: [[id, 0, 0]] })),
   ...CLOCK_DECOR.map(([id, name, hour]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: `Big Ben, ${hour} o'clock`, pieces: [[id, 0, 0]] })),
   ...MOON_DECOR.map(([id, name, at]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: `Fill Dudley's moon to ${at}%`, pieces: [[id, 0, 0]] })),
+  ...STORY_DECOR.map(([id, name, patch]): Furniture => ({ id, slot: '', name, price: null, cat: 'prize', from: `The story, chapter ${patch}`, pieces: [[id, 0, 0]] })),
   ...PLUSHES.map((x): Furniture => ({ id: x.id, slot: '', name: x.name, price: null, cat: 'prize', from: `Beat ${BOSS_NAMES[x.boss]} in Dream Wars`, pieces: [[x.id, 0, 0]] })),
 ];
 export const FURN_MAP = Object.fromEntries(FURNITURE.map((f) => [f.id, f])) as Record<string, Furniture>;

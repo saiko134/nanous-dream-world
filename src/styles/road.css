@@ -1450,153 +1450,6 @@
 }
 
 /* ---------------- On the front page ---------------- */
-.road-banner {
-  position: relative;
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 76px;
-  padding: 0 8px 0 6px;
-  border: 3px solid #fff;
-  border-radius: 22px;
-  background: linear-gradient(180deg, #ffd9ea, #ffb7d3 45%, #c9a6f2);
-  box-shadow:
-    0 0 0 2px #a02a60,
-    0 5px 0 2px #a02a60,
-    0 12px 20px rgba(60, 20, 90, 0.35);
-  color: var(--ink);
-  text-align: left;
-  transition: transform 120ms var(--ease-out);
-}
-.road-banner:active {
-  transform: translateY(3px) scale(0.99);
-}
-.rb-sky {
-  position: absolute;
-  inset: 0;
-  border-radius: 18px;
-  overflow: hidden;
-}
-.rb-hill {
-  position: absolute;
-  bottom: -50px;
-  width: 74%;
-  height: 92px;
-  border-radius: 50%;
-  background: #b9e8b4;
-}
-.rb-hill.h1 {
-  left: -12%;
-  background: #a9dfb0;
-}
-.rb-hill.h2 {
-  right: -16%;
-  bottom: -42px;
-  background: #c6efb4;
-}
-.rb-path {
-  position: absolute;
-  left: 34%;
-  bottom: -16px;
-  width: 58%;
-  height: 40px;
-  border-radius: 50%;
-  border: 9px solid #fff0cf;
-  border-color: #fff0cf transparent transparent #fff0cf;
-  rotate: 6deg;
-}
-.rb-chest {
-  position: relative;
-  flex: none;
-  margin: -14px 0 0 -2px;
-  filter: drop-shadow(0 4px 3px rgba(60, 20, 90, 0.35));
-}
-.is-ready > .rb-chest {
-  animation: rdHop 1.9s ease-in-out infinite;
-}
-.rb-text {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-}
-.rb-text > b {
-  --st: #8f1c4e;
-  font-size: 21px;
-  font-weight: 800;
-  line-height: 1;
-}
-.rb-line {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-  font-size: var(--fs-s);
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  color: #4a1636;
-}
-.rb-line b {
-  font-weight: 800;
-  color: #a3174f;
-}
-.rb-bar {
-  position: relative;
-  height: 10px;
-  border-radius: 999px;
-  background: rgba(74, 22, 70, 0.34);
-  box-shadow: 0 0 0 1.5px #fff;
-  overflow: hidden;
-}
-.rb-bar i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ffe9a8, #ffc23c 55%, #e08f1c);
-}
-.rb-prize {
-  position: relative;
-  flex: none;
-  align-self: flex-end;
-  width: 66px;
-  height: 58px;
-}
-.rb-prize > :first-child {
-  position: absolute;
-  left: 4px;
-  bottom: 0;
-}
-.rb-prize .cat-avatar {
-  background: none;
-}
-.rb-prize small {
-  position: absolute;
-  left: 50%;
-  bottom: -8px;
-  translate: -50% 0;
-  white-space: nowrap;
-  padding: 0 8px 1px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 0 0 1.5px #a02a60;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.35;
-}
-.rb-call {
-  position: absolute;
-  right: 10px;
-  top: -13px;
-}
-@media (max-height: 760px) {
-  .road-banner {
-    height: 66px;
-  }
-}
 
 /* ---------------- On the results ---------------- */
 .rs-road {
@@ -2179,4 +2032,64 @@
 }
 .al-frame .btn {
   flex: none;
+}
+
+/* ---------- the story in the update log ---------- */
+.upd-show.is-story {
+  height: 222px;
+  background: radial-gradient(70% 60% at 50% 74%, rgba(255, 196, 120, 0.85), rgba(255, 150, 120, 0) 74%), linear-gradient(180deg, #1c1458 0%, #4a2a8c 46%, #a04c93 78%, #e58a6a 100%);
+}
+.upd-show.is-story .main-logo {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  width: 172px;
+  transform: translateX(-50%);
+}
+.ust-beam {
+  position: absolute;
+  left: 50%;
+  top: -30px;
+  width: 360px;
+  height: 250px;
+  margin-left: -180px;
+  background: conic-gradient(from 180deg at 50% 24%, rgba(255, 240, 190, 0) -34deg, rgba(255, 240, 190, 0.5) 0deg, rgba(255, 240, 190, 0) 34deg);
+  animation: ustTurn 5s ease-in-out infinite alternate;
+  transform-origin: 50% 24%;
+}
+@keyframes ustTurn {
+  from { transform: rotate(-16deg); }
+  to { transform: rotate(16deg); }
+}
+.ust-five {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  display: flex;
+  justify-content: center;
+}
+.ust-five img {
+  flex: none;
+  margin: 0 -13px;
+  filter: drop-shadow(0 4px 5px rgba(40, 12, 70, 0.45));
+}
+.ust-five img:nth-child(even) {
+  z-index: 1;
+  margin-bottom: -6px;
+}
+.ust-quilt {
+  position: absolute;
+  z-index: 2;
+  left: -4px;
+  right: -4px;
+  bottom: -6px;
+  height: 32px;
+  border-top: 3px dashed #fff2d2;
+  border-radius: 14px 14px 0 0;
+  background: repeating-linear-gradient(90deg, #3a5599 0 46px, #e58a2b 46px 92px, #2f9a86 92px 138px, #9c2f58 138px 184px, #6a3fae 184px 230px);
+  box-shadow: 0 -4px 10px rgba(40, 12, 70, 0.35), inset 0 5px 0 rgba(255, 255, 255, 0.14);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ust-beam { animation: none; }
 }

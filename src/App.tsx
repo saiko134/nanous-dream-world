@@ -48,6 +48,7 @@ const VisitScreen = lazy(() => import('./home/VisitScreen'));
 const ClockScreen = lazy(() => import('./screens/Clock'));
 const PaintingsScreen = lazy(() => import('./screens/Paintings'));
 const FridgeScreen = lazy(() => import('./games/fridgedreams/FridgeScreen'));
+const CampaignScreen = lazy(() => import('./campaign/CampaignScreen'));
 const DevTools = import.meta.env.DEV ? lazy(() => import('./dev/DevTools')) : null;
 // dev builds only: lets QA scripts jump straight to a level (use with ?sandbox)
 if (import.meta.env.DEV) Object.assign(window, { __nav: useNav, __game: useGame, __board: leaderboard });
@@ -106,6 +107,12 @@ function OverlayView({ o }: { o: Overlay }) {
       return <BackupScreen />;
     case 'restore':
       return <RestoreScreen onClose={useNav.getState().pop} />;
+    case 'campaign':
+      return (
+        <Suspense fallback={null}>
+          <CampaignScreen go={o.go} />
+        </Suspense>
+      );
     case 'levels':
       return <LevelMapScreen game={o.game} focus={o.focus} />;
     case 'paintings':

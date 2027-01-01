@@ -43,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (583): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (584): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -150,7 +150,7 @@ npm run preview      # http://localhost:4173
 
 **Locker en Shop**
 - De Locker heeft drie plekken: **Clothes** (de kleedkamer in 3D, met spiegel en kledingkast, in de kleuren van de outfit), **Podium** (je eigen blok met stickers) en **Gallery** (alles wat je hebt afgemaakt, in gouden lijsten).
-- In de kleedkamer laat één rij knoppen zien wat Dudley draagt: outfit, hijzelf (ogen, pupillen, oren en staart), hoofd, gezicht, nek, rug, poten en staart. Een tik op zo'n knop toont alles wat je daarvoor hebt, een tik op een kaart trekt het aan. Onder Looks bewaar je hele outfits (maximaal 12), en de dobbelsteen kiest een verrassing.
+- In de kleedkamer laat één rij knoppen zien wat Dudley draagt: outfit, hijzelf (ogen, pupillen, oren en staart), hoofd, gezicht, nek, rug, poten en staart. Een tik op zo'n knop toont alles wat je daarvoor hebt, een tik op een kaart trekt het aan. Onder Looks bewaar je hele outfits (maximaal 12), en de dobbelsteen kiest een verrassing. Zolang er iets nieuws is staat er een knop "Mark all seen" (`src/ui/SeenAll.tsx`): één tik haalt alle NEW-strikjes en het getal op de knop LOCKER weg, zonder iets aan te trekken.
 - 35 skins (Common tot en met Mythic) en 103 accessoires. Elk accessoire heeft een eigen plaatje. Ogen, oren en staarten staan in `src/config/style.ts`. De Locker toont alleen wat van jou is; "My collection" laat zien hoe ver je bent en waar je de rest vindt.
 - De shop verandert elke dag om middernacht (`src/config/shop.ts`): zeven dingen om te dragen, drie voor hemzelf, een set, en een ster van de dag met 30% korting. Eén ding kun je laten bewaren. Hele outfits zijn nergens te koop, op twee na:
 - **Dudley Romanoff Bundle** (2.9.0, `WIDOW_SET` in `src/config/cosmetics.ts`, `OFFERS` in `src/config/shop.ts`): het Black Widow-pak (`src/cat/outfits/widow.ts`) met vijf losse dingen (rood haar, pijlketting, twee knuppels, Widow's Bites, een spinnetje voor zijn staart). Een week lang bovenaan de shop voor 10.000 in plaats van 15.000, tot 6 januari 2027 20:00 (Amsterdam). Vanaf de dag erna (`backDay`) komen de vijf dingen los met de gewone rotatie langs, en is de hele bundel af en toe de set van de dag voor 15.000. Wie al iets ervan heeft, betaalt naar verhouding minder. De server controleert de prijs niet; `buy()` wel.
@@ -278,7 +278,7 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 583 geslaagd.
+- **Unit- en leveltests**: 584 geslaagd.
   - Dream Rooms, vernieuwd (11): in elke kamer cadeaus, magie die ongeveer de helft aan jou overlaat, licht dat aan het eind bijna overal is, en een eigen gedrag voor elk ding.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.

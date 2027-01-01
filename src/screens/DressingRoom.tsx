@@ -16,6 +16,7 @@ import { RarityChip, burstAt } from '../ui/components';
 import { CheckIcon, CloseIcon, HangerIcon, HeartIcon, PlusIcon } from '../ui/icons';
 import { BackIcon, BowIcon, DiceIcon, EyeIcon, GlassesIcon, HatIcon, LooksIcon, NothingIcon, PawsIcon, TailIcon } from '../ui/lockerIcons';
 import { CollectionButton, CollectionSheet } from '../ui/collection';
+import { SeenAll } from '../ui/SeenAll';
 
 type Rail = 'skin' | 'self' | AccessorySlot | 'looks';
 const RAILS: { id: Rail; label: string; title: string; Icon: typeof HatIcon }[] = [
@@ -244,7 +245,8 @@ export const STYLE_VIEW: Record<StyleKind, PortraitKind> = { eyes: 'eyes', pupil
 
 /* ---------------- what hangs on the rail ---------------- */
 
-function Head({ children, n, of, note }: { children: ReactNode; n?: number; of?: number; note?: string }) {
+/** (the first one of a page also has the button that clears every NEW at once) */
+function Head({ children, n, of, note, first = true }: { children: ReactNode; n?: number; of?: number; note?: string; first?: boolean }) {
   return (
     <div className="lk-head">
       <h3>{children}</h3>
@@ -254,6 +256,7 @@ function Head({ children, n, of, note }: { children: ReactNode; n?: number; of?:
         </span>
       )}
       {note && <small>{note}</small>}
+      {first && <SeenAll />}
     </div>
   );
 }
@@ -365,7 +368,7 @@ function Himself({ code, onChange }: { code: string; onChange: (next: CatStyle, 
         const list = all.filter((d) => ownsStyle(owned, d.id));
         return (
           <section key={kind} className="lk-part">
-            <Head n={list.length} of={all.length}>
+            <Head n={list.length} of={all.length} first={kind === PARTS[0]}>
               {KIND_NAME[kind]}
             </Head>
             {kind === 'eyes' && list.length > 1 && (

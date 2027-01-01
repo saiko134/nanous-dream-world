@@ -12,6 +12,7 @@ import { MoonValue } from '../ui/moon';
 import { useMoon } from '../core/moon';
 import { MOON_ON } from '../config/seasons';
 import { ChestPic } from '../ui/road';
+import { SeenAll } from '../ui/SeenAll';
 import { Sticker } from '../ui/stickers';
 import { useSeason } from '../ui/useSeason';
 
@@ -49,6 +50,7 @@ export function LockerPodium() {
           <span className="lk-count">
             <b>{owned.length}</b>/{STICKERS.length}
           </span>
+          <SeenAll />
           {owned.length > 0 && (
             <Btn variant="gold" size="s" shine icon={<BrushIcon />} sound="open" onClick={() => push({ kind: 'podium' })}>
               DECORATE

@@ -38,6 +38,12 @@ export interface UpdateEntry {
 
 const LOG: UpdateEntry[] = [
   {
+    version: '2.10.1',
+    date: 'January 1, 2027',
+    title: 'All seen',
+    items: [{ tag: 'better', text: 'Lots of new things in your Locker? One tap on "Mark all seen" clears every NEW at once: outfits, things to wear, eyes and stickers. You do not have to try them on any more.' }],
+  },
+  {
     version: '2.10.0',
     date: 'December 30, 2026',
     title: 'The Peter Purrker Bundle',

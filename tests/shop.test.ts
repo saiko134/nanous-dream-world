@@ -216,6 +216,26 @@ describe('buying', () => {
     expect(g().buy({ kind: 'collection', id: c.id }, priceOfSet(c, g().ownedAccessories, g().ownedSkins).price).ok).toBe(true);
   });
 
+  test('"Mark all seen": nothing is called new any more, and nothing else changes', () => {
+    useGame.setState({ coins: 60000 });
+    g().buy({ kind: 'accessory', id: 'dragonWings' }, 20000);
+    g().buy({ kind: 'style', id: 'eyes:sunset' }, 4500);
+    g().buy({ kind: 'collection', id: SPIDER_SET.id }, 15000);
+    expect(g().newItems).toEqual(expect.arrayContaining(['dragonWings', 'eyes:sunset', 'spiderMan', ...SPIDER_SET.accessories]));
+    const { newItems: fresh, ...before } = g();
+    expect(fresh.length).toBeGreaterThanOrEqual(8);
+    g().clearNew();
+    const { newItems: left, ...after } = g();
+    expect(left).toEqual([]);
+    expect(after).toEqual(before); // still yours, still wearing the same, the same coins
+    // what comes later is new again, and trying one thing on still clears only that one
+    g().buy({ kind: 'style', id: 'pupil:star' }, STYLE_MAP['pupil:star'].price!);
+    g().buy({ kind: 'accessory', id: 'widowHair' }, 8000);
+    expect(g().newItems).toHaveLength(2);
+    g().clearNew('widowHair');
+    expect(g().newItems).toEqual(['pupil:star']);
+  });
+
   test('one thing stays behind the counter until you have enough', () => {
     const wings = thingOf('accessory/dragonWings')!;
     g().hold(wings);

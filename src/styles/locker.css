@@ -122,6 +122,60 @@
 .lk-head > .btn {
   margin-left: auto;
 }
+/* clears every NEW at once */
+.lk-seen {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -3px 0 -3px auto;
+  padding: 4px 11px 5px 6px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #fff, #ffe6ef);
+  box-shadow:
+    0 0 0 2px #ffb6cf,
+    0 3px 0 1.5px rgba(220, 80, 130, 0.42);
+  color: #b02f62;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: transform 140ms;
+}
+/* (easy to hit with a thumb) */
+.lk-seen::after {
+  content: '';
+  position: absolute;
+  inset: -9px -6px;
+}
+.lk-seen:active {
+  transform: translateY(2px) scale(0.97);
+}
+.lk-seen .is-short {
+  display: none;
+}
+/* at the podium it sits on the edge of the paper, next to the block: DECORATE needs its room */
+.lk-tray .lk-seen {
+  position: absolute;
+  top: -42px;
+  right: 11px;
+  margin: 0;
+}
+.lk-tray .lk-seen .is-long {
+  display: none;
+}
+.lk-tray .lk-seen .is-short {
+  display: inline;
+}
+@media (max-width: 359px) {
+  .lk-seen .is-long {
+    display: none;
+  }
+  .lk-seen .is-short {
+    display: inline;
+  }
+}
 .lk-bar {
   display: block;
   height: 9px;

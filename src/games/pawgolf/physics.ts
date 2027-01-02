@@ -21,7 +21,9 @@ export type Mover =
   /** a hand that turns around a point: so far to the front, and so far to the back */
   | { kind: 'spin'; at: P; half: number; tail?: number; speed: number; phase?: number }
   /** something that goes to and fro; `half` = half its length, across its way */
-  | { kind: 'roll'; a: P; b: P; half: number; time: number; phase?: number; r?: number };
+  | { kind: 'roll'; a: P; b: P; half: number; time: number; phase?: number; r?: number }
+  /** something long that drives from a to b, and then comes out at a again */
+  | { kind: 'ride'; a: P; b: P; half: number; time: number; phase?: number; r?: number };
 
 export interface Thimble {
   in: P;
@@ -29,6 +31,8 @@ export interface Thimble {
   /** the way it comes out, and how fast after a normal push */
   angle: number;
   speed: number;
+  /** a cannon: always just as hard, and high through the air */
+  up?: number;
 }
 
 export interface CourseDef {
@@ -53,12 +57,34 @@ export interface CourseDef {
   spools?: readonly (readonly [x: number, z: number, r?: number])[];
   movers?: Mover[];
   /** ribbons that pull the ball along: middle, width, length, angle */
-  ribbons?: readonly { at: P; w: number; d: number; angle: number }[];
+  ribbons?: readonly {
+    at: P;
+    w: number;
+    d: number;
+    angle: number;
+    pull?: number;
+    /** it pulls until the ball goes this fast */
+    top?: number;
+    /** and holds back what is faster, and keeps it in the middle: everybody leaves it the same way */
+    even?: boolean;
+    /** a belt that only takes things along */
+    belt?: boolean;
+  }[];
   thimbles?: Thimble[];
   /** water or mud that slows it down */
   rugs?: Shape[];
   /** ice: it hardly slows down at all */
   ice?: Shape[];
+  /** things that fall over and are gone; `keep` = how much speed is left */
+  pins?: readonly (readonly [x: number, z: number, r?: number, keep?: number])[];
+  /** throws the ball up, and wherever it was touched, always down at `to` */
+  jumps?: readonly { at: P; r: number; up: number; to: P }[];
+  /** air (or water) that pushes a ball that rolls */
+  wind?: readonly { at: P; w: number; d: number; angle: number; push: number }[];
+  /** a part of the floor that turns, and the ball with it */
+  discs?: readonly { at: P; r: number; speed: number }[];
+  /** closed until the ball has rolled over the plate */
+  gate?: { bars: readonly (readonly [P, P])[]; key: P };
 }
 
 export const DT = 1 / 240;
@@ -76,10 +102,15 @@ const BUTTON = 0.34;
 const SPOOL = 0.3;
 const FISH = 0.44;
 const THIMBLE = 0.36;
+const PIN = 0.14;
+const PLATE = 0.42;
+const BAR = 0.1;
+/** how high the wall along the edge is, for a ball in the air */
+const RIM = 0.25;
 const UNDER = 0.62;
 /** how round the corners are where two shapes meet */
 const MELT = 0.5;
-export const SIZES = { button: BUTTON, spool: SPOOL, thimble: THIMBLE, needle: 0.1, reel: 0.24 };
+export const SIZES = { pin: PIN, plate: PLATE, button: BUTTON, spool: SPOOL, thimble: THIMBLE, needle: 0.1, reel: 0.24 };
 
 /* ---------------- shapes ---------------- */
 
@@ -295,6 +326,14 @@ export function ends(m: Mover, t: number): [number, number, number, number] {
     const back = m.tail ?? m.half;
     return [m.at[0] - c * back, m.at[1] - s * back, m.at[0] + c * m.half, m.at[1] + s * m.half];
   }
+  if (m.kind === 'ride') {
+    const u = (((t / m.time + (m.phase ?? 0)) % 1) + 1) % 1;
+    const dx = m.b[0] - m.a[0];
+    const dz = m.b[1] - m.a[1];
+    const l = Math.hypot(dx, dz) || 1;
+    const [x, z, hx, hz] = [m.a[0] + dx * u, m.a[1] + dz * u, (dx / l) * m.half, (dz / l) * m.half];
+    return [x - hx, z - hz, x + hx, z + hz];
+  }
   const u = 0.5 - 0.5 * Math.cos(((t / m.time + (m.phase ?? 0)) % 1) * Math.PI * 2);
   const dx = m.b[0] - m.a[0];
   const dz = m.b[1] - m.a[1];
@@ -330,12 +369,17 @@ export interface Ball {
   pipe: number;
   wait: number;
   over: boolean;
+  /** which pins are gone (one bit each), and whether the gate is open */
+  gone: number;
+  gate: boolean;
+  /** thrown through the air: it goes over the edges until it comes down */
+  fly: boolean;
 }
-export type Bump = 'wall' | 'button' | 'spool' | 'mover' | 'land' | 'fish' | 'thimble' | 'pop' | 'skip' | 'ribbon' | 'in' | 'lost' | 'rest' | 'side';
+export type Bump = 'wall' | 'button' | 'spool' | 'mover' | 'land' | 'fish' | 'thimble' | 'pop' | 'skip' | 'ribbon' | 'in' | 'lost' | 'rest' | 'side' | 'pin' | 'jump' | 'key' | 'gate' | 'wind';
 export type Heard = (what: Bump, hard: number, i: number, nx: number, nz: number) => void;
 
 export function newBall(c: Course, at: P = c.def.tee): Ball {
-  return { x: at[0], y: c.height(at[0], at[1]), z: at[1], vx: 0, vy: 0, vz: 0, state: 'rest', t: 0, since: 0, calm: 0, mark: [at[0], at[1], 0], ground: true, fish: false, pipe: -1, wait: 0, over: false };
+  return { x: at[0], y: c.height(at[0], at[1]), z: at[1], vx: 0, vy: 0, vz: 0, state: 'rest', t: 0, since: 0, calm: 0, mark: [at[0], at[1], 0], ground: true, fish: false, pipe: -1, wait: 0, over: false, gone: 0, gate: false, fly: false };
 }
 /** how fast it leaves for how far the paw was pulled back (0 to 1): the small shots are easier to measure out */
 export const speedOf = (pull: number) => MAX_SPEED * (0.06 + 0.94 * clamp(pull, 0, 1) ** 1.35);
@@ -371,10 +415,14 @@ export function step(c: Course, b: Ball, heard?: Heard) {
     b.z = p.out[1] - Math.sin(p.angle) * 0.45;
     b.y = c.height(b.x, b.z);
     // as hard as it went in, it comes out
-    const out = p.speed * (0.6 + 0.1 * Math.min(8, Math.hypot(b.vx, b.vz)));
+    const out = p.up ? p.speed : p.speed * (0.6 + 0.1 * Math.min(8, Math.hypot(b.vx, b.vz)));
     b.vx = Math.cos(p.angle) * out;
     b.vz = -Math.sin(p.angle) * out;
-    b.vy = 1.4;
+    b.vy = p.up ?? 1.4;
+    if (p.up) {
+      b.y += 0.35;
+      b.fly = true;
+    }
     b.state = 'roll';
     heard?.('pop', p.speed, b.pipe, 0, 0);
   }
@@ -385,6 +433,16 @@ export function step(c: Course, b: Ball, heard?: Heard) {
       b.calm = 0;
       b.since = 0;
       b.mark = [b.x, b.z, 0];
+    }
+    // it rides along on what turns
+    const d = def.discs && discAt(def, b.x, b.z);
+    if (d) {
+      const c0 = Math.cos(d.speed * DT);
+      const s0 = Math.sin(d.speed * DT);
+      const ox = b.x - d.at[0];
+      const oz = b.z - d.at[1];
+      b.x = d.at[0] + ox * c0 - oz * s0;
+      b.z = d.at[1] + ox * s0 + oz * c0;
     }
     return;
   }
@@ -416,6 +474,7 @@ export function step(c: Course, b: Ball, heard?: Heard) {
     const vn = (b.vx * -gx + b.vy - b.vz * gz) / l;
     b.y = h;
     b.ground = true;
+    b.fly = false;
     if (vn < 0) {
       const hard = vn < -1.7;
       if (hard) heard?.('land', -vn, 0, 0, 0);
@@ -424,16 +483,19 @@ export function step(c: Course, b: Ball, heard?: Heard) {
       b.vy += k;
       b.vz += k * -gz;
     }
-    const sp = Math.hypot(b.vx, b.vy, b.vz);
+    const disc = def.discs && discAt(def, b.x, b.z);
+    const fx = disc ? -disc.speed * (b.z - disc.at[1]) : 0;
+    const fz = disc ? disc.speed * (b.x - disc.at[0]) : 0;
+    const sp = Math.hypot(b.vx - fx, b.vy, b.vz - fz);
     let rug = 1;
     if (def.rugs) for (const r of def.rugs) if (away(r, b.x, b.z) < 0) rug = 3.6;
     if (def.ice) for (const r of def.ice) if (away(r, b.x, b.z) < 0) rug = 0.3;
     // (nothing rolls for ever)
     const slow = (ROLL + DRAG * sp) * rug * (b.since > 11 ? 1 + (b.since - 11) : 1) * DT;
     const keep = sp > slow ? (sp - slow) / sp : 0;
-    b.vx *= keep;
+    b.vx = fx + (b.vx - fx) * keep;
     b.vy *= keep;
-    b.vz *= keep;
+    b.vz = fz + (b.vz - fz) * keep;
     if (def.ribbons)
       for (let i = 0; i < def.ribbons.length; i++) {
         const r = def.ribbons[i];
@@ -445,13 +507,21 @@ export function step(c: Course, b: Ball, heard?: Heard) {
         const side = -ox * cz + oz * cx;
         if (Math.abs(along) > r.d / 2 || Math.abs(side) > r.w / 2) continue;
         const v = b.vx * cx + b.vz * cz;
-        if (v < 11.5) {
-          b.vx += cx * 24 * DT;
-          b.vz += cz * 24 * DT;
+        if (v < (r.top ?? 11.5)) {
+          b.vx += cx * (r.pull ?? 24) * DT;
+          b.vz += cz * (r.pull ?? 24) * DT;
         }
         // it also brings the ball a little to its middle
-        b.vx += cz * side * 5 * DT;
-        b.vz += -cx * side * 5 * DT;
+        if (r.even) {
+          const over = Math.max(0, v - (r.top ?? 11.5)) * 14 * DT;
+          const across = -b.vx * cz + b.vz * cx;
+          const fix = (-across * 9 - side * 22) * DT;
+          b.vx += -cx * over - cz * fix;
+          b.vz += -cz * over + cx * fix;
+        } else if (!r.belt) {
+          b.vx += cz * side * 5 * DT;
+          b.vz += -cx * side * 5 * DT;
+        }
         heard?.('ribbon', v, i, 0, 0);
       }
     if (sp < 0.09 && steep * G < ROLL * rug) {
@@ -464,6 +534,34 @@ export function step(c: Course, b: Ball, heard?: Heard) {
       }
     } else b.calm = 0;
   }
+  if (def.wind) {
+    // (what lies nearly still, it leaves alone)
+    const k = b.ground ? clamp((Math.hypot(b.vx, b.vz) - 0.25) / 1.1, 0, 1) : 0.6;
+    for (let i = 0; i < def.wind.length; i++) {
+      const r = def.wind[i];
+      const cx = Math.cos(r.angle);
+      const cz = -Math.sin(r.angle);
+      const ox = b.x - r.at[0];
+      const oz = b.z - r.at[1];
+      if (Math.abs(ox * cx + oz * cz) > r.d / 2 || Math.abs(-ox * cz + oz * cx) > r.w / 2) continue;
+      b.vx += cx * r.push * k * DT;
+      b.vz += cz * r.push * k * DT;
+      heard?.('wind', r.push, i, 0, 0);
+    }
+  }
+  if (def.jumps && b.ground && Math.hypot(b.vx, b.vz) > 0.7)
+    for (let i = 0; i < def.jumps.length; i++) {
+      const { at, r, up, to } = def.jumps[i];
+      if (Math.hypot(b.x - at[0], b.z - at[1]) > r) continue;
+      const long = (up + Math.sqrt(Math.max(0, up * up - 2 * G * (c.height(to[0], to[1]) - b.y)))) / G;
+      b.vx = (to[0] - b.x) / long;
+      b.vz = (to[1] - b.z) / long;
+      b.vy = up;
+      b.y += 0.01;
+      b.ground = false;
+      b.fly = true;
+      heard?.('jump', up, i, 0, 0);
+    }
   if (b.ground && b.since - b.mark[2] > 0.5) {
     if (Math.hypot(b.x - b.mark[0], b.z - b.mark[1]) < 0.035) {
       b.vx = b.vy = b.vz = 0;
@@ -473,8 +571,9 @@ export function step(c: Course, b: Ball, heard?: Heard) {
     }
     b.mark = [b.x, b.z, b.since];
   }
-  // the cushions along the edge
-  if (d > -BALL - 0.12) {
+  // the cushions along the edge (what was thrown up, or comes over a gap, flies over them)
+  const over = (b.fly && b.vy > 0) || ((b.fly || !on) && b.y > c.height(b.x, b.z) + RIM);
+  if (d > -BALL - 0.12 && !over) {
     const list = c.walls.get(key(Math.floor(b.x / CELL), Math.floor(b.z / CELL)));
     if (list) {
       let best = 1e9;
@@ -537,6 +636,38 @@ export function step(c: Course, b: Ball, heard?: Heard) {
       bounce(b, nx, nz, 0.72, 0, 0, 'spool', i, heard);
     });
   if (low && def.movers) movers(c, b, heard);
+  if (low && def.pins)
+    for (let i = 0; i < def.pins.length; i++) {
+      if (b.gone & (1 << i)) continue;
+      const [x, z, r = PIN, keep = 0.95] = def.pins[i];
+      const ox = b.x - x;
+      const oz = b.z - z;
+      const l = Math.hypot(ox, oz);
+      if (l >= r + BALL) continue;
+      b.gone |= 1 << i;
+      heard?.('pin', Math.hypot(b.vx, b.vz), i, ox / (l || 1), oz / (l || 1));
+      b.vx *= keep;
+      b.vz *= keep;
+    }
+  if (def.gate && !b.gate) {
+    const [x, z] = def.gate.key;
+    if (b.ground && Math.hypot(b.x - x, b.z - z) < PLATE) {
+      b.gate = true;
+      heard?.('key', 1, 0, 0, 0);
+    } else if (low)
+      def.gate.bars.forEach(([p, q], i) => {
+        const ex = q[0] - p[0];
+        const ez = q[1] - p[1];
+        const t = clamp(((b.x - p[0]) * ex + (b.z - p[1]) * ez) / (ex * ex + ez * ez), 0, 1);
+        const ox = b.x - p[0] - ex * t;
+        const oz = b.z - p[1] - ez * t;
+        const l = Math.hypot(ox, oz);
+        if (l >= BAR + BALL) return;
+        b.x += (ox / (l || 1)) * (BAR + BALL - l);
+        b.z += (oz / (l || 1)) * (BAR + BALL - l);
+        bounce(b, ox / (l || 1), oz / (l || 1), 0.6, 0, 0, 'gate', i, heard);
+      });
+  }
   if (!b.fish && Math.hypot(b.x - def.fish[0], b.z - def.fish[1]) < FISH) {
     b.fish = true;
     heard?.('fish', 1, 0, 0, 0);
@@ -580,6 +711,10 @@ export function step(c: Course, b: Ball, heard?: Heard) {
     b.state = 'lost';
     heard?.('lost', 1, 0, 0, 0);
   }
+}
+
+function discAt(def: CourseDef, x: number, z: number) {
+  return def.discs!.find((d) => Math.hypot(x - d.at[0], z - d.at[1]) < d.r);
 }
 
 function bounce(b: Ball, nx: number, nz: number, e: number, sx: number, sz: number, what: Bump, i: number, heard?: Heard) {

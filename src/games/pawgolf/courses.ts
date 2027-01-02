@@ -1,19 +1,7 @@
-/** Ten courses of Dudley Golf, each a world of its own. How they look: themes.ts. */
+/** The courses of Dudley Golf, each a world of its own. How they look: themes.ts. */
+import { COURSES_B } from './coursesB';
 import type { CourseDef, P } from './physics';
-
-const UP = Math.PI / 2;
-const LEFT = Math.PI;
-/** from 0 at `a` to 1 at `b`, without corners */
-const ease = (v: number, a: number, b: number) => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const line = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
-/** a round hill (or a bowl, when it is negative) */
-const hill = (x: number, z: number, [cx, cz]: P, r: number, h: number) => {
-  const d = Math.hypot(x - cx, z - cz) / r;
-  return d >= 1 ? 0 : h * (0.5 + 0.5 * Math.cos(d * Math.PI));
-};
+import { LEFT, UP, ease, hill, line } from './slopes';
 
 /** the craters on the moon: where, how wide, how deep */
 export const CRATERS: readonly (readonly [P, number, number])[] = [
@@ -22,7 +10,7 @@ export const CRATERS: readonly (readonly [P, number, number])[] = [
   [[-1.5, -3.55], 0.75, 0.18],
 ];
 
-export const COURSES: CourseDef[] = [
+const COURSES_A: CourseDef[] = [
   {
     name: 'Sunny Shores',
     tip: 'Pull back, aim and let go!',
@@ -83,7 +71,7 @@ export const COURSES: CourseDef[] = [
   {
     name: 'Neon Pinball',
     tip: 'Hit the bumpers. They hit back!',
-    par: 2,
+    par: 3,
     tee: [0, 4.6],
     hole: [0, -3.5],
     fish: [0, -1.0],
@@ -108,7 +96,7 @@ export const COURSES: CourseDef[] = [
     tip: 'The rainbow pulls you along. Jump!',
     par: 2,
     tee: [0, 4.9],
-    hole: [1.25, -4.2],
+    hole: [1.7, -4.0],
     fish: [0, -0.15],
     cat: [-1.55, -5.75],
     floor: -2.8,
@@ -116,18 +104,16 @@ export const COURSES: CourseDef[] = [
       { kind: 'box', at: [0, 3.1], w: 2.4, d: 5.4, r: 1.05 },
       { kind: 'box', at: [0, -3.5], w: 5.2, d: 4.1, r: 1.7 },
     ],
-    open: [
-      [-1.0, 0, 1.0, 1.2],
-      [-2.1, -1.9, 2.1, -0.9],
-    ],
+    open: [[-1.0, 0, 1.0, 1.2]],
     height: (_x, z) => (z > -0.5 ? 0.95 * line(z, 2.9, 0.4) * ease(z, 3.3, 1.9) : 0.3),
-    ribbons: [{ at: [0, 2.3], w: 1.35, d: 2.7, angle: UP }],
-    spools: [[-0.7, -4.1, 0.26]],
+    // however hard you hit it, it flies to the middle of the next island
+    ribbons: [{ at: [0, 2.25], w: 1.9, d: 3.0, angle: UP, top: 5.6, even: true }],
+    spools: [[-1.25, -4.3, 0.26]],
   },
   {
     name: 'Clockwork Tower',
     tip: 'Wait for the right moment.',
-    par: 2,
+    par: 3,
     tee: [0, 4.7],
     hole: [0, -4.1],
     fish: [-1.85, 0.2],
@@ -190,7 +176,7 @@ export const COURSES: CourseDef[] = [
   {
     name: 'Volcano Peak',
     tip: 'Not too hard, not too soft.',
-    par: 2,
+    par: 3,
     tee: [0, 4.6],
     hole: [0, -1.5],
     fish: [0, -3.85],
@@ -203,7 +189,7 @@ export const COURSES: CourseDef[] = [
     // up the volcano: the basket lies in the crater
     height: (x, z) => {
       const d = Math.hypot(x, z + 1.5);
-      return 1.05 * ease(d, 2.25, 0.85) - 0.42 * ease(d, 0.85, 0.25);
+      return 0.85 * ease(d, 2.3, 1.05) - 0.5 * ease(d, 1.05, 0.25);
     },
     spools: [
       [-1.9, -2.6, 0.28],
@@ -213,7 +199,7 @@ export const COURSES: CourseDef[] = [
   {
     name: 'Candy Kingdom',
     tip: 'Everything you have learned!',
-    par: 3,
+    par: 4,
     tee: [-1.7, 5.0],
     hole: [1.5, -4.5],
     fish: [2.0, 1.5],
@@ -225,12 +211,10 @@ export const COURSES: CourseDef[] = [
       { kind: 'pill', a: [1.7, 1.4], b: [1.7, 0.3], r: 0.95 },
       { kind: 'box', at: [0.1, -3.6], w: 5.3, d: 4.0, r: 1.5 },
     ],
-    open: [
-      [0.8, -0.95, 2.6, -0.4],
-      [0.6, -1.95, 2.6, -1.3],
-    ],
+    open: [[0.7, -0.95, 2.7, 0.1]],
     height: (_x, z) => (z > -1.2 ? 0.55 * line(z, 1.1, -0.6) * ease(z, 1.3, 0.4) : 0),
-    ribbons: [{ at: [1.7, 0.5], w: 1.2, d: 1.5, angle: UP }],
+    // it throws everybody onto the cake, just like the rainbow
+    ribbons: [{ at: [1.7, 0.5], w: 1.95, d: 1.9, angle: UP, top: 5.6, even: true }],
     buttons: [
       [-0.55, 2.25, 0.3],
       [0.35, 1.05, 0.3],
@@ -238,3 +222,5 @@ export const COURSES: CourseDef[] = [
     movers: [{ kind: 'roll', a: [-1.5, -3.2], b: [1.5, -3.2], half: 0.55, time: 4.2 }],
   },
 ];
+
+export const COURSES: CourseDef[] = [...COURSES_A, ...COURSES_B];

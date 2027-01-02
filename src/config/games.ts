@@ -58,6 +58,9 @@ export const GAMES: Record<GameId, GameMeta> = {
         levels: [
           'Sunny Shores', 'Lamplight Lane', 'Snowy Summit', 'Neon Pinball', 'Over the Rainbow',
           'Clockwork Tower', 'Grand Prix', 'Moon Hop', 'Volcano Peak', 'Candy Kingdom',
+          'Bowling Night', 'Pirate Bay', 'Mushroom Woods', 'Record Party', 'Tulip Fields',
+          'Coral Reef', 'Knight’s Castle', 'Cat of the Nile', 'Toy Train', 'Spooky Hollow',
+          'Sushi Bar', 'Cherry Blossom', 'Pixel Park', 'Jungle Temple', 'Fun Fair',
         ],
       },
     ],

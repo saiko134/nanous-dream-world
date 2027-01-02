@@ -49,6 +49,19 @@ export interface Theme {
   ribbon?: (g: CanvasRenderingContext2D) => void;
   /** in: lies flat in its hole; out: its mouth to +x */
   portal?: (i: number, s: Site) => { in: THREE.Object3D; out: THREE.Object3D };
+  /** falls over when it is hit */
+  pin?: (r: number, i: number, s: Site) => THREE.Object3D;
+  /** what he says when all of them are gone */
+  cheer?: string;
+  /** throws the ball up */
+  jump?: (r: number, i: number, s: Site) => THREE.Object3D;
+  /** the part of the floor that turns; its top at 0 */
+  disc?: (r: number, i: number, s: Site) => THREE.Object3D;
+  /** lies along x, `long` wide, its foot at 0: it goes down when the ball has been on the plate */
+  gate?: (long: number, s: Site) => THREE.Object3D;
+  plate?: (s: Site) => THREE.Object3D;
+  /** the colour of the stripes in the wind, or of the bubbles in the current */
+  wind?: string;
   /** somebody was hit */
   hit?: (what: 'button' | 'spool', i: number) => void;
 }

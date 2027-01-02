@@ -64,7 +64,7 @@ test('the leaderboard script matches the game levels', () => {
   const [head, , tail] = sql.split(/-- facts:begin\n|-- facts:end\n/);
   const now = `${head}-- facts:begin\n${factsSql()}-- facts:end\n${tail}`;
   if (process.env.UPDATE_FACTS) writeFileSync(FILE, now);
-  expect(Object.keys(facts()).length).toBe(635);
+  expect(Object.keys(facts()).length).toBe(650);
   expect(process.env.UPDATE_FACTS ? now : sql).toBe(now);
 });
 

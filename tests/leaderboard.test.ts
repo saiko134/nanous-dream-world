@@ -59,8 +59,8 @@ beforeAll(async () => {
   await db.exec(sql); // running it twice must be harmless
 });
 
-test('the script knows all 635 levels', async () => {
-  expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(635);
+test('the script knows all 650 levels', async () => {
+  expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(650);
 });
 
 test('the endless games rank the best run, everything else ranks trophies', () => {
@@ -493,7 +493,7 @@ test('Dudley Golf carries on with what was earned in Dream Rooms, here and on th
   const one = { level_id: 'pg-001', challenges: [true, true], time_ms: 9000, moves: COURSES[0].par + 1 };
   const JO = '00000000-0000-4000-8000-000000000011';
   await db.exec(`insert into auth.users values ('${JO}')`);
-  await submit(JO, { name: 'Liv', results: [one, { ...one, level_id: 'pg-011' }] });
+  await submit(JO, { name: 'Liv', results: [one, { ...one, level_id: 'pg-026' }] });
   expect(await row(JO)).toMatchObject({ pg_trophies: 35, pg_completed: 1 });
   // put back in Dudley Golf; and another pace for who had none of it yet
   await db.query("select public.set_pace('Liv', 0.5)");

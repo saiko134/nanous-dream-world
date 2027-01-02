@@ -45,7 +45,7 @@ describe('all the stars', () => {
     const records = played('pawgolf', levelCount('pawgolf'));
     expect(percent(tally({ records, flags: {} }, 'pawgolf'))).toBe(100);
     const last = levelId('pawgolf', 7);
-    expect(percent(tally({ records: { ...records, [last]: rec(true, false) }, flags: {} }, 'pawgolf'))).toBe(96);
+    expect(percent(tally({ records: { ...records, [last]: rec(true, false) }, flags: {} }, 'pawgolf'))).toBe(98);
   });
   test('the worlds add up to the whole game', () => {
     const s = { records: played('colorsort', 61, true, false), flags: {} };

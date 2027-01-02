@@ -105,6 +105,11 @@ export class GolfGame {
   private springs: number[];
   private knocks: number[];
   private pops: number[];
+  private leaps: number[];
+  /** pins on their way through the air */
+  private flying: { o: THREE.Object3D; v: THREE.Vector3; w: THREE.Vector3; t: number }[] = [];
+  /** the gate: 0 is closed, 1 open */
+  private gateT = 0;
   private fishT = -1;
   private flagUp = 0;
   private late: { at: number; f: () => void }[] = [];
@@ -156,6 +161,7 @@ export class GolfGame {
     this.springs = this.world.buttons.map(() => 1);
     this.knocks = this.world.spools.map(() => 1);
     this.pops = this.world.outs.map(() => 1);
+    this.leaps = this.world.jumps.map(() => 1);
 
     this.cat = new Cat(look, { lod: 'high' });
     this.cat.root.position.set(this.def.cat[0], 0.06, this.def.cat[1]);
@@ -565,6 +571,59 @@ export class GolfGame {
         this.sound('djWhee', { pitch: 1.1, gain: 0.7 }, 1.2);
         if (Math.random() < 0.08) this.fx.burst('dot', at, { n: 2, color: '#ffd9ec', size: 0.1, speed: 0.3, up: 0.6, life: 0.4, spread: 0.2 });
         break;
+      case 'pin': {
+        const o = this.world.pins[i];
+        const [vx, vz] = [b.vx * 0.42 - nx * hard * 0.3, b.vz * 0.42 - nz * hard * 0.3];
+        this.flying.push({ o, v: new THREE.Vector3(vx, 2.2 + hard * 0.24 + Math.random(), vz), w: new THREE.Vector3(vz * 2.4, (Math.random() - 0.5) * 6, -vx * 2.4), t: 0 });
+        this.sound('homeKnock', { pitch: 1.35 + (i % 5) * 0.12, gain: clamp(hard / 7, 0.35, 1) }, 0.02);
+        this.sound('golfWall', { pitch: 0.7, gain: 0.6 }, 0.06);
+        this.fx.burst('puff', at, { n: 4, color: this.theme.dust, size: 0.16, speed: 0.9, up: 0.9, life: 0.4, spread: 0.15, gravity: 0.5 });
+        if (hard > 4) this.bang(at, 0.5 + hard * 0.05);
+        if (!this.calmMotion) this.shake = Math.max(this.shake, 0.12 + hard * 0.02);
+        haptic('light');
+        dent(0.22);
+        if (b.gone === 2 ** this.def.pins!.length - 1 && this.theme.cheer) {
+          const word = this.theme.cheer;
+          this.after(0.25, () => {
+            if (this.snap.phase !== 'roll') return;
+            this.say(word);
+            sfx('djPurrfect');
+            haptic('success');
+            this.cat.play('victory');
+            this.fx.burst('confetti', v1.set(o.position.x, 1, o.position.z), { n: 46, size: 0.17, speed: 2, up: 4.6, life: 1.5, spread: 0.6, gravity: 5 });
+          });
+        }
+        break;
+      }
+      case 'jump':
+        this.leaps[i] = 0;
+        this.stitch(false, true);
+        this.sound('djSpring', { pitch: 0.8 + i * 0.12, gain: 1 });
+        this.sound('djWhee', { pitch: 1.05 + i * 0.1, gain: 0.8 }, 0.4);
+        haptic('medium');
+        this.wave(b.x, b.y, b.z, 1.5, 0.4);
+        this.fx.burst('star', at, { n: 12, colors: ['#ffffff', '#ffe46b'], size: 0.18, speed: 1.6, up: 2.2, life: 0.55, spread: 0.2 });
+        dent(0.5);
+        if (!this.cat.isJumping) this.cat.play('happy');
+        break;
+      case 'key':
+        this.sound('homeLampOn', { gain: 1 });
+        this.after(0.12, () => sfx('homeSlide', { pitch: 0.7 }));
+        this.after(0.3, () => sfx('djPurrfect', { gain: 0.8 }));
+        haptic('success');
+        this.say('The gate is open!');
+        this.wave(b.x, b.y, b.z, 1.6, 0.5, '#ffe46b');
+        this.cat.play('happy');
+        break;
+      case 'gate':
+        this.sound('golfWall', { pitch: clamp(hard / 11, 0.05, 1), gain: 1 }, 0.07);
+        this.sound('homeKnock', { pitch: 0.7, gain: clamp(hard / 5, 0.2, 1) }, 0.07);
+        if (hard > 1.5) this.say('Closed! Find the paw');
+        dent(0.2);
+        break;
+      case 'wind':
+        this.sound('djWhee', { pitch: 0.7, gain: 0.3 }, 2.2);
+        break;
       case 'thimble':
         sfx('homeSlide', { pitch: 1.3 });
         haptic('light');
@@ -611,6 +670,8 @@ export class GolfGame {
     this.ball = newBall(this.course, this.from);
     this.ball.t = old.t;
     this.ball.fish = old.fish;
+    this.ball.gone = old.gone;
+    this.ball.gate = old.gate;
     this.ballHolder.visible = true;
     this.place();
     this.stitch(true);
@@ -736,6 +797,8 @@ export class GolfGame {
     // the swing of the paw, and then the ball
     const s = this.swing;
     const back = (q: number) => BALL + 0.1 + q * 0.95;
+    // (what lies on something that turns, turns along until he hits it)
+    if (s && !s.hit) this.from = [ball.x, ball.z];
     if (s) {
       // first a little further back, then as fast as lightning, and it stops for a moment on the ball
       const WIND = 0.045 + s.pull * 0.075;
@@ -871,6 +934,30 @@ export class GolfGame {
       const u = (this.knocks[i] = Math.min(1, this.knocks[i] + dt * 2));
       g.rotation.z = Math.exp(-u * 5) * Math.sin(u * 26) * 0.14;
     });
+    world.jumps.forEach((g, i) => {
+      if (this.leaps[i] >= 1) return;
+      const u = (this.leaps[i] = Math.min(1, this.leaps[i] + dt * 1.5));
+      const w = Math.exp(-u * 5) * Math.cos(u * 26);
+      g.scale.set(1 + w * 0.2, 1 - w * 0.5, 1 + w * 0.2);
+    });
+    for (const f of this.flying) {
+      if (!f.o.visible) continue;
+      f.t += dt;
+      f.v.y -= 11 * dt;
+      f.o.position.addScaledVector(f.v, dt);
+      f.o.rotation.x += f.w.x * dt;
+      f.o.rotation.y += f.w.y * dt;
+      f.o.rotation.z += f.w.z * dt;
+      f.o.scale.setScalar(Math.max(0.001, 1 - clamp((f.t - 0.65) / 0.35, 0, 1)));
+      if (f.t > 1) f.o.visible = false;
+    }
+    world.discs.forEach((g, i) => (g.rotation.y = -this.def.discs![i].speed * b.t));
+    if (b.gate && this.gateT < 1) {
+      this.gateT = Math.min(1, this.gateT + dt * 1.1);
+      for (const g of world.bars) g.children[0].position.y = -1.9 * easeInOutCubic(this.gateT);
+      if (world.plate) world.plate.children[0].position.y = -0.045 * Math.min(1, this.gateT * 5);
+      if (this.gateT >= 1) for (const g of world.bars) g.visible = false;
+    }
     world.outs.forEach((g, i) => {
       if (b.state === 'thimble' && b.pipe === i) {
         const w = Math.sin(this.t * 42) * 0.07;
@@ -886,6 +973,7 @@ export class GolfGame {
       const [ax, az, bx, bz] = ends(m, b.t);
       const x = m.kind === 'spin' ? m.at[0] : (ax + bx) / 2;
       const z = m.kind === 'spin' ? m.at[1] : (az + bz) / 2;
+      // (a train drives on through its tunnel, also where there is no land)
       const r = m.kind === 'spin' ? 0.2 + i * 0.13 : (m.r ?? 0.24);
       g.position.set(x, course.height(x, z) + r, z);
       g.rotation.y = -Math.atan2(bz - az, bx - ax);

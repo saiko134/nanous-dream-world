@@ -12,7 +12,7 @@ type B = ModelBuilder;
 
 /* ================= 1. the beach ================= */
 
-function palm(rnd: () => number, h = 2.6) {
+export function palm(rnd: () => number, h = 2.6) {
   const g = new THREE.Group();
   const lean = 0.5 + rnd() * 0.5;
   g.add(

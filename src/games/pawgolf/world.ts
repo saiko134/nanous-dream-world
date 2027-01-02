@@ -91,12 +91,64 @@ function goldfish() {
   return g;
 }
 
+/** the wind: stripes that fly over the land, always in the direction it blows */
+function wind(c: Course, r: { at: readonly [number, number]; w: number; d: number; angle: number; push: number }, color: string, time: { value: number }) {
+  const N = Math.round(r.w * r.d * 2.4) + 4;
+  const rnd = mulberry32(N);
+  const pos: number[] = [];
+  const k: number[] = [];
+  const idx: number[] = [];
+  const fx = Math.cos(r.angle);
+  const fz = -Math.sin(r.angle);
+  for (let i = 0; i < N; i++) {
+    const side = ((i + 0.5) / N - 0.5) * r.w * 0.94;
+    const [off, fast, long, high] = [rnd(), 0.75 + rnd() * 0.5, 0.5 + rnd() * 0.55, 0.1 + rnd() * 0.34];
+    for (let j = 0; j <= 8; j++)
+      for (const s of [-1, 1]) {
+        pos.push(j / 8, s, side);
+        k.push(off, fast, long, high);
+      }
+    for (let j = 0; j < 8; j++) {
+      const a = i * 18 + j * 2;
+      idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('k', new THREE.Float32BufferAttribute(k, 4));
+  g.setIndex(idx);
+  const m = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: { t: time, tint: { value: new THREE.Color(color) } },
+      vertexShader: `uniform float t; attribute vec4 k; varying float vA; varying float vS;
+void main(){ float u=fract(k.x+t*k.y*${(0.16 + r.push * 0.05).toFixed(3)}); float head=mix(-.5,.5,u)*${(r.d + 0.6).toFixed(2)}; float s=head-position.x*k.z; float w=.026*position.y*(1.-position.x*.75);
+ float curl=sin(s*3.+k.x*20.+t*2.)*.07; vec2 f=vec2(${fx.toFixed(4)},${fz.toFixed(4)}); vec2 n=vec2(-f.y,f.x); vec2 p=vec2(${r.at[0].toFixed(3)},${r.at[1].toFixed(3)})+f*s+n*(position.z+curl+w);
+ vA=(1.-position.x)*smoothstep(0.,.15,u)*smoothstep(1.,.85,u); vS=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(p.x,${c.height(...(r.at as [number, number])).toFixed(3)}+k.w,p.y,1.); }`,
+      fragmentShader: `uniform vec3 tint; varying float vA; varying float vS; void main(){ gl_FragColor=vec4(tint,vA*.85*(1.-vS*vS*.5));
+#include <colorspace_fragment>
+}`,
+    }),
+  );
+  m.frustumCulled = false;
+  m.renderOrder = 3;
+  return m;
+}
+
 export interface World {
   group: THREE.Group;
   buttons: THREE.Object3D[];
   spools: THREE.Object3D[];
   movers: THREE.Object3D[];
   outs: THREE.Object3D[];
+  pins: THREE.Object3D[];
+  jumps: THREE.Object3D[];
+  discs: THREE.Object3D[];
+  bars: THREE.Object3D[];
+  plate: THREE.Object3D | null;
   fish: THREE.Group;
   flag: ReturnType<typeof flag>;
   tick: (t: number, dt: number) => void;
@@ -183,6 +235,16 @@ export function makeWorld(c: Course, look: Theme, n: number): World {
     const g = new THREE.Group().add(k.out);
     return add(g, p.out[0], c.height(p.out[0], p.out[1]), p.out[1], p.angle);
   });
+  const pins = (def.pins ?? []).map(([x, z, r = SIZES.pin], i) => stand(x, z, look.pin!(r, i, site)));
+  const jumps = (def.jumps ?? []).map((j, i) => stand(j.at[0], j.at[1], look.jump!(j.r, i, site)));
+  const discs = (def.discs ?? []).map((d, i) => add(shaded(look.disc!(d.r, i, site), false), d.at[0], c.height(...(d.at as [number, number])) + 0.012, d.at[1]));
+  for (const r of def.wind ?? []) group.add(wind(c, r, look.wind ?? '#ffffff', time));
+  const bars = (def.gate?.bars ?? []).map(([p, q]) => {
+    const g = new THREE.Group().add(look.gate!(Math.hypot(q[0] - p[0], q[1] - p[1]), site));
+    const [x, z] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+    return add(g, x, c.height(x, z), z, -Math.atan2(q[1] - p[1], q[0] - p[0]));
+  });
+  const plate = def.gate ? stand(def.gate.key[0], def.gate.key[1], look.plate!(site)) : null;
   const fish = add(goldfish(), def.fish[0], 0, def.fish[1]);
   const fl = flag(n, look.flag);
   add(fl.group, def.hole[0], c.height(def.hole[0], def.hole[1]) - DEEP + 0.05, def.hole[1]);
@@ -193,6 +255,11 @@ export function makeWorld(c: Course, look: Theme, n: number): World {
     spools,
     movers,
     outs,
+    pins,
+    jumps,
+    discs,
+    bars,
+    plate,
     fish,
     flag: fl,
     tick(now, dt) {

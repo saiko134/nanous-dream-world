@@ -39,6 +39,19 @@ export interface UpdateEntry {
 
 const LOG: UpdateEntry[] = [
   {
+    version: '3.4.0',
+    date: 'January 2, 2027',
+    title: 'Fifteen new courses',
+    show: { skins: [], golf: true, button: 'To the courses', to: 'pawgolf' },
+    items: [
+      { tag: 'new', text: 'Dudley Golf has 15 new courses, 25 in all. Bowl a strike, shoot out of a pirate cannon, bounce on mushrooms, ride on a record and mind the toy trains.' },
+      { tag: 'new', text: 'New things to play with: gates with a paw that opens them, wind, currents, trampolines, blocks to smash and floors that turn.' },
+      { tag: 'better', text: 'Goals are easier to reach. Neon Pinball, Clockwork Tower, Volcano Peak and Candy Kingdom give you one stroke more.' },
+      { tag: 'better', text: 'Over the Rainbow is a lot friendlier: the rainbow carries the ball calmly to the other side.' },
+      { tag: 'better', text: 'Jumping feels better: a ball in the air flies over the edges, and a trampoline always throws it to the other side.' },
+    ],
+  },
+  {
     version: '3.3.1',
     date: 'January 2, 2027',
     title: 'Golden pieces',

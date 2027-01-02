@@ -5,7 +5,7 @@
  *
  * Kind on purpose: a chest you have reached stays yours, also when the week or
  * the season is over, and with enough doubles you always get the picture you
- * are missing. The golden one of a page is rare: it only comes from big chests
+ * are missing. The golden one of a page is special: it only comes from big chests
  * and chests of the week, so an outfit is something to work towards.
  */
 import { ALBUM, PICTURE_MAP, SET_MAP, liveVolume, panelsOf, piecesOf, setOf, wallVolume, type AlbumSet, type Picture, type Volume } from '../config/album';
@@ -240,6 +240,17 @@ export function giveMissing(r: RoadState, vol: Volume, rnd: () => number): { roa
   if (!order.length) return null;
   const ids = order.sort((a, b) => a.at - b.at).map((x) => x.id);
   return { road: { ...r, pics: [...r.pics, ...ids] }, loot: { kind: 'pieces', vol, ids } };
+}
+/** This many golden pieces you do not have yet, from the pages you are furthest with; fewer when there are no more. */
+export function giveGold(r: RoadState, vol: Volume, n: number): { road: RoadState; ids: string[] } {
+  const first = followed(r)?.id;
+  const ids = panelsOf(vol)
+    .map((s, i) => ({ id: s.pictures.find((p) => p.gold && !r.pics.includes(p.id))?.id, at: (s.id === first ? 100 : 0) + countIn(r, s) - i / 100 }))
+    .filter((x): x is { id: string; at: number } => !!x.id)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, n)
+    .map((x) => x.id);
+  return { road: ids.length ? { ...r, pics: [...r.pics, ...ids] } : r, ids };
 }
 /** all coins in it, doubles that were paid out included */
 export const lootCoins = (loot: Loot[]) => loot.reduce((n, l) => n + (l.kind === 'coins' ? l.amount : l.kind === 'picture' ? (l.coins ?? 0) : 0), 0);

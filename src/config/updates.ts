@@ -39,6 +39,15 @@ export interface UpdateEntry {
 
 const LOG: UpdateEntry[] = [
   {
+    version: '3.3.1',
+    date: 'January 2, 2027',
+    title: 'Golden pieces',
+    items: [
+      { tag: 'new', text: 'Dudley is on his way with a golden parcel for everybody: two golden pieces for your painting, for free!' },
+      { tag: 'better', text: 'Golden pieces are a lot less rare. Big and weekly chests hold one more than twice as often, even the first chest of the week can have one now, and 35 doubles are a golden piece of your choice, no longer 45.' },
+    ],
+  },
+  {
     version: '3.3.0',
     date: 'January 2, 2027',
     title: 'Dudley Golf',

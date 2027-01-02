@@ -19,7 +19,7 @@ import { milestoneFlag, waitingMilestones } from '../config/collector';
 import { MOON_STEPS, openedFlag, reachedFlag, type MoonStep } from '../config/moon';
 import { SEEN_FLAG } from '../config/updates';
 import { cleanPass, leftBehind, countTowards, energyForBlocks, energyForJump, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
-import { cleanGifts, type Gift } from './gifts';
+import { GOLD_GIFT, cleanGifts, type Gift } from './gifts';
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
 import { HAPPY_COINS, type FoodId } from '../config/home';
 import type { BossKind } from '../config/bosses';
@@ -30,11 +30,11 @@ import { cleanWheel, freshWheel, turnWheel, type Turn, type WheelState } from '.
 import { FINALE_COINS, HAT, HAT_FLAG, HAT_YEAR, finaleFlag, newYear } from '../config/newyear';
 import { cleanStuff, cosyOf, fitsSlot, have, isOpen, levelOf, type Thing } from './layout';
 import { afterGame, cleanHome, dayOf, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
-import { SET_MAP, type AlbumSet } from '../config/album';
+import { SET_MAP, liveVolume, type AlbumSet } from '../config/album';
 import { BEN_GONE, benNow } from '../config/bigben';
 import { cleanBen, cogsOfRun, freshBen, hoursWaiting, openHours, turnByLevel, turnByPoints, type BenState } from './bigben';
 import type { ChestKind } from '../config/road';
-import { cleanRoad, countOnRoad, feedRoad, finished, freshRoad, giveMissing, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
+import { cleanRoad, countOnRoad, feedRoad, finished, freshRoad, giveGold, giveMissing, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
 
 export interface LevelRecord {
   completed: boolean;
@@ -297,6 +297,8 @@ interface Actions {
   claimNote(at: number): PassReward | null;
   /** opens a present with coins: the coins are in the save; false when it was open already */
   openGift(id: string): boolean;
+  /** the golden pieces that Dudley brings everybody, once; null when they were opened before */
+  openGold(): { ids: string[]; coins: number } | null;
   setPodium(list: PlacedSticker[]): void;
   /** stars a game, or takes the star away again */
   toggleFav(game: GameId): void;
@@ -972,6 +974,16 @@ export const useGame = create<SaveState & Actions>()(
         if (!gift) return false;
         set({ gifts: s.gifts.map((g) => (g === gift ? { ...g, open: true } : g)), coins: s.coins + gift.coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + gift.coins } });
         return true;
+      },
+
+      openGold() {
+        const s = get();
+        const vol = liveVolume();
+        if (!vol || s.flags[GOLD_GIFT.flag]) return null;
+        const { road, ids } = giveGold(s.road, vol, GOLD_GIFT.pieces);
+        const coins = (GOLD_GIFT.pieces - ids.length) * GOLD_GIFT.coins;
+        set({ road, flags: { ...s.flags, [GOLD_GIFT.flag]: true }, coins: s.coins + coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins } });
+        return { ids, coins };
       },
 
       setPodium(list) {

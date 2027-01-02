@@ -85,10 +85,10 @@ export interface ChestFill {
 }
 export const CHESTS: Record<ChestKind, ChestFill> = {
   small: { pictures: 1, gold: 0, coins: [80, 240], jackpot: 0.05, lucky: 0.05, decor: 0.6, worth: [40, 260] },
-  big: { pictures: 2, gold: 0.08, coins: [500, 900], jackpot: 0.1, lucky: 0, decor: 1, worth: [250, 900] },
-  week1: { pictures: 1, gold: 0, coins: [250, 450], jackpot: 0.06, lucky: 0.1, decor: 1, worth: [80, 320] },
-  week2: { pictures: 2, gold: 0.04, coins: [500, 900], jackpot: 0.1, lucky: 0.25, decor: 1, worth: [200, 640] },
-  week3: { pictures: 2, gold: 0.15, coins: [1200, 2000], jackpot: 0.15, lucky: 1, decor: 1, worth: [600, 1400] },
+  big: { pictures: 2, gold: 0.2, coins: [500, 900], jackpot: 0.1, lucky: 0, decor: 1, worth: [250, 900] },
+  week1: { pictures: 1, gold: 0.1, coins: [250, 450], jackpot: 0.06, lucky: 0.1, decor: 1, worth: [80, 320] },
+  week2: { pictures: 2, gold: 0.15, coins: [500, 900], jackpot: 0.1, lucky: 0.25, decor: 1, worth: [200, 640] },
+  week3: { pictures: 2, gold: 0.4, coins: [1200, 2000], jackpot: 0.15, lucky: 1, decor: 1, worth: [600, 1400] },
 };
 /** how much more a jackpot is */
 export const JACKPOT = 5;
@@ -101,13 +101,14 @@ export const LUCKY_COINS = 1500;
 
 /** doubles you hand in for one missing picture of your own choice, and for a golden one */
 export const SWAP = 6;
-export const GOLD_SWAP = 45;
+export const GOLD_SWAP = 35;
 /** a double when there is nothing left to swap for */
 export const DOUBLE_COINS = 30;
 /**
  * How often a picture comes from the page you follow, how often it is certainly
  * a new one, and how often a golden picture is the one of the page you follow.
- * An outfit takes about 60 chests, a whole painting about 200 (tests/road):
+ * An outfit takes about 35 chests, a whole painting about 135 (tests/road;
+ * before 3.3.1, when golden ones were rarer, 60 and 230):
  * whoever wears one has really travelled.
  */
 export const ODDS = { followed: 0.24, fresh: 0.05, goldFollowed: 0.6 } as const;

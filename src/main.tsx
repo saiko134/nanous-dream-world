@@ -25,7 +25,7 @@ import './styles/bigben.css';
 import { createRoot } from 'react-dom/client';
 import { PASS } from './config/battlepass';
 import { BEN_PREVIEW } from './config/bigben';
-import { COINS_PREVIEW, GIFT_PREVIEW, LONDON_PREVIEW, MOON_PREVIEW } from './config/seasons';
+import { COINS_PREVIEW, GIFT_PREVIEW, GOLD_PREVIEW, LONDON_PREVIEW, MOON_PREVIEW } from './config/seasons';
 import { useGame } from './core/store';
 import { App } from './App';
 import { SafetyNet } from './ui/SafetyNet';
@@ -51,6 +51,7 @@ watchRest();
 if (LONDON_PREVIEW && !useGame.getState().profile) useGame.getState().createProfile('Visitor');
 if (GIFT_PREVIEW && !useGame.getState().present) useGame.setState({ present: { id: 'preview', open: true } });
 if (COINS_PREVIEW && !useGame.getState().gifts.length) useGame.setState({ gifts: [{ id: 'preview', coins: 1250, open: false }] });
+if (GOLD_PREVIEW) useNav.getState().push({ kind: 'delivery' });
 if (MOON_PREVIEW !== null) void import('./core/moonPreview').then((m) => m.fillMoon(MOON_PREVIEW!));
 if (BEN_PREVIEW !== null) void import('./services/bigben').then((m) => m.previewClock());
 // the colours of the season (styles/london.css)

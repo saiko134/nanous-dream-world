@@ -26,6 +26,7 @@ import {
   feedRoad,
   followed,
   freshRoad,
+  giveGold,
   nextWeek,
   openChest,
   roadProgress,
@@ -192,10 +193,10 @@ describe('the road', () => {
       whole += n / RUNS;
     }
     // chests of the road only: the ones of the week come on top
-    expect(first).toBeGreaterThan(50);
-    expect(first).toBeLessThan(85);
-    expect(whole).toBeGreaterThan(190);
-    expect(whole).toBeLessThan(300);
+    expect(first).toBeGreaterThan(25);
+    expect(first).toBeLessThan(45);
+    expect(whole).toBeGreaterThan(110);
+    expect(whole).toBeLessThan(165);
   });
 
   test('a golden picture never comes out of an ordinary chest, and only as a new one', () => {
@@ -214,11 +215,11 @@ describe('the road', () => {
         r = o.road;
       }
     }
-    expect([seen.small, seen.week1]).toEqual([0, 0]);
-    // 8 big chests in a run, about one in twelve
-    expect(seen.big).toBeGreaterThan(10);
-    expect(seen.big).toBeLessThan(45);
-    expect(seen.week3 + seen.week2).toBeGreaterThan(1);
+    expect(seen.small).toBe(0);
+    // 8 big chests in a run, one in five
+    expect(seen.big).toBeGreaterThan(38);
+    expect(seen.big).toBeLessThan(90);
+    expect(seen.week3 + seen.week2 + seen.week1).toBeGreaterThan(15);
   });
 
   test('with everything found, a chest still pays', () => {
@@ -229,6 +230,21 @@ describe('the road', () => {
     expect(o.loot.filter((l) => l.kind === 'picture').every((l) => l.kind === 'picture' && l.coins === DOUBLE_COINS)).toBe(true);
     const purse = o.loot.find((l) => l.kind === 'coins')!;
     expect(purse.kind === 'coins' && purse.amount).toBeGreaterThanOrEqual(CHESTS.big.coins[0] + BIG_AFTER);
+  });
+});
+
+describe('golden pieces for everybody', () => {
+  const golden = PICTURES.filter((p) => p.gold && setOf(p.id).vol === 2).map((p) => p.id);
+  test('two you do not have, first of the page you are furthest with', () => {
+    const r: RoadState = { ...freshRoad(), pics: ['honey-1', 'honey-2', 'toys-1', 'toys-8'] };
+    const a = giveGold(r, 2, 2);
+    expect(a.ids).toHaveLength(2);
+    expect(a.ids[0]).toBe('honey-8');
+    expect(a.ids).not.toContain('toys-8');
+    for (const id of a.ids) expect(golden).toContain(id);
+    expect(a.road.pics).toEqual([...r.pics, ...a.ids]);
+    expect(giveGold({ ...r, pics: golden.slice(1) }, 2, 2).ids).toEqual([golden[0]]);
+    expect(giveGold({ ...r, pics: golden }, 2, 2)).toMatchObject({ ids: [], road: { pics: golden } });
   });
 });
 

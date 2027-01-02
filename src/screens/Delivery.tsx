@@ -3,6 +3,9 @@
  * dusk, with the parcel in his mouth (src/scenes/delivery.ts). Three taps and
  * it is open. The coins are in the save at the last tap; whoever closes the
  * game before that finds him on his way again the next time.
+ *
+ * In a golden parcel there are golden pieces of the painting (GOLD_GIFT in
+ * core/gifts.ts): everybody gets those, once.
  */
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -10,7 +13,9 @@ import '../styles/delivery.css';
 import { useNav, usePlayerLook } from '../app/nav';
 import { audio } from '../core/audio/engine';
 import { haptic, sfx } from '../core/feedback';
-import { giftOnItsWay } from '../core/gifts';
+import { PICTURE_MAP, liveVolume, setOf } from '../config/album';
+import { GOLD_GIFT, giftOnItsWay } from '../core/gifts';
+import { giveGold } from '../core/road';
 import { useGame } from '../core/store';
 import { formatNumber, prefersReducedMotion } from '../core/util';
 import { Delivery, type Part } from '../scenes/delivery';
@@ -22,14 +27,30 @@ import { Letters } from '../ui/LootReveal';
 
 const HITS = 3;
 const CALL = ['Tap the present!', 'Again!', 'One more!'];
+interface Present {
+  /** null: the golden one */
+  id: string | null;
+  gold: string[];
+  coins: number;
+}
+function present(): Present | null {
+  const s = useGame.getState();
+  const own = giftOnItsWay(s.gifts);
+  if (own) return { id: own.id, gold: [], coins: own.coins };
+  const vol = liveVolume();
+  if (!vol || s.flags[GOLD_GIFT.flag]) return null;
+  const gold = giveGold(s.road, vol, GOLD_GIFT.pieces).ids;
+  return { id: null, gold, coins: (GOLD_GIFT.pieces - gold.length) * GOLD_GIFT.coins };
+}
 type Act = Extract<Part, 'walk' | 'ready' | 'open' | 'done'>;
 
 export default function DeliveryScreen() {
   const pop = useNav((s) => s.pop);
+  const push = useNav((s) => s.push);
   const look = usePlayerLook();
   const name = useGame((s) => s.profile?.name ?? '');
   // the one he carries stays the same, also once it is open
-  const [gift] = useState(() => giftOnItsWay(useGame.getState().gifts));
+  const [gift] = useState(present);
   const [act, setAct] = useState<Act>('walk');
   const [hits, setHits] = useState(0);
   const [count, setCount] = useState(0);
@@ -52,7 +73,7 @@ export default function DeliveryScreen() {
 
   useEffect(() => {
     if (!gift) return;
-    const d = new Delivery(look, { onReady: () => go('ready') });
+    const d = new Delivery(look, { onReady: () => go('ready') }, gift.gold);
     show.current = d;
     if (import.meta.env.DEV) Object.assign(window, { __delivery: d });
     handle.current = stage.attach(box.current!, { scene: d.scene, camera: d.camera, maxPixelRatio: 2, shadowEvery: 2, warmUp: true, heavy: true, resize: d.resize, update: d.update });
@@ -88,7 +109,8 @@ export default function DeliveryScreen() {
     d.poke();
     light(0.08 + n * 0.06, 260);
     if (n < HITS) return;
-    useGame.getState().openGift(gift.id);
+    if (gift.id) useGame.getState().openGift(gift.id);
+    else useGame.getState().openGold();
     later(420, () => {
       go('open');
       d.open();
@@ -106,9 +128,19 @@ export default function DeliveryScreen() {
     });
   };
   const thanks = () => {
+    if (!gift.coins) {
+      sfx('pieceClick');
+      return pop();
+    }
     sfx('purchase');
     coinShower(root.current!.querySelector('.dl-sum'), 18, 0.5);
     later(620, pop);
+  };
+  /** straight to the page of the painting where the first one lies */
+  const look2 = () => {
+    sfx('pieceClick');
+    pop();
+    push({ kind: 'road', view: 'album', page: setOf(gift.gold[0]).id });
   };
   const tap = (e: React.PointerEvent) => {
     const h = handle.current;
@@ -132,7 +164,13 @@ export default function DeliveryScreen() {
             </h2>
           </>
         )}
-        {(act === 'open' || act === 'done') && (
+        {(act === 'open' || act === 'done') && gift.gold.length > 0 && (
+          <div className="dl-gold" role="status">
+            <h2 className="t-stroke">{gift.gold.length > 1 ? `${gift.gold.length} golden pieces!` : 'A golden piece!'}</h2>
+            <p>for your painting</p>
+          </div>
+        )}
+        {(act === 'open' || act === 'done') && !gift.gold.length && (
           <div className="dl-sum" role="status" aria-label={`${formatNumber(gift.coins)} coins`}>
             <CoinIcon className="dl-coin" />
             <b className="t-stroke">
@@ -142,6 +180,22 @@ export default function DeliveryScreen() {
         )}
       </div>
       <div className="dl-foot">
+        {act === 'done' && gift.gold.length > 0 && (
+          <ul className="dl-names">
+            {gift.gold.map((id) => (
+              <li key={id}>
+                <b>{PICTURE_MAP[id].name}</b>
+                <small>{setOf(id).name}</small>
+              </li>
+            ))}
+            {gift.coins > 0 && (
+              <li>
+                <b>+{formatNumber(gift.coins)}</b>
+                <small>coins</small>
+              </li>
+            )}
+          </ul>
+        )}
         {act === 'ready' && hits < HITS && (
           // also for who plays with a keyboard
           <button className="dl-call" key={hits} onClick={hit}>
@@ -152,6 +206,11 @@ export default function DeliveryScreen() {
           <Btn variant="gold" size="l" className="dl-thanks" onClick={thanks}>
             Thank you, Dudley!
           </Btn>
+        )}
+        {act === 'done' && gift.gold.length > 0 && (
+          <button className="dl-look" onClick={look2}>
+            See my painting
+          </button>
         )}
       </div>
     </div>

@@ -17,6 +17,8 @@ import { dreamyLights } from '../three/stage';
 import { makePillar } from './chestFx';
 import { Burst, EveningBuilder, drift, glow } from './garden';
 import { backdrop, lighthouse } from './shore';
+import { PICTURE_MAP, placeOf, setOf } from '../config/album';
+import { drawPiece, loadPanel, pieceSides } from '../ui/puzzle';
 
 /** he comes from that far away, and stops here */
 const FROM = -11.4;
@@ -31,8 +33,16 @@ const LAMPS = [-9.6, -6.9, -4.2, -1.5];
 const COINS = 110;
 /** the box without the lid and the bow */
 const BOX = { w: 0.86, h: 0.56, d: 0.7 };
-const PAPER = '#ff6fa8';
-const RIBBON = '#ffd35e';
+/** how a parcel looks: the paper (dark, light), the ribbon (dark, light) and the paws */
+interface Wrap {
+  paper: [string, string];
+  lid: [string, string];
+  ribbon: [string, string];
+  paw: string;
+}
+const PINK: Wrap = { paper: ['#f0508f', '#ff6fa8'], lid: ['#f65f9a', '#ff8dbb'], ribbon: ['#f2b02c', '#ffd35e'], paw: '#fff3f8' };
+/** there is something golden in this one */
+const GOLD: Wrap = { paper: ['#e8930e', '#ffcf45'], lid: ['#f2a51c', '#ffe07a'], ribbon: ['#8a3df0', '#b67bff'], paw: '#fff8dc' };
 
 export type Part = 'walk' | 'put' | 'push' | 'ready' | 'open' | 'done';
 
@@ -47,16 +57,17 @@ const easeOut = (u: number) => 1 - (1 - u) ** 3;
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /** the present: a box, and a lid that carries the bow */
-function parcel() {
+function parcel({ paper, lid: top, ribbon, paw: ink }: Wrap) {
+  const RIBBON = ribbon[1];
   const group = new THREE.Group();
   const { w, h, d } = BOX;
   const b = new ModelBuilder();
-  b.box(w, h, d, { y: h / 2, color: '#f0508f', top: PAPER, r: 0.045, finish: 'satin' });
+  b.box(w, h, d, { y: h / 2, color: paper[0], top: paper[1], r: 0.045, finish: 'satin' });
   b.box(0.15, h + 0.006, d + 0.014, { y: h / 2, color: RIBBON, r: 0.012, finish: 'gloss' });
   b.box(w + 0.014, h + 0.006, 0.15, { y: h / 2, color: RIBBON, r: 0.012, finish: 'gloss' });
   // little paws on the paper
   const paw = (x: number, y: number, s: number, rz: number) => {
-    const at = (dx: number, dy: number, r: number, sy = 1) => b.sphere(r * s, { x: x + (dx * Math.cos(rz) - dy * Math.sin(rz)) * s, y: y + (dx * Math.sin(rz) + dy * Math.cos(rz)) * s, z: d / 2 + 0.002, sz: 0.14, sy, rz, color: '#fff3f8', finish: 'satin', seg: 12 });
+    const at = (dx: number, dy: number, r: number, sy = 1) => b.sphere(r * s, { x: x + (dx * Math.cos(rz) - dy * Math.sin(rz)) * s, y: y + (dx * Math.sin(rz) + dy * Math.cos(rz)) * s, z: d / 2 + 0.002, sz: 0.14, sy, rz, color: ink, finish: 'satin', seg: 12 });
     at(0, -0.02, 0.05, 0.82);
     at(-0.058, 0.032, 0.022);
     at(-0.021, 0.064, 0.024);
@@ -74,8 +85,9 @@ function parcel() {
   inside.position.y = h + 0.004;
   inside.visible = false;
 
+  const knot = '#' + new THREE.Color(RIBBON).lerp(new THREE.Color('#ffffff'), 0.35).getHexString();
   const l = new ModelBuilder();
-  l.box(w + 0.1, 0.16, d + 0.1, { color: '#f65f9a', top: '#ff8dbb', r: 0.04, finish: 'satin' });
+  l.box(w + 0.1, 0.16, d + 0.1, { color: top[0], top: top[1], r: 0.04, finish: 'satin' });
   l.box(0.15, 0.172, d + 0.114, { color: RIBBON, r: 0.012, finish: 'gloss' });
   l.box(w + 0.114, 0.172, 0.15, { color: RIBBON, r: 0.012, finish: 'gloss' });
   // the bow: two loops of ribbon, two tails and the knot he holds it by
@@ -83,10 +95,10 @@ function parcel() {
     const P = (x: number, y: number, z: number) => new THREE.Vector3(x * s, y, z);
     const loop = new THREE.CatmullRomCurve3([P(0, 0.1, 0), P(0.13, 0.25, 0), P(0.3, 0.3, 0), P(0.36, 0.2, 0), P(0.26, 0.11, 0), P(0.1, 0.09, 0)], true);
     const g = new THREE.TubeGeometry(loop, 36, 0.05, 8, true);
-    l.add(g, { sz: 1.5, color: '#f2b02c', top: '#ffe48a', finish: 'gloss' });
-    l.tube([P(0.02, 0.12, 0.05), P(0.16, 0.12, 0.17), P(0.25, 0.1, 0.3), P(0.3, 0.02, 0.39)], 0.03, { color: '#f2b02c', top: '#ffe48a', finish: 'gloss' });
+    l.add(g, { sz: 1.5, color: ribbon[0], top: knot, finish: 'gloss' });
+    l.tube([P(0.02, 0.12, 0.05), P(0.16, 0.12, 0.17), P(0.25, 0.1, 0.3), P(0.3, 0.02, 0.39)], 0.03, { color: ribbon[0], top: knot, finish: 'gloss' });
   }
-  l.sphere(0.085, { y: 0.13, sy: 0.9, color: '#f5b93a', top: '#ffe48a', finish: 'gloss', seg: 18 });
+  l.sphere(0.085, { y: 0.13, sy: 0.9, color: ribbon[0], top: knot, finish: 'gloss', seg: 18 });
   // and a name tag
   l.within(1, [-0.2, 0.06, 0.34], (m) => {
     m.box(0.22, 0.14, 0.018, { rz: 0.16, rx: -0.5, color: '#fff8ea', r: 0.03, finish: 'satin' });
@@ -236,6 +248,62 @@ class CoinRain {
   }
 }
 
+/** how big a golden piece is: one cell of the painting */
+const PIECE = 0.84;
+/** A golden piece of the painting: a thick golden edge, and the picture on both sides. */
+function goldenPiece(id: string) {
+  const p = PICTURE_MAP[id];
+  const [col, row] = placeOf(p);
+  const [cw, ch] = [PIECE, PIECE * 1.25];
+  const shape = new THREE.Shape();
+  const X = (x: number) => x * PIECE - cw / 2;
+  const Y = (y: number) => ch / 2 - y * PIECE;
+  pieceSides(col, row).forEach((side, i) => {
+    if (!i) shape.moveTo(X(side[0][0]), Y(side[0][1]));
+    if (side.length === 2) shape.lineTo(X(side[1][0]), Y(side[1][1]));
+    else for (let k = 1; k < 10; k += 3) shape.bezierCurveTo(X(side[k][0]), Y(side[k][1]), X(side[k + 1][0]), Y(side[k + 1][1]), X(side[k + 2][0]), Y(side[k + 2][1]));
+  });
+  const thick = 0.07;
+  const body = new THREE.ExtrudeGeometry(shape, { depth: thick, curveSegments: 14, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.035, bevelSegments: 4 });
+  body.translate(0, 0, -thick / 2);
+  const b = new ModelBuilder();
+  b.add(body, { color: '#f0a01a', top: '#ffe27a', finish: 'metal' });
+  const g = b.build('piece');
+  // the picture: the same drawing as in the album, with the margin for its knobs
+  const S = 300;
+  const M = 0.25;
+  const cv = document.createElement('canvas');
+  cv.width = S * (1 + M * 2);
+  cv.height = S * (1.25 + M * 2);
+  const c = cv.getContext('2d')!;
+  const map = new THREE.CanvasTexture(cv);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  const draw = () => {
+    c.clearRect(0, 0, cv.width, cv.height);
+    drawPiece(c, p, M * S, M * S, S);
+    map.needsUpdate = true;
+  };
+  draw();
+  void loadPanel(setOf(id).id).then(draw);
+  const geo = new THREE.ShapeGeometry(shape, 14);
+  const at = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < at.count; i++) uv.setXY(i, (at.getX(i) / PIECE + 0.5 + M) / (1 + M * 2), 1 - (0.625 - at.getY(i) / PIECE + M) / (1.25 + M * 2));
+  const mat = new THREE.MeshBasicMaterial({ map, toneMapped: false });
+  for (const s of [1, -1]) {
+    const face = new THREE.Mesh(geo, mat);
+    face.position.z = s * (thick / 2 + 0.037);
+    if (s < 0) face.rotation.y = Math.PI;
+    g.add(face);
+  }
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: '#ffc13a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 }));
+  halo.scale.setScalar(2.5);
+  const group = new THREE.Group().add(g);
+  group.visible = halo.visible = false;
+  return { group, halo };
+}
+
 export class Delivery {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
@@ -243,7 +311,8 @@ export class Delivery {
   part: Part = 'walk';
   private back = backdrop();
   private house = lighthouse(mulberry32(412));
-  private gift = parcel();
+  private gift: ReturnType<typeof parcel>;
+  private pieces: ReturnType<typeof goldenPiece>[];
   private lamps = LAMPS.flatMap((z) => [-1, 1].map((s) => ({ ...lamp(), z, s })));
   private coins = new CoinRain();
   private bits = new Bits(160);
@@ -271,12 +340,18 @@ export class Delivery {
   private tall = 1;
   private low = 0;
   private shakeT = 0;
+  private spark = 0;
 
   constructor(
     look: CatLook,
     private ev: DeliveryEvents = {},
+    /** golden pieces of the painting, in place of coins */
+    gold: string[] = [],
   ) {
     const { scene } = this;
+    this.gift = parcel(gold.length ? GOLD : PINK);
+    this.pieces = gold.map(goldenPiece);
+    for (const p of this.pieces) scene.add(p.halo, p.group);
     useEnv(scene, 0.5);
     const l = dreamyLights({ area: 3.4, shadowSize: 1024 });
     l.hemi.color.set('#ffd9ee');
@@ -367,7 +442,8 @@ export class Delivery {
     this.squash = 0.36;
     this.shakeT = 0.5;
     const at = this.tmp.copy(g.group.position).setY(BOX.h);
-    this.coins.go(at);
+    if (!this.pieces.length) this.coins.go(at);
+    this.pieces.forEach((p) => (p.group.visible = p.halo.visible = true));
     this.bits.burst(at, 70, ['#ffffff', '#ffe39a', '#ff9cc8', '#b9a4ff', '#9fe6ff'], { size: 0.06, speed: 3.4, up: 5.4, max: 1.6, g: 6 });
     this.stars.go(at.setY(1.0), 3.2, '#ffd45c');
     this.pillar.group.position.copy(g.group.position).setY(BOX.h - 0.1);
@@ -519,6 +595,40 @@ export class Delivery {
     (this.shade.material as THREE.MeshBasicMaterial).opacity = 0.62 * (1 - high * 0.7);
     this.catShade.position.set(root.position.x, 0.006, root.position.z - (this.part === 'walk' || this.part === 'put' ? 0.1 : 0));
 
+    /* ---- the golden pieces: out of the box, round and round, and there they are ---- */
+    if (this.pieces[0]?.group.visible) {
+      const all = this.pieces.length;
+      const since = this.part === 'open' ? this.at : this.at + 3.6;
+      this.pieces.forEach((p, i) => {
+        const at = since - i * 0.34;
+        const u = clamp(at / 1.15, 0, 1);
+        const e = easeOut(u);
+        const x = (i - (all - 1) / 2) * 1.34;
+        const o = p.group;
+        o.position.set(lerp(g.position.x, x, smooth(u)), lerp(BOX.h * 0.4, 2.76 - this.low, e) + Math.sin(u * Math.PI) * 0.5 + Math.sin(t * 1.7 + i * 2) * 0.045 * u, lerp(g.position.z, 1.1, e));
+        // (a short screen has less room between the words and his ears)
+        o.scale.setScalar(Math.max(0.001, smooth(clamp(at / 0.4, 0, 1)) * (1 - this.low * 0.9)));
+        // it slows down with its picture towards you, and never lies quite still
+        o.rotation.set(Math.sin(t * 1.1 + i) * 0.05, (1 - easeOut(clamp(at / 2.1, 0, 1))) * Math.PI * 8 + Math.sin(t * 0.9 + i * 1.7) * 0.26 * u, Math.sin(t * 0.8 + i) * 0.035 + (i - (all - 1) / 2) * -0.09);
+        p.halo.position.copy(o.position).add(this.tmp.set(0, 0, -0.35));
+        p.halo.material.opacity = u * (0.62 + Math.sin(t * 2.6 + i) * 0.1);
+        if (at >= 0 && at - dt < 0) sfx('djWhee', { pitch: 1 + i * 0.16, gain: 0.7 });
+        if (at >= 1.15 && at - dt < 1.15) {
+          sfx('djBigStar', { pitch: 1 + i * 0.12 });
+          haptic('medium');
+          this.stars.go(this.tmp.copy(o.position), 1.5, '#ffe27a');
+          this.bits.burst(o.position, 26, ['#ffffff', '#ffe39a', '#ffc13a'], { size: 0.05, speed: 2.4, up: 1.6, max: 1.1 });
+        }
+      });
+      // little sparks keep coming off them
+      this.spark -= dt;
+      if (this.spark < 0 && since > 1.6) {
+        this.spark = 0.28;
+        const o = this.pieces[Math.floor(Math.random() * all)].group.position;
+        this.bits.burst(this.tmp.set(o.x + (Math.random() - 0.5) * 0.9, o.y + (Math.random() - 0.5) * 1.1, o.z + 0.1), 2, ['#fff6cf', '#ffd35e'], { size: 0.04, speed: 0.4, up: 0.5, max: 0.9 });
+      }
+    }
+
     /* ---- everything around it ---- */
     this.lamps.forEach((q, i) => q.update(dt, t, i * 1.7));
     this.coins.update(dt);
@@ -536,7 +646,7 @@ export class Delivery {
     const close = this.part === 'open' || this.part === 'done' ? 1 : 0;
     c.y = damp(c.y, lerp(0.95, 1.75, near) + close * 0.25, 2.6, dt);
     c.z = damp(c.z, lerp(6.6, 7.4, near) + close * 0.5, 2.6, dt);
-    c.look = damp(c.look, lerp(1.35, 1.42, near) + close * 0.3, 2.6, dt);
+    c.look = damp(c.look, lerp(1.35, 1.42, near) + close * (this.pieces.length ? 0.42 : 0.3), 2.6, dt);
     this.shakeT = Math.max(0, this.shakeT - dt);
     const s = this.shakeT * 0.1;
     this.camera.position.set(Math.sin(t * 0.35) * 0.1 + Math.sin(t * 71) * s, c.y + Math.sin(t * 83) * s, c.z);

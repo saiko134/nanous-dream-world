@@ -14,6 +14,12 @@ export const GIFT_MAX = 20000;
 
 const isGift = (x: any): x is { id: string; coins: number } => typeof x?.id === 'string' && !!x.id && Number.isInteger(x.coins) && x.coins > 0 && x.coins <= GIFT_MAX;
 
+/**
+ * Golden pieces of the painting, for everybody, once (since 3.3.1). Who has
+ * them all already gets coins in their place.
+ */
+export const GOLD_GIFT = { flag: 'goldGift1', pieces: 2, coins: 1500 } as const;
+
 /** what the save had, and what the server sends on top of it; the same list when there is nothing new */
 export function hearGifts(had: Gift[], raw: unknown): Gift[] {
   const fresh = (Array.isArray(raw) ? raw : []).filter(isGift).filter((g, i, all) => !had.some((h) => h.id === g.id) && all.findIndex((o) => o.id === g.id) === i);

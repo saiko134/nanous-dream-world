@@ -18,6 +18,8 @@ export const LONDON_PREVIEW = !!query?.has('sandbox') && query.has('london');
 export const GIFT_PREVIEW = LONDON_PREVIEW && !!query?.has('gift');
 /** `?sandbox&london&delivery`: and Dudley on his way with coins (give_coins in supabase/setup.sql) */
 export const COINS_PREVIEW = LONDON_PREVIEW && !!query?.has('delivery');
+/** `?sandbox&london&golden`: and with the golden pieces that everybody gets (core/gifts.ts) */
+export const GOLD_PREVIEW = LONDON_PREVIEW && !!query?.has('golden');
 const AHEAD = LONDON_PREVIEW ? Math.max(0, LONDON_STARTS + 60_000 - Date.now()) : 0;
 /** the time for everything that belongs to a season */
 export const seasonNow = () => Date.now() + AHEAD;

@@ -10,12 +10,13 @@ import { canTurn } from '../core/wheel';
 import { fetchPost } from '../services/houses';
 import { SEEN_FLAG } from '../config/updates';
 import { MOON_ON, seasonNow } from '../config/seasons';
+import { liveVolume } from '../config/album';
 import { BEN_AWAKE, BEN_SEEN } from '../config/bigben';
 import { isTicking } from '../core/bigben';
 import { lookAtClock } from '../services/bigben';
 import { PASS_ENDS, SEASON_FLAG, dayKey, passOver, waitingTiers } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
-import { giftOnItsWay } from '../core/gifts';
+import { GOLD_GIFT, giftOnItsWay } from '../core/gifts';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
 import { RankLine, useWaitingStep } from '../ui/moonHub';
 import { GearIcon, PodiumIcon, TabHomeIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
@@ -322,7 +323,7 @@ export function Hub({ hidden }: { hidden: boolean }) {
   }, [push, hidden]);
 
   // somebody gave you a present: Dudley comes to bring it
-  const parcel = useGame((s) => giftOnItsWay(s.gifts)?.id);
+  const parcel = useGame((s) => giftOnItsWay(s.gifts)?.id ?? (!s.flags[GOLD_GIFT.flag] && liveVolume() && Object.keys(s.records).length + s.blocks.best + s.wars.best + s.jump.best > 0 ? GOLD_GIFT.flag : undefined));
   useEffect(() => {
     if (!active || !parcel) return;
     void import('./Delivery');

@@ -532,7 +532,7 @@ function Peek({ n, steps, onClose }: { n: number; steps: number; onClose: () => 
             <b>{fill.pictures}</b> {fill.pictures > 1 ? 'pieces' : 'piece'} of the painting
           </li>
         )}
-        {liveVolume() && fill.gold > 0 && <li className="is-gold">Maybe a rare golden piece!</li>}
+        {liveVolume() && fill.gold > 0 && <li className="is-gold">Maybe a golden piece!</li>}
         {n === 1 && <li className="is-gold">The first chest is a present</li>}
         <li>
           <b>
@@ -672,7 +672,7 @@ function AlbumView({ onPage }: { onPage: (id: string) => void }) {
           </span>
         ) : (
           <span>
-            {SWAP} doubles are 1 piece <b>of your choice</b>, {GOLD_SWAP} a <b>golden</b> one. Those are very rare: only in big and weekly chests.
+            {SWAP} doubles are 1 piece <b>of your choice</b>, {GOLD_SWAP} a <b>golden</b> one. Those are only in big and weekly chests.
           </span>
         )}
         <span className="al-doubles">

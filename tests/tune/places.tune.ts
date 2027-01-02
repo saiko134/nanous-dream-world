@@ -4,7 +4,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { it } from 'vitest';
-import { GAMES, PER_WORLD } from '../../src/config/games';
+import { PER_WORLD, ROOMS } from '../../src/config/games';
 import { isPlace, placeDef } from '../../src/games/dreamrooms/places';
 import { PLACE_RANGES } from '../../src/games/dreamrooms/places/compose';
 import { validateRoom } from '../../src/games/dreamrooms/validate';
@@ -12,7 +12,7 @@ import { validateRoom } from '../../src/games/dreamrooms/validate';
 it('lists the places', () => {
   const out: string[] = [];
   let n = 0;
-  GAMES.dreamrooms.worlds.forEach((w, world) =>
+  ROOMS.worlds.forEach((w, world) =>
     w.levels.forEach((name, i) => {
       n++;
       if (!isPlace(name)) return;

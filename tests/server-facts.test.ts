@@ -6,11 +6,12 @@
 import { expect, test } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ACCESSORIES, SKINS } from '../src/config/cosmetics';
-import { LEVEL_GAMES, levelCount, levelId } from '../src/config/games';
+import { LEVEL_GAMES, levelCount, levelId, type WallId } from '../src/config/games';
 import { MAX_PLACED, STICKER_SIZE, STICKERS } from '../src/config/stickers';
 import { CARD_STATS, DREAM_MAX } from '../src/services/playerCard';
 import { LONDON_STARTS, MOON_ON } from '../src/config/seasons';
-import { ENDLESS_MAX_TROPHIES, POINTS_PER_TROPHY } from '../src/config/rewards';
+import { ENDLESS_MAX_TROPHIES, GOLF_MAX_TROPHIES, GOLF_STARS, POINTS_PER_TROPHY } from '../src/config/rewards';
+import { COURSES } from '../src/games/pawgolf/courses';
 import { roomLevel } from '../src/games/dreamrooms/levels';
 import { fridgeLevel } from '../src/games/fridgedreams/levels';
 import { sortLevel } from '../src/games/colorsort/levels';
@@ -22,12 +23,16 @@ const FILE = path('../supabase/setup.sql');
 
 function facts() {
   const out: Record<string, Record<string, number>> = {};
-  for (const g of LEVEL_GAMES)
+  // (results of Dream Rooms can still come in, from who was offline for a while)
+  for (const g of ['dreamrooms', ...LEVEL_GAMES] as WallId[])
     for (let i = 0; i < levelCount(g); i++) {
       if (g === 'dreamrooms') {
         const r = roomLevel(i);
         // nobody places an object in under ~0.45 s; there is no clock to beat
         out[levelId(g, i)] = { minMs: r.slots.length * 450 };
+      } else if (g === 'pawgolf') {
+        // one swing and a short roll
+        out[levelId(g, i)] = { minMs: 500, minMoves: 1, parMoves: COURSES[i].par };
       } else if (g === 'colorsort') {
         const l = sortLevel(i);
         // a pour joins at most two layers: so many are needed at least
@@ -59,7 +64,7 @@ test('the leaderboard script matches the game levels', () => {
   const [head, , tail] = sql.split(/-- facts:begin\n|-- facts:end\n/);
   const now = `${head}-- facts:begin\n${factsSql()}-- facts:end\n${tail}`;
   if (process.env.UPDATE_FACTS) writeFileSync(FILE, now);
-  expect(Object.keys(facts()).length).toBe(625);
+  expect(Object.keys(facts()).length).toBe(635);
   expect(process.env.UPDATE_FACTS ? now : sql).toBe(now);
 });
 
@@ -96,6 +101,8 @@ test('the database turns points into the same trophies as the game', () => {
   const sql = readFileSync(path('../supabase/setup.sql'), 'utf8');
   // 5,000 until the season of London begins, 10,000 from then on
   expect(sql).toContain(`when now() >= timestamptz '${new Date(LONDON_STARTS).toISOString().slice(0, 19).replace('T', ' ')}+00' then 10000 else 5000 end as top`);
+  expect(sql).toContain(`least(${GOLF_MAX_TROPHIES}, t.pg + t.dr) as trophies`);
+  expect(sql).toContain(`least(${GOLF_STARS}, coalesce(r.pg_s, 0)`);
   expect(ENDLESS_MAX_TROPHIES).toBe(MOON_ON ? 10000 : 5000);
   expect(sql).toContain(`least(c.top, public.paced(p.id, 'db', coalesce(b.points, 0) / ${POINTS_PER_TROPHY.dreamblocks}))`);
   expect(sql).toContain(`least(c.top, public.paced(p.id, 'dw', coalesce(w.points, 0) / ${POINTS_PER_TROPHY.dreamwars}))`);

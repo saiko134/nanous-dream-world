@@ -7,7 +7,7 @@ import { PLUSHES, WISHES, cosyFor, houseLevel } from '../config/furniture';
 import { ENDLESS_GAMES, LEVEL_GAMES, levelCount, type EndlessGameId, type LevelGameId } from '../config/games';
 import { heartsFor } from '../config/home';
 import { FRIEND_GOAL, HOUSE_GOAL, MOON_STEPS, PART_IDS, THINGS_GOAL, WEIGHT, openedFlag, reachedFlag, type MoonStep, type PartId } from '../config/moon';
-import { ENDLESS_MAX_TROPHIES } from '../config/rewards';
+import { ENDLESS_MAX_TROPHIES, GOLF_STARS, golfStars } from '../config/rewards';
 import { collected } from '../config/collector';
 import { ART_COUNT, WISH_LEVELS } from '../games/colorsort/special';
 import { NOTE_LEVELS } from '../games/fridgedreams/noteList';
@@ -33,7 +33,8 @@ export interface MoonFacts {
   things: number;
 }
 export const OF: Record<PartId, number> = {
-  dreamrooms: levelCount('dreamrooms') * 3,
+  // (all the courses it will have; the stars of Dream Rooms count here as well)
+  pawgolf: GOLF_STARS,
   colorsort: levelCount('colorsort') * 3 + EXTRA_STARS,
   // (and a star for every note of his)
   fridgedreams: levelCount('fridgedreams') * 3 + NOTE_LEVELS.length,
@@ -82,10 +83,14 @@ export function moonFrom(f: MoonFacts): Moon {
 type Counted = Pick<SaveState, 'records' | 'flags' | 'blocks' | 'wars' | 'jump' | 'pace' | 'home' | 'ownedSkins' | 'ownedAccessories' | 'ownedStickers' | 'ownedStyle'>;
 const KEYS = ['records', 'flags', 'blocks', 'wars', 'jump', 'pace', 'home', 'ownedSkins', 'ownedAccessories', 'ownedStickers', 'ownedStyle'] as const;
 
+function countStars(s: Counted): MoonFacts['stars'] {
+  const stars = Object.fromEntries(LEVEL_GAMES.map((g) => [g, tally(s, g).stars])) as MoonFacts['stars'];
+  return { ...stars, pawgolf: golfStars(stars.pawgolf, tally(s, 'dreamrooms').stars) };
+}
 /* the levels take the longest to count and hardly ever change: remember them */
 let counted: { records: SaveState['records']; flags: SaveState['flags']; stars: MoonFacts['stars'] } | null = null;
 function starsOf(s: Counted): MoonFacts['stars'] {
-  if (counted?.records !== s.records || counted.flags !== s.flags) counted = { records: s.records, flags: s.flags, stars: Object.fromEntries(LEVEL_GAMES.map((g) => [g, tally(s, g).stars])) as MoonFacts['stars'] };
+  if (counted?.records !== s.records || counted.flags !== s.flags) counted = { records: s.records, flags: s.flags, stars: countStars(s) };
   return counted.stars;
 }
 export function factsOf(s: Counted): MoonFacts {
@@ -170,6 +175,7 @@ export function partText(p: MoonPart): string {
   const n = `${p.have.toLocaleString('en-US')} of ${p.of.toLocaleString('en-US')}`;
   if (p.id === 'wishes') return `${n} wishes and plushies`;
   if (p.id === 'things') return `${n} different things`;
+  if (p.id === 'pawgolf') return `${n} stars${p.left ? ', more courses soon' : ''}`;
   return p.id === 'dreamblocks' || p.id === 'dreamwars' || p.id === 'dudleyjump' ? `${n} trophies` : `${n} stars`;
 }
 /** what the smallest step in this part is worth: "1 star = 0.05%" */

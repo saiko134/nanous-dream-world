@@ -103,7 +103,7 @@ export function cardOfDream(d: SavedDream | undefined): DreamCard | null {
     name: s.profile.name,
     skin: s.equippedSkin && SKIN_MAP[s.equippedSkin] ? s.equippedSkin : 'original',
     accessories: s.equipped ?? {},
-    levels: LEVEL_GAMES.reduce((n, g) => n + completedCount(got, g), 0),
+    levels: LEVEL_GAMES.reduce((n, g) => n + completedCount(got, g), completedCount(got, 'dreamrooms')),
     trophies: totalTrophies(got),
     coins: Math.floor(Number(s.coins) || 0),
   };

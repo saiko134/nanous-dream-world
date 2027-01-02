@@ -3,14 +3,15 @@
  *
  * Trophies: max 40 per level = 30 for completing + 5 per optional challenge.
  * Only the best single run per level counts, so replaying an easy level can
- * never inflate the leaderboard. Dream Rooms: 125 levels × 40 = 5,000;
- * Color Sort and Fridge Dreams: 250 levels × 40 = 10,000.
+ * never inflate the leaderboard. Color Sort and Fridge Dreams: 250 levels × 40
+ * = 10,000; Dudley Golf: 6,000, for the 150 courses it will have.
  *
  * The endless games have no levels: every point you ever score there counts
  * towards trophies, with a ceiling of 10,000 (5,000 until 2.6.0).
  */
 import { MOON_ON } from './seasons';
-import { PER_WORLD, type EndlessGameId, type GameId, type LevelGameId } from './games';
+import { PER_WORLD, type EndlessGameId, type GameId } from './games';
+import type { WallId } from './games';
 
 /** what a hint costs in the puzzle games */
 export const HINT_PRICE = 250;
@@ -19,13 +20,29 @@ export const TROPHIES_COMPLETE = 30;
 export const TROPHIES_CHALLENGE = 5;
 export const TROPHIES_MAX_PER_LEVEL = TROPHIES_COMPLETE + 2 * TROPHIES_CHALLENGE;
 
+/**
+ * Dudley Golf grows to this many courses. Its trophies and its part of 100% are
+ * measured against all of them from the first day, so nobody ever drops when
+ * new ones arrive. What somebody earned in Dream Rooms (375 stars, 5,000
+ * trophies) goes along, up to the same ceiling.
+ */
+export const GOLF_COURSES = 150;
+export const GOLF_STARS = GOLF_COURSES * 3;
+export const GOLF_MAX_TROPHIES = GOLF_COURSES * TROPHIES_MAX_PER_LEVEL;
+/** the stars of Dudley Golf and those of Dream Rooms, which weigh as much as they always did */
+export const golfStars = (golf: number, rooms: number) => Math.min(GOLF_STARS, golf + Math.ceil((rooms * GOLF_STARS) / 375));
+
 export interface ChallengeDef {
   id: string;
   label: string;
   short: string;
 }
 
-export const CHALLENGES: Record<LevelGameId, [ChallengeDef, ChallengeDef]> = {
+export const CHALLENGES: Record<WallId, [ChallengeDef, ChallengeDef]> = {
+  pawgolf: [
+    { id: 'fish', label: 'Catch the golden fish on the way', short: 'Golden fish' },
+    { id: 'goal', label: 'Finish within the goal', short: 'Few strokes' },
+  ],
   dreamrooms: [
     { id: 'nomiss', label: 'Place everything without a single miss', short: 'No misses' },
     { id: 'streak', label: 'Place things right in a row', short: 'Dream streak' },
@@ -56,9 +73,9 @@ export const ENDLESS_MAX_TROPHIES = MOON_ON ? 10000 : 5000;
  */
 export interface Pace {
   rate: number;
-  start: Partial<Record<GameId, [earned: number, counted: number]>>;
+  start: Partial<Record<GameId | 'dreamrooms', [earned: number, counted: number]>>;
 }
-export function paced(pace: Pace | null | undefined, game: GameId, earned: number): number {
+export function paced(pace: Pace | null | undefined, game: GameId | 'dreamrooms', earned: number): number {
   if (!pace) return earned;
   const [from, counted] = pace.start[game] ?? [0, 0];
   return earned <= from ? Math.min(earned, counted) : counted + Math.floor((earned - from) * pace.rate);

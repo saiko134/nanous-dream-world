@@ -445,7 +445,7 @@ function HowTo({ onClose, ticking }: { onClose: () => void; ticking: boolean }) 
             <CogIcon />
             <span>
               <b>Finish any level</b>
-              <small>Dream Rooms, Color Sort or Fridge Dreams. Every level counts once, also one you play again</small>
+              <small>Dudley Golf, Color Sort or Fridge Dreams. Every level counts once, also one you play again</small>
             </span>
           </li>
           {(Object.keys(POINTS_PER_COG) as EndlessGameId[]).map((g) => (

@@ -26,7 +26,7 @@ export const THINGS_GOAL = 75;
 
 /** together 100 */
 export const WEIGHT: Record<PartId, number> = {
-  dreamrooms: 20,
+  pawgolf: 20,
   colorsort: 20,
   fridgedreams: 20,
   dreamblocks: 5,

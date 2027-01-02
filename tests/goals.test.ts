@@ -11,7 +11,7 @@ import { kindsOf, matches } from '../src/home/Cupboard';
 vi.hoisted(() => {
   (globalThis as any).localStorage = { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
 });
-const LEVEL_GAMES: LevelGameId[] = ['dreamrooms', 'fridgedreams', 'colorsort'];
+const LEVEL_GAMES: LevelGameId[] = ['pawgolf', 'fridgedreams', 'colorsort'];
 const rec = (a: boolean, b: boolean) => ({ completed: true, trophies: 30, challenges: [a, b] as [boolean, boolean], plays: 1 });
 const played = (game: LevelGameId, n: number, a = true, b = true) => Object.fromEntries(Array.from({ length: n }, (_, i) => [levelId(game, i), rec(a, b)]));
 
@@ -25,12 +25,12 @@ describe('all the stars', () => {
     }
   });
   test('a finished level says what it still holds', () => {
-    const s = { records: { [levelId('dreamrooms', 4)]: rec(true, false) }, flags: {} };
-    const goals = goalsOf(s, 'dreamrooms', 4);
+    const s = { records: { [levelId('pawgolf', 4)]: rec(true, false) }, flags: {} };
+    const goals = goalsOf(s, 'pawgolf', 4);
     expect(goals.map((g) => g.got)).toEqual([true, true, false]);
     expect(stateOf(goals)).toBe('part');
-    expect(tally(s, 'dreamrooms').missing).toEqual([4]);
-    expect(stateOf(goalsOf(s, 'dreamrooms', 5))).toBe('open');
+    expect(tally(s, 'pawgolf').missing).toEqual([4]);
+    expect(stateOf(goalsOf(s, 'pawgolf', 5))).toBe('open');
   });
   test('a wish and a painting count as well', () => {
     const wish = WISH_LEVELS[0];
@@ -42,10 +42,10 @@ describe('all the stars', () => {
     expect(tally({ records, flags: { [starFlag(wish)]: true, [artFlag(0)]: true } }, 'colorsort').missing).toEqual([]);
   });
   test('it is only 100% when it is really everything', () => {
-    const records = played('dreamrooms', levelCount('dreamrooms'));
-    expect(percent(tally({ records, flags: {} }, 'dreamrooms'))).toBe(100);
-    const last = levelId('dreamrooms', 7);
-    expect(percent(tally({ records: { ...records, [last]: rec(true, false) }, flags: {} }, 'dreamrooms'))).toBe(99);
+    const records = played('pawgolf', levelCount('pawgolf'));
+    expect(percent(tally({ records, flags: {} }, 'pawgolf'))).toBe(100);
+    const last = levelId('pawgolf', 7);
+    expect(percent(tally({ records: { ...records, [last]: rec(true, false) }, flags: {} }, 'pawgolf'))).toBe(96);
   });
   test('the worlds add up to the whole game', () => {
     const s = { records: played('colorsort', 61, true, false), flags: {} };

@@ -316,11 +316,12 @@ export function goodies(game: LevelGameId | EndlessGameId, o: { firstClear?: boo
     const [some, more] = by[game];
     return o.newBest || (o.points ?? 0) >= RUN_WORTH[game] * 6 ? [some, more] : [some];
   }
-  const by: Record<LevelGameId, [FoodId, FoodId]> = { fridgedreams: ['fish', 'milk'], dreamrooms: ['chicken', 'chicken'], colorsort: ['popsicle', 'popsicle'] };
+  const by: Record<LevelGameId, [FoodId, FoodId]> = { fridgedreams: ['fish', 'milk'], pawgolf: ['chicken', 'chicken'], colorsort: ['popsicle', 'popsicle'] };
   const [a, b] = by[game];
   const first = (o.index ?? 0) % 2 ? b : a;
   // a level you had not finished before, or a perfect one, is worth two
-  return o.firstClear || (o.stars ?? 0) >= 2 ? [first, first === a ? b : a] : [first];
+  // (a course of Dudley Golf is played in no time: a perfect one again is worth one)
+  return o.firstClear || ((o.stars ?? 0) >= 2 && game !== 'pawgolf') ? [first, first === a ? b : a] : [first];
 }
 
 /** Playing together is fun, and makes hungry. */

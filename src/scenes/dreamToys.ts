@@ -26,29 +26,45 @@ export interface Toy {
   move?: (t: number) => void;
 }
 
-function room(): Toy {
+function golf(): Toy {
   const b = new ModelBuilder(true);
-  b.box(0.62, 0.05, 0.5, { y: -0.27, color: '#a8623d', top: '#d98f5a', r: 0.02, finish: 'satin' });
-  b.box(0.62, 0.52, 0.04, { y: 0, z: -0.24, color: '#ff9fc4', top: '#ffd0e2', r: 0.012 });
-  b.box(0.04, 0.52, 0.5, { x: -0.3, y: 0, color: '#f58ab4', top: '#ffc0d8', r: 0.012 });
-  // a window with the evening in it
-  b.box(0.19, 0.2, 0.02, { x: 0.13, y: 0.09, z: -0.215, color: '#fff6e8', r: 0.02 });
-  b.box(0.15, 0.16, 0.02, { x: 0.13, y: 0.09, z: -0.207, color: '#7fa8ff', top: '#c9b2ff', finish: 'glow', r: 0.01 });
-  // the bed
-  b.box(0.27, 0.1, 0.36, { x: -0.13, y: -0.19, z: 0, color: '#8a4b2c', top: '#b56c40', r: 0.025, finish: 'satin' });
-  b.box(0.25, 0.08, 0.34, { x: -0.13, y: -0.12, z: 0.0, color: '#fff3e6', r: 0.03, finish: 'fabric' });
-  b.box(0.27, 0.07, 0.22, { x: -0.13, y: -0.105, z: 0.07, color: '#8a55e6', top: '#b891ff', r: 0.03, finish: 'fabric' });
-  b.box(0.18, 0.06, 0.09, { x: -0.13, y: -0.06, z: -0.12, color: '#ffffff', r: 0.028, finish: 'fabric' });
-  b.shape(heartShape(0.07), 0.012, { x: -0.13, y: -0.068, z: 0.07, rx: -Math.PI / 2, color: '#ffd45c', bevel: 0.005 });
-  // the lamp
-  b.cyl(0.05, 0.06, 0.02, { x: 0.19, y: -0.235, z: -0.06, color: '#e9b04a', finish: 'metal', seg: 12 });
-  b.cyl(0.012, 0.012, 0.24, { x: 0.19, y: -0.12, z: -0.06, color: '#e9b04a', finish: 'metal', seg: 8 });
-  b.cone(0.1, 0.13, { x: 0.19, y: 0.02, z: -0.06, color: '#ffe08a', top: '#fff3c0', finish: 'glow', seg: 14 });
-  b.cyl(0.16, 0.16, 0.012, { x: 0.12, y: -0.238, z: 0.12, color: '#8fd8ff', top: '#c5edff', finish: 'fabric', seg: 20 });
-  headOf(b, 0.12, -0.16, 0.13, 0.075);
+  // a little green island with a red and white rim
+  b.cyl(0.36, 0.25, 0.14, { y: -0.25, color: '#a8623d', top: '#d98f5a', seg: 28, finish: 'satin' });
+  b.cyl(0.375, 0.36, 0.05, { y: -0.17, color: '#46b84f', top: '#a6ee6a', seg: 32, finish: 'fabric' });
+  for (let i = 0; i < 22; i++) {
+    const a = (i / 22) * Math.PI * 2;
+    b.sphere(0.047, { x: Math.cos(a) * 0.365, y: -0.135, z: Math.sin(a) * 0.365, color: i % 2 ? '#ffffff' : '#ff3f63', finish: 'gloss', seg: 10 });
+  }
+  // the basket and its flag
+  b.cyl(0.075, 0.075, 0.012, { x: 0.13, y: -0.142, z: -0.08, color: '#4a2260', seg: 18 });
+  b.torus(0.08, 0.018, { x: 0.13, y: -0.138, z: -0.08, rx: Math.PI / 2, color: '#f0b35e', seg: 20, finish: 'satin' });
+  b.cyl(0.011, 0.011, 0.46, { x: 0.13, y: 0.09, z: -0.08, color: '#fff6dc', seg: 8, finish: 'gloss' });
+  b.sphere(0.025, { x: 0.13, y: 0.33, z: -0.08, color: '#ffd45c', finish: 'gloss', seg: 10 });
+  const flag = new THREE.Shape();
+  flag.moveTo(0, 0.09);
+  flag.lineTo(0.21, 0);
+  flag.lineTo(0, -0.09);
+  b.shape(flag, 0.012, { x: 0.138, y: 0.22, z: -0.08, color: '#ff4f86', top: '#ff9a4a', finish: 'satin', bevel: 0.004 });
+  headOf(b, -0.19, -0.02, -0.14, 0.11);
   const group = b.build('toy');
-  group.rotation.set(0.24, 0.42, 0);
-  return { group };
+  const wb = new ModelBuilder(true);
+  wb.sphere(0.085, { color: '#ef3d84', top: '#ff9cc6', finish: 'fabric', seg: 18 });
+  for (const [rx, ry] of [[0, 0], [0.9, 0.4], [1.7, 1.1], [0.5, 1.8]]) wb.torus(0.083, 0.009, { rx, ry, color: '#ffd3e6', seg: 22, finish: 'fabric' });
+  const ball = wb.build('ball');
+  group.add(ball);
+  group.rotation.set(0.42, -0.25, 0);
+  return {
+    group,
+    move: (t) => {
+      // it rolls to the basket, and drops in
+      const u = (t * 0.42) % 1;
+      const k = Math.min(1, u / 0.62);
+      const e = k * (2 - k);
+      ball.position.set(-0.17 + 0.3 * e, -0.06 - Math.max(0, u - 0.6) * 1.1, 0.2 - 0.28 * e);
+      ball.rotation.set(-e * 3, 0, -e * 4);
+      ball.scale.setScalar(u > 0.66 ? Math.max(0.001, 1 - (u - 0.66) * 9) : u < 0.07 ? u / 0.07 : 1);
+    },
+  };
 }
 
 function jump(): Toy {
@@ -187,7 +203,7 @@ function fridge(): Toy {
 
 /** in the order in which they come by */
 export const TOYS: { game: GameId; glow: string; make: () => Toy }[] = [
-  { game: 'dreamrooms', glow: '#ffa6cf', make: room },
+  { game: 'pawgolf', glow: '#ffa6cf', make: golf },
   { game: 'dreamwars', glow: '#ffd06a', make: wars },
   { game: 'colorsort', glow: '#8fc6ff', make: sort },
   { game: 'dudleyjump', glow: '#c9a6ff', make: jump },

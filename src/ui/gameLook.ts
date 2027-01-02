@@ -3,7 +3,7 @@ import type { GameId } from '../config/games';
 import type { BtnVariant } from './components';
 
 export const GAME_LOOK: Record<GameId, { btn: BtnVariant; bar: string; dot: string }> = {
-  dreamrooms: { btn: 'rose', bar: 'bar-rose', dot: '#f584ad' },
+  pawgolf: { btn: 'rose', bar: 'bar-rose', dot: '#f584ad' },
   dudleyjump: { btn: 'lav', bar: 'bar-lav', dot: '#8a8cf0' },
   dreamwars: { btn: 'plum', bar: 'bar-plum', dot: '#b858e8' },
   colorsort: { btn: 'coral', bar: 'bar-coral', dot: '#ff7d62' },

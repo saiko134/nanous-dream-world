@@ -8,10 +8,10 @@ import { ACCESSORY_MAP, ACCESSORY_SLOTS, SHOP_SET_MAP, MAX_LOOKS, ONCE_SOLD, SKI
 import { LONDON_PREVIEW } from '../config/seasons';
 import { holdFlag, isSeenFlag, priceOfSet, seenFlag, type ShopThing } from '../config/shop';
 import { STYLE_MAP, cleanOwnedStyle, decodeStyle, encodeStyle, isFree, ownStyle, type CatStyle } from '../config/style';
-import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
+import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId, type WallId } from '../config/games';
 import { giftFlag, giftsReady, wishCoins } from '../games/colorsort/special';
 import { noteCoins, noteGiftFlag, keepStars, noteGiftsReady, type NoteRun } from '../games/fridgedreams/notePrizes';
-import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, paced, trophiesFor, warsCoins, type Pace } from '../config/rewards';
+import { GOLF_MAX_TROPHIES, STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, paced, trophiesFor, warsCoins, type Pace } from '../config/rewards';
 import { tally } from './goals';
 import { uuid } from './util';
 import { validateName } from './names';
@@ -168,7 +168,7 @@ export interface RunResult {
   challenges: [boolean, boolean];
   timeMs: number;
   moves?: number;
-  /** Dream Rooms: drops in the wrong place · Fridge Dreams: things moved twice */
+  /** Fridge Dreams: things moved twice */
   misses?: number;
   /** the move goal of this level */
   par?: number;
@@ -340,9 +340,10 @@ interface Actions {
 
 /**
  * 2: worlds grew from 5 to 25 levels each (old levels keep their records, renumbered).
+ * 5: Dudley Golf took the place of Dream Rooms (everything finished there stays).
  * 3: outfits are no longer handed out for levels or trophies; the ones that were go back to the shop.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** the outfits older versions slipped into the Locker after some levels or trophies */
 const ONCE_GIFTS: SkinId[] = ['dreamer', 'strawberry', 'celestial'];
@@ -369,7 +370,7 @@ export function neverBought(p: Partial<SaveState>): SkinId[] {
  * holds 25: the original five still open it, so they move to w·25 + k —
  * except the Dream Mansion, which stays the very last level.
  */
-export function migrateLevelIndex(game: LevelGameId, old: number): number {
+export function migrateLevelIndex(game: WallId, old: number): number {
   if (game === 'dreamrooms' && old === 24) return 124;
   return Math.floor(old / 5) * 25 + (old % 5);
 }
@@ -385,6 +386,11 @@ export function migrateLevelId(id: string): string {
 /** Brings an older save up to the current version. */
 export function migrateSave(persisted: Partial<SaveState>, version: number): Partial<SaveState> {
   const p = { ...persisted };
+  // who had Dream Rooms on top finds Dudley Golf there; a room that was left half-done is gone
+  if (version < 5) {
+    if (Array.isArray(p.favs)) p.favs = p.favs.map((g) => ((g as string) === 'dreamrooms' ? 'pawgolf' : g));
+    clearResume('dreamrooms');
+  }
   if (version < 2) {
     const records: Record<string, LevelRecord> = {};
     for (const [id, rec] of Object.entries(p.records ?? {})) records[migrateLevelId(id)] = rec;
@@ -503,19 +509,23 @@ export const endlessOf = (s: Endless, game: EndlessGameId): { best: number; life
 type Earned = Pick<SaveState, 'records'> & Partial<Pick<SaveState, 'pace'>> & Endless;
 export function gameTrophies(s: Earned, game: GameId): number {
   if (!isLevelGame(game)) return endlessTrophies(game, endlessOf(s, game)?.lifetime ?? 0, s.pace);
-  let t = 0;
-  for (let i = 0; i < levelCount(game); i++) t += s.records[levelId(game, i)]?.trophies ?? 0;
-  return paced(s.pace, game, t);
+  const sum = (g: WallId) => {
+    let t = 0;
+    for (let i = 0; i < levelCount(g); i++) t += s.records[levelId(g, i)]?.trophies ?? 0;
+    return paced(s.pace, g, t);
+  };
+  // the trophies of Dream Rooms live on in Dudley Golf
+  return game === 'pawgolf' ? Math.min(GOLF_MAX_TROPHIES, sum('pawgolf') + sum('dreamrooms')) : sum(game);
 }
 export function totalTrophies(s: Earned): number {
   return GAME_IDS.reduce((n, g) => n + gameTrophies(s, g), 0);
 }
-export function completedCount(s: Pick<SaveState, 'records'>, game: LevelGameId): number {
+export function completedCount(s: Pick<SaveState, 'records'>, game: WallId): number {
   let c = 0;
   for (let i = 0; i < levelCount(game); i++) if (s.records[levelId(game, i)]?.completed) c++;
   return c;
 }
-export function isLevelUnlocked(s: Pick<SaveState, 'records'>, game: LevelGameId, index: number): boolean {
+export function isLevelUnlocked(s: Pick<SaveState, 'records'>, game: WallId, index: number): boolean {
   if (index === 0) return true;
   // a level you have finished stays open (older saves finished levels that
   // now sit behind newly added ones)
@@ -523,7 +533,7 @@ export function isLevelUnlocked(s: Pick<SaveState, 'records'>, game: LevelGameId
   return !!s.records[levelId(game, index - 1)]?.completed;
 }
 /** The level the "Play/Continue" button should open. */
-export function nextLevelIndex(s: Pick<SaveState, 'records'>, game: LevelGameId): number {
+export function nextLevelIndex(s: Pick<SaveState, 'records'>, game: WallId): number {
   const n = levelCount(game);
   for (let i = 0; i < n; i++) if (!s.records[levelId(game, i)]?.completed) return i;
   return n - 1;
@@ -721,9 +731,10 @@ export const useGame = create<SaveState & Actions>()(
             levelsCompleted: s.stats.levelsCompleted + (firstClear ? 1 : 0),
           },
         };
-        const energy = energyForLevel(firstClear, newChallenges);
-        const fed = feedPass(s.pass, energy, { levels: 1, [game]: 1, stars });
-        const walked = feedRoad(s.road, energy, { levels: 1, [game]: 1, stars });
+        const energy = energyForLevel(firstClear, newChallenges, game);
+        const today = { levels: 1, [game]: 1, stars, ...(game === 'pawgolf' && run.challenges[0] ? { fish: 1 } : {}) };
+        const fed = feedPass(s.pass, energy, today);
+        const walked = feedRoad(s.road, energy, today);
         set({
           pass: fed.pass,
           road: walked.road,
@@ -732,7 +743,7 @@ export const useGame = create<SaveState & Actions>()(
           coins: next.coins,
           stats: next.stats,
           ben,
-          profileBackground: game === 'dreamrooms' && firstClear && !s.profileBackground ? id : s.profileBackground,
+          profileBackground: game === 'pawgolf' && firstClear && !s.profileBackground ? id : s.profileBackground,
         });
         return {
           game,
@@ -858,7 +869,6 @@ export const useGame = create<SaveState & Actions>()(
         const st = { ...get().stats };
         for (const k of Object.keys(delta) as (keyof Stats)[]) st[k] += delta[k] ?? 0;
         const today: Partial<Record<Metric, number>> = {};
-        if (delta.objectsPlaced) today.objects = delta.objectsPlaced;
         if (delta.groceriesPacked) today.groceries = delta.groceriesPacked;
         if (delta.tubesSorted) today.tubes = delta.tubesSorted;
         set(Object.keys(today).length ? { stats: st, pass: countTowards(get().pass, today), road: countOnRoad(get().road, today) } : { stats: st });
@@ -1279,7 +1289,7 @@ export function importSave(d: SavedDream): boolean {
 
 // a hoisted function: the save migration (which runs while the store is
 // created, above) already needs it
-function RESUME_KEY(g: GameId) {
+function RESUME_KEY(g: GameId | 'dreamrooms') {
   return `ndw-${SANDBOX ? 'sandbox-' : ''}resume-${g}`;
 }
 
@@ -1296,7 +1306,7 @@ export function saveResume<T>(game: GameId, levelIndex: number, data: T) {
     /* storage full or unavailable — the game keeps running */
   }
 }
-export function loadResume<T>(game: GameId, levelIndex?: number): ResumeData<T> | null {
+export function loadResume<T>(game: GameId | 'dreamrooms', levelIndex?: number): ResumeData<T> | null {
   try {
     const raw = kv().getItem(RESUME_KEY(game));
     if (!raw) return null;
@@ -1324,7 +1334,7 @@ export function lastGame(): GameId | null {
     return null;
   }
 }
-export function clearResume(game: GameId) {
+export function clearResume(game: GameId | 'dreamrooms') {
   try {
     kv().removeItem(RESUME_KEY(game));
   } catch {

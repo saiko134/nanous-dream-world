@@ -18,6 +18,7 @@ import { HAS_BACKUP } from '../services/backup';
 
 const BossParade = lazy(() => import('../games/dreamwars/BossParade'));
 const PaintShow = lazy(() => import('../games/colorsort/PaintShow').then((m) => ({ default: m.PaintShow })));
+const GolfPreview = lazy(() => import('../games/pawgolf/GolfPreview').then((m) => ({ default: m.GolfPreview })));
 const JumpPreview = lazy(() => import('../games/dudleyjump/JumpPreview').then((m) => ({ default: m.JumpPreview })));
 
 /** what stands in the living room of the picture: where, how high, how big */
@@ -110,6 +111,14 @@ export function UpdatesScreen() {
               <GameLogo game="dudleyjump" width={150} />
             </div>
           )}
+          {i === 0 && u.show?.golf && (
+            <div className="upd-show is-jump is-golf" aria-hidden>
+              <Suspense fallback={null}>
+                <GolfPreview />
+              </Suspense>
+              <GameLogo game="pawgolf" width={150} />
+            </div>
+          )}
           {i === 0 && u.show?.house && (
             <div className="upd-show is-house" aria-hidden>
               <i className="uh-floor" />
@@ -184,7 +193,7 @@ export function UpdatesScreen() {
               </span>
             </div>
           )}
-          {i === 0 && u.show && !u.show.note && !u.show.clock && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
+          {i === 0 && u.show && !u.show.note && !u.show.clock && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.golf && !u.show.street && !u.show.easel && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />

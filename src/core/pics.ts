@@ -2,10 +2,10 @@
 export const PICS = {
  "stamps": {
   "cats": "f9b6fd21710e",
-  "rooms": "dd49bac46355",
+  "rooms": "3b81036af92b",
   "fridges": "cb43c9730a63",
   "wars": "d77808159f24",
-  "home": "459267aaad55",
+  "home": "d49be941fc7b",
   "album": "8e911ee818e7",
   "art": "b7173aae1207",
   "jump": "6524ee764d32"

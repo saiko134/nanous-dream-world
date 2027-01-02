@@ -3,7 +3,7 @@
 Een gezellige, magische mobiele gamehub als PWA, met de zwarte kat Dudley als
 mascotte en zes volledige spellen:
 
-- **Dream Rooms**: pak dozen uit en richt 125 isometrische 3D-plekken in, verdeeld over 5 werelden van 25: kamers, maar ook een vliegend eiland, een valentijnstuin, winkels en een strand. De spullen zweven in bellen rond de kamer en je zoekt zelf, zonder tijdslimiet, waar alles hoort.
+- **Dudley Golf**: trek een bolletje wol naar achteren, mik, en laat Dudley het met één klap naar het mandje slaan. Tien banen, elk met een eigen wereld: van een strand tot een flipperkast, de maan en een vulkaan. Nieuw in 3.3.0, in de plaats van Dream Rooms; het groeit naar 150 banen.
 - **Dudley Jump**: Dudley stuitert vanzelf van trede naar trede, steeds hoger, door zeven luchtwerelden. Jij stuurt, met je vinger of door je telefoon te kantelen. Eindeloos, met veren, raketten, regenboogvluchten en nachtmerries om op te springen.
 - **Dream Wars**: Dudley is de piloot van een vliegtuigje dat vanzelf schiet. Ruim chagrijnige meteoren op, vang powerups, versla de bazen en kijk hoe ver je komt. Eindeloos, en steeds moeilijker.
 - **Color Sort**: giet gekleurd glitterzand van buis naar buis tot elke buis één kleur heeft. 250 levels, met 28 schilderijen voor Dudley's galerij.
@@ -43,7 +43,7 @@ npm run preview      # http://localhost:4173
 | `npm run dev` | Dev-server met hot reload |
 | `npm run build` | Typecheck + productie-build in `dist/` (incl. service worker) |
 | `npm run preview` | Serveert `dist/` lokaal |
-| `npm test` | Alle tests (584): levelvalidatie Dream Rooms, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
+| `npm test` | Alle tests (597): levelvalidatie, regels en levels van alle spellen, save-omzetting, pass, geluid, ranglijstserver |
 | `npm run validate` | Alleen de Dream Rooms-levelvalidatie (alle 125 kamers) |
 | `npm run icons` | Maakt de PWA-iconen opnieuw uit de 3D-kat (dev-server moet draaien) |
 | `npm run screenshots` | QA-run op de productie-build op 4 telefoonformaten (zie onder) |
@@ -55,6 +55,7 @@ npm run preview      # http://localhost:4173
 | Adres | Inhoud |
 | --- | --- |
 | `#/dev/rooms` | De kamers afgemaakt gerenderd, met aantallen, dozen, reeksdoel en validatiemeldingen. `?w=1` t/m `?w=5` toont één wereld, `?from=10&to=20` een reeks, `big` grotere plaatjes. |
+| `#/dev/golf?3` | Baan 3 van Dudley Golf, meteen gestart. |
 | `#/dev/fridge` | Alle boodschappen op een rij. `?from=0&to=8` toont opgeloste koelkasten met hun aantallen. |
 | `#/dev/bake` | Bron van de kant-en-klare plaatjes (gebruikt door `bake-pics.mjs`) |
 | `#/dev/icon` | De app-icooncompositie (`?size=512&mask=1`) |
@@ -112,7 +113,7 @@ npm run preview      # http://localhost:4173
 - Met de stickers versier je je eigen podiumblok op het leaderboard: slepen, draaien en groter of kleiner maken. Iedereen ziet het resultaat.
 
 **De weg naar 100%: Dudley's maan (vanaf London 2027)**
-- Een maan met kattenoren op de voorpagina laat zien hoeveel van het spel je hebt. Alle sterren van Dream Rooms, Color Sort en Fridge Dreams tellen elk voor 20%; Dream Blocks, Dream Wars en Dudley Jump (10.000 trofeeën per spel), vriendschap level 20, huislevel 20 en de wensen met de boss-knuffels elk voor 5%; en 75 verschillende spullen in je verzameling voor 10% (`src/config/moon.ts`, `src/core/moon.ts`).
+- Een maan met kattenoren op de voorpagina laat zien hoeveel van het spel je hebt. Alle sterren van Dudley Golf (samen met die van Dream Rooms), Color Sort en Fridge Dreams tellen elk voor 20%; Dream Blocks, Dream Wars en Dudley Jump (10.000 trofeeën per spel), vriendschap level 20, huislevel 20 en de wensen met de boss-knuffels elk voor 5%; en 75 verschillende spullen in je verzameling voor 10% (`src/config/moon.ts`, `src/core/moon.ts`).
 - Alleen dingen die iedereen altijd kan halen zijn nodig. Spullen uit een pass of schilderij hoeven niet, maar tellen wel mee voor de 75.
 - Op 20, 40, 60, 80 en 100% krijg je een rang met een eigen teken, een outfit of accessoire dat nergens anders te krijgen is, een pronkstuk voor zijn huis en munten. Een rang die je hebt gehaald raak je nooit meer kwijt.
 - Alles hiervan gaat aan op de seconde dat het seizoen begint (`MOON_ON` in `src/config/seasons.ts`), net als de regel in de update log (`from` in `src/config/updates.ts`).
@@ -139,14 +140,14 @@ npm run preview      # http://localhost:4173
 - Alles staat in `src/config/road.ts` en `src/config/album.ts`; de regels staan in `src/core/road.ts`. Welk stukje waar ligt en wat de prijs is, staat in `album.ts`.
 
 **Hints**
-- In Dream Rooms, Fridge Dreams en Color Sort koop je voor 250 munten een hint (`HINT_PRICE` in `src/config/rewards.ts`). Je betaalt pas als er echt iets te wijzen valt, en je houdt je sterren.
-- Dream Rooms laat de plek van één ding zien, Fridge Dreams ook (en wat er in de weg staat). Color Sort wijst vijf keer schenken aan.
-- De eindeloze spellen hebben geen hints: daar valt niets op te lossen.
+- In Fridge Dreams en Color Sort koop je voor 250 munten een hint (`HINT_PRICE` in `src/config/rewards.ts`). Je betaalt pas als er echt iets te wijzen valt, en je houdt je sterren.
+- Fridge Dreams laat de plek van één ding zien (en wat er in de weg staat). Color Sort wijst vijf keer schenken aan.
+- Dudley Golf en de eindeloze spellen hebben geen hints: daar valt niets op te lossen.
 
 **Dudley, de kat**
 - Een 3D-model op basis van de foto's: zwarte vacht, grote ronde ogen met amberkleurige iris, roze binnenoren, witte snorharen en een gladde, zwiepende staart.
 - Veel animaties: knipperen, gapen, spinnen, miauwen, strekken, reacties op tikken en overwinningsdansjes.
-- In Dream Rooms wandelt, springt en slaapt de kat in de kamer, zonder de speler in de weg te zitten. In Dream Blocks laadt hij op en veegt hij met zijn poot twee rijen weg. In Fridge Dreams zit hij boven op de koelkast en vult hij aan het eind de laatste gaatjes met visjes. In Dream Wars vliegt hij, in Dudley Jump springt hij, in Color Sort zit hij onder het rek toe te kijken. Je gekozen skin is in elk spel te zien.
+- In Dudley Golf zit hij bij het mandje en slaat zijn poot de bal. In Dream Blocks laadt hij op en veegt hij met zijn poot twee rijen weg. In Fridge Dreams zit hij boven op de koelkast en vult hij aan het eind de laatste gaatjes met visjes. In Dream Wars vliegt hij, in Dudley Jump springt hij, in Color Sort zit hij onder het rek toe te kijken. Je gekozen skin is in elk spel te zien.
 
 **Locker en Shop**
 - De Locker heeft drie plekken: **Clothes** (de kleedkamer in 3D, met spiegel en kledingkast, in de kleuren van de outfit), **Podium** (je eigen blok met stickers) en **Gallery** (alles wat je hebt afgemaakt, in gouden lijsten).
@@ -158,89 +159,21 @@ npm run preview      # http://localhost:4173
 - Alleen te kopen met munten die je in het spel verdient. Er zijn geen echte betalingen, geen advertenties en geen microtransacties.
 - Na elk level springen er draaiende muntjes uit de munt-teller op het resultaatscherm.
 
-**Dream Rooms**
-- 5 werelden met 25 kamers elk, samen 125. Het aantal objecten per wereld loopt op:
+**Dudley Golf** (`src/games/pawgolf`, sinds 3.3.0)
+- Tien banen (`courses.ts`), elk met een eigen wereld (`themesA.ts`, `themesB.ts`). De regels en het rollen van de bal staan los van het beeld in `physics.ts`, met een vaste tijdstap: dezelfde klap geeft altijd hetzelfde resultaat.
+- Trekken en loslaten. Er is geen klok. Drie sterren per baan: in het mandje, de gouden vis onderweg, en binnen het aantal slagen (`par`).
+- De plaatjes op de kaart (`pics/`) zijn foto's uit het spel zelf.
+- **In de plaats van Dream Rooms.** Wat iemand daar heeft afgemaakt, blijft in de save staan (`dr-…`) en in de galerij hangen. De trofeeën en sterren tellen mee voor Dudley Golf, hier (`gameTrophies`, `golfStars`) en op de server (`supabase/setup.sql`). Dudley Golf wordt vanaf het begin gemeten aan de 150 banen die het krijgt (6.000 trofeeën, 450 sterren): zo daalt niemand als er banen bij komen. Tot die er zijn is 100% alleen te halen voor wie Dream Rooms bijna af had.
+- Van Dream Rooms zijn de kamers zelf gebleven (`src/games/dreamrooms`): de galerij toont ze, en Dudley's huis en het schilderij gebruiken de spullen.
 
-  | Wereld | Objecten |
-  | --- | --- |
-  | 1 | 26–37 |
-  | 2 | 38–56 |
-  | 3 | 44–86 |
-  | 4 | 52–116 |
-  | 5 | 71–145 |
-
-- **Vernieuwd vanaf London 2027** (`DREAM` in `src/games/dreamrooms/dream.ts`, tegelijk met het seizoen; daarvoor blijft alles zoals het was):
-  - De kamer slaapt in het donker, elke kamer in een eigen kleur. Alles wat je neerzet maakt een stuk wakker in volle kleur, lampen het verst (`wake.ts`, en `wake` in `src/three/softMaterial.ts`). De lucht gaat mee van nacht via zonsopgang naar dag, en Dudley draagt zijn eigen lichtkring.
-  - Eén tik op de doos is genoeg: zodra er iets op zijn plek staat, vliegt het volgende eruit, en de volgende doos gaat vanzelf open.
-  - Dudley's magie: alles op de goede plek vult zijn poot. Is die vol, dan vliegen er 5 tot 12 dingen vanzelf naar huis. De eerste keer gaat snel, daarna duurt het iets langer. Ongeveer de helft van elke kamer blijft handwerk.
-  - Soms droomt Dudley van iets dat rondzweeft. Zet je dat neer, dan vult zijn poot extra snel. In elke tweede doos zit een cadeau om uit te pakken.
-  - Elk ding doet iets als het landt of als je erop tikt: 19 soorten (`acts.ts`), van lampen die aangaan tot een piano die speelt.
-  - Hoe dichter bij de goede plek, hoe meer het fonkelt. Net ernaast loslaten is ook goed.
-- 44 van de 125 levels zijn geen kamer maar een plek buiten of een winkel (`src/games/dreamrooms/places`), met hun eigen vorm, water, paden en decor.
-
-- Er zijn ruim 300 soorten spullen. In één kamer kom je bijna alles maar één keer tegen (hooguit drie keer hetzelfde, zoals stoelen aan een tafel).
-
-- Tik op de doos: de spullen vliegen eruit en zweven in bellen rond de kamer. Sleep elk ding naar de plek waar het hoort. Uitzoeken waar alles hoort is de puzzel, en een drop op de verkeerde plek telt als misser. Er wordt niets voorgezegd, tenzij je een hint koopt.
-- Neerzetten voelt goed: een ring loopt over de vloer en het ding licht kort op. Elk geplaatst ding speelt de volgende noot van een melodie. Snelle reeksen geven combowoorden en een tweede stem. Is een groep af, bijvoorbeeld een boekenkast met alles erop, dan springt die groep op ("Bookcase styled!"). Halverwege en vlak voor het einde volgt een mijlpaal, de kamer wordt warmer verlicht naarmate hij voller raakt, en aan het eind valt er confetti.
-- Tijdens het slepen slingert het ding mee met je vinger en laat het een spoortje glitters achter. Op de juiste plek klikt het vast met een tikje.
-- De 25 oorspronkelijke kamers zijn met de hand ingedeeld. De 100 nieuwe komen uit een kamergenerator die met logische meubelgroepen werkt: een bed met nachtkastjes, een keukenblok, een eettafel met stoelen, een bank tegenover de tv. De generator houdt deuren, ramen en looproutes vrij. Daarna vult een tweede stap elke kamer aan met spullen die bij het thema passen: planken, kleedjes, wanddecoratie en van alles op kasten en tafels. Voor elke soort plek staat vast welke spullen er wel en niet horen: geen appelton in een woonkamer. Alle 125 levels halen de validator.
-- **Dream streak**: er is geen klok. Een balkje bovenin telt hoeveel dingen je achter elkaar goed neerzet. Haal je het doel van de kamer, dan heb je de tweede uitdaging binnen, ook als je daarna nog een misser maakt.
-- Verder: pinch-zoom, pauze en automatisch opslaan. Na afloop volgt een afrondingsmoment en kun je de kamer rustig bekijken.
-
-**Dudley Jump**
-- Het klassieke springspel: hij stuitert vanzelf, jij stuurt naar links en rechts, en de zijkanten van het scherm lopen in elkaar over. Tik om een ster naar een nachtmerrie te gooien.
-- Zeven werelden, elk met een eigen bestemming waar je naartoe klimt (van de Clock Tower tot de Golden Cat Temple), eigen treden, eilanden, weer en muziek. Na de laatste begint het opnieuw, een tikje lastiger.
-- **Purrfect**: midden op een trede landen telt meer, en een reeks vermenigvuldigt de punten tot vijf keer. Sterren vullen de droommeter; vol is een Rainbow Rush, waarin niets hem kan tegenhouden.
-- Treden die bewegen, kruimelen, knappen, knipperen, zweven of hem omhoog dragen; veren, trampolines, ballonnen, raketten, een magneet, konijnensloffen en een schild. Een wolkje vangt hem één keer op als hij valt.
-- Er is altijd een trede binnen bereik: de generator (`src/games/dudleyjump/world.ts`) wordt daarop getest, en automatische spelers laten zien hoe ver een kind en een geoefende speler komen.
-- Vlaggetjes langs de weg laten zien hoe hoog jij en de andere spelers van het leaderboard kwamen.
-
-**Dream Blocks**
-- Een quilt van 8 × 8 vakjes en steeds drie stukken. Leg ze waar je wilt; een volle rij of kolom lost op in dromenstof. Er is geen klok en geen laatste level.
-- Kort na elkaar lijnen maken geeft een reeks die de punten vermenigvuldigt. Met een lege quilt verdien je een bonus.
-- De kat vult zijn droommeter met elk opgelost blokje, en sneller met visjes. Is de meter vol, dan veegt hij met één pootzwaai de twee volste rijen weg.
-- Bij elke mijlpaal verandert de lucht: van schemering, via sterren, noorderlicht en maanlicht, naar zonsopgang.
-- De punten van al je rondes samen worden trofeeën: 17 punten is één trofee, tot een maximum van 10.000 (5.000 tot London 2027 begon).
-
-**Dream Wars**
-- Slepen is vliegen; schieten gaat vanzelf. Meteoren, kometen, bolletjes wol, ufo's en andere dromers hebben elk hun eigen gedrag, en na elke drie golven komt een baas. Het wordt steeds drukker en sneller.
-- Er zijn zes bazen, elke vlucht in een andere volgorde: je ziet ze alle zes voordat er een terugkomt. Elke baas is opgebouwd uit losse, bewegende delen en heeft drie eigen aanvallen (met een waarschuwing vooraf), een eigen stem en een woedeaanval als het slecht met hem gaat. De plaatjes van de volgende baas worden opgehaald terwijl je nog vliegt.
-- Powerups veranderen het schot, geven een schild, een magneet of kleine helpers. Sterrenstof laadt de MEOW op: één grote schreeuw die het scherm schoonveegt.
-- Een reeks zonder geraakt te worden vermenigvuldigt de punten. De punten van alle vluchten samen worden trofeeën, tot hetzelfde maximum van 10.000.
-- Alles wat vliegt is vooraf getekend en gaat in één keer naar het scherm, zodat het ook vol en op tragere telefoons vloeiend blijft.
-
-**Color Sort**
-- 250 levels in tien werelden, elk met eigen buizen en vulling. Tik op een buis en dan waar het heen moet, of sleep. Het bovenste stuk van één kleur giet in één keer over.
-- Onderweg komen er buizen bij met iets bijzonders, zoals lagen die pas zichtbaar worden als ze bovenop liggen en buizen voor één kleur.
-- Het wordt moeilijker tot ongeveer level 60. Daarna blijft het even zwaar en zorgt afwisseling voor het plezier: elke wereld heeft een nieuwe vulling (glitter, snoep, limonade, donuts, wol, lantaarnlicht, juwelen), en de levels wisselen tussen gewoon, wensen van Dudley (maak de kleur die hij vraagt en krijg munten), zijn mengbeker (alle kleuren op elkaar), kleine, hoge en reuzenbuizen, en schilderijen. Een automatische speler bewaakt dat het vlak blijft.
-- In een schilderij-level kleurt elke volle buis een deel van een tekening in. De 28 schilderijen hangen in Dudley's galerij (het penseel boven de levels), met munten voor elke volle zaal.
-- Van elk level is vooraf bewezen dat het kan. Loopt het vast, dan zegt het spel dat; terugnemen kan altijd, en één keer per level mag er een lege buis bij. Omdat die buis een ster kost, vraagt het spel eerst of je het zeker weet.
-
-**Fridge Dreams**
-- 250 levels met 295 soorten zelfgemaakte 3D-spullen: boodschappen, speelgoed, boeken, kleding, planten, pannen en meer. Lange, platte, hoge en hoekige vormen. Er zijn vijftien soorten plekken om te vullen: woonkamerkast, keukenkastjes, badkamerkast, speelgoedwinkel, boetiek, dierenwinkel, tuinwinkel, voorraadkast, marktkraam, bakkerij, ijskar, picknickmand, broodtrommel, drankkoeler en koelkast. Hoogstens een op de zes levels is een koelkast.
-- De eerste levels beginnen rustig met 7 tot 10 boodschappen en het loopt op tot 27.
-- Sleep de boodschappen uit de mand naar een plank. Er moet iets onder staan en je mag stapelen. Dozen en pakken met een draaisymbool zet je met een tik rechtop of plat.
-- Het vriesvak (alleen diepvries), de groentela (alleen groente en fruit; elders een mand of krat voor zachte spullen of planten), deurvakken en tussenschotten komen er stap voor stap bij. Een automatische speler bewaakt hoe moeilijk het is: in de eerste wereld lukt slordig stapelen vaak nog, vanaf de vierde bijna nooit.
-- Alles klikt vast: pakken schuiven één voor één naar achteren, volle planken lichten op, en aan het eind vult de kat de laatste gaatjes met visjes en vallen de deuren dicht.
-- Tot level 100 wordt het steeds een beetje moeilijker. Daarna niet meer: de levels wisselen, maar geen wereld is moeilijker dan de vierde (`progress` in `src/games/fridgedreams/levels.ts`).
-- In 50 levels ligt er een **briefje van Dudley** met een opdracht: twee dingen naast elkaar, alles op zijn gouden plank, een toren, niets erbovenop, drie dingen apart, of zijn kussen vrijhouden voor een dutje. Hij leest het voor voordat je begint en het blijft naast hem hangen. Alles waar het over gaat heeft een ster, en je ziet tijdens het slepen al of een plek goed of fout is. Zit alles erin maar klopt het briefje niet, dan vraagt hij eerst of je nog iets wilt verplaatsen. Lukt het, dan krijg je een ster en 60 munten; op de koelkastdeur boven de levels hangen al je briefjes, met cadeaus bij 3 tot 50 sterren. Automatische spelers hebben de opdrachten gekozen: te doen als je eraan denkt, en bijna nooit vanzelf goed (`tests/tune/notes.tune.ts`).
-- Er is geen tijdslimiet. Terugpakken, verplaatsen en ongedaan maken kan altijd, dus vastlopen kan niet.
-
-**Voortgang en oude saves**
-- Een save uit de versie met 5 levels per wereld wordt automatisch omgezet. Afgemaakte levels, trophies, het opgehangen kunstwerk en de profielachtergrond blijven bewaard en staan op de juiste plek in de grotere werelden. Afgemaakte levels blijven altijd speelbaar.
-- **Alles halen (100%)**: elk level heeft drie sterren (halen en twee uitdagingen); in Color Sort tellen ook de wensen en de schilderijen mee, in Fridge Dreams de 50 briefjes van Dudley. Een gouden level is helemaal af, een zilveren mist nog iets, en onder MISSED staat per wereld wat dat is (`src/core/goals.ts`).
-- De levelkaart toont per wereld een balk met een vakje per level en een stippelpad dat goud kleurt waar je al geweest bent. Je eigen kat zit op het level waar je verder speelt. Elke levelnaam staat op een zacht pilletje, zodat hij op elke wereldkleur leesbaar is. Het laatste level van elke wereld draagt een kroontje. De wereld waarin je speelt staat open; de andere klap je open met een tik.
-- In het pauzemenu laat een klein schuifje per tegel zien of muziek, geluid en trillen aan of uit staan.
-- Speel je het laatste level van een wereld voor het eerst uit, dan meldt het resultaatscherm met een glanzende banner in de kleuren van de volgende wereld dat die nu open is.
-- Tik je op een level, dan zie je de doelen. Een kamer blijft een verrassing tot je hem hebt afgemaakt.
 - De Gallery (Locker en profiel) toont alles wat je hebt afgemaakt; op het profiel zie je ook de volgende levels. Het profiel toont alle skins en accessoires op een rij, met een slotje op wat je nog niet hebt.
 
 **Gedeelde collectie**
-- Een afgemaakte kamer kan je profielachtergrond worden.
+- Een afgemaakte baan (of een kamer van vroeger) kan je profielachtergrond worden.
 
 **Beloningen**
-- Per level: 30 trophies voor afmaken, plus 5 per uitdaging. Dat is maximaal 40 per level: 5.000 voor Dream Rooms en 10.000 voor Color Sort en Fridge Dreams.
-- De uitdagingen zijn "geen missers" en "Dream streak" (Dream Rooms), "zonder terugnemen of extra buis" en "binnen het aantal zetten" (Color Sort), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
+- Per level: 30 trophies voor afmaken, plus 5 per uitdaging. Dat is maximaal 40 per level: 10.000 voor Color Sort en Fridge Dreams, en 6.000 voor Dudley Golf met Dream Rooms erbij.
+- De uitdagingen zijn "de gouden vis" en "binnen het aantal slagen" (Dudley Golf), "zonder terugnemen of extra buis" en "binnen het aantal zetten" (Color Sort), en "weinig verplaatsen" en "binnen de partijd" (Fridge Dreams).
 - Per level telt alleen je beste resultaat. In Dream Blocks (17 punten per trofee), Dream Wars (350) en Dudley Jump (295) tellen alle punten mee: ongeveer 18, 26 en 28 trofeeën per minuut (`POINTS_PER_TROPHY` in `src/config/rewards.ts`), met een maximum van 10.000 per spel.
 
 - Wat je in de pass verdient, ligt als cadeautje klaar op de voorpagina, in de Locker en na een level. Alles telt mee voor je verzameling: op tien momenten, van 3 tot alle 72 spullen, krijg je extra munten.
@@ -278,8 +211,8 @@ npm run preview      # http://localhost:4173
 ## Getest
 
 - **Typecheck**: `tsc --noEmit` zonder fouten.
-- **Unit- en leveltests**: 584 geslaagd.
-  - Dream Rooms, vernieuwd (11): in elke kamer cadeaus, magie die ongeveer de helft aan jou overlaat, licht dat aan het eind bijna overal is, en een eigen gedrag voor elk ding.
+- **Unit- en leveltests**: 597 geslaagd.
+  - Dudley Golf (13): elke baan is te doen binnen het doel, met de vis, en de bal blijft nergens hangen.
   - Dream Rooms: alle 125 kamers zonder validatiefouten, unieke namen, oplopende drukte per wereld, minstens twee keer zo vol als in 1.1.0, bijna geen dubbele spullen, dozen en ouder/kind-volgorde, en een generator die steeds dezelfde kamers maakt.
   - Animaties: een tijdstap onder nul gooit niets in de war.
   - Dudley Jump (16): de regels, een weg omhoog die altijd te doen is, en automatische spelers van een kind tot een kampioen.
@@ -352,7 +285,8 @@ src/
   config/       spellen, werelden, cosmetica, beloningen, battle pass
   core/         save (Zustand), regels van het zorgen, audio (Web Audio), feedback, util
   games/
-    dreamrooms/ engine, scène, 3D-objecten, validator
+    pawgolf/    regels, tien banen, hun werelden, engine, scherm
+    dreamrooms/ de kamers van vroeger: 3D-objecten, scène, validator
       levels/   25 handgemaakte kamers + kamergenerator (modules, 100 recepten)
     dudleyjump/ regels, zeven werelden, 3D-modellen voor de plaatjes, engine, scherm
     dreamblocks/ regels, tekenwerk van de blokjes, engine, scherm

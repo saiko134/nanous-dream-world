@@ -1,23 +1,24 @@
 /**
- * The shared collection: every finished Dream Room, shelf and fridge. Rooms can
- * be used as the profile background.
+ * The shared collection: every finished course, shelf and fridge, and the Dream
+ * Rooms of who was there. Courses and rooms can be the profile background.
  */
 import { useState } from 'react';
 import { useGame } from '../core/store';
-import { LEVEL_GAMES, levelCount, levelId, levelName, worldOf, type LevelGameId } from '../config/games';
+import { LEVEL_GAMES, levelCount, levelId, levelName, worldOf, type WallId } from '../config/games';
 import { useThumbnail } from '../games/registry';
 import { Btn, Modal, SectionTitle } from '../ui/components';
 import { LockIcon, CheckIcon, HeartIcon } from '../ui/icons';
 import { sfx, haptic } from '../core/feedback';
 import { toast } from '../ui/toast';
 
-const TEXTS: Record<LevelGameId, { title: string; empty: string; more: string }> = {
-  dreamrooms: { title: 'Dream Rooms', empty: 'Finish a Dream Room to keep it here — and use it as your profile background.', more: 'rooms' },
+const TEXTS: Record<WallId, { title: string; empty: string; more: string }> = {
+  pawgolf: { title: 'Dudley Golf', empty: 'Finish a course and its picture hangs here. You can use it as your profile background.', more: 'courses' },
+  dreamrooms: { title: 'Dream Rooms', empty: '', more: '' },
   colorsort: { title: 'Sorted Shelves', empty: 'Sort every tube of a level and the whole shelf shines here.', more: 'shelves' },
   fridgedreams: { title: 'Fridge Dreams', empty: 'Pack a place to the last gap and it is kept here, lights on.', more: 'places' },
 };
 
-function Tile({ game, index, done, onOpen, badge }: { game: LevelGameId; index: number; done: boolean; onOpen: () => void; badge?: string }) {
+function Tile({ game, index, done, onOpen, badge }: { game: WallId; index: number; done: boolean; onOpen: () => void; badge?: string }) {
   const url = useThumbnail(game, index, done);
   return (
     <button className={`gal-tile gal-${game} ${done ? '' : 'is-locked'}`} onClick={done ? onOpen : () => sfx('error')} aria-label={done ? levelName(game, index) : 'Locked'}>
@@ -28,25 +29,31 @@ function Tile({ game, index, done, onOpen, badge }: { game: LevelGameId; index: 
   );
 }
 
+/** these may hang behind your cat on your profile */
+export const isBackdrop = (g: WallId) => g === 'pawgolf' || g === 'dreamrooms';
+
 export function Gallery() {
   const records = useGame((s) => s.records);
   const profileBg = useGame((s) => s.profileBackground);
-  const [open, setOpen] = useState<{ game: LevelGameId; index: number } | null>(null);
+  const [open, setOpen] = useState<{ game: WallId; index: number } | null>(null);
 
   return (
     <div className="gallery">
-      {LEVEL_GAMES.map((g) => {
+      {([...LEVEL_GAMES, 'dreamrooms'] as WallId[]).map((g) => {
         const n = levelCount(g);
         const done = Array.from({ length: n }, (_, i) => !!records[levelId(g, i)]?.completed);
         const count = done.filter(Boolean).length;
+        // (nobody can finish more of these)
+        const closed = g === 'dreamrooms';
+        if (closed && !count) return null;
         // every finished piece, then just a peek at what comes next (filling the row)
-        const locked = done.flatMap((d, i) => (d ? [] : [i]));
+        const locked = closed ? [] : done.flatMap((d, i) => (d ? [] : [i]));
         const peek = locked.slice(0, 3 - (count % 3));
         const shown = new Set([...done.flatMap((d, i) => (d ? [i] : [])), ...peek]);
         const hidden = locked.length - peek.length;
         return (
           <div key={g} className="gal-section">
-            <SectionTitle right={<span className="gal-count">{count}/{n}</span>}>{TEXTS[g].title}</SectionTitle>
+            <SectionTitle right={<span className="gal-count">{closed ? count : `${count}/${n}`}</span>}>{TEXTS[g].title}</SectionTitle>
             {count === 0 && (
               <p className="gal-empty">{TEXTS[g].empty}</p>
             )}
@@ -58,7 +65,7 @@ export function Gallery() {
                   index={i}
                   done={d}
                   badge={
-                    g === 'dreamrooms' && profileBg === levelId(g, i)
+                    isBackdrop(g) && profileBg === levelId(g, i)
                         ? 'Profile'
                         : undefined
                   }
@@ -83,7 +90,7 @@ export function Gallery() {
   );
 }
 
-export function GalleryViewer({ game, index, onClose }: { game: LevelGameId; index: number; onClose: () => void }) {
+export function GalleryViewer({ game, index, onClose }: { game: WallId; index: number; onClose: () => void }) {
   const url = useThumbnail(game, index, true);
   const id = levelId(game, index);
   const profileBg = useGame((s) => s.profileBackground);
@@ -98,7 +105,7 @@ export function GalleryViewer({ game, index, onClose }: { game: LevelGameId; ind
         {world.name} · Level {index + 1}
       </p>
       <div className="gv-actions">
-        {game !== 'dreamrooms' ? null : active ? (
+        {!isBackdrop(game) ? null : active ? (
           <span className="equipped-badge">
             <CheckIcon /> Your profile background
           </span>

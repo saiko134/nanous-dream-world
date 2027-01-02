@@ -484,7 +484,7 @@ export function Missions({ day: kept, unit, word }: { day: PassState['day']; uni
             New level <b>+{ENERGY.firstClear}</b>
           </i>
           <i>
-            Again <b>+{ENERGY.replay}</b>
+            Again <b>+{ENERGY.replay}</b> (golf <b>+{ENERGY.replayGolf}</b>)
           </i>
           <i>
             New star <b>+{ENERGY.star}</b>

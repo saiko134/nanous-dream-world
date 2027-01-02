@@ -106,30 +106,47 @@ const LogoArt = memo(function LogoArt({ width }: { width: number }) {
   );
 });
 
-export function DreamRoomsLogo({ width = 150 }: { width?: number }) {
+export function DudleyGolfLogo({ width = 150 }: { width?: number }) {
   return (
-    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Dream Rooms">
+    <svg viewBox="0 0 220 96" width={width} height={(width * 96) / 220} aria-label="Dudley Golf">
       <defs>
-        <linearGradient id="drl-g" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fffaf0" />
-          <stop offset="0.45" stopColor="#ffd9b8" />
-          <stop offset="1" stopColor="#f08aa9" />
+        <linearGradient id="pgl-g" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0.1" stopColor="#fbffe0" />
+          <stop offset="0.5" stopColor="#c4f27a" />
+          <stop offset="0.9" stopColor="#3fb56a" />
         </linearGradient>
-        <linearGradient id="drl-roof" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ff9fc0" />
-          <stop offset="1" stopColor="#c24572" />
+        <radialGradient id="pgl-w" cx="0.34" cy="0.28" r="0.8">
+          <stop offset="0" stopColor="#ffc0da" />
+          <stop offset="0.55" stopColor="#ff6aa5" />
+          <stop offset="1" stopColor="#d92a74" />
+        </radialGradient>
+        <linearGradient id="pgl-f" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#ff5f7d" />
+          <stop offset="1" stopColor="#ffb03d" />
         </linearGradient>
       </defs>
-      <path d="M150 34l22-18 22 18" fill="none" stroke="#5a1b3d" strokeWidth="9" strokeLinejoin="round" strokeLinecap="round" />
-      <path d="M150 34l22-18 22 18" fill="none" stroke="url(#drl-roof)" strokeWidth="4.5" strokeLinejoin="round" strokeLinecap="round" />
-      <rect x="183" y="14" width="6" height="11" rx="1.5" fill="#c24572" stroke="#5a1b3d" strokeWidth="2" />
-      <text x="70" y="42" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="46" fill="#fff" stroke="#8f2c5a" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
-        Dream
+      {/* the thread the ball has rolled off */}
+      <path d="M6 84c20 9 40 6 62-3" fill="none" stroke="#123f4e" strokeWidth="9" strokeLinecap="round" />
+      <path d="M6 84c20 9 40 6 62-3" fill="none" stroke="#ff7db0" strokeWidth="4" strokeLinecap="round" />
+      <text x="84" y="40" textAnchor="middle" fontFamily="'Grand Hotel', cursive" fontSize="45" fill="#fff" stroke="#1d5f74" strokeWidth="7" paintOrder="stroke" strokeLinejoin="round">
+        Dudley
       </text>
-      <text x="112" y="88" textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="46" letterSpacing="2" fill="url(#drl-g)" stroke="#5a1b3d" strokeWidth="8" paintOrder="stroke" strokeLinejoin="round">
-        ROOMS
-      </text>
-      <rect x="166" y="24" width="12" height="12" rx="2" fill="#ffe08a" stroke="#5a1b3d" strokeWidth="2" />
+      <g textAnchor="middle" fontFamily="'Baloo 2', sans-serif" fontWeight="800" fontSize="54" fill="url(#pgl-g)" stroke="#123f4e" strokeWidth="9" paintOrder="stroke" strokeLinejoin="round">
+        <text x="46" y="85">G</text>
+        <text x="134" y="85">L</text>
+        <text x="165" y="85">F</text>
+      </g>
+      {/* a ball of wool for an O */}
+      <g strokeLinecap="round">
+        <circle cx="91" cy="68" r="19.5" fill="url(#pgl-w)" stroke="#123f4e" strokeWidth="4.500" />
+        <path d="M77 59c9-8 21-8 28 0M74 68c10-9 25-9 34 0M77 78c8-9 21-9 28-1" fill="none" stroke="#fff" strokeWidth="2.200" opacity="0.75" />
+        <path d="M84 52c-6 10-6 22 0 32M98 52c6 9 6 22 1 31" fill="none" stroke="#a5104f" strokeWidth="2" opacity="0.5" />
+      </g>
+      {/* the flag */}
+      <path d="M190 84V16" stroke="#123f4e" strokeWidth="8" strokeLinecap="round" />
+      <path d="M191 15c10 4 17 7 25 15-9 5-16 7-25 9z" fill="url(#pgl-f)" stroke="#123f4e" strokeWidth="4" strokeLinejoin="round" />
+      <path d="M190 84V16" stroke="#fff6dc" strokeWidth="3.400" strokeLinecap="round" />
+      <circle cx="190" cy="13" r="4" fill="#ffd75a" stroke="#123f4e" strokeWidth="2.600" />
     </svg>
   );
 }
@@ -304,7 +321,7 @@ export function ColorSortLogo({ width = 150 }: { width?: number }) {
 }
 
 const LOGOS: Record<GameId, (p: { width?: number }) => React.JSX.Element> = {
-  dreamrooms: DreamRoomsLogo,
+  pawgolf: DudleyGolfLogo,
   dudleyjump: DudleyJumpLogo,
   dreamwars: DreamWarsLogo,
   colorsort: ColorSortLogo,

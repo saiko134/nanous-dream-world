@@ -217,7 +217,7 @@ function island(): EnvBuild {
     b.sphere(0.13, { x, y: 1.06, z, color: '#ffe9b0', finish: 'glow', tag: 'lantern' });
     b.cone(0.2, 0.16, { x, y: 1.26, z, color: '#a46f22', finish: 'metal', seg: 4, ry: Math.PI / 4 });
   }
-  // portal arches (left: Dream Rooms — warm; right: Dudley Jump — the sky)
+  // portal arches (left: Dudley Golf — warm; right: Dudley Jump — the sky)
   const arch = (x: number, z: number, ry: number, stone: string, stoneTop: string) => {
     const g = new THREE.Group();
     const ab = new ModelBuilder();
@@ -261,7 +261,7 @@ function island(): EnvBuild {
   };
   const pL = portal(archL, 'rgba(255,190,150,0.95)', 'rgba(255,130,170,0.85)');
   const pR = portal(archR, 'rgba(170,200,255,0.95)', 'rgba(150,110,255,0.85)');
-  pL.mesh.name = 'portal-dreamrooms';
+  pL.mesh.name = 'portal-pawgolf';
   pR.mesh.name = 'portal-dudleyjump';
   // tiny house by the left portal
   const hb = new ModelBuilder();

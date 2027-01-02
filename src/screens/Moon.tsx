@@ -245,6 +245,8 @@ function Ideas({ parts }: { parts: MoonPart[] }) {
     for (const g of LEVEL_GAMES) {
       const t = tally({ records, flags }, g);
       const open = t.levels.indexOf('open');
+      // (who brought all the stars along from Dream Rooms has this part already)
+      if (!left[g]) continue;
       if (open >= 0) {
         const n = nextLevelIndex(save, g);
         levels.push({ id: g, title: `Level ${n + 1}`, text: GAMES[g].name, gain: 3 * star(g), level: n });

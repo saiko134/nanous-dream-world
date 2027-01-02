@@ -1,23 +1,22 @@
 /**
  * Cross-game helpers used by the hub: level facts for the level map, and
- * lazily generated thumbnails for the shared collection (rooms, shelves and fridges).
+ * lazily generated thumbnails for the shared collection (courses, shelves, fridges and rooms).
  * Game code is loaded on demand so the hub starts fast.
  */
 import { useEffect, useState } from 'react';
-import type { LevelGameId } from '../config/games';
+import type { LevelGameId, WallId } from '../config/games';
 import { checkImage, getImage, putImage } from '../core/imageCache';
 import { addJob } from '../core/idle';
+import { coursePic } from './pawgolf/pics';
 
 
 export interface LevelInfo {
   pieces: number;
   unit: string;
   detail?: string;
-  /** Dream Rooms: right placements in a row for the streak challenge */
-  streak?: number;
   /** speed challenge */
   parTimeMs?: number;
-  /** move goal (Color Sort) */
+  /** move goal (Color Sort), strokes (Dudley Golf) */
   parMoves?: number;
   /** Fridge Dreams: how many things may be moved a second time */
   parRepacks?: number;
@@ -26,7 +25,7 @@ export interface LevelInfo {
 type Info = (index: number) => LevelInfo;
 /** The levels of a game (all its rooms!) are a lot to read: only fetched when somebody opens its map. */
 const INFO: Record<LevelGameId, () => Promise<Info>> = {
-  dreamrooms: async () => (await import('./dreamrooms/levelInfo')).drLevelInfo,
+  pawgolf: async () => (await import('./pawgolf/levelInfo')).pgLevelInfo,
   colorsort: async () => (await import('./colorsort/levelInfo')).csLevelInfo,
   fridgedreams: async () => (await import('./fridgedreams/levelInfo')).fdLevelInfo,
 };
@@ -52,28 +51,32 @@ export function useLevelInfo(game: LevelGameId, index: number): LevelInfo | null
   return info ? info(index) : null;
 }
 
-const THUMBS: Record<LevelGameId, (index: number) => Promise<string>> = {
+const THUMBS: Record<Exclude<WallId, 'pawgolf'>, (index: number) => Promise<string>> = {
   dreamrooms: async (i) => (await import('./dreamrooms/thumbs')).roomThumb(i),
   colorsort: async (i) => (await import('./colorsort/thumbs')).sortThumb(i),
   fridgedreams: async (i) => (await import('./fridgedreams/thumbs')).fridgeThumb(i),
 };
 
-const thumbKey = (game: LevelGameId, index: number) => `level|${game}:${index}`;
+/** a course has a picture of its own, taken in the game: that is always there */
+const ready = (game: WallId, index: number) => (game === 'pawgolf' ? coursePic(index) : getImage(thumbKey(game, index)));
 
-export async function thumbnail(game: LevelGameId, index: number): Promise<string> {
+const thumbKey = (game: WallId, index: number) => `level|${game}:${index}`;
+
+export async function thumbnail(game: WallId, index: number): Promise<string> {
   const key = thumbKey(game, index);
-  const hit = getImage(key);
-  if (hit) return hit;
+  const hit = ready(game, index);
+  if (hit || game === 'pawgolf') return hit ?? '';
   const url = await THUMBS[game](index);
   putImage(key, url);
   return url;
 }
 
-export function useThumbnail(game: LevelGameId, index: number, enabled = true): string | null {
+export function useThumbnail(game: WallId, index: number, enabled = true): string | null {
   const key = thumbKey(game, index);
-  const [url, setUrl] = useState<string | null>(() => getImage(key) ?? null);
+  const [url, setUrl] = useState<string | null>(() => ready(game, index) ?? null);
   useEffect(() => {
     if (!enabled) return;
+    if (game === 'pawgolf') return setUrl(coursePic(index) ?? null);
     let alive = true;
     // one at a time, so long galleries stay smooth
     const draw = () =>

@@ -11,7 +11,7 @@ export function linesOf(e: BoardEntry | RankedEntry, own: boolean): string[] {
   const s = e.card?.stats;
   const all: (string | false | undefined)[] = [];
   const total = scoreOf(e, 'all');
-  const levels = LEVEL_GAMES.reduce((n, g) => n + e.completed[g], 0);
+  const levels = LEVEL_GAMES.reduce((n, g) => n + e.completed[g], e.rooms);
   const fav = GAME_IDS.reduce((a, g) => (e.trophies[g] > e.trophies[a] ? g : a), GAME_IDS[0]);
   all.push(own ? 'Hi! It’s me!' : `Hi! I’m the Dudley of ${e.name}.`);
   all.push(MOON_ON && e.step > 0 && `I’m the cat of a ${RANKS[e.step]}. Fancy!`);

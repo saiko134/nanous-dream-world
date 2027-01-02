@@ -16,6 +16,7 @@ import { useThumbnail } from '../games/registry';
 import { WISH_LEVELS, artFlag, artOf, giftsReady, roomsReady, starFlag } from '../games/colorsort/special';
 import { NOTE_ROWS } from '../games/fridgedreams/noteList';
 import { noteFlag, noteGiftsReady } from '../games/fridgedreams/notePrizes';
+import { CourseCards, MoreCourses } from '../games/pawgolf/CourseCards';
 import { NoteDoor, NoteMark } from './NoteDoor';
 import { WishJar, WishStar } from './WishJar';
 
@@ -231,7 +232,8 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
                   {whole ? '100%' : `${t.stars}/${t.of}`}
                 </b>
               </div>
-              {isOpen && (
+              {isOpen && game === 'pawgolf' && <CourseCards from={first} n={w.levels.length} next={next} onOpen={setOpen} />}
+              {isOpen && game !== 'pawgolf' && (
                 <div className="lm-path">
                   {/* a dotted trail winds behind the levels; walked parts turn gold */}
                   <svg className="lm-trail" style={{ left: DISC_X }} height={NODE_TOP + w.levels.length * NODE_STEP} aria-hidden>
@@ -322,6 +324,7 @@ export function LevelMapScreen({ game, focus }: { game: LevelGameId; focus?: num
             </section>
           );
         })}
+        {view === 'all' && game === 'pawgolf' && <MoreCourses />}
       </div>
       {jar && (game === 'fridgedreams' ? <NoteDoor onClose={() => setJar(false)} /> : <WishJar onClose={() => setJar(false)} />)}
       {open !== null && <LevelSheet game={game} index={open} onClose={() => setOpen(null)} />}
@@ -342,7 +345,7 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
   const painted = useGame((s) => !!s.flags[artFlag(art)]);
   const inJar = useGame((s) => !!s.flags[starFlag(index)]);
   const noted = useGame((s) => !!s.flags[noteFlag(index)]);
-  const thumb = useThumbnail(game, index, art < 0 && (game === 'colorsort' || !!rec?.completed));
+  const thumb = useThumbnail(game, index, art < 0 && (game === 'colorsort' || game === 'pawgolf' || !!rec?.completed));
 
   const play = () => {
     onClose();
@@ -367,7 +370,7 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
       </div>
       <p className="ls-meta">
         {worldOf(game, index).name}
-        {info && ` · ${info.pieces} ${info.unit}`}
+        {info && game !== 'pawgolf' && ` · ${info.pieces} ${info.unit}`}
         {info?.detail && ` · ${info.detail}`}
       </p>
 
@@ -393,7 +396,7 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
             <span>
               {c.label}
               {c.id === 'moves' && info?.parMoves ? ` (${info.parMoves})` : ''}
-              {c.id === 'streak' && info?.streak ? ` (${info.streak} without a miss)` : ''}
+              {c.id === 'goal' && info?.parMoves ? ` (${info.parMoves} strokes)` : ''}
               {c.id === 'quick' && info?.parTimeMs ? ` (${formatTime(info.parTimeMs)})` : ''}
               {c.id === 'steady' && info?.parRepacks !== undefined ? ` (${info.parRepacks} at most)` : ''}
             </span>
@@ -410,7 +413,7 @@ export function LevelSheet({ game, index, onClose }: { game: LevelGameId; index:
             <ClockIcon /> {formatTime(rec.bestTimeMs)}
           </span>
         ) : null}
-        {rec?.bestMoves ? <span>{rec.bestMoves} moves</span> : null}
+        {rec?.bestMoves ? <span>{rec.bestMoves} {game !== 'pawgolf' ? 'moves' : rec.bestMoves === 1 ? 'stroke' : 'strokes'}</span> : null}
       </div>
       {unlocked ? (
         <div className="ls-actions">

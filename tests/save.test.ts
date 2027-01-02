@@ -1,7 +1,7 @@
 /** Old saves (five levels per world) keep their progress after the worlds grew to 25. */
 import { describe, expect, test } from 'vitest';
 import { isLevelUnlocked, migrateLevelId, migrateLevelIndex, migrateSave, nextLevelIndex, SAVE_VERSION, type LevelRecord, type SaveState } from '../src/core/store';
-import { levelName } from '../src/config/games';
+import { levelName, levelOfId } from '../src/config/games';
 
 const rec = (trophies: number): LevelRecord => ({ completed: true, trophies, challenges: [true, false], plays: 1 });
 
@@ -62,6 +62,17 @@ describe('save migration', () => {
     // the pass and the shop are never touched, and it happens only once
     expect(migrateSave({ ownedSkins: ['original', 'royal', 'crimsonHex'], coins: 0, stats }, 2).ownedSkins).toEqual(['original', 'royal', 'crimsonHex']);
     expect(migrateSave({ ownedSkins: ['original', 'dreamer'], coins: 500, stats }, SAVE_VERSION).ownedSkins).toContain('dreamer');
+  });
+
+  test('Dudley Golf takes the place of Dream Rooms, and nothing that was earned is lost', () => {
+    const records = { 'dr-001': rec(35), 'dr-125': rec(40), 'cs-004': rec(30) };
+    const m = migrateSave({ records, favs: ['dreamrooms', 'colorsort'] as unknown as SaveState['favs'], profileBackground: 'dr-125', coins: 12 }, 4);
+    expect(m.records).toEqual(records);
+    expect(m.favs).toEqual(['pawgolf', 'colorsort']);
+    expect([m.profileBackground, m.coins]).toEqual(['dr-125', 12]);
+    expect(levelOfId('dr-125')).toEqual({ game: 'dreamrooms', index: 124 });
+    expect(levelOfId('pg-001')).toEqual({ game: 'pawgolf', index: 0 });
+    for (const odd of [null, '', 'xx-001', 'pg-1']) expect(levelOfId(odd)).toBeNull();
   });
 
   test('finished levels stay playable; the new ones come next', () => {

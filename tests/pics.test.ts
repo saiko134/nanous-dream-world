@@ -32,6 +32,7 @@ describe('ready-made pictures', () => {
     for (const c of Object.keys(CHESTS)) for (const k of [c, `${c}-open`]) expect(pics[`chest|${k}`], k).toBeTruthy();
     for (const k of ['sheet', 'card', ...SKINS.map((s) => `plane|${s.id}`)]) expect(pics[`wars|${k}`], k).toBeTruthy();
     for (const k of ['sheet', 'isles', 'card', ...range(7).map((i) => `land${i}`), ...SKINS.map((s) => `cat|${s.id}`)]) expect(pics[`jump|${k}`], k).toBeTruthy();
+    for (const i of range(levelCount('pawgolf'))) expect(existsSync(`src/games/pawgolf/pics/${i + 1}.webp`), `course ${i + 1}`).toBe(true);
     for (const g of ['dreamrooms', 'fridgedreams'] as const) {
       for (const i of range(levelCount(g))) {
         expect(pics[`level|${g}:${i}`], `${g} ${i + 1}`).toBeTruthy();

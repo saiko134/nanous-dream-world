@@ -11,7 +11,7 @@ import { INDOOR, ITEMS } from '../src/games/dreamrooms/items';
 import type { Slot } from '../src/games/dreamrooms/roomDef';
 import { ISO_DIR } from '../src/games/dreamrooms/roomScene';
 import { rangeFor, validateRoom } from '../src/games/dreamrooms/validate';
-import { GAMES, levelName, PER_WORLD, worldIndex } from '../src/config/games';
+import { levelName, PER_WORLD, ROOMS as OLD_ROOMS, worldIndex } from '../src/config/games';
 
 const ALL = Array.from({ length: ROOM_COUNT }, (_, i) => i);
 const ROOMS = ALL.filter((i) => !isPlace(roomName(i)));
@@ -41,7 +41,7 @@ const apart = (a: Slot, b: Slot) => {
 describe('Dream Rooms levels', () => {
   test('125 levels in 5 worlds, names match the level map', () => {
     expect(ROOM_COUNT).toBe(125);
-    GAMES.dreamrooms.worlds.forEach((w) => expect(w.levels.length).toBe(PER_WORLD));
+    OLD_ROOMS.worlds.forEach((w) => expect(w.levels.length).toBe(PER_WORLD));
     for (const i of ALL) {
       expect(roomName(i)).toBe(levelName('dreamrooms', i));
       expect(roomWorld(i)).toBe(worldIndex(i));

@@ -12,8 +12,11 @@
 --     through submit_score(), which works out the trophies itself and ignores
 --     impossible claims. The game never sends a trophy total.
 --   * Per level only the best result counts: 30 for finishing + 5 per
---     challenge = max 40: 5000 for the 125 levels of Dream Rooms, 10000 for the 250
---     of Color Sort and of Fridge Dreams.
+--     challenge = max 40: 10000 for the 250 levels of Color Sort and of Fridge
+--     Dreams, 6000 for Dudley Golf.
+--   * Dudley Golf took the place of Dream Rooms in 3.3.0. What was earned there
+--     counts for Dudley Golf from then on, up to the same ceiling: 6000 trophies
+--     and 450 stars, which is what its 150 courses will be worth.
 --   * Dream Blocks, Dream Wars and Dudley Jump are endless: every point ever
 --     scored becomes trophies (17, 350 and 295 points each since 2.1.2), with
 --     a ceiling of 5000 until London 2027 begins and of 10000 from then on.
@@ -154,8 +157,9 @@ set search_path = ''
 as $$
   select coalesce((
     select case
-      when earned <= (t.start -> game ->> 0)::bigint then least(earned, (t.start -> game ->> 1)::bigint)
-      else (t.start -> game ->> 1)::bigint + floor((earned - (t.start -> game ->> 0)::bigint) * t.rate)::bigint
+      -- (a game that came later: from nothing)
+      when earned <= coalesce((t.start -> game ->> 0)::bigint, 0) then least(earned, coalesce((t.start -> game ->> 1)::bigint, 0))
+      else coalesce((t.start -> game ->> 1)::bigint, 0) + floor((earned - coalesce((t.start -> game ->> 0)::bigint, 0)) * t.rate)::bigint
     end
     from public.trophy_pace t where t.player_id = player
   ), earned);
@@ -181,6 +185,7 @@ begin
   select jsonb_object_agg(g.game, jsonb_build_array(g.earned, public.paced(uid, g.game, g.earned))) into now_at
   from (
     select 'dr' as game, coalesce(sum(trophies), 0)::bigint as earned from public.level_results where player_id = uid and level_id like 'dr-%'
+    union all select 'pg', coalesce(sum(trophies), 0)::bigint from public.level_results where player_id = uid and level_id like 'pg-%'
     union all select 'cs', coalesce(sum(trophies), 0)::bigint from public.level_results where player_id = uid and level_id like 'cs-%'
     union all select 'fd', coalesce(sum(trophies), 0)::bigint from public.level_results where player_id = uid and level_id like 'fd-%'
     union all select 'db', coalesce(max(points), 0) / 17 from public.blocks_results where player_id = uid
@@ -260,7 +265,7 @@ revoke all on function public.give_coins(text, integer) from public, anon, authe
 
 -- One game of one player back to an earlier level (added in 2.6.1). Only the
 -- owner does this, in the SQL editor: select public.put_back('name', 'fd', 2);
--- makes level 2 of Fridge Dreams (dr, cs or fd) the next one to play. The
+-- makes level 2 of Fridge Dreams (pg, dr, cs or fd) the next one to play. The
 -- trophies of the levels after it go along; everything else stays.
 -- The results also live in the save on the device of the player. As long as
 -- that save has not followed (submit_score tells it to), results of those
@@ -268,13 +273,16 @@ revoke all on function public.give_coins(text, integer) from public, anon, authe
 create table if not exists public.put_backs (
   id           uuid primary key default gen_random_uuid(),
   player_id    uuid not null references auth.users (id) on delete cascade,
-  game         text not null check (game in ('dr', 'cs', 'fd')),
+  game         text not null check (game in ('pg', 'dr', 'cs', 'fd')),
   level        integer not null check (level >= 1),
   before       jsonb not null,
   since        timestamptz not null default now(),
   followed_at  timestamptz
 );
 create index if not exists put_backs_player on public.put_backs (player_id);
+-- (a table from before 3.3.0 does not know Dudley Golf yet)
+alter table public.put_backs drop constraint if exists put_backs_game_check;
+alter table public.put_backs add constraint put_backs_game_check check (game in ('pg', 'dr', 'cs', 'fd'));
 
 create or replace function public.put_back(who text, what text, to_level integer)
 returns jsonb
@@ -404,7 +412,7 @@ select
   t.db::int                                                         as db_trophies,
   t.dw::int                                                         as dw_trophies,
   t.dj::int                                                         as dj_trophies,
-  (t.dr + t.cs + t.fd + t.db + t.dw + t.dj)::int                    as total_trophies,
+  (g.trophies + t.cs + t.fd + t.db + t.dw + t.dj)::int              as total_trophies,
   coalesce(b.best, 0)                                               as db_best,
   coalesce(w.best, 0)                                               as dw_best,
   coalesce(j.best, 0)                                               as dj_best,
@@ -414,12 +422,19 @@ select
   coalesce(r.dr_s, 0)::int                                          as dr_stars,
   coalesce(r.cs_s, 0)::int                                          as cs_stars,
   coalesce(r.fd_s, 0)::int                                          as fd_stars,
+  -- Dudley Golf, with what was earned in Dream Rooms (the dr columns are for who still has an older version open)
+  g.trophies::int                                                   as pg_trophies,
+  coalesce(r.pg_n, 0)::int                                          as pg_completed,
+  g.stars::int                                                      as pg_stars,
   m.completion,
   greatest(p.dream_peak, m.completion)                              as dream_peak
 from public.players p
 left join (
   select
     player_id,
+    sum(trophies) filter (where level_id like 'pg-%') as pg,
+    count(*) filter (where level_id like 'pg-%') as pg_n,
+    sum((trophies - 25) / 5) filter (where level_id like 'pg-%') as pg_s,
     sum(trophies) filter (where level_id like 'dr-%') as dr,
     sum(trophies) filter (where level_id like 'cs-%') as cs,
     sum(trophies) filter (where level_id like 'fd-%') as fd,
@@ -438,6 +453,7 @@ left join public.wars_results w on w.player_id = p.id
 left join public.jump_results j on j.player_id = p.id
 cross join lateral (
   select
+    public.paced(p.id, 'pg', coalesce(r.pg, 0)) as pg,
     public.paced(p.id, 'dr', coalesce(r.dr, 0)) as dr,
     public.paced(p.id, 'cs', coalesce(r.cs, 0)) as cs,
     public.paced(p.id, 'fd', coalesce(r.fd, 0)) as fd,
@@ -447,11 +463,17 @@ cross join lateral (
   -- London 2027 begins at midnight in Amsterdam (LONDON_STARTS in src/config/seasons.ts)
   from (select case when now() >= timestamptz '2026-12-26 23:00:00+00' then 10000 else 5000 end as top) c
 ) t
+-- 150 courses: 6000 trophies and 450 stars; 375 stars in Dream Rooms were all of them
+cross join lateral (
+  select
+    least(6000, t.pg + t.dr) as trophies,
+    least(450, coalesce(r.pg_s, 0) + ceil(coalesce(r.dr_s, 0) * 450 / 375.0))::bigint as stars
+) g
 -- completion: the same sum as in src/core/moon.ts (tests/moon compares them)
 cross join lateral (
   select case when bool_and(x.have >= x.whole) then 10000 else least(9999, floor(sum(x.weight * least(x.have, x.whole)::numeric / x.whole) * 100 + 0.000001))::int end as completion
   from (values
-    (20, coalesce(r.dr_s, 0)::bigint, 375),
+    (20, g.stars, 450),
     (20, coalesce(r.cs_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'extra')::int, 0), 828),
     (20, coalesce(r.fd_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'notes')::int, 0), 800),
     (5, t.db, 10000),
@@ -1243,6 +1265,8 @@ insert into public.level_facts (level_id, min_ms, par_ms, min_moves, par_moves) 
   ('dr-111',65250,null,null,null), ('dr-112',39150,null,null,null), ('dr-113',60300,null,null,null), ('dr-114',60750,null,null,null), ('dr-115',31950,null,null,null),
   ('dr-116',63450,null,null,null), ('dr-117',42750,null,null,null), ('dr-118',55800,null,null,null), ('dr-119',58050,null,null,null), ('dr-120',38250,null,null,null),
   ('dr-121',61650,null,null,null), ('dr-122',55800,null,null,null), ('dr-123',40950,null,null,null), ('dr-124',58500,null,null,null), ('dr-125',64800,null,null,null),
+  ('pg-001',500,null,1,2), ('pg-002',500,null,1,2), ('pg-003',500,null,1,2), ('pg-004',500,null,1,2), ('pg-005',500,null,1,2),
+  ('pg-006',500,null,1,2), ('pg-007',500,null,1,2), ('pg-008',500,null,1,2), ('pg-009',500,null,1,2), ('pg-010',500,null,1,3),
   ('cs-001',1750,null,7,10), ('cs-002',2250,null,9,12), ('cs-003',2250,null,9,11), ('cs-004',2000,null,8,11), ('cs-005',3250,null,13,17),
   ('cs-006',3250,null,13,17), ('cs-007',3250,null,13,18), ('cs-008',3500,null,14,18), ('cs-009',4000,null,16,21), ('cs-010',3000,null,12,16),
   ('cs-011',4250,null,17,21), ('cs-012',4000,null,16,20), ('cs-013',4000,null,16,21), ('cs-014',4250,null,17,21), ('cs-015',4000,null,16,20),

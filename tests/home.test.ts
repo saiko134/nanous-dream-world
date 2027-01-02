@@ -256,7 +256,7 @@ describe('the games', () => {
     for (const f of FOODS) if (f.from && f.from !== 'gift') expect(won, f.id).toContain(f.id);
     // a run that never really started brings nothing
     expect(goodies('dreamwars', { points: 40 })).toEqual([]);
-    expect(goodies('dreamrooms', { index: 3 })).toHaveLength(1);
+    expect(goodies('pawgolf', { index: 3 })).toHaveLength(1);
   });
 
   test('playing counts for today and makes him cheerful', () => {
@@ -274,11 +274,11 @@ describe('in the save', () => {
   test('levels fill the pantry; a happy Dudley pays a fifth extra', () => {
     const g = () => useGame.getState();
     const run = { challenges: [false, false] as [boolean, boolean], timeMs: 1000, hintsUsed: 0 };
-    const plain = g().completeLevel('dreamrooms', 0, run);
+    const plain = g().completeLevel('pawgolf', 0, run);
     expect(plain.home).toEqual({ foods: ['chicken', 'chicken'], bonus: 0 });
     expect(g().home.pantry.chicken).toBe(2);
     g().tend((h) => ({ home: full(h) }));
-    const happy = g().completeLevel('dreamrooms', 1, run);
+    const happy = g().completeLevel('pawgolf', 1, run);
     expect(happy.home.bonus).toBe(8);
     expect(happy.coins).toBe(plain.coins + 8);
     const wars = g().finishWars({ points: 5000, wave: 4, pops: 30, bosses: 0, timeMs: 1000 });

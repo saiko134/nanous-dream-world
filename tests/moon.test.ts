@@ -26,7 +26,7 @@ import { updatesAt } from '../src/config/updates';
 import { NOTE_LEVELS, noteFlag } from '../src/games/fridgedreams/notePrizes';
 import { BEN } from '../src/config/bigben';
 import { OF, factsOf, moonFrom, moonOf, rankAt, rankOf, waitingSteps, watchMoon, type MoonFacts } from '../src/core/moon';
-import { useGame, type SaveState } from '../src/core/store';
+import { gameTrophies, useGame, type SaveState } from '../src/core/store';
 import { ART_COUNT, WISH_LEVELS, artFlag, starFlag } from '../src/games/colorsort/special';
 import { entryFromRow, myEntry, payloadOf } from '../src/services/leaderboard';
 import { DREAM_MAX } from '../src/services/playerCard';
@@ -35,7 +35,7 @@ import { have } from '../src/core/layout';
 const g = useGame.getState;
 const start = g();
 const everything: MoonFacts = {
-  stars: { dreamrooms: OF.dreamrooms, colorsort: OF.colorsort, fridgedreams: OF.fridgedreams },
+  stars: { pawgolf: OF.pawgolf, colorsort: OF.colorsort, fridgedreams: OF.fridgedreams },
   trophies: { dreamblocks: 10_000, dreamwars: 10_000, dudleyjump: 10_000 },
   hearts: OF.friend,
   cosy: OF.house,
@@ -50,7 +50,7 @@ function dream(seed: number, k: number): SaveState {
   const rnd = () => ((n = (n * 16807) % 2147483647) & 0xffff) / 0x10000;
   const some = <T>(list: readonly T[]) => list.filter(() => rnd() < k);
   const records: SaveState['records'] = {};
-  for (const game of LEVEL_GAMES)
+  for (const game of [...LEVEL_GAMES, 'dreamrooms'] as const)
     for (let i = 0; i < levelCount(game); i++)
       if (rnd() < k) {
         const challenges: [boolean, boolean] = [rnd() < 0.3 + k, rnd() < k];
@@ -77,7 +77,7 @@ describe('how full it is', () => {
   test('the parts make 100 together, and nothing in it can run out', () => {
     expect(MOON_ON).toBe(true);
     expect(PART_IDS.reduce((n, id) => n + WEIGHT[id], 0)).toBe(100);
-    expect(OF).toEqual({ dreamrooms: 375, colorsort: 828, fridgedreams: 800, dreamblocks: 10_000, dreamwars: 10_000, dudleyjump: 10_000, friend: 2320, house: 2230, wishes: 33, things: 75 });
+    expect(OF).toEqual({ pawgolf: 450, colorsort: 828, fridgedreams: 800, dreamblocks: 10_000, dreamwars: 10_000, dudleyjump: 10_000, friend: 2320, house: 2230, wishes: 33, things: 75 });
     expect(ENDLESS_MAX_TROPHIES).toBe(10_000);
     // what goes away again with a season is never needed for the 75
     const passing = new Set(Object.values(SEASONS).flatMap((s) => tiersOf(s).flatMap((t) => ('id' in t.reward ? [t.reward.id as string] : []))));
@@ -86,7 +86,7 @@ describe('how full it is', () => {
   });
 
   test('empty is 0, everything is exactly 100%, and one step short of it is not', () => {
-    const none = moonFrom({ stars: { dreamrooms: 0, colorsort: 0, fridgedreams: 0 }, trophies: { dreamblocks: 0, dreamwars: 0, dudleyjump: 0 }, hearts: 0, cosy: 0, wishes: 0, plushes: 0, things: 0 });
+    const none = moonFrom({ stars: { pawgolf: 0, colorsort: 0, fridgedreams: 0 }, trophies: { dreamblocks: 0, dreamwars: 0, dudleyjump: 0 }, hearts: 0, cosy: 0, wishes: 0, plushes: 0, things: 0 });
     expect(none.full).toBe(0);
     expect(moonFrom(everything).full).toBe(10_000);
     expect(moonFrom({ ...everything, things: 500, hearts: 99_999 }).full).toBe(10_000);
@@ -96,12 +96,23 @@ describe('how full it is', () => {
     expect(moonFrom({ ...everything, hearts: NaN, cosy: -8 }).full).toBe(9000);
   });
 
+  test('the stars of Dream Rooms still count, now for Dudley Golf', () => {
+    const rooms = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [levelId('dreamrooms', i), { completed: true, trophies: 40, challenges: [true, true] as [boolean, boolean], plays: 1 }]));
+    const golf = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [levelId('pawgolf', i), { completed: true, trophies: 40, challenges: [true, true] as [boolean, boolean], plays: 1 }]));
+    const stars = (records: SaveState['records']) => factsOf({ ...start, records }).stars.pawgolf;
+    expect([stars({}), stars(golf(10)), stars(rooms(125)), stars({ ...rooms(125), ...golf(10) })]).toEqual([0, 30, 450, 450]);
+    // whoever had a part of the rooms keeps at least that part
+    for (let n = 0; n <= 125; n++) expect(stars(rooms(n)) / 450).toBeGreaterThanOrEqual((n * 3) / 375);
+    expect(gameTrophies({ ...start, records: { ...rooms(125), ...golf(10) } }, 'pawgolf')).toBe(5400);
+    expect(gameTrophies({ ...start, records: rooms(125) }, 'pawgolf')).toBe(5000);
+  });
+
   test('every little step makes it fuller, never emptier', () => {
     let before = -1;
     for (let k = 0; k <= 60; k++) {
       const part = (n: number) => Math.floor((n * k) / 60);
       const now = moonFrom({
-        stars: { dreamrooms: part(375), colorsort: part(828), fridgedreams: part(800) },
+        stars: { pawgolf: part(450), colorsort: part(828), fridgedreams: part(800) },
         trophies: { dreamblocks: part(10_000), dreamwars: part(10_000), dudleyjump: part(10_000) },
         hearts: part(2320), cosy: part(2230), wishes: part(27), plushes: part(6), things: part(75),
       }).full;

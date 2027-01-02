@@ -18,8 +18,8 @@ beforeEach(() => {
 
 describe('update first, then play', () => {
   test('with the newest version everything simply starts', () => {
-    nav().startGame('dreamrooms', 3);
-    expect(nav().session).toMatchObject({ game: 'dreamrooms', level: 3 });
+    nav().startGame('pawgolf', 3);
+    expect(nav().session).toMatchObject({ game: 'pawgolf', level: 3 });
   });
 
   test('no game starts while there is a newer one, from wherever you try', () => {

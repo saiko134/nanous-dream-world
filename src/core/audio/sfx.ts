@@ -506,76 +506,16 @@ export const SFX = {
     return 0.08;
   },
   /** Dream Rooms: colour runs out over the floor (a breath of air with a glimmer in it) */
-  drWake: (a, t, o) => {
-    const g = o.gain ?? 1;
-    noise(a, t, { dur: 0.7, gain: 0.035 * g, type: 'bandpass', freq: 500, freqEnd: 3800, Q: 0.7, attack: 0.2, wet: 0.9 });
-    bell(a, t + 0.16, 1046.5 * (o.pitch ?? 1), 0.9, 0.022 * g, [1, 1.5, 2], 0, 1);
-    return 0.8;
-  },
   /** a lamp goes on */
-  drLamp: (a, t) => {
-    noise(a, t, { dur: 0.025, gain: 0.16, type: 'bandpass', freq: 2600, Q: 2, wet: 0.1 });
-    [523.25, 784, 1318.5].forEach((f, i) => bell(a, t + 0.05 + i * 0.03, f, 0.9, 0.035, [1, 2], 0, 1));
-    return 0.9;
-  },
   /** little bubbles */
-  drBubbles: (a, t) => {
-    for (let i = 0; i < 6; i++) tone(a, t + i * 0.055 + Math.random() * 0.02, { freq: 420 + Math.random() * 500, freqEnd: 900 + Math.random() * 800, dur: 0.07, gain: 0.07, glide: 0.06, wet: 0.5 });
-    return 0.45;
-  },
   /** an instrument tries itself out; `pitch` is a pentatonic step */
-  drTune: (a, t, o) => {
-    const p = o.pitch ?? 0;
-    [0, 2, 4, 7].forEach((s, i) => {
-      const f = 392 * pentaRatio(p + s);
-      tone(a, t + i * 0.11, { freq: f, dur: 0.5, gain: 0.08, type: 'triangle', attack: 0.004, wet: 0.8 });
-      tone(a, t + i * 0.11, { freq: f * 2, dur: 0.25, gain: 0.025, attack: 0.003, wet: 0.8 });
-    });
-    return 0.95;
-  },
   /** hot and tasty */
-  drSteam: (a, t) => {
-    noise(a, t, { dur: 0.5, gain: 0.05, type: 'highpass', freq: 3600, attack: 0.12, wet: 0.5 });
-    tone(a, t + 0.04, { freq: 880, freqEnd: 1174, dur: 0.22, gain: 0.03, wet: 0.7 });
-    return 0.5;
-  },
   /** a plant shoots up, a toy jumps */
-  drBoing: (a, t, o) => {
-    const p = o.pitch ?? 1;
-    tone(a, t, { freq: 210 * p, freqEnd: 640 * p, dur: 0.16, gain: 0.09, glide: 0.13, wet: 0.3 });
-    tone(a, t + 0.16, { freq: 520 * p, freqEnd: 390 * p, dur: 0.12, gain: 0.05, wet: 0.3 });
-    return 0.3;
-  },
   /** Dudley thinks of something */
-  drWish: (a, t) => {
-    bell(a, t, 987.77, 0.5, 0.06, [1, 2], 0, 1);
-    bell(a, t + 0.13, 1318.5, 0.7, 0.06, [1, 2], 0, 1);
-    return 0.8;
-  },
   /** ... and there it is */
-  drWishDone: (a, t) => {
-    [783.99, 987.77, 1318.5, 1568].forEach((f, i) => bell(a, t + i * 0.07, f, 0.6, 0.06, [1, 2, 3.01], 0, 1));
-    return 0.9;
-  },
   /** wrapping paper */
-  drUnwrap: (a, t) => {
-    for (let i = 0; i < 7; i++) noise(a, t + i * 0.024, { dur: 0.05, gain: 0.1, type: 'highpass', freq: 2200 + i * 420, wet: 0.3 });
-    [1046.5, 1568, 2093].forEach((f, i) => bell(a, t + 0.12 + i * 0.05, f, 0.5, 0.05, [1, 2], 0, 1));
-    return 0.7;
-  },
   /** the paw is full */
-  drMagicReady: (a, t) => {
-    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => bell(a, t + i * 0.06, f, 0.9, 0.055, [1, 2, 3.01], 0, 1));
-    noise(a, t, { dur: 0.9, gain: 0.03, type: 'highpass', freq: 6500, attack: 0.3, wet: 1 });
-    return 1.2;
-  },
   /** everything takes off and swirls around the room */
-  drMagic: (a, t) => {
-    noise(a, t, { dur: 1.5, gain: 0.12, type: 'bandpass', freq: 260, freqEnd: 3400, Q: 0.8, attack: 0.5, wet: 0.7 });
-    tone(a, t, { freq: 130, freqEnd: 523, dur: 1.2, gain: 0.07, type: 'triangle', glide: 1.1, attack: 0.2, wet: 0.6 });
-    for (let i = 0; i < 12; i++) bell(a, t + 0.1 + i * 0.085, 523.25 * pentaRatio(i), 0.4, 0.03, [1, 2], Math.sin(i * 1.1) * 0.6, 1);
-    return 1.7;
-  },
   /** a group (a shelf and everything on it) is complete */
   setDone: (a, t) => {
     [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(a, t + i * 0.055, f, 0.7, 0.06, [1, 2, 3.01], 0, 1));
@@ -1313,6 +1253,25 @@ export const SFX = {
     noise(a, t, { dur: 1.3, gain: 0.2, type: 'bandpass', freq: 300, freqEnd: 2600, Q: 0.7, attack: 0.1, wet: 0.35 });
     tone(a, t, { freq: 110, freqEnd: 420, dur: 1, gain: 0.1, glide: 0.9, type: 'sawtooth', wet: 0.3 });
     return 1.3;
+  },
+  /** Dudley Golf: the paw against the ball; pitch: how hard (0 to 1) */
+  golfHit: (a, t, o) => {
+    const p = o.pitch ?? 0.5;
+    if (p > 0.6) a.duck(0.55, 0.35);
+    tone(a, t, { freq: 190 - p * 40, freqEnd: 42, dur: 0.16 + p * 0.22, gain: 0.2 + p * 0.3, glide: 0.1 + p * 0.06, attack: 0.001, wet: 0.12 });
+    tone(a, t, { freq: 720 + p * 380, freqEnd: 190, dur: 0.07, gain: 0.1 + p * 0.1, type: 'triangle', attack: 0.001, wet: 0.1 });
+    noise(a, t, { dur: 0.05 + p * 0.04, gain: 0.14 + p * 0.2, type: 'bandpass', freq: 1500 + p * 1500, Q: 0.7, attack: 0.001, wet: 0.25 });
+    noise(a, t + 0.02, { dur: 0.16 + p * 0.3, gain: 0.03 + p * 0.1, type: 'bandpass', freq: 900, freqEnd: 3400, Q: 0.8, attack: 0.03, wet: 0.35 });
+    return 0.5;
+  },
+  /** and against the side; pitch: how hard (0 to 1), gain: how bright the stuff is (0 snow, 1 glass) */
+  golfWall: (a, t, o) => {
+    const p = o.pitch ?? 0.5;
+    const b = o.gain ?? 0.4;
+    tone(a, t, { freq: 150 + b * 150, freqEnd: 70 + b * 60, dur: 0.1 + p * 0.1, gain: 0.07 + p * 0.24, attack: 0.001, wet: 0.14 });
+    noise(a, t, { dur: 0.04 + (1 - b) * 0.07, gain: 0.03 + p * 0.13, type: b < 0.25 ? 'lowpass' : 'bandpass', freq: 700 + b * 2600, Q: 0.8, attack: 0.001, wet: 0.2 });
+    if (b > 0.6) bell(a, t, 620 + b * 380 + Math.random() * 60, 0.22, 0.02 + p * 0.06, [1, 2.4], 0, 0.5);
+    return 0.25;
   },
   djLand: (a, t) => {
     noise(a, t, { dur: 0.3, gain: 0.12, type: 'lowpass', freq: 1000, freqEnd: 260, wet: 0.25 });

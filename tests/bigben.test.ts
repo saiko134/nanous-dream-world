@@ -149,8 +149,8 @@ describe('in the game', () => {
   });
 
   test('playing turns the clock, and the results say so', () => {
-    expect(g().completeLevel('dreamrooms', 0, RUN).cogs).toBe(1);
-    expect(g().completeLevel('dreamrooms', 0, RUN).cogs).toBe(0);
+    expect(g().completeLevel('pawgolf', 0, RUN).cogs).toBe(1);
+    expect(g().completeLevel('pawgolf', 0, RUN).cogs).toBe(0);
     g().scoreJump(14000, 0, 0);
     g().scoreJump(17000, 0, 0);
     expect(g().finishJump({ points: 31000, height: 10, stomps: 0, twinkles: 0, timeMs: 1000 }).cogs).toBe(2);
@@ -186,7 +186,7 @@ describe('in the game', () => {
   });
 
   test('the list has everybody in it, and you with what you wear right now', () => {
-    g().completeLevel('dreamrooms', 0, RUN);
+    g().completeLevel('pawgolf', 0, RUN);
     hearClock({ id: BEN.id, starts: BEN.starts, ends: BEN.ends, goal: 2500, total: 12, mine: 0, helpers: [{ id: 'x', name: 'Sam', skin: 'royal', accessories: {}, cogs: 12 }, { id: 'y', name: 'Eve', skin: 'nonsense', cogs: 'many' }] }, 'me');
     expect(helpersNow(useClockHelpers.getState().helpers, g()).map((h) => [h.name, h.cogs, h.isYou])).toEqual([['Sam', 12, false], ['Mila', 1, true]]);
     expect(totalOf(g().ben)).toBe(13);

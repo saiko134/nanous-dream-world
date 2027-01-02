@@ -2,7 +2,7 @@
   "name": "nanous-dream-world",
   "private": true,
   "version": "1.0.0",
-  "description": "Nanou's Dream world — a cozy, magical mobile game hub (PWA) with Dream Rooms, Jewel Dreams, Dream Blocks and Fridge Dreams.",
+  "description": "Nanou's Dream world — a cozy, magical mobile game hub (PWA) with Dudley Golf, Dudley Jump, Dream Wars, Color Sort, Dream Blocks and Fridge Dreams.",
   "type": "module",
   "scripts": {
     "dev": "vite --host",

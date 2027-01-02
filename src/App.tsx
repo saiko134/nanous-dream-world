@@ -39,7 +39,7 @@ import { BackupScreen, MovedGate, RestoreScreen } from './screens/Backup';
 import { startBackups, useBackup } from './services/backup';
 import { mustUpdate, useUpdate } from './pwa/update';
 
-const DreamRoomsScreen = lazy(() => import('./games/dreamrooms/DreamRoomsScreen'));
+const GolfScreen = lazy(() => import('./games/pawgolf/GolfScreen'));
 const JumpScreen = lazy(() => import('./games/dudleyjump/JumpScreen'));
 const BlocksScreen = lazy(() => import('./games/dreamblocks/BlocksScreen'));
 const WarsScreen = lazy(() => import('./games/dreamwars/WarsScreen'));
@@ -143,7 +143,7 @@ function GameLoading() {
 function GameHost({ s }: { s: GameSession }) {
   return (
     <Suspense fallback={<GameLoading />}>
-      {s.game === 'dreamrooms' && <DreamRoomsScreen key={s.key} level={s.level} />}
+      {s.game === 'pawgolf' && <GolfScreen key={s.key} level={s.level} />}
       {s.game === 'dudleyjump' && <JumpScreen key={s.key} />}
       {s.game === 'dreamblocks' && <BlocksScreen key={s.key} />}
       {s.game === 'dreamwars' && <WarsScreen key={s.key} />}

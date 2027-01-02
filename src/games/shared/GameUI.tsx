@@ -202,12 +202,14 @@ export function EnergyGain({ gain, show, onOpen }: { gain: PassGain; show: boole
   );
 }
 
-const RIBBON: Record<LevelGameId, string> = { dreamrooms: 'All in place!', colorsort: 'All sorted!', fridgedreams: 'Perfectly packed!' };
+const RIBBON: Record<LevelGameId, string> = { pawgolf: 'In the basket!', colorsort: 'All sorted!', fridgedreams: 'Perfectly packed!' };
 
 export interface ResultsProps {
   game: LevelGameId;
   level: number;
   summary: RewardSummary;
+  /** something special to say on the ribbon */
+  title?: string;
   extra?: ReactNode;
   /** right below the stars: a star of its own */
   first?: ReactNode;
@@ -219,7 +221,7 @@ export interface ResultsProps {
   onView?: () => void;
 }
 
-export function ResultsPanel({ game, level, summary, extra, first, notes, onNext, onReplay, onHome, onView }: ResultsProps) {
+export function ResultsPanel({ game, level, summary, title, extra, first, notes, onNext, onReplay, onHome, onView }: ResultsProps) {
   const [step, setStep] = useState(0);
   const look = { skin: useGame((s) => s.equippedSkin), accessories: useGame((s) => s.equipped) };
   const portrait = usePortrait(look, 'full', 256);
@@ -272,7 +274,7 @@ export function ResultsPanel({ game, level, summary, extra, first, notes, onNext
   return (
     <div className="results-scrim">
       <div className="results-card">
-        <div className="rs-ribbon ribbon">{RIBBON[game]}</div>
+        <div className="rs-ribbon ribbon">{title ?? RIBBON[game]}</div>
         {portrait && <img className="rs-cat" src={portrait} alt="" draggable={false} />}
         <div className="rs-level">
           Level {level + 1} · {levelName(game, level)}
@@ -314,15 +316,13 @@ export function ResultsPanel({ game, level, summary, extra, first, notes, onNext
           </span>
           {summary.run.moves !== undefined && (
             <span>
-              <CheckIcon /> {summary.run.moves} moves
+              <CheckIcon /> {summary.run.moves} {game !== 'pawgolf' ? 'moves' : summary.run.moves === 1 ? 'stroke' : 'strokes'}
             </span>
           )}
           <span>
             <CheckIcon />{' '}
             {summary.run.misses !== undefined
-              ? game === 'fridgedreams'
-                ? `${summary.run.misses} moved again`
-                : `${summary.run.misses} ${summary.run.misses === 1 ? 'miss' : 'misses'}`
+              ? `${summary.run.misses} moved again`
               : summary.run.par !== undefined
                 ? `goal ${summary.run.par}`
                 : `${summary.run.hintsUsed} hints`}

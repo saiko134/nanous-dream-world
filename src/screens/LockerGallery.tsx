@@ -1,7 +1,7 @@
 /** The gallery in the Locker: everything you finished, framed on the wall. One game at a time, the newest first. */
 import { useEffect, useRef, useState } from 'react';
 import { useNav } from '../app/nav';
-import { GAMES, LEVEL_GAMES, levelCount, levelId, levelName, type LevelGameId } from '../config/games';
+import { GAMES, levelCount, levelId, levelName, type WallId } from '../config/games';
 import { sfx } from '../core/feedback';
 import { useGame } from '../core/store';
 import { ART_COUNT, painted } from '../games/colorsort/special';
@@ -9,18 +9,19 @@ import { useThumbnail } from '../games/registry';
 import { Btn } from '../ui/components';
 import { BrushIcon, HeartIcon, PlayIcon } from '../ui/icons';
 import { FrameIcon } from '../ui/lockerIcons';
-import { GalleryViewer } from './Gallery';
+import { GalleryViewer, isBackdrop } from './Gallery';
 
-const TEXTS: Record<LevelGameId, { tab: string; one: string; many: string; line: string }> = {
-  dreamrooms: { tab: 'Rooms', one: 'room', many: 'rooms', line: 'Finish a Dream Room and it hangs here. You can even use it as your profile background.' },
+const TEXTS: Record<WallId, { tab: string; one: string; many: string; line: string }> = {
+  pawgolf: { tab: 'Golf', one: 'course', many: 'courses', line: 'Finish a course and its picture hangs here. You can even use it as your profile background.' },
+  dreamrooms: { tab: 'Rooms', one: 'room', many: 'rooms', line: '' },
   fridgedreams: { tab: 'Fridges', one: 'place', many: 'places', line: 'Pack a place to the last gap and it hangs here, lights on.' },
   colorsort: { tab: 'Shelves', one: 'shelf', many: 'shelves', line: 'Sort every tube of a level and the whole shelf shines here.' },
 };
-const ORDER: LevelGameId[] = ['dreamrooms', 'fridgedreams', 'colorsort'];
+const WALLS: WallId[] = ['pawgolf', 'fridgedreams', 'colorsort', 'dreamrooms'];
 /** so many frames are put up at a time */
 const STEP = 12;
 
-function Frame({ game, index, mine, onOpen }: { game: LevelGameId; index: number; mine: boolean; onOpen: () => void }) {
+function Frame({ game, index, mine, onOpen }: { game: WallId; index: number; mine: boolean; onOpen: () => void }) {
   const url = useThumbnail(game, index, true);
   return (
     <button className={`lk-frame gal-${game}`} onClick={onOpen} aria-label={levelName(game, index)}>
@@ -43,9 +44,11 @@ export function LockerGallery() {
   const records = useGame((s) => s.records);
   const profileBg = useGame((s) => s.profileBackground);
   const paintings = useGame((s) => painted(s.flags));
-  const doneIn = (g: LevelGameId) => Array.from({ length: levelCount(g) }, (_, i) => i).filter((i) => records[levelId(g, i)]?.completed);
+  const doneIn = (g: WallId) => Array.from({ length: levelCount(g) }, (_, i) => i).filter((i) => records[levelId(g, i)]?.completed);
+  // (the wall of Dream Rooms is only there for who finished some)
+  const ORDER = WALLS.filter((g) => g !== 'dreamrooms' || doneIn(g).length);
   // start with the wall that has something on it
-  const [game, setGame] = useState<LevelGameId>(() => ORDER.find((g) => doneIn(g).length) ?? LEVEL_GAMES[0]);
+  const [game, setGame] = useState<WallId>(() => ORDER.find((g) => doneIn(g).length) ?? WALLS[0]);
   const [up, setUp] = useState(STEP);
   const [open, setOpen] = useState<number | null>(null);
   const list = doneIn(game).reverse();
@@ -62,7 +65,7 @@ export function LockerGallery() {
   }, [more, up, game]);
 
   const t = TEXTS[game];
-  const left = levelCount(game) - list.length;
+  const left = game === 'dreamrooms' ? 0 : levelCount(game) - list.length;
   return (
     <div className="lk-gallery">
       <div className="lk-panel">
@@ -84,10 +87,10 @@ export function LockerGallery() {
               >
                 <b>{TEXTS[g].tab}</b>
                 <i className="lk-bar">
-                  <i style={{ width: `${(n / levelCount(g)) * 100}%` }} />
+                  <i style={{ width: g === 'dreamrooms' ? '100%' : `${(n / levelCount(g)) * 100}%` }} />
                 </i>
                 <small>
-                  {n}/{levelCount(g)}
+                  {g === 'dreamrooms' ? n : `${n}/${levelCount(g)}`}
                 </small>
               </button>
             );
@@ -113,7 +116,7 @@ export function LockerGallery() {
                   key={i}
                   game={game}
                   index={i}
-                  mine={game === 'dreamrooms' && profileBg === levelId(game, i)}
+                  mine={isBackdrop(game) && profileBg === levelId(game, i)}
                   onOpen={() => {
                     sfx('open');
                     setOpen(i);
@@ -128,7 +131,7 @@ export function LockerGallery() {
             </div>
           )}
           <div ref={end} />
-          {left > 0 && !more && (
+          {left > 0 && !more && game !== 'dreamrooms' && (
             <div className="lk-next">
               <span>
                 {left} {list.length ? 'more ' : ''}

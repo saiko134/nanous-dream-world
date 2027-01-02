@@ -11,13 +11,15 @@ vi.hoisted(() => {
   (globalThis as any).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
 });
 import { totalTrophies, useGame, type SaveState } from '../src/core/store';
-import { COLUMN, byHighScore, entryFromRow, leaderboard, newPresent, payloadOf, rank, readPace, scoreOf, type BoardFilter } from '../src/services/leaderboard';
+import { COLUMN, byHighScore, entryFromRow, leaderboard, myEntry, newPresent, payloadOf, rank, readPace, scoreOf, type BoardFilter } from '../src/services/leaderboard';
 import { follow } from '../src/services/leaderboard';
 import { cleanGifts, giftOnItsWay, hearGifts, openedGifts } from '../src/core/gifts';
 import { readPutBacks } from '../src/core/putBack';
 import { useNav } from '../src/app/nav';
 import { exportSave, importSave, isLevelUnlocked, loadResume, nextLevelIndex, saveResume } from '../src/core/store';
 import { cardOf } from '../src/services/playerCard';
+import { levelId } from '../src/config/games';
+import { COURSES } from '../src/games/pawgolf/courses';
 import { sortLevel } from '../src/games/colorsort/levels';
 
 /** every answer also says how the great clock is doing (tests/bigben.test.ts) */
@@ -57,20 +59,20 @@ beforeAll(async () => {
   await db.exec(sql); // running it twice must be harmless
 });
 
-test('the script knows all 625 levels', async () => {
-  expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(625);
+test('the script knows all 635 levels', async () => {
+  expect((await db.query<any>('select count(*)::int as n from public.level_facts')).rows[0].n).toBe(635);
 });
 
 test('the endless games rank the best run, everything else ranks trophies', () => {
   const of = (name: string, more: object) => entryFromRow({ player_id: name, name, ...more }, null);
   // many small runs, or one great one
-  const often = of('Sam', { db_trophies: 4000, db_best: 900, dw_trophies: 3000, dw_best: 12_000, dj_trophies: 50, dj_best: 7000, dr_trophies: 80, total_trophies: 7130 });
-  const great = of('Vera', { db_trophies: 60, db_best: 8800, dw_trophies: 90, dw_best: 64_500, dj_trophies: 900, dj_best: 6900, dr_trophies: 40, total_trophies: 1090 });
+  const often = of('Sam', { db_trophies: 4000, db_best: 900, dw_trophies: 3000, dw_best: 12_000, dj_trophies: 50, dj_best: 7000, pg_trophies: 80, total_trophies: 7130 });
+  const great = of('Vera', { db_trophies: 60, db_best: 8800, dw_trophies: 90, dw_best: 64_500, dj_trophies: 900, dj_best: 6900, pg_trophies: 40, total_trophies: 1090 });
   const first = (f: BoardFilter) => rank([often, great], f)[0];
   expect(first('dreamblocks')).toMatchObject({ name: 'Vera', score: 8800, rank: 1 });
   expect(first('dreamwars')).toMatchObject({ name: 'Vera', score: 64_500 });
   expect(first('dudleyjump')).toMatchObject({ name: 'Sam', score: 7000 });
-  expect(first('dreamrooms')).toMatchObject({ name: 'Sam', score: 80 });
+  expect(first('pawgolf')).toMatchObject({ name: 'Sam', score: 80 });
   expect(first('all')).toMatchObject({ name: 'Sam', score: 7130 });
   expect((Object.keys(COLUMN) as BoardFilter[]).filter(byHighScore).sort()).toEqual(['dreamblocks', 'dreamwars', 'dudleyjump']);
 });
@@ -465,15 +467,54 @@ test('put back for who earns at another pace: it goes on at that pace', async ()
   expect(await row(FAY)).toMatchObject({ dr_trophies: 80, dr_completed: 3 });
 });
 
+test('Dudley Golf carries on with what was earned in Dream Rooms, here and on the server', async () => {
+  const IVY = '00000000-0000-4000-8000-000000000010';
+  await db.exec(`insert into auth.users values ('${IVY}')`);
+  const g = () => useGame.getState();
+  g().resetAll();
+  const rec = (game: 'dreamrooms' | 'pawgolf', n: number, second = true) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [levelId(game, i), { completed: true, trophies: second ? 40 : 35, challenges: [true, second] as [boolean, boolean], plays: 1, bestTimeMs: 3_000_000, bestMoves: game === 'pawgolf' ? COURSES[i].par : undefined }]));
+  const send = async (records: SaveState['records']) => {
+    useGame.setState({ records, profile: { id: 'ivy', name: 'Ivy', createdAt: 1 } });
+    await later(IVY, 100);
+    await submit(IVY, payloadOf(g()));
+    const r = await row(IVY);
+    const mine = myEntry(g())!;
+    const theirs = entryFromRow(r, null);
+    expect(theirs.trophies.pawgolf).toBe(mine.trophies.pawgolf);
+    expect(theirs.stars).toEqual(mine.stars);
+    expect([theirs.completed, theirs.rooms, theirs.full, r.total_trophies]).toEqual([mine.completed, mine.rooms, mine.full, totalTrophies(g())]);
+    return r;
+  };
+  expect(await send(rec('dreamrooms', 7, false))).toMatchObject({ pg_trophies: 245, dr_trophies: 245, pg_completed: 0, pg_stars: 17 });
+  expect(await send({ ...rec('dreamrooms', 7, false), ...rec('pawgolf', 4) })).toMatchObject({ pg_trophies: 405, pg_completed: 4, pg_stars: 29 });
+  expect(await send({ ...rec('dreamrooms', 125), ...rec('pawgolf', 10) })).toMatchObject({ pg_trophies: 5400, dr_trophies: 5000, pg_completed: 10, pg_stars: 450 });
+  // one stroke more than the goal: that star is not given
+  const one = { level_id: 'pg-001', challenges: [true, true], time_ms: 9000, moves: COURSES[0].par + 1 };
+  const JO = '00000000-0000-4000-8000-000000000011';
+  await db.exec(`insert into auth.users values ('${JO}')`);
+  await submit(JO, { name: 'Liv', results: [one, { ...one, level_id: 'pg-011' }] });
+  expect(await row(JO)).toMatchObject({ pg_trophies: 35, pg_completed: 1 });
+  // put back in Dudley Golf; and another pace for who had none of it yet
+  await db.query("select public.set_pace('Liv', 0.5)");
+  await later(JO, 100);
+  await submit(JO, { name: 'Liv', results: [one, { ...one, level_id: 'pg-002', moves: COURSES[1].par }] });
+  expect(await row(JO)).toMatchObject({ pg_trophies: 55 });
+  const back = (await db.query<any>("select public.put_back('Ivy', 'pg', 3) as r")).rows[0].r;
+  expect(back).toBeTruthy();
+  expect(await row(IVY)).toMatchObject({ pg_completed: 2, dr_completed: 125 });
+  g().resetAll();
+});
+
 test('a finished level shows what really counts', () => {
   const g = () => useGame.getState();
   g().resetAll();
   const run = { challenges: [true, true] as [boolean, boolean], timeMs: 200_000, hintsUsed: 0 };
-  expect(g().completeLevel('dreamrooms', 0, run).trophiesGained).toBe(40);
-  useGame.setState({ pace: { rate: 0.5, start: { dreamrooms: [40, 40] } } });
-  expect(g().completeLevel('dreamrooms', 1, run).trophiesGained).toBe(20);
+  expect(g().completeLevel('pawgolf', 0, run).trophiesGained).toBe(40);
+  useGame.setState({ pace: { rate: 0.5, start: { pawgolf: [40, 40] } } });
+  expect(g().completeLevel('pawgolf', 1, run).trophiesGained).toBe(20);
   expect(totalTrophies(g())).toBe(60);
-  expect(g().completeLevel('dreamrooms', 1, run).trophiesGained).toBe(0);
+  expect(g().completeLevel('pawgolf', 1, run).trophiesGained).toBe(0);
   g().resetAll();
   expect(g().pace).toBeNull();
 });

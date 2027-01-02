@@ -4,9 +4,15 @@
  *
  * Half of the games have levels; Dream Blocks, Dream Wars and Dudley Jump are endless and work with points.
  */
-export type LevelGameId = 'dreamrooms' | 'colorsort' | 'fridgedreams';
+export type LevelGameId = 'pawgolf' | 'colorsort' | 'fridgedreams';
 export type EndlessGameId = 'dreamblocks' | 'dreamwars' | 'dudleyjump';
 export type GameId = LevelGameId | EndlessGameId;
+/**
+ * Dream Rooms made way for Dudley Golf in 3.3.0. Nobody can play it any more, but
+ * what somebody finished there stays: in the save, in the gallery, and in the
+ * trophies and stars of Dudley Golf (core/store.ts, core/moon.ts).
+ */
+export type WallId = LevelGameId | 'dreamrooms';
 
 export interface WorldMeta {
   index: number;
@@ -26,85 +32,32 @@ export interface GameMeta {
   worlds: WorldMeta[];
 }
 
-/** Levels per world. Dream Rooms has 5 worlds (125 levels), Color Sort and Fridge Dreams have 10 (250). */
+/** Levels per world. Color Sort and Fridge Dreams have 10 worlds (250 levels), Dudley Golf begins with one of ten courses. */
 export const PER_WORLD = 25;
 export const DIFFICULTY = ['Beginner', 'Easy', 'Medium', 'Hard', 'Expert', 'Master', 'Champion', 'Legend', 'Mythic', 'Dream'] as const;
 /** World (from 0) of a level index. */
 export const worldIndex = (levelIndex: number) => Math.max(0, Math.min(DIFFICULTY.length - 1, Math.floor(levelIndex / PER_WORLD)));
 
 export type Difficulty = (typeof DIFFICULTY)[number];
-/** Color Sort stops growing harder after its third world, Fridge Dreams after its fourth. */
-const HARDEST: Partial<Record<LevelGameId, number>> = { colorsort: 2, fridgedreams: 3 };
+/** Color Sort stops growing harder after its third world, Fridge Dreams after its fourth, and Dudley Golf stays easy. */
+const HARDEST: Partial<Record<LevelGameId, number>> = { colorsort: 2, fridgedreams: 3, pawgolf: 1 };
 export const difficultyOf = (levelIndex: number, game: LevelGameId): Difficulty => DIFFICULTY[Math.min(HARDEST[game] ?? DIFFICULTY.length, worldIndex(levelIndex))];
 
 export const GAMES: Record<GameId, GameMeta> = {
-  dreamrooms: {
-    id: 'dreamrooms',
-    name: 'Dream Rooms',
-    short: 'Rooms',
-    tagline: 'Unpack, place, make it home.',
-    colors: ['#ffd9b8', '#f59ab5', '#a44b7a'],
+  pawgolf: {
+    id: 'pawgolf',
+    name: 'Dudley Golf',
+    short: 'Golf',
+    tagline: 'One ball of wool, one big swing.',
+    colors: ['#d8ffb0', '#5fd08a', '#1f7f6a'],
     worlds: [
       {
         index: 0,
-        name: 'Cozy Beginnings',
-        colors: ['#ffd6c9', '#e58fa7'],
+        name: 'Around the World',
+        colors: ['#c9f7a0', '#3fb58a'],
         levels: [
-          'Cozy Bedroom', 'Pink Bathroom', 'Picnic Meadow', 'Morning Kitchen', 'Cozy Living Room',
-          'Sunny Nursery', 'Backyard Garden', 'Creative Study', 'Breakfast Corner', 'Treehouse Hideout',
-          'Cat Lounge', 'Tea Room', 'Music Corner', 'Camping Night', 'Home Office',
-          'Sunroom', 'Attic Hideaway', 'Little Playground', 'Game Room', 'Dining Room',
-          'Veggie Farm', 'Pastel Kids Room', 'Cottage Kitchen', 'Movie Night Den', 'Flying Island',
-        ],
-      },
-      {
-        index: 1,
-        name: 'Little City',
-        colors: ['#ffe7b8', '#e5a25c'],
-        levels: [
-          'Flower Shop', 'French Bakery', 'Street Market', 'Cat Café', 'Vintage Bookstore',
-          'Little Supermarket', 'Ice Cream Shop', 'City Park', 'Candy Shop', 'Toy Store',
-          'Record Store', 'Rooftop Terrace', 'Handbag Boutique', 'Antique Shop', 'Pâtisserie',
-          'Food Truck Square', 'Pet Shop', 'Coffee Roastery', 'Art Gallery', 'Night Train',
-          'Bridal Boutique', 'Chocolate Shop', 'Jewellery Store', 'Cupcake Café', 'Fun Fair',
-        ],
-      },
-      {
-        index: 2,
-        name: 'Dream Vacation',
-        colors: ['#bfeee6', '#4fb3b0'],
-        levels: [
-          'Beach House', 'Palm Island', 'Mountain Cabin', 'Ski Village', 'Luxury Hotel Suite',
-          'Pool Party', 'Tropical Villa', 'Fishing Harbour', 'Greek Island Villa', 'Paris Square',
-          'Seaside Café', 'Safari Camp', 'Japanese Garden House', 'Blossom Garden', 'Alpine Chalet',
-          'Desert Oasis', 'Desert Riad', 'Road Trip Camper', 'Overwater Bungalow', 'Castle Guest Room',
-          'Sailing Yacht', 'Tuscan Villa Kitchen', 'Hot Spring Inn', 'Lighthouse Room', 'Balloon Festival',
-        ],
-      },
-      {
-        index: 3,
-        name: 'Magical Places',
-        colors: ['#d9ccff', '#7a62d1'],
-        levels: [
-          'Fairy Treehouse', 'Valentine Island', 'Enchanted Library', 'Candy Land', 'Underwater Bedroom',
-          'Pirate Ship', 'Cloud Palace', 'Moon Base', "Wizard's Study", 'Mushroom Village',
-          'Moonlight Observatory', 'Coral Reef', 'Potion Shop', 'Haunted Garden', 'Crystal Cave',
-          'Christmas Village', 'Candy Castle', 'Dino Valley', 'Ice Palace', "Dragon's Treasure Room",
-          'Rainbow Cloud', 'Rainbow Bakery', 'Mermaid Grotto', 'Fairy Tea Party', 'Lantern Festival',
-        ],
-      },
-      {
-        index: 4,
-        name: "Nanou's Dreams",
-        colors: ['#ffd978', '#b33d5e'],
-        levels: [
-          'Princess Dressing Room', 'Garden Wedding', 'Luxury Penthouse', 'Dream Cinema', 'Sky Kingdom',
-          'Romantic Paris Apartment', 'Grand Ballroom', 'Royal Bedroom Suite', 'Space Station', 'Fashion Atelier',
-          'Spa Palace', 'Cat Paradise', 'Concert Hall', 'Grand Library', 'Winter Wonderland',
-          'Royal Tea Salon', 'Midnight Carnival', 'Golden Bathhouse', 'Dream Nursery Suite', 'Treasure Lagoon',
-          'Pastry Palace', 'Jewel Vault', 'Royal Rose Garden', 'Sweet Dreams Penthouse',
-          // the grand finale
-          "Nanou's Dream Mansion",
+          'Sunny Shores', 'Lamplight Lane', 'Snowy Summit', 'Neon Pinball', 'Over the Rainbow',
+          'Clockwork Tower', 'Grand Prix', 'Moon Hop', 'Volcano Peak', 'Candy Kingdom',
         ],
       },
     ],
@@ -393,27 +346,107 @@ export const GAMES: Record<GameId, GameMeta> = {
   },
 };
 
+/** The rooms of Dream Rooms: for the gallery, and for the names of what was finished there. */
+export const ROOMS: Omit<GameMeta, 'id'> = {
+  name: 'Dream Rooms',
+  short: 'Rooms',
+  tagline: 'Unpack, place, make it home.',
+  colors: ['#ffd9b8', '#f59ab5', '#a44b7a'],
+  worlds: [
+    {
+      index: 0,
+      name: 'Cozy Beginnings',
+      colors: ['#ffd6c9', '#e58fa7'],
+      levels: [
+        'Cozy Bedroom', 'Pink Bathroom', 'Picnic Meadow', 'Morning Kitchen', 'Cozy Living Room',
+        'Sunny Nursery', 'Backyard Garden', 'Creative Study', 'Breakfast Corner', 'Treehouse Hideout',
+        'Cat Lounge', 'Tea Room', 'Music Corner', 'Camping Night', 'Home Office',
+        'Sunroom', 'Attic Hideaway', 'Little Playground', 'Game Room', 'Dining Room',
+        'Veggie Farm', 'Pastel Kids Room', 'Cottage Kitchen', 'Movie Night Den', 'Flying Island',
+      ],
+    },
+    {
+      index: 1,
+      name: 'Little City',
+      colors: ['#ffe7b8', '#e5a25c'],
+      levels: [
+        'Flower Shop', 'French Bakery', 'Street Market', 'Cat Café', 'Vintage Bookstore',
+        'Little Supermarket', 'Ice Cream Shop', 'City Park', 'Candy Shop', 'Toy Store',
+        'Record Store', 'Rooftop Terrace', 'Handbag Boutique', 'Antique Shop', 'Pâtisserie',
+        'Food Truck Square', 'Pet Shop', 'Coffee Roastery', 'Art Gallery', 'Night Train',
+        'Bridal Boutique', 'Chocolate Shop', 'Jewellery Store', 'Cupcake Café', 'Fun Fair',
+      ],
+    },
+    {
+      index: 2,
+      name: 'Dream Vacation',
+      colors: ['#bfeee6', '#4fb3b0'],
+      levels: [
+        'Beach House', 'Palm Island', 'Mountain Cabin', 'Ski Village', 'Luxury Hotel Suite',
+        'Pool Party', 'Tropical Villa', 'Fishing Harbour', 'Greek Island Villa', 'Paris Square',
+        'Seaside Café', 'Safari Camp', 'Japanese Garden House', 'Blossom Garden', 'Alpine Chalet',
+        'Desert Oasis', 'Desert Riad', 'Road Trip Camper', 'Overwater Bungalow', 'Castle Guest Room',
+        'Sailing Yacht', 'Tuscan Villa Kitchen', 'Hot Spring Inn', 'Lighthouse Room', 'Balloon Festival',
+      ],
+    },
+    {
+      index: 3,
+      name: 'Magical Places',
+      colors: ['#d9ccff', '#7a62d1'],
+      levels: [
+        'Fairy Treehouse', 'Valentine Island', 'Enchanted Library', 'Candy Land', 'Underwater Bedroom',
+        'Pirate Ship', 'Cloud Palace', 'Moon Base', "Wizard's Study", 'Mushroom Village',
+        'Moonlight Observatory', 'Coral Reef', 'Potion Shop', 'Haunted Garden', 'Crystal Cave',
+        'Christmas Village', 'Candy Castle', 'Dino Valley', 'Ice Palace', "Dragon's Treasure Room",
+        'Rainbow Cloud', 'Rainbow Bakery', 'Mermaid Grotto', 'Fairy Tea Party', 'Lantern Festival',
+      ],
+    },
+    {
+      index: 4,
+      name: "Nanou's Dreams",
+      colors: ['#ffd978', '#b33d5e'],
+      levels: [
+        'Princess Dressing Room', 'Garden Wedding', 'Luxury Penthouse', 'Dream Cinema', 'Sky Kingdom',
+        'Romantic Paris Apartment', 'Grand Ballroom', 'Royal Bedroom Suite', 'Space Station', 'Fashion Atelier',
+        'Spa Palace', 'Cat Paradise', 'Concert Hall', 'Grand Library', 'Winter Wonderland',
+        'Royal Tea Salon', 'Midnight Carnival', 'Golden Bathhouse', 'Dream Nursery Suite', 'Treasure Lagoon',
+        'Pastry Palace', 'Jewel Vault', 'Royal Rose Garden', 'Sweet Dreams Penthouse',
+        // the grand finale
+        "Nanou's Dream Mansion",
+      ],
+    },
+  ],
+};
+const metaOf = (g: WallId) => (g === 'dreamrooms' ? ROOMS : GAMES[g]);
+
 /** Every game, in the order of the hub. */
-export const GAME_IDS: GameId[] = ['dudleyjump', 'dreamrooms', 'dreamwars', 'colorsort', 'dreamblocks', 'fridgedreams'];
+export const GAME_IDS: GameId[] = ['pawgolf', 'dudleyjump', 'dreamwars', 'colorsort', 'dreamblocks', 'fridgedreams'];
 /** Added in this version: a little badge until you have tried them. */
-export const NEW_GAMES: GameId[] = ['dudleyjump'];
+export const NEW_GAMES: GameId[] = ['pawgolf'];
 /** The games that are played level by level. */
-export const LEVEL_GAMES: LevelGameId[] = ['dreamrooms', 'colorsort', 'fridgedreams'];
+export const LEVEL_GAMES: LevelGameId[] = ['pawgolf', 'colorsort', 'fridgedreams'];
 export const ENDLESS_GAMES: EndlessGameId[] = ['dudleyjump', 'dreamwars', 'dreamblocks'];
 export const isLevelGame = (g: GameId): g is LevelGameId => !(ENDLESS_GAMES as GameId[]).includes(g);
 
-const LEVEL_PREFIX: Record<LevelGameId, string> = { dreamrooms: 'dr', colorsort: 'cs', fridgedreams: 'fd' };
+const LEVEL_PREFIX: Record<WallId, string> = { pawgolf: 'pg', dreamrooms: 'dr', colorsort: 'cs', fridgedreams: 'fd' };
 
-export const levelCount = (g: LevelGameId) => GAMES[g].worlds.reduce((n, w) => n + w.levels.length, 0);
+export const levelCount = (g: WallId) => metaOf(g).worlds.reduce((n, w) => n + w.levels.length, 0);
 
-export function levelName(g: LevelGameId, index: number): string {
-  const w = GAMES[g].worlds[worldIndex(index)];
+export function levelName(g: WallId, index: number): string {
+  const w = metaOf(g).worlds[worldIndex(index)];
   return w?.levels[index % PER_WORLD] ?? `Level ${index + 1}`;
 }
 
-export function worldOf(g: LevelGameId, index: number): WorldMeta {
-  return GAMES[g].worlds[Math.min(GAMES[g].worlds.length - 1, worldIndex(index))];
+export function worldOf(g: WallId, index: number): WorldMeta {
+  const { worlds } = metaOf(g);
+  return worlds[Math.min(worlds.length - 1, worldIndex(index))];
 }
 
 /** Stable level id used for saves and the leaderboard. */
-export const levelId = (g: LevelGameId, index: number) => `${LEVEL_PREFIX[g]}-${String(index + 1).padStart(3, '0')}`;
+export const levelId = (g: WallId, index: number) => `${LEVEL_PREFIX[g]}-${String(index + 1).padStart(3, '0')}`;
+/** which finished level a stored id ("pg-004") stands for; null when it is none */
+export function levelOfId(id: string | null): { game: WallId; index: number } | null {
+  const m = /^(\w\w)-(\d{3})$/.exec(id ?? '');
+  const game = m && (Object.keys(LEVEL_PREFIX) as WallId[]).find((g) => LEVEL_PREFIX[g] === m[1]);
+  return game ? { game, index: Number(m![2]) - 1 } : null;
+}

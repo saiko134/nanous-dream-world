@@ -23,6 +23,7 @@ export interface UpdateEntry {
     bosses?: boolean;
     /** Dudley's living room, with furniture out of the shop */ house?: boolean;
     /** Dudley hopping past the seven places of Dudley Jump */ jump?: boolean;
+    /** Dudley Golf: a ball of wool rolls from world to world */ golf?: boolean;
     /** a street full of the new places in Fridge Dreams */ street?: boolean;
     /** Dudley's easel, where one painting after the other gets its colours */ easel?: boolean;
     /** the great clock, fast asleep in the evening */ clock?: boolean;
@@ -37,6 +38,18 @@ export interface UpdateEntry {
 }
 
 const LOG: UpdateEntry[] = [
+  {
+    version: '3.3.0',
+    date: 'January 2, 2027',
+    title: 'Dudley Golf',
+    show: { skins: [], golf: true, button: 'Play Dudley Golf', to: 'pawgolf' },
+    items: [
+      { tag: 'new', text: 'A brand-new game: Dudley Golf! Pull back, aim and let Dudley smack a ball of wool into the basket. Ten courses, and every one is a world of its own, from a sunny beach to a pinball machine, the moon and a volcano.' },
+      { tag: 'new', text: 'Three stars on every course: get the ball in, catch the golden fish on the way, and finish in only a few strokes. There is no clock, and you can always try again.' },
+      { tag: 'better', text: 'Dudley Golf takes the place of Dream Rooms. Nothing you earned there is lost: your trophies and stars now count for Dudley Golf, and your finished rooms still hang in your gallery.' },
+      { tag: 'new', text: 'These ten courses are only the beginning. Many more are on their way.' },
+    ],
+  },
   {
     version: '3.2.0',
     date: 'January 2, 2027',

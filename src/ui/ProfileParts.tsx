@@ -127,7 +127,7 @@ export function CollectionSection({ card, own }: { card: PlayerCard; own?: boole
 
 /** The numbers behind all that playing. Without a card only what the board itself knows. */
 export function StatSection({ e, card }: { e: BoardEntry; card: PlayerCard | null }) {
-  const levels = LEVEL_GAMES.reduce((n, g) => n + e.completed[g], 0);
+  const levels = LEVEL_GAMES.reduce((n, g) => n + e.completed[g], e.rooms);
   const stats: [string, string, ReactNode][] = [
     ['Levels cleared', formatNumber(levels), <TrophyIcon size={24} />],
     ['Best Dream Blocks', formatNumber(e.best.dreamblocks), <SparkleIcon size={24} />],
@@ -137,7 +137,8 @@ export function StatSection({ e, card }: { e: BoardEntry; card: PlayerCard | nul
   if (card) {
     const { stats: s } = card;
     stats.push(
-      ['Objects placed', formatNumber(s.objects), <HeartIcon size={24} />],
+      // (Dream Rooms is no longer played: only for who has been there)
+      ...(s.objects ? [['Objects placed', formatNumber(s.objects), <HeartIcon size={24} />] as [string, string, ReactNode]] : []),
       ['Groceries packed', formatNumber(s.groceries), <BoxIcon size={24} />],
       ['Tubes sorted', formatNumber(s.tubes), <TubeIcon size={24} />],
       ['Lines dissolved', formatNumber(s.lines), <StarIcon size={24} />],

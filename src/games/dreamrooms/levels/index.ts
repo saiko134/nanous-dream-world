@@ -10,7 +10,7 @@
  */
 import type { RoomDef, ResolvedRoom } from '../roomDef';
 import { resolveRoom } from '../roomDef';
-import { GAMES, PER_WORLD } from '../../../config/games';
+import { PER_WORLD, ROOMS } from '../../../config/games';
 import { WORLD1 } from './world1';
 import { WORLD2 } from './world2';
 import { WORLD3 } from './world3';
@@ -29,7 +29,7 @@ interface Entry {
   /** how far along its world (0–1) */
   t: number;
 }
-const ENTRIES: Entry[] = GAMES.dreamrooms.worlds.flatMap((w, world) => w.levels.map((name, i) => ({ name, world, t: i / (PER_WORLD - 1) })));
+const ENTRIES: Entry[] = ROOMS.worlds.flatMap((w, world) => w.levels.map((name, i) => ({ name, world, t: i / (PER_WORLD - 1) })));
 
 export const ROOM_COUNT = ENTRIES.length;
 

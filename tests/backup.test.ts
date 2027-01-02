@@ -268,7 +268,7 @@ describe('in the game', () => {
 
   test('a save goes out and comes back exactly the same', () => {
     g().createProfile('Nanou');
-    g().completeLevel('dreamrooms', 0, run);
+    g().completeLevel('pawgolf', 0, run);
     g().grantCoins(1234);
     const out = exportSave();
     expect(JSON.stringify(out)).not.toMatch(/"code"/);
@@ -296,7 +296,7 @@ describe('in the game', () => {
 
   test('lost phone: the code brings the dream to a new one', async () => {
     g().createProfile('Nanou');
-    g().completeLevel('dreamrooms', 0, run);
+    g().completeLevel('pawgolf', 0, run);
     expect(await backupNow()).toBe(true);
     const { code } = useBackup.getState();
     const before = exportSave();
@@ -324,8 +324,8 @@ describe('in the game', () => {
     // it is woken up on the tablet and played there
     here.device = 'tablet';
     await wakeDream(code);
-    g().completeLevel('dreamrooms', 0, run);
-    g().completeLevel('dreamrooms', 1, run);
+    g().completeLevel('pawgolf', 0, run);
+    g().completeLevel('pawgolf', 1, run);
     expect(await backupNow()).toBe(true);
     const vaultNow = here.m.get('ndw-sandbox-vault')!;
 
@@ -335,14 +335,14 @@ describe('in the game', () => {
     phone.forEach((v, k) => here.m.set(k, v));
     here.m.set('ndw-sandbox-vault', vaultNow);
     await useGame.persist.rehydrate();
-    expect(g().records['dr-001']).toBeUndefined();
+    expect(g().records['pg-001']).toBeUndefined();
     await checkMoved();
     expect(useBackup.getState().moved).toMatchObject({ both: false, card: { levels: 2 } });
     // nothing is sent while the player has not chosen
     expect(await backupNow()).toBe(false);
     expect(here.m.get('ndw-sandbox-vault')).toBe(vaultNow);
     expect(await wakeDream(code)).toEqual({ ok: true });
-    expect(g().records['dr-002'].completed).toBe(true);
+    expect(g().records['pg-002'].completed).toBe(true);
     expect(useBackup.getState().moved).toBeNull();
   });
 
@@ -378,7 +378,7 @@ describe('in the game', () => {
 
   test('starting over: the old dream keeps its code, the new one gets its own', async () => {
     g().createProfile('Nanou');
-    g().completeLevel('dreamrooms', 0, run);
+    g().completeLevel('pawgolf', 0, run);
     await backupNow();
     const code = useBackup.getState().code!;
     await sayGoodbye();
@@ -403,7 +403,7 @@ describe('in the game', () => {
     const code = makeCode();
     await v.save({ dream: D, code, save: exportSave() });
     g().createProfile('Mila');
-    g().completeLevel('dreamrooms', 0, { challenges: [true, true], timeMs: 60_000, hintsUsed: 0 });
+    g().completeLevel('pawgolf', 0, { challenges: [true, true], timeMs: 60_000, hintsUsed: 0 });
     here.refuses = true;
     expect(await wakeDream(code)).toEqual({ ok: false, reason: 'unsaved' });
     expect(g().profile?.name).toBe('Mila');

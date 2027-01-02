@@ -4,7 +4,7 @@
  * (finish it, and its two challenges). Some levels hold one more: a wish of
  * Dudley or a painting for his gallery (Color Sort), a note of his (Fridge Dreams).
  */
-import { levelCount, levelId, type LevelGameId } from '../config/games';
+import { levelCount, levelId, type WallId } from '../config/games';
 import { CHALLENGES } from '../config/rewards';
 import { WISH_LEVELS, artFlag, artOf, starFlag } from '../games/colorsort/special';
 import { NOTE_ROWS } from '../games/fridgedreams/noteList';
@@ -21,7 +21,7 @@ export interface Goal {
 type Progress = Pick<SaveState, 'records' | 'flags'>;
 
 /** All the stars of one level, the ones you have and the ones you do not. */
-export function goalsOf(s: Progress, game: LevelGameId, level: number): Goal[] {
+export function goalsOf(s: Progress, game: WallId, level: number): Goal[] {
   const rec = s.records[levelId(game, level)];
   const [a, b] = CHALLENGES[game];
   const list: Goal[] = [
@@ -49,7 +49,7 @@ export interface Tally {
   missing: number[];
 }
 /** The stars of a stretch of levels (without a stretch: of the whole game). */
-export function tally(s: Progress, game: LevelGameId, from = 0, to = levelCount(game)): Tally {
+export function tally(s: Progress, game: WallId, from = 0, to = levelCount(game)): Tally {
   const out: Tally = { stars: 0, of: 0, levels: [], missing: [] };
   for (let i = from; i < to; i++) {
     const goals = goalsOf(s, game, i);

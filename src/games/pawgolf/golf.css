@@ -1,0 +1,235 @@
+/* Dudley Golf */
+.pg-play {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pg-stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.pg-play .g-top {
+  z-index: 4;
+}
+.pg-title .g-name {
+  text-align: center;
+}
+.pg-sub {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 10px;
+  font-weight: 800;
+  font-size: var(--fs-s);
+  color: var(--ink);
+}
+.pg-sub span {
+  animation: pgPop 320ms var(--ease-spring);
+}
+.pg-sub span.over {
+  color: var(--ink-soft);
+}
+.pg-sub i {
+  font-style: normal;
+  color: var(--ink-soft);
+}
+.pg-fish {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 250, 241, 0.94), rgba(251, 238, 219, 0.92));
+  border: 2.5px solid #fff;
+  box-shadow: 0 4px 0 rgba(146, 40, 71, 0.18), 0 8px 18px rgba(74, 58, 140, 0.18);
+}
+.pg-fish.on {
+  background: linear-gradient(180deg, #fff6c9, #ffd978);
+  animation: pgPop 600ms 700ms var(--ease-spring) backwards;
+}
+@keyframes pgPop {
+  from {
+    transform: scale(1.35);
+  }
+}
+.pg-word {
+  position: absolute;
+  left: 50%;
+  top: 19%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 92%;
+  text-align: center;
+  font-weight: 900;
+  font-size: 30px;
+  line-height: 1.05;
+  color: #fff;
+  paint-order: stroke;
+  -webkit-text-stroke: 7px #6b2f9c;
+  text-shadow: 0 5px 0 rgba(60, 20, 100, 0.35);
+  pointer-events: none;
+  z-index: 5;
+  animation: pgWord 1500ms var(--ease-out) forwards;
+}
+.pg-word.big {
+  top: calc(var(--safe-top) + 4%);
+  font-size: clamp(42px, 13vw, 64px);
+  color: #ffe46b;
+  animation: pgBig 620ms var(--ease-spring) both;
+}
+@keyframes pgWord {
+  0% {
+    transform: translate(-50%, 16px) scale(0.5);
+    opacity: 0;
+  }
+  16% {
+    transform: translate(-50%, 0) scale(1.1);
+    opacity: 1;
+  }
+  26%,
+  72% {
+    transform: translate(-50%, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -18px) scale(1);
+    opacity: 0;
+  }
+}
+@keyframes pgBig {
+  from {
+    transform: translate(-50%, 30px) scale(0.3) rotate(-8deg);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, 0) rotate(-3deg);
+  }
+}
+.pg-tip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 16px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 28px);
+  padding: 10px 20px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffaf1, #fdebd7);
+  border: 2.5px solid #fff;
+  color: var(--bord-500);
+  font-weight: 800;
+  font-size: var(--fs-m);
+  text-align: center;
+  text-wrap: balance;
+  box-shadow: 0 6px 16px rgba(40, 24, 90, 0.3);
+  transition: opacity 220ms, transform 320ms var(--ease-out);
+  pointer-events: none;
+  z-index: 4;
+}
+.pg-tip.off {
+  opacity: 0;
+  transform: translate(-50%, 24px);
+}
+.pg-again {
+  position: absolute;
+  left: 14px;
+  bottom: calc(var(--safe-bottom) + 12px);
+  z-index: 4;
+  animation: fadeIn 300ms;
+}
+.pg-hand {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  animation: pgPull 2.1s ease-in-out infinite;
+}
+.pg-hand svg {
+  position: absolute;
+  left: -24px;
+  top: -4px;
+  filter: drop-shadow(0 5px 6px rgba(40, 20, 80, 0.4));
+}
+.pg-hand i {
+  position: absolute;
+  left: -17px;
+  top: -17px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+}
+@keyframes pgPull {
+  0%,
+  12% {
+    transform: none;
+    opacity: 0;
+  }
+  22% {
+    transform: none;
+    opacity: 1;
+  }
+  64%,
+  74% {
+    transform: translateY(58px);
+    opacity: 1;
+  }
+  84%,
+  100% {
+    transform: translateY(58px) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pg-hand {
+    animation: none;
+    transform: translateY(70px);
+  }
+}
+@media (min-width: 700px) {
+  .pg-play .g-top {
+    justify-content: center;
+  }
+  .pg-play .pg-title {
+    flex: 0 1 380px;
+  }
+}
+
+/* ---------- a full hit: the word jumps out of the ball ---------- */
+.pg-word.pow {
+  top: 50%;
+  font-size: clamp(38px, 12vw, 54px);
+  color: #ffe14d;
+  -webkit-text-stroke: 9px #d4163f;
+  text-shadow: 0 6px 0 rgba(90, 8, 40, 0.45);
+  animation: pgPow 720ms cubic-bezier(0.2, 1.5, 0.4, 1) forwards;
+}
+@keyframes pgPow {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2) rotate(8deg);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, -50%) scale(1.25) rotate(-9deg);
+    opacity: 1;
+  }
+  34%,
+  70% {
+    transform: translate(-50%, -50%) scale(1) rotate(-7deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -90%) scale(0.9) rotate(-7deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-word.pow {
+    animation: none;
+    transform: translate(-50%, -50%) rotate(-7deg);
+  }
+}

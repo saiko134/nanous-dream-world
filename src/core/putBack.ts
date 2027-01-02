@@ -4,17 +4,17 @@
  * save has to follow; until it has, the server does not take results of those
  * levels. Everything else in the save stays as it is.
  */
-import { levelCount, levelId, type LevelGameId } from '../config/games';
+import { levelCount, levelId, type WallId } from '../config/games';
 import type { LevelRecord, SaveState } from './store';
 
 export interface PutBack {
   id: string;
-  game: LevelGameId;
+  game: WallId;
   /** the level that has to be played next (1 = from the beginning) */
   level: number;
 }
 
-const GAMES: Record<string, LevelGameId> = { dr: 'dreamrooms', cs: 'colorsort', fd: 'fridgedreams' };
+const GAMES: Record<string, WallId> = { pg: 'pawgolf', dr: 'dreamrooms', cs: 'colorsort', fd: 'fridgedreams' };
 
 /** what the server sends; anything that is not understood is left alone */
 export function readPutBacks(raw: unknown): PutBack[] {

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useNav, usePlayerLook } from '../app/nav';
 import { useGame, totalTrophies } from '../core/store';
+import { levelOfId } from '../config/games';
 import { Btn, CatAvatar, Modal } from '../ui/components';
 import { BackIcon, EditIcon, TrophyIcon, CoinIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
@@ -26,8 +27,8 @@ export function ProfileScreen() {
   const look = usePlayerLook();
   const s = useGame();
   const [renaming, setRenaming] = useState(false);
-  const bgIndex = s.profileBackground ? parseInt(s.profileBackground.slice(3), 10) - 1 : -1;
-  const bg = useThumbnail('dreamrooms', Math.max(0, bgIndex), bgIndex >= 0);
+  const at = levelOfId(s.profileBackground);
+  const bg = useThumbnail(at?.game ?? 'pawgolf', at?.index ?? 0, !!at);
   const me = myEntry(s);
   const talk = useTalk(() => (me ? linesOf(me, true) : []));
   if (!s.profile || !me?.card) return null;
@@ -43,7 +44,7 @@ export function ProfileScreen() {
       </header>
       <div className="profile-scroll hidden-scroll">
         <div className="profile-card is-alive" style={{ ['--rc' as string]: RARITIES[rarity].color }}>
-          <div className="pc-bg" style={bg ? { backgroundImage: `url(${bg})` } : undefined} />
+          <div className="pc-bg" style={at && bg ? { backgroundImage: `url(${bg})` } : undefined} />
           <i className="pc-rays" aria-hidden />
           <Motes n={12} />
           <LiveCats looks={[look]} above={0} onTap={talk.next} />

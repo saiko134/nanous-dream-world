@@ -60,7 +60,7 @@ export const FOODS: Food[] = [
   { id: 'kibble', name: 'Kibble', kind: 'meal', food: 14, fun: 0, bites: 3, from: null, sound: 'crunch', crumb: '#c98a4e' },
   { id: 'fish', name: 'Fresh Fish', kind: 'meal', food: 40, fun: 6, bites: 5, from: 'fridgedreams', sound: 'soft', crumb: '#8fc4ee' },
   { id: 'milk', name: 'Warm Milk', kind: 'meal', food: 24, fun: 4, bites: 5, from: 'fridgedreams', sound: 'lap', crumb: '#ffffff' },
-  { id: 'chicken', name: 'Roast Chicken', kind: 'meal', food: 38, fun: 5, bites: 5, from: 'dreamrooms', sound: 'soft', crumb: '#d98a45' },
+  { id: 'chicken', name: 'Roast Chicken', kind: 'meal', food: 38, fun: 5, bites: 5, from: 'pawgolf', sound: 'soft', crumb: '#d98a45' },
   { id: 'sushi', name: 'Sushi Block', kind: 'meal', food: 28, fun: 6, bites: 4, from: 'dreamblocks', sound: 'soft', crumb: '#ff9a78' },
   { id: 'cheese', name: 'Moon Cheese', kind: 'meal', food: 26, fun: 5, bites: 4, from: 'dreamwars', sound: 'soft', crumb: '#ffd766' },
   { id: 'cookie', name: 'Star Cookie', kind: 'treat', food: 10, fun: 14, bites: 4, from: 'dreamwars', sound: 'crunch', crumb: '#dda05e' },

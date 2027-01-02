@@ -68,8 +68,11 @@ export function tapFx(pitch = 1) {
 
 /** Keep the audio engine in sync with saved settings. */
 export function bindAudioSettings() {
+  let last: unknown;
   const apply = () => {
     const s = useGame.getState().settings;
+    if (s === last) return;
+    last = s;
     audio.setMusic(s.music, s.musicVolume);
     audio.setSfx(s.sfx, s.sfxVolume);
   };

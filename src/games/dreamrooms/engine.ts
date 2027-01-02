@@ -577,6 +577,7 @@ export class DreamRoomGame {
       },
       afterRender: (r, w, h) => this.afterRender(r, w, h),
       maxPixelRatio: 2,
+      shadowEvery: 2,
       clearColor: null,
       warmUp: true,
       warmScenes: [

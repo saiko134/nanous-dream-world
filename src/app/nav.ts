@@ -59,9 +59,7 @@ export type Overlay =
   | { kind: 'restore' }
   | { kind: 'levels'; game: LevelGameId; focus?: number }
   /** Dudley's gallery with the paintings of Color Sort, opened at one of them */
-  | { kind: 'paintings'; focus?: number }
-  /** the story; `go`: straight into the next mission instead of the quilt */
-  | { kind: 'campaign'; go?: boolean };
+  | { kind: 'paintings'; focus?: number };
 
 
 export interface GameSession {

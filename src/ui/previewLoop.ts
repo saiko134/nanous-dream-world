@@ -5,6 +5,7 @@
 import { useEffect, type RefObject } from 'react';
 import { playTabLive } from '../app/nav';
 import { jobsHeld } from '../core/idle';
+import { calm } from '../core/rest';
 
 const STEP = 1000 / 24;
 
@@ -15,6 +16,7 @@ export function usePreview(ref: RefObject<HTMLCanvasElement | null>, draw: Previ
     const cv = ref.current!;
     const c = cv.getContext('2d')!;
     let raf = 0;
+    let timer = 0;
     let w = 0;
     let h = 0;
     let dpr = 1;
@@ -38,11 +40,13 @@ export function usePreview(ref: RefObject<HTMLCanvasElement | null>, draw: Previ
     });
     ro.observe(cv);
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame);
+      // (between two pictures the phone may sleep; out of sight it only looks now and then)
+      const live = inView && playTabLive() && !calm();
+      timer = window.setTimeout(() => (raf = requestAnimationFrame(frame)), live ? STEP - 12 : 160);
       const gap = now - last;
       if (gap < STEP - 4 || !w || document.hidden) return;
       last = now;
-      if (!fresh && (!inView || !playTabLive() || jobsHeld())) return;
+      if (!fresh && (!live || jobsHeld())) return;
       fresh = false;
       seconds += Math.max(0, Math.min(0.1, gap / 1000)); // time stands still while nobody looks
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -52,6 +56,7 @@ export function usePreview(ref: RefObject<HTMLCanvasElement | null>, draw: Previ
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(timer);
       ro.disconnect();
       io.disconnect();
     };

@@ -102,6 +102,8 @@ export class Pace {
     return true;
   }
   skip(max: number) {
-    return Math.max(1, Math.floor(1000 / this.turn / max + 0.15));
+    const turns = 1000 / this.turn / max;
+    // (the calm speeds: the nearest one will do)
+    return Math.max(1, max > 30 ? Math.floor(turns + 0.15) : Math.round(turns));
   }
 }

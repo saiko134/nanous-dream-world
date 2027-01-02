@@ -12,8 +12,7 @@
  * The main list is about the way to 100% (Dudley's moon, core/moon.ts). The one
  * with trophies (never coins) is still there: per level only the best result
  * counts (max 40), so a game of 125 levels is capped at 5,000 trophies and one
- * of 250 levels at 10,000; the endless games turn points into trophies up to 10,000,
- * and a mission of the story is worth 40.
+ * of 250 levels at 10,000; the endless games turn points into trophies up to 10,000.
  * The list of an endless game by itself is about something else: the high score.
  */
 import { ENDLESS_GAMES, GAME_IDS, LEVEL_GAMES, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
@@ -24,7 +23,6 @@ import { clearResume, completedCount, endlessOf, gameTrophies, loadResume, useGa
 import { followPutBacks, newPutBacks, readPutBacks, type PutBack } from '../core/putBack';
 import { useNav } from '../app/nav';
 import { moonOf, rankAt, rankOf } from '../core/moon';
-import { MISSION_TROPHIES } from '../core/campaign';
 import { cardOf, cleanCard, type Carded, type PlayerCard } from './playerCard';
 import { ONLINE, call, playerId, server } from './server';
 import { hearClock } from './bigben';
@@ -81,12 +79,9 @@ export const GAME_MAX_TROPHIES = (g: GameId) => (isLevelGame(g) ? levelCount(g) 
 /** the lists that rank the best run instead of the trophies */
 export const byHighScore = (filter: BoardFilter): filter is EndlessGameId => filter !== 'moon' && filter !== 'all' && !isLevelGame(filter);
 
-/** the missions of the story bring trophies as well */
-export const storyTrophies = (e: BoardEntry) => (e.card?.dream?.story ?? 0) * MISSION_TROPHIES;
-
 export function scoreOf(e: BoardEntry, filter: BoardFilter) {
   if (filter === 'moon') return e.full;
-  if (filter === 'all') return GAME_IDS.reduce((n, g) => n + Math.min(GAME_MAX_TROPHIES(g), e.trophies[g]), storyTrophies(e));
+  if (filter === 'all') return GAME_IDS.reduce((n, g) => n + Math.min(GAME_MAX_TROPHIES(g), e.trophies[g]), 0);
   if (byHighScore(filter)) return e.best[filter];
   return Math.min(GAME_MAX_TROPHIES(filter), e.trophies[filter]);
 }

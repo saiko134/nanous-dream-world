@@ -18,24 +18,22 @@ import { validateName } from './names';
 import { milestoneFlag, waitingMilestones } from '../config/collector';
 import { MOON_STEPS, openedFlag, reachedFlag, type MoonStep } from '../config/moon';
 import { SEEN_FLAG } from '../config/updates';
-import { cleanPass, dayKey, leftBehind, countTowards, energyForBlocks, energyForJump, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
+import { cleanPass, leftBehind, countTowards, energyForBlocks, energyForJump, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
 import { HAPPY_COINS, type FoodId } from '../config/home';
 import type { BossKind } from '../config/bosses';
 import { BOSS_SUIT, HOUSE_MAP, FURN_MAP, MOST, PAINTED, offerPrice, offersOf, priceOf } from '../config/furniture';
 import { allPlushes, beatBoss } from './plush';
 import { openLines, thank, type GuestLine, type Haul } from './visits';
-import { canTurn, cleanWheel, freshWheel, turnWheel, type Turn, type WheelState } from './wheel';
+import { cleanWheel, freshWheel, turnWheel, type Turn, type WheelState } from './wheel';
 import { FINALE_COINS, HAT, HAT_FLAG, HAT_YEAR, finaleFlag, newYear } from '../config/newyear';
 import { cleanStuff, cosyOf, fitsSlot, have, isOpen, levelOf, type Thing } from './layout';
 import { afterGame, cleanHome, dayOf, freshHome, friendship, goodies, isHappy, passTime, type HomeState } from './care';
 import { SET_MAP, type AlbumSet } from '../config/album';
 import { BEN_GONE, benNow } from '../config/bigben';
-import { MISSION_COINS, MISSION_ENERGY, MISSION_TROPHIES, PATCH_COINS, PATCH_PRIZES, cleanCamp, firstToday, freshCamp, parcelOf, waitingParcels, waitingPatches, type CampGain, type CampState } from './campaign';
 import { cleanBen, cogsOfRun, freshBen, hoursWaiting, openHours, turnByLevel, turnByPoints, type BenState } from './bigben';
 import type { ChestKind } from '../config/road';
-import { liveVolume } from '../config/album';
-import { cleanRoad, countOnRoad, drawPicture, feedRoad, finished, freshRoad, giveMissing, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
+import { cleanRoad, countOnRoad, feedRoad, finished, freshRoad, giveMissing, lootCoins, oldRound, openChest, startRoad, swapFor, takePrize, withoutRoad, type Loot, type RoadGain, type RoadState } from './road';
 
 export interface LevelRecord {
   completed: boolean;
@@ -56,8 +54,6 @@ export interface Settings {
   sfxVolume: number;
   /** Dudley Jump: steer by tilting the phone */
   tilt?: boolean;
-  /** Dudley Jump: Wren rides along (once she can; on when it says nothing) */
-  rider?: boolean;
 }
 
 export interface Stats {
@@ -242,8 +238,6 @@ export interface SaveState {
   wheel: WheelState;
   /** the great clock that everybody turns together (core/bigben.ts) */
   ben: BenState;
-  /** how far the story is */
-  camp: CampState;
 }
 
 /** what came out of a chest */
@@ -253,9 +247,6 @@ export interface Opened {
   number: number;
   loot: Loot[];
 }
-
-/** what was in a parcel of the quilt */
-export type CampLoot = { kind: 'food'; foods: FoodId[] } | { kind: 'turn' } | { kind: 'piece'; loot: Loot } | { kind: 'coins'; coins: number };
 
 interface Actions {
   createProfile(name: string): { ok: boolean; reason?: string };
@@ -317,13 +308,6 @@ interface Actions {
   openPost(lines: GuestLine[], all: GuestLine[]): Haul;
   /** you left a present at somebody's house: the coins it brings you */
   leftPresent(day: string): number;
-  /** a mission of the story is finished: what it brings (nothing the second time) */
-  campDone(nr: number): CampGain;
-  campSeen(anim: number): void;
-  /** unpacks a parcel of the quilt; `turn`: the wheel turns once more today */
-  campParcel(n: number): CampLoot | null;
-  /** the presents of a finished patch */
-  campPatch(nr: number): { coins: number; wear?: AccessoryId; decor?: string } | null;
   /** today's free turn of the wheel; null when you have had it */
   turnWheel(): Turn | null;
   /** coins for the first grand finale of the evening */
@@ -474,7 +458,6 @@ const initialState = (): SaveState => ({
   road: freshRoad(),
   wheel: freshWheel(),
   ben: freshBen(),
-  camp: freshCamp(),
 });
 
 /* ---------------- outfits to keep ---------------- */
@@ -518,8 +501,8 @@ export function gameTrophies(s: Earned, game: GameId): number {
   for (let i = 0; i < levelCount(game); i++) t += s.records[levelId(game, i)]?.trophies ?? 0;
   return paced(s.pace, game, t);
 }
-export function totalTrophies(s: Earned & Partial<Pick<SaveState, 'camp'>>): number {
-  return GAME_IDS.reduce((n, g) => n + gameTrophies(s, g), (s.camp?.done ?? 0) * MISSION_TROPHIES);
+export function totalTrophies(s: Earned): number {
+  return GAME_IDS.reduce((n, g) => n + gameTrophies(s, g), 0);
 }
 export function completedCount(s: Pick<SaveState, 'records'>, game: LevelGameId): number {
   let c = 0;
@@ -1140,75 +1123,6 @@ export const useGame = create<SaveState & Actions>()(
         set({ home: { ...next, cosy: Math.max(home.cosy, cosyOf(next)) } });
       },
 
-      campDone(nr) {
-        const s = get();
-        const first = nr === s.camp.done + 1;
-        if (!first) return { nr, first, double: false, coins: 0, energy: 0, trophies: 0 };
-        const now = new Date();
-        const double = firstToday(s.camp, now);
-        const k = double ? 2 : 1;
-        const coins = MISSION_COINS * k;
-        const energy = MISSION_ENERGY * k;
-        set({
-          camp: { ...s.camp, done: nr, day: dayKey(now), at: now.getTime() },
-          coins: s.coins + coins,
-          stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + coins },
-          pass: feedPass(s.pass, energy, { story: 1 }).pass,
-          road: feedRoad(s.road, energy, { story: 1 }).road,
-        });
-        return { nr, first, double, coins, energy, trophies: MISSION_TROPHIES };
-      },
-
-      campSeen(anim) {
-        const { camp } = get();
-        if (!camp.seen.includes(anim)) set({ camp: { ...camp, seen: [...camp.seen, anim] } });
-      },
-
-      campParcel(n) {
-        const s = get();
-        if (!waitingParcels(s.camp).includes(n)) return null;
-        const camp = { ...s.camp, parcels: [...s.camp.parcels, n] };
-        const p = parcelOf(n);
-        if (p.kind === 'food') {
-          const pantry = { ...s.home.pantry };
-          for (const f of p.foods) pantry[f] = Math.min(99, (pantry[f] ?? 0) + 1);
-          set({ camp, home: { ...s.home, pantry } });
-          return p;
-        }
-        if (p.kind === 'piece') {
-          const vol = liveVolume();
-          if (!vol) {
-            set({ camp, coins: s.coins + 200 });
-            return { kind: 'coins', coins: 200 };
-          }
-          const { road, loot } = drawPicture(s.road, vol, Math.random);
-          const coins = lootCoins([loot]);
-          set({ camp, road, home: framed(s.home, road), coins: s.coins + coins });
-          return { kind: 'piece', loot };
-        }
-        // the wheel was not turned yet today: then there is nothing to give back
-        if (canTurn(s.wheel)) {
-          set({ camp, coins: s.coins + 300 });
-          return { kind: 'coins', coins: 300 };
-        }
-        set({ camp, wheel: { ...s.wheel, date: '' } });
-        return { kind: 'turn' };
-      },
-
-      campPatch(nr) {
-        const s = get();
-        if (!waitingPatches(s.camp).includes(nr)) return null;
-        const { wear, decor } = PATCH_PRIZES[nr] ?? {};
-        set({
-          camp: { ...s.camp, prizes: [...s.camp.prizes, nr] },
-          coins: s.coins + PATCH_COINS,
-          stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + PATCH_COINS },
-          ...(decor ? { home: withDecor(s.home, decor) } : {}),
-          ...(wear ? { ownedAccessories: add(s.ownedAccessories, wear), newItems: add(s.newItems, wear) } : {}),
-        });
-        return { coins: PATCH_COINS, wear, decor };
-      },
-
       resetAll() {
         set(initialState());
       },
@@ -1219,7 +1133,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, ownedStyle, records, blocks, wars, jump } = s;
-        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, putBacks, pass, ownedStickers, podium, favs, home, road, wheel, ben, camp } = s;
+        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, putBacks, pass, ownedStickers, podium, favs, home, road, wheel, ben } = s;
         return {
           saveVersion,
           profile,
@@ -1250,7 +1164,6 @@ export const useGame = create<SaveState & Actions>()(
           road,
           wheel,
           ben,
-          camp,
         };
       },
       migrate: (persisted, version) => {
@@ -1277,8 +1190,12 @@ export const useGame = create<SaveState & Actions>()(
         // sanitise ids from older saves
         merged.ownedSkins = Array.from(new Set(['original', ...(merged.ownedSkins ?? [])])).filter((x) => x in SKIN_MAP) as SkinId[];
         if (!merged.ownedSkins.includes(merged.equippedSkin)) merged.equippedSkin = 'original';
+        merged.ownedAccessories = Array.from(new Set(merged.ownedAccessories ?? [])).filter((x) => x in ACCESSORY_MAP);
+        // (the story came and went: its things must not stay behind as something new)
+        merged.newItems = (Array.isArray(merged.newItems) ? merged.newItems : []).filter((x) => x !== 'mamasNeedle' && x !== 'marigoldShells');
         merged.ownedStyle = cleanOwnedStyle(p.ownedStyle);
-        const { style, ...clothes } = merged.equipped ?? {};
+        const { style, ...worn } = merged.equipped ?? {};
+        const clothes = Object.fromEntries(Object.entries(worn).filter(([, id]) => id && id in ACCESSORY_MAP)) as Worn;
         const own = ownCode(style, merged);
         merged.equipped = own ? { ...clothes, style: own } : clothes;
         merged.putBacks = (Array.isArray(p.putBacks) ? p.putBacks : []).filter((x) => typeof x === 'string');
@@ -1291,7 +1208,6 @@ export const useGame = create<SaveState & Actions>()(
         merged.road = p.road ? cleanRoad(p.road) : startRoad(merged.pass);
         merged.wheel = cleanWheel(p.wheel);
         merged.ben = cleanBen(p.ben);
-        merged.camp = cleanCamp(p.camp);
         // the great clock is gone: presents that nobody unpacked are put away
         if (benNow() >= BEN_GONE) {
           const left = hoursWaiting(merged.ben);

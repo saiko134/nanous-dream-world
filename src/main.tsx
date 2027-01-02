@@ -34,9 +34,18 @@ import { watchForUpdates } from './pwa/update';
 import { TAB, useNav } from './app/nav';
 import { fitScreen } from './app/screen';
 import { dragRows } from './app/dragRows';
+import { setBusy, stir, watchRest } from './core/rest';
 
 fitScreen();
 dragRows();
+// tilting the phone and watching the fireworks happen without a touch
+setBusy(() => {
+  const s = useNav.getState();
+  return s.session?.game === 'dudleyjump' || s.session?.game === 'dreamwars' || s.overlays.some((o) => o.kind === 'newyear');
+});
+// a window that opens by itself wakes everything up
+useNav.subscribe(stir);
+watchRest();
 
 // a look at the next season: straight in, without the first questions
 if (LONDON_PREVIEW && !useGame.getState().profile) useGame.getState().createProfile('Visitor');

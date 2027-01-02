@@ -57,10 +57,10 @@ describe('energy', () => {
   test('three different missions a day, the same ones all day long', () => {
     for (let d = 1; d <= 28; d++) {
       const day = `2027-02-${String(d).padStart(2, '0')}`;
-      const m = missionsFor(day, false);
+      const m = missionsFor(day);
       expect(m).toHaveLength(3);
       expect(new Set(m.map((x) => x.id)).size).toBe(3);
-      expect(missionsFor(day, false)).toEqual(m);
+      expect(missionsFor(day)).toEqual(m);
     }
   });
 });

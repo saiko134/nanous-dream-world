@@ -372,8 +372,7 @@ select
   t.db::int                                                         as db_trophies,
   t.dw::int                                                         as dw_trophies,
   t.dj::int                                                         as dj_trophies,
-  -- (40 for every mission of the story)
-  (t.dr + t.cs + t.fd + t.db + t.dw + t.dj)::int + 40 * coalesce((p.about -> 'dream' ->> 'story')::int, 0) as total_trophies,
+  (t.dr + t.cs + t.fd + t.db + t.dw + t.dj)::int                    as total_trophies,
   coalesce(b.best, 0)                                               as db_best,
   coalesce(w.best, 0)                                               as dw_best,
   coalesce(j.best, 0)                                               as dj_best,
@@ -418,23 +417,21 @@ cross join lateral (
 ) t
 -- completion: the same sum as in src/core/moon.ts (tests/moon compares them)
 cross join lateral (
-  select case when bool_and(x.have >= x.whole) then 10000 else least(9999, floor(sum(x.share * least(x.have, x.whole)::numeric / x.whole) * 10000 / sum(x.share) + 0.000001))::int end as completion
+  select case when bool_and(x.have >= x.whole) then 10000 else least(9999, floor(sum(x.weight * least(x.have, x.whole)::numeric / x.whole) * 100 + 0.000001))::int end as completion
   from (values
-    -- (missions of the story, as many as are out: src/config/story.ts)
-    (100, coalesce((p.about -> 'dream' ->> 'story')::int, 0)::bigint, 50),
-    (300, coalesce(r.dr_s, 0)::bigint, 375),
-    (300, coalesce(r.cs_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'extra')::int, 0), 828),
-    (300, coalesce(r.fd_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'notes')::int, 0), 800),
-    (75, t.db, 10000),
-    (75, t.dw, 10000),
-    (75, t.dj, 10000),
-    (75, coalesce((p.about -> 'dream' ->> 'hearts')::int, 0), 2320),
-    (75, coalesce((p.about -> 'dream' ->> 'cosy')::int, 0), 2230),
-    (75, coalesce((p.about -> 'dream' ->> 'wishes')::int, 0) + coalesce((p.about -> 'dream' ->> 'plushes')::int, 0), 33),
+    (20, coalesce(r.dr_s, 0)::bigint, 375),
+    (20, coalesce(r.cs_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'extra')::int, 0), 828),
+    (20, coalesce(r.fd_s, 0)::bigint + coalesce((p.about -> 'dream' ->> 'notes')::int, 0), 800),
+    (5, t.db, 10000),
+    (5, t.dw, 10000),
+    (5, t.dj, 10000),
+    (5, coalesce((p.about -> 'dream' ->> 'hearts')::int, 0), 2320),
+    (5, coalesce((p.about -> 'dream' ->> 'cosy')::int, 0), 2230),
+    (5, coalesce((p.about -> 'dream' ->> 'wishes')::int, 0) + coalesce((p.about -> 'dream' ->> 'plushes')::int, 0), 33),
     -- (the outfit he starts with is not a find)
-    (150, coalesce(jsonb_array_length(p.about -> 'skins') - 1, 0) + coalesce(jsonb_array_length(p.about -> 'wear'), 0)
+    (10, coalesce(jsonb_array_length(p.about -> 'skins') - 1, 0) + coalesce(jsonb_array_length(p.about -> 'wear'), 0)
        + coalesce(jsonb_array_length(p.about -> 'stickers'), 0) + coalesce((p.about -> 'dream' ->> 'style')::int, 0), 75)
-  ) as x (share, have, whole)
+  ) as x (weight, have, whole)
 ) m;
 
 -- ---------------------------------------------------------------------------
@@ -514,7 +511,7 @@ declare
                                         'goldenKey', 'partyHat', 'roundSpecs', 'schoolScarf', 'practiceBroom', 'firstWand', 'postOwl', 'wizardHat',
                                         'potionTail', 'moonLantern', 'auroraWings', 'clockWings', 'widowHair', 'arrowNecklace',
                                         'twinBatons', 'widowsBite', 'littleWidow', 'spideyMask', 'webShooters', 'spiderSense', 'ironLegs',
-                                        'spiderDrone', 'mamasNeedle', 'marigoldShells'];
+                                        'spiderDrone'];
   all_stickers constant text[] := array['kaboom', 'portal', 'hexHeart', 'meow', 'thunder', 'clawMarks', 'nightPaw', 'doomPlanet', 'badFish',
                                         'ironMask', 'donut', 'rainbow', 'blossom', 'ghostCat', 'zoomies', 'bigWave', 'sushiCat', 'snowGlobe',
                                         'rocketCat', 'ufo', 'goldenAnkh', 'treasure', 'redBus', 'teaPot', 'rainyDay', 'cheerio', 'phoneBox',
@@ -523,7 +520,7 @@ declare
   all_stats    constant text[] := array['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
                                         'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'];
   -- what counts for completion and does not follow from the results, and how much of it there is
-  all_dream    constant jsonb := '{"story": 50, "extra": 78, "notes": 50, "hearts": 2320, "cosy": 2230, "wishes": 27, "plushes": 6, "style": 27}';
+  all_dream    constant jsonb := '{"extra": 78, "notes": 50, "hearts": 2320, "cosy": 2230, "wishes": 27, "plushes": 6, "style": 27}';
   card       jsonb;
   done       jsonb;
   uid        uuid := auth.uid();
@@ -603,8 +600,7 @@ begin
     ) q;
   end if;
 
-  -- the profile: no trophies come from it, except 40 for every mission of the
-  -- story; for the rest only a part of the completion. So
+  -- the profile: no trophies come from it, only a part of the completion. So
   -- only known items, and never a higher number than there is to get.
   -- An older version of the game does not send it.
   if jsonb_typeof(payload -> 'about') = 'object' then

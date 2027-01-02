@@ -52,7 +52,7 @@ export function PlayTab({ active }: { active: boolean }) {
         <Hero active={active && seen} />
         <Strip />
         <Goals />
-        <h2 className="games-head">Minigames</h2>
+        <h2 className="games-head">Games</h2>
         <div className="game-cards" ref={cards}>
           {order.map((g) => (
             <GameCard key={g} game={g} fav={favs.includes(g)} />

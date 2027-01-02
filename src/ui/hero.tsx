@@ -3,19 +3,15 @@
  * to go on with written over it. Under it a strip with what is there today:
  * presents, the turn of the wheel, and the clock or today's missions.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useMenu, useNav, usePlayerLook } from '../app/nav';
-import type { Cat } from '../cat/CatRig';
 import { CatStage } from '../cat/CatStage';
 import { dayKey, missionsFor } from '../config/battlepass';
-import { SKIN_OCCUPIES } from '../config/cosmetics';
 import { GAMES, isLevelGame, levelName } from '../config/games';
 import { RANKS, rankColors } from '../config/moon';
-import { LIT_AT, STORY_LENGTH, storyOpen } from '../core/campaign';
 import { haptic, sfx } from '../core/feedback';
 import { pct, useMoon, useRank } from '../core/moon';
 import { gameOrder, lastGame, nextToPlay, loadResume, useGame } from '../core/store';
-import { finishedLevels } from '../core/progress';
 import { canTurn, isGolden } from '../core/wheel';
 import { BenArt, useBen } from './bigben';
 import { SoftGift, useParcels } from './collect';
@@ -24,30 +20,11 @@ import { PlayIcon } from './icons';
 import { MainLogo } from './Logo';
 import { DudleyMoon, MoonPct } from './moon';
 import { useMoonOpen, useWaitingStep } from './moonHub';
-import { TowerArt } from './storyArt';
-import { toast } from './toast';
 import { useCountdown } from './useCountdown';
 import { WheelArt } from './wheel';
 
-/** what is written over the picture */
-export interface HeroFace {
-  logo: ReactNode;
-  small: string;
-  big: string;
-  go: string;
-  onGo(): void;
-  /** something extra for Dudley, when his back and his neck are free */
-  dress?(cat: Cat): void;
-  /** he sleeps until there is more */
-  asleep?: boolean;
-  /** a small button next to the big one */
-  also?: { art: ReactNode; label: string; onGo(): void };
-  /** somebody who keeps him company */
-  side?: ReactNode;
-}
-
 /** The game to go on with: the one played last, or else the first one on the page. */
-function useNextGame(): HeroFace {
+function useNextGame() {
   // look again as soon as somebody comes back from a game
   useNav((s) => s.session);
   const startGame = useNav((s) => s.startGame);
@@ -55,7 +32,6 @@ function useNextGame(): HeroFace {
   const game = lastGame() ?? gameOrder(save.favs)[0];
   const level = isLevelGame(game) ? nextToPlay(save, game) : 0;
   return {
-    logo: <MainLogo width={204} />,
     small: `${GAMES[game].name} · ${isLevelGame(game) ? `Level ${level + 1}` : 'Endless'}`,
     big: isLevelGame(game) ? levelName(game, level) : 'Beat your best',
     go: loadResume(game, level) ? 'Continue' : 'Play',
@@ -63,77 +39,34 @@ function useNextGame(): HeroFace {
   };
 }
 
-/**
- * The story takes the first place on the menu as soon as the lighthouse is
- * lit. Until the lamp burns a little lighthouse next to the
- * button lights a window for every level.
- */
-type StoryMenu = typeof import('../campaign/menu');
-function useStory(): HeroFace | Pick<HeroFace, 'also'> | null | undefined {
-  const [m, setM] = useState<StoryMenu | null>();
-  const camp = useMenu((s) => s.camp);
-  const records = useMenu((s) => s.records);
-  useEffect(() => {
-    // (without it the menu simply goes on with the game played last)
-    import('../campaign/menu').then(setM, () => setM(null));
-  }, []);
-  return useMemo(() => (m ? (m.faceOf({ camp, records }) ?? { also: towerOf(records) }) : m), [m, camp, records]);
-}
-function towerOf(records: Parameters<typeof finishedLevels>[0]): HeroFace['also'] {
-  const n = finishedLevels(records);
-  return {
-    art: <TowerArt lit={n} />,
-    label: `The lighthouse: ${n} of ${LIT_AT} windows are lit`,
-    onGo: () => toast(`Finish level ${LIT_AT} in any game to light the lamp: ${n}/${LIT_AT}`),
-  };
-}
 export function Hero({ active }: { active: boolean }) {
   const look = usePlayerLook();
   const next = useNextGame();
-  const found = useStory();
-  const face: HeroFace = { ...next, ...found };
-  // the quilt only when he has nothing else round his neck
-  const taken = SKIN_OCCUPIES[look.skin] ?? [];
-  const dress = look.accessories?.neck || look.accessories?.back || taken.includes('neck') || taken.includes('back') || face.asleep ? undefined : face.dress;
   return (
     <section className="hero">
-      {found !== undefined && <CatStage key={dress ? 'quilt' : 'plain'} env="shore" look={look} active={active} fade={26} dress={dress} pose={face.asleep ? 'sleep' : 'sit'} />}
+      <CatStage env="shore" look={look} active={active} fade={26} />
       <i className="hero-shade" aria-hidden />
       <SkyMoon />
       <HomeThought />
       <div className="hero-words">
-        {face.logo}
-        <span className="hero-small">{face.small}</span>
-        <b className="hero-big">{face.big}</b>
+        <MainLogo width={204} />
+        <span className="hero-small">{next.small}</span>
+        <b className="hero-big">{next.big}</b>
         <div className="hero-row">
           <button
             className="hero-go"
             onClick={() => {
               sfx('select');
               haptic('medium');
-              face.onGo();
+              next.onGo();
             }}
           >
-            <span>{face.go}</span>
+            <span>{next.go}</span>
             <PlayIcon size={24} />
           </button>
-          {face.also && (
-            <button
-              className="hero-also"
-              aria-label={face.also.label}
-              onClick={() => {
-                sfx('open');
-                haptic('light');
-                face.also!.onGo();
-              }}
-            >
-              {face.also.art}
-            </button>
-          )}
         </div>
         <MoonRoad />
       </div>
-      {face.side}
     </section>
   );
 }
@@ -188,9 +121,10 @@ export function Strip() {
   const free = canTurn(wheel);
   const left = useCountdown(false, true);
   const ben = useBen();
-  const done = useMenu((s) => (s.pass.day.date === dayKey() ? s.pass.day.done.length : 0));
-  const story = useMenu((s) => storyOpen(s.records, s.camp) && (s.camp.done < STORY_LENGTH || s.camp.day === dayKey()));
-  const all = missionsFor(dayKey(), story).length;
+  const today = missionsFor(dayKey());
+  const day = useMenu((s) => s.road.day);
+  const all = today.length;
+  const done = day.date === dayKey() ? today.filter((m) => day.done.includes(m.id)).length : 0;
 
   const cells: ReactNode[] = [];
   const cell = (key: string, name: string, label: string, art: ReactNode, open: () => void, o: { badge?: number; call?: boolean; sound?: 'open' | 'benStrike' } = {}) =>
@@ -231,7 +165,7 @@ const MissionArt = ({ done, all }: { done: number; all: number }) => (
     <rect x="8" y="7" width="32" height="37" rx="6" fill="#fff6e4" stroke="#3a2560" strokeWidth="2.600" />
     <rect x="16" y="3" width="16" height="9" rx="4" fill="#ffc94f" stroke="#3a2560" strokeWidth="2.600" />
     {Array.from({ length: all }, (_, i) => (
-      <g key={i} transform={all > 3 ? `translate(0 ${i * 7 - 1}) scale(1 .96)` : `translate(0 ${i * 9})`}>
+      <g key={i} transform={`translate(0 ${i * 9})`}>
         <circle cx="16.500" cy="19" r="3.400" fill={i < done ? '#46c79a' : '#d9ccef'} />
         {i < done && <path d="M14.800 19l1.300 1.400 2.300-2.700" fill="none" stroke="#fff" strokeWidth="1.500" strokeLinecap="round" />}
         <path d="M23 19h11" stroke={i < done ? '#b9a6dd' : '#7b5fb5'} strokeWidth="3" strokeLinecap="round" />

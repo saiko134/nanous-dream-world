@@ -9,7 +9,6 @@ import { ACCESSORY_MAP, SKIN_MAP } from '../config/cosmetics';
 import { FURN_MAP, WISHES } from '../config/furniture';
 import { GAMES, LEVEL_GAMES, isLevelGame, type GameId } from '../config/games';
 import { MOON_STEPS, RANKS, WEIGHT, openedFlag, rankColors, type MoonStep, type PartId } from '../config/moon';
-import { storyOpen } from '../core/campaign';
 import { haptic, sfx } from '../core/feedback';
 import { goalsOf, tally } from '../core/goals';
 import { OF, partText, partWorth, pct, useMoon, useRank, type MoonPart } from '../core/moon';
@@ -20,12 +19,10 @@ import { GAME_LOOK } from '../ui/gameLook';
 import { HomePic } from '../ui/home';
 import { BackIcon, CheckIcon, CoinIcon, HangerIcon, HeartIcon, LockIcon, PodiumIcon, SparkleIcon, TabHomeIcon } from '../ui/icons';
 import { GameLogo, SkyBackdrop } from '../ui/Logo';
-import { DudleyMoon, MoonPct, RankEmblem } from '../ui/moon';
-import { STORY_DOT, TowerArt } from '../ui/storyArt';
+import { DudleyMoon, MoonBar, MoonPct, RankEmblem } from '../ui/moon';
 
 const isGame = (id: PartId): id is GameId => id in GAMES;
-const PART_LOOK: Record<'story' | 'friend' | 'house' | 'wishes' | 'things', { name: string; icon: ReactNode; dot: string }> = {
-  story: { name: 'Als eerste thuis', icon: <TowerArt size={38} />, dot: STORY_DOT },
+const PART_LOOK: Record<'friend' | 'house' | 'wishes' | 'things', { name: string; icon: ReactNode; dot: string }> = {
   friend: { name: 'Friendship', icon: <HeartIcon size={34} />, dot: '#ff7da6' },
   house: { name: "Dudley's house", icon: <TabHomeIcon size={34} />, dot: '#ffb547' },
   wishes: { name: 'Wishes and plushies', icon: <SparkleIcon size={34} />, dot: '#8fd0ff' },
@@ -40,14 +37,6 @@ function useGo() {
   return (id: PartId, level?: number) => {
     sfx('select');
     haptic('soft');
-    if (id === 'story') {
-      const s = useGame.getState();
-      closeAll();
-      // (who may not play it yet sees the lighthouse on the front page)
-      if (storyOpen(s.records, s.camp)) push({ kind: 'campaign' });
-      else setTab(TAB.play);
-      return;
-    }
     if (isGame(id)) {
       if (level !== undefined || !isLevelGame(id)) {
         closeAll();
@@ -69,8 +58,8 @@ export function MoonScreen() {
   const rank = useRank();
   const [c1, c2, c3] = rankColors(rank);
   const next = MOON_STEPS[rank];
-  const games = moon.parts.filter((p) => isGame(p.id) || p.id === 'story');
-  const rest = moon.parts.filter((p) => !isGame(p.id) && p.id !== 'story');
+  const games = moon.parts.filter((p) => isGame(p.id));
+  const rest = moon.parts.filter((p) => !isGame(p.id));
   return (
     <div className="full-screen mo-screen" style={{ ['--l' as string]: c1, ['--c' as string]: c2, ['--d' as string]: c3 }}>
       <SkyBackdrop night stars={64} clouds={false} />
@@ -103,7 +92,7 @@ export function MoonScreen() {
         <Ideas parts={moon.parts} />
 
         <h2 className="mo-h">
-          <span>The story and the games</span>
+          <span>The games</span>
           <em>{pct((games.reduce((n, p) => n + WEIGHT[p.id] * p.part, 0) / games.reduce((n, p) => n + WEIGHT[p.id], 0)) * 10000, 1)}</em>
         </h2>
         <div className="mo-parts">
@@ -248,7 +237,7 @@ const star = (id: PartId) => WEIGHT[id] / OF[id];
 function Ideas({ parts }: { parts: MoonPart[] }) {
   const save = useGame();
   const go = useGo();
-  const { records, flags, camp } = save;
+  const { records, flags } = save;
   const ideas = useMemo((): Idea[] => {
     const left = Object.fromEntries(parts.map((p) => [p.id, p.left])) as Record<PartId, number>;
     const levels: Idea[] = [];
@@ -269,10 +258,9 @@ function Ideas({ parts }: { parts: MoonPart[] }) {
       .sort((a, b) => left[b] / WEIGHT[b] - left[a] / WEIGHT[a])
       .map((id): Idea => ({ id, ...{ wishes: { title: 'Grant a wish', text: 'for his house', gain: star('wishes') }, things: { title: 'Find something new', text: 'to wear or to stick', gain: star('things') }, friend: { title: 'Take care of Dudley', text: 'every 100 hearts', gain: 100 * star('friend') }, house: { title: 'Decorate his house', text: 'every 100 cosy points', gain: 100 * star('house') } }[id] }));
     const runs = parts.filter((p) => isGame(p.id) && !isLevelGame(p.id) && p.left > 0).sort((a, b) => b.left - a.left).map((p): Idea => ({ id: p.id, title: '100 trophies', text: nameOf(p.id), gain: 100 * star(p.id) }));
-    const next: Idea[] = left.story > 0 && storyOpen(records, camp) ? [{ id: 'story', title: `Missie ${camp.done + 1}`, text: 'Als eerste thuis', gain: star('story') }] : [];
-    return [...next, levels[0], hidden[0] ?? runs[0] ?? levels[1], other[0] ?? runs[1]].filter(Boolean).slice(0, 3);
+    return [levels[0], hidden[0] ?? runs[0] ?? levels[1], other[0] ?? runs[1]].filter(Boolean);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parts, records, flags, camp]);
+  }, [parts, records, flags]);
   if (!ideas.length) return null;
   return (
     <>
@@ -309,7 +297,7 @@ function Part({ p }: { p: MoonPart }) {
       <span className="mo-ptext">
         {isGame(p.id) ? <GameLogo game={p.id} width={104} /> : <b>{nameOf(p.id)}</b>}
         <small>{partText(p)}</small>
-        <small className="mo-worth">{done ? `${+WEIGHT[p.id].toFixed(2)}% of the moon is yours` : partWorth(p.id)}</small>
+        <small className="mo-worth">{done ? `${WEIGHT[p.id]}% of the moon is yours` : partWorth(p.id)}</small>
       </span>
       <span className="mo-left">
         {done ? (

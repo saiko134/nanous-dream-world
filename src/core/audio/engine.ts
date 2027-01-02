@@ -72,6 +72,7 @@ class AudioEngine {
     s.start(0);
     if (this.theme && !this.music) this.setTheme(this.theme);
     this.watch();
+    if (this.mute) this.rest();
   }
 
   /** Every tap: phones may refuse the first attempt or stop the sound later. */
@@ -91,7 +92,10 @@ class AudioEngine {
       if (document.hidden) {
         this.channel?.pause();
         this.ctx.suspend().catch(() => {});
-      } else this.wake();
+      } else if (!this.mute) {
+        this.openChannel();
+        this.wake();
+      }
     });
     for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
       document.addEventListener(type, this.onTap, { capture: true, passive: true });
@@ -103,7 +107,7 @@ class AudioEngine {
    * a (silent) media track plays, the whole page counts as media.
    */
   private openChannel() {
-    if (!isIOS()) return;
+    if (!isIOS() || this.mute) return;
     if (!this.channel) {
       const a = document.createElement('audio');
       a.setAttribute('x-webkit-airplay', 'deny');
@@ -118,12 +122,12 @@ class AudioEngine {
   /** Did the sound really start after this tap? */
   private watch() {
     const ctx = this.ctx;
-    if (!ctx || this.watching || this.rebuilds >= 3) return;
+    if (!ctx || this.mute || this.watching || this.rebuilds >= 3) return;
     this.watching = true;
     const before = ctx.currentTime;
     setTimeout(() => {
       this.watching = false;
-      if (this.ctx === ctx && !document.hidden) this.stuck = ctx.state !== 'running' || ctx.currentTime === before;
+      if (this.ctx === ctx && !document.hidden && !this.mute) this.stuck = ctx.state !== 'running' || ctx.currentTime === before;
     }, 1200);
   }
 
@@ -159,6 +163,8 @@ class AudioEngine {
     );
     const ctx = this.ctx;
     if (!ctx) return 'no sound system';
+    // (also when everything is off: somebody wants to hear it now)
+    ctx.resume().catch(() => {});
     for (let i = 0; i < 10 && ctx.state !== 'running'; i++) await new Promise((r) => setTimeout(r, 60));
     const t0 = ctx.currentTime;
     if (ctx.state === 'running') {
@@ -178,13 +184,30 @@ class AudioEngine {
     }
     await new Promise((r) => setTimeout(r, 500));
     const clock = ctx.currentTime > t0 ? '' : ', clock stopped';
-    return `game ${ctx.state}${clock} · ${Math.round(ctx.sampleRate / 100) / 10} kHz · media ${await media}${isIOS() ? ' · iOS' : ''}`;
+    const state = ctx.state;
+    setTimeout(() => this.rest(), 1500);
+    return `game ${state}${clock} · ${Math.round(ctx.sampleRate / 100) / 10} kHz · media ${await media}${isIOS() ? ' · iOS' : ''}`;
   }
 
   /** Resumes unless already running; iOS also uses the state 'interrupted' (calls, Siri, app switch). */
   private wake = () => {
-    if (this.ctx && this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
+    if (this.ctx && !this.mute && this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
   };
+
+  /** there is nothing to hear: music and sounds are both off */
+  private get mute() {
+    return !(this.musicEnabled && this.musicVol > 0) && !(this.sfxEnabled && this.sfxVol > 0);
+  }
+  /** Everything off: then the whole sound system sleeps, and costs no battery. */
+  private rest() {
+    if (!this.ctx) return;
+    if (!this.mute) {
+      this.openChannel();
+      return this.wake();
+    }
+    this.channel?.pause();
+    this.ctx.suspend().catch(() => {});
+  }
 
   get ready() {
     return !!this.ctx && this.ctx.state === 'running';
@@ -309,7 +332,8 @@ class AudioEngine {
     this.theme = theme;
     if (!this.ctx) return;
     if (!this.music) this.music = new MusicPlayer(this);
-    this.music.setTheme(theme);
+    // (music that is switched off is not made either)
+    this.music.setTheme(this.musicEnabled && this.musicVol > 0 ? theme : null);
   }
 
   setMusic(enabled: boolean, volume = this.musicVol) {
@@ -321,6 +345,8 @@ class AudioEngine {
     this.musicGain.gain.cancelScheduledValues(t);
     this.musicGain.gain.setTargetAtTime(v, t, 0.25);
     this.musicReverbSend.gain.setTargetAtTime(v * 0.5, t, 0.25);
+    this.setTheme(this.theme);
+    this.rest();
   }
 
   setSfx(enabled: boolean, volume = this.sfxVol) {
@@ -330,6 +356,7 @@ class AudioEngine {
     const t = this.ctx.currentTime;
     this.sfxGain.gain.setTargetAtTime(this.sfxLevel(), t, 0.05);
     this.reverbSend.gain.setTargetAtTime(0.22 * this.sfxLevel(), t, 0.05);
+    this.rest();
   }
 
   /** Briefly lower the music (e.g. during fanfares). */

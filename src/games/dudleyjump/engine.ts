@@ -148,8 +148,6 @@ export const EMPTY: JumpSnapshot = {
 /** how far a phone is tilted before he runs at full speed, in degrees */
 const TILT = 24;
 
-/** how large the picture of who rides along is */
-const RIDER = 160;
 export class JumpGame {
   world: World;
   private canvas = document.createElement('canvas');
@@ -196,9 +194,7 @@ export class JumpGame {
     { of: -1, near: 0, a: 0, ready: false },
     { of: -1, near: 0, a: 0, ready: false },
   ];
-  private flags: { list: { metres: number; pic: Pic; mine: boolean }[]; sheet: HTMLCanvasElement; rider?: Pic } | null = null;
-  private rows: Flag[] = [];
-  private rider: HTMLImageElement | null = null;
+  private flags: { list: { metres: number; pic: Pic; mine: boolean }[]; sheet: HTMLCanvasElement } | null = null;
 
   private side = 1;
   private lean = 0;
@@ -457,13 +453,11 @@ export class JumpGame {
   /** how high the others came: a little flag beside the way up for every one of them */
   async setFlags(list: Flag[]) {
     const rows = list.filter((f) => f.metres >= 20).slice(0, 12);
-    this.rows = list;
-    if (!rows.length && !this.rider) return;
+    if (!rows.length) return;
     const sheet = document.createElement('canvas');
     const [cw, ch] = [280, 64];
     sheet.width = 560;
-    const top = Math.ceil(rows.length / 2) * ch;
-    sheet.height = top + (this.rider ? RIDER : 0);
+    sheet.height = Math.ceil(rows.length / 2) * ch;
     const c = sheet.getContext('2d')!;
     await document.fonts?.load('800 30px Baloo 2').catch(() => undefined);
     const heads = await Promise.all(
@@ -477,8 +471,7 @@ export class JumpGame {
         );
       }),
     );
-    // (somebody else joined in the meantime: that sheet has everything)
-    if (this.gone || this.rows !== list) return;
+    if (this.gone) return;
     const out: NonNullable<typeof this.flags>['list'] = [];
     rows.forEach((f, i) => {
       const x = (i % 2) * cw;
@@ -529,25 +522,8 @@ export class JumpGame {
         pic: { u0: x / sheet.width, v0: y / sheet.height, u1: (x + cw) / sheet.width, v1: (y + ch) / sheet.height, w: cw / 2.5, h: ch / 2.5, ax: 0, ay: 0.5, tex: 4 },
       });
     });
-    const r = this.rider;
-    if (r) c.drawImage(r, 0, top, RIDER, RIDER);
-    this.flags = { list: out, sheet, rider: r ? { u0: 0, v0: top / sheet.height, u1: RIDER / sheet.width, v1: 1, w: 34, h: 34, ax: 0.5, ay: 0.9, tex: 4 } : undefined };
+    this.flags = { list: out, sheet };
     if (this.art) this.batch.upload(sheet, 4);
-    this.dirty = true;
-  }
-
-  /** somebody small who rides along on his back (null: he goes alone) */
-  async setRider(url: string | null) {
-    let im: HTMLImageElement | null = null;
-    if (url) {
-      im = new Image();
-      im.src = url;
-      await im.decode().catch(() => (im = null));
-    }
-    if (this.gone) return;
-    this.rider = im;
-    if (!im && this.flags) this.flags.rider = undefined;
-    await this.setFlags([...this.rows]);
     this.dirty = true;
   }
 
@@ -1549,12 +1525,6 @@ export class JumpGame {
       }
       if (w.joy > 80 && !fl && !over) b.put(l.glow, x, y, 2.6 + Math.sin(t * 8) * 0.3, 2.6, ink({ a: ((w.joy - 80) / 20) * 0.6, add: 1, tint: RAINBOW[Math.floor(t * 6) % 6] }));
       if (h.shoes > 0 && !over) b.put(s.shoes, x, paws - 1, 0.86, 0.86, ink({ a }));
-      const rider = this.flags?.rider;
-      if (rider) {
-        // she looks over his shoulder, and lags behind a little when he turns or falls
-        const hop = clamp(h.vy / 1400, -0.5, 1) * 5;
-        b.put(rider, x - this.side * 19 * sx + Math.sin(rot) * 20, y - 9 * sy + hop + Math.sin(t * 2.2) * 0.6, this.side * (1 - st * 0.3), 1 + st * 0.5, ink({ rot: rot * 1.2 - this.side * 0.16, a }));
-      }
       b.put(frame, x, y, this.side * sx, sy, ink({ rot, a }));
       if (h.dizzy > 0) for (let i = 0; i < 3; i++) b.put(l.star, x + Math.cos(t * 6 + i * 2.1) * 26, y - 34 + Math.sin(t * 6 + i * 2.1) * 7, 0.5, 0.5, ink({ tint: GOLD }));
       if (h.shield && !over) {

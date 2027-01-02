@@ -27,7 +27,6 @@ export interface UpdateEntry {
     /** Dudley's easel, where one painting after the other gets its colours */ easel?: boolean;
     /** the great clock, fast asleep in the evening */ clock?: boolean;
     /** Dudley next to one of his notes */ note?: boolean;
-    /** the five kittens of the story */ story?: boolean;
     /** the mirror of the Locker, with Dudley in your own outfit */ mirror?: boolean;
     button: string;
     to: Overlay | GameId | 'home' | 'locker' | 'shop';
@@ -39,19 +38,20 @@ export interface UpdateEntry {
 
 const LOG: UpdateEntry[] = [
   {
+    version: '3.1.0',
+    date: 'January 2, 2027',
+    title: 'Longer on one battery',
+    items: [
+      { tag: 'better', text: 'Your battery lasts longer. Dudley and the games use far less power while you are thinking, and when you put your phone down the pictures come to rest. One touch and everything moves again.' },
+      { tag: 'better', text: 'Sound and music switched off? Then they no longer cost any power either.' },
+      { tag: 'better', text: 'The story "Als eerste thuis" has been taken out of the game again. The coins and presents you got from it are yours to keep, and your moon is as full as it was before.' },
+    ],
+  },
+  {
     version: '3.0.0',
     date: 'January 1, 2027',
-    title: 'Als eerste thuis',
-    show: { skins: [], story: true, button: 'To the story', to: { kind: 'campaign' } },
-    items: [
-      { tag: 'new', text: 'Dudley has a story! Every night a light flashes on the horizon: twice, a pause, twice. Only his family ever did that. Find out who it is in "Als eerste thuis", told in Dutch from beginning to end.' },
-      { tag: 'new', text: 'Chapters 1 and 2 are here: 50 missions. Run over the harbour, climb the masts, fly a lamp through the mist, guide the boats home, dance, sew, and look for kittens in the dark.' },
-      { tag: 'new', text: 'The story begins when the lighthouse is lit: finish level 10 in Dream Rooms, Color Sort or Fridge Dreams. Did you do that already? Then you can start right away.' },
-      { tag: 'new', text: 'A mission brings 100 coins, 40 trophies and 150 energy, and the first one of the day counts double. Every fifth mission there is a parcel, and every chapter has something to wear and something for his house.' },
-      { tag: 'new', text: 'There is no hurry: no lives, no clock, and hints are free. Everything you have seen is kept in the logbook.' },
-      { tag: 'better', text: 'A new main menu: Dudley sits by the sea, and everything else has found its own quiet place right under him.' },
-      { tag: 'better', text: 'The story counts for 100%, so your moon is a little less full today. Your rank and your rewards stay yours. Play all 50 missions and you are back where you were.' },
-    ],
+    title: 'Dudley by the sea',
+    items: [{ tag: 'new', text: 'A new main menu: Dudley sits by the sea, and everything else has found its own quiet place right under him. Tap the lighthouse!' }],
   },
   {
     version: '2.10.1',

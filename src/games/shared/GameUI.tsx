@@ -70,27 +70,13 @@ export interface PauseProps {
   restartLabel?: string;
   leaveLabel?: string;
   note?: string;
-  /** Wren may ride along: a switch for it */
-  rider?: boolean;
   onResume: () => void;
   onRestart: () => void;
   onHome: () => void;
   onMap?: () => void;
 }
 
-/** a very small black cat with blue eyes */
-const WrenIcon = () => (
-  <svg viewBox="0 0 48 48" aria-hidden>
-    <path d="M9 8l9 7q6-2 12 0l9-7q2 9 1 17c0 10-7 16-16 16S8 35 8 25Q7 17 9 8z" fill="#241c30" stroke="#241c30" strokeWidth="2" strokeLinejoin="round" />
-    <ellipse cx="17.500" cy="26" rx="5" ry="5.600" fill="#8fd0ff" />
-    <ellipse cx="30.500" cy="26" rx="5" ry="5.600" fill="#8fd0ff" />
-    <ellipse cx="18" cy="26.500" rx="2.800" ry="3.800" fill="#15101c" />
-    <ellipse cx="30" cy="26.500" rx="2.800" ry="3.800" fill="#15101c" />
-    <path d="M22 33h4l-2 2.400z" fill="#ff9ab2" />
-  </svg>
-);
-
-export function PauseMenu({ game, level = 0, heading, restartLabel = 'Restart', leaveLabel = 'Save & leave', note = 'Your progress is saved automatically.', rider, onResume, onRestart, onHome, onMap }: PauseProps) {
+export function PauseMenu({ game, level = 0, heading, restartLabel = 'Restart', leaveLabel = 'Save & leave', note = 'Your progress is saved automatically.', onResume, onRestart, onHome, onMap }: PauseProps) {
   const settings = useGame((s) => s.settings);
   const setSetting = useGame((s) => s.setSetting);
   const head = heading ?? (game ? { small: worldOf(game, level).name, big: `Level ${level + 1} · ${levelName(game, level)}` } : { small: '', big: '' });
@@ -104,7 +90,7 @@ export function PauseMenu({ game, level = 0, heading, restartLabel = 'Restart', 
         <span className="pm-world">{head.small}</span>
         <b>{head.big}</b>
       </div>
-      <div className={`pm-toggles ${rider ? 'is-four' : ''}`}>
+      <div className="pm-toggles">
         <button className={`pm-toggle ${settings.music ? 'on' : ''}`} onClick={() => toggle('music')} aria-label="Music" aria-pressed={settings.music}>
           <i className="pm-switch" aria-hidden />
           <MusicIcon off={!settings.music} />
@@ -120,21 +106,6 @@ export function PauseMenu({ game, level = 0, heading, restartLabel = 'Restart', 
           <VibrateIcon off={!settings.haptics} />
           <span>Vibration</span>
         </button>
-        {rider && (
-          <button
-            className={`pm-toggle ${settings.rider !== false ? 'on' : ''}`}
-            onClick={() => {
-              setSetting('rider', settings.rider === false);
-              sfx('tap');
-            }}
-            aria-label="Wren rides along"
-            aria-pressed={settings.rider !== false}
-          >
-            <i className="pm-switch" aria-hidden />
-            <WrenIcon />
-            <span>Wren</span>
-          </button>
-        )}
       </div>
       <div className="pm-actions">
         <Btn variant="gold" size="l" block shine icon={<PlayIcon />} onClick={onResume} sound="close">

@@ -180,7 +180,7 @@ test('a profile shows collection and stats, and only real ones', async () => {
   const r = await row(ANN);
   expect(r.about).toEqual({
     // (a game from before the notes does not send them: that is none)
-    dream: { story: 0, extra: 12, notes: 0, hearts: 2320, cosy: 0, wishes: 0, plushes: 0, style: 0 },
+    dream: { extra: 12, notes: 0, hearts: 2320, cosy: 0, wishes: 0, plushes: 0, style: 0 },
     tier: 100,
     skins: ['original', 'cozy', 'royal'],
     wear: [],

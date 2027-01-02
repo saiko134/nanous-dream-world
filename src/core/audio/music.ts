@@ -288,7 +288,7 @@ export class MusicPlayer {
     this.bar = 0;
     this.motif = [];
     this.nextBarTime = ctx.currentTime + 0.35;
-    this.timer = window.setInterval(() => this.tick(), 60);
+    this.timer = window.setInterval(() => this.tick(), 150);
     this.tick();
   }
 

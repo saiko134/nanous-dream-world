@@ -15,7 +15,7 @@ export interface Sprite {
 const factory = new ItemFactory({ color: '#fff', art: (seed) => paintingTexture(seed + 1) });
 const rad = THREE.MathUtils.degToRad;
 
-export async function photo(o: THREE.Object3D, yaw: number, pitch: number, px: number, light: string): Promise<Sprite> {
+async function photo(o: THREE.Object3D, yaw: number, pitch: number, px: number, light: string): Promise<Sprite> {
   const scene = new THREE.Scene();
   useEnv(scene, 0.5);
   const rig = dreamyLights({ shadow: true, area: 4, shadowSize: 2048, keyIntensity: 2.5 });

@@ -1429,5 +1429,3 @@
     display: none;
   }
 }
-.pm-toggles.is-four { grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.pm-toggles.is-four .pm-switch { zoom: 0.8; }

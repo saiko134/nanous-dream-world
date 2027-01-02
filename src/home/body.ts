@@ -14,7 +14,6 @@ import './prizes';
 import './london';
 import './moon';
 import './bigben';
-import './story';
 import './paintings';
 
 export const ROOM_W = 6;

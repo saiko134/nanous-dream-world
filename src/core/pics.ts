@@ -1,14 +1,14 @@
 /** Made by scripts/bake-pics.mjs: which ready-made picture belongs to what. Do not edit. */
 export const PICS = {
  "stamps": {
-  "cats": "1635ac791c16",
+  "cats": "f9b6fd21710e",
   "rooms": "dd49bac46355",
   "fridges": "a6c01e4aaf00",
-  "wars": "6e1b333f5b1a",
-  "home": "20e639da85f3",
+  "wars": "d77808159f24",
+  "home": "459267aaad55",
   "album": "8e911ee818e7",
-  "art": "129ee8deaa03",
-  "jump": "a4459dc478dc"
+  "art": "b7173aae1207",
+  "jump": "6524ee764d32"
  },
  "cards": {
   "dreamrooms": [
@@ -1941,8 +1941,6 @@ export const PICS = {
   "acc|littleUfo": "acc-littleUfo.713df2",
   "acc|littleWidow": "acc-littleWidow.9696d5",
   "acc|magnifier": "acc-magnifier.9472f0",
-  "acc|mamasNeedle": "acc-mamasNeedle.cd46aa",
-  "acc|marigoldShells": "acc-marigoldShells.2d45f3",
   "acc|midnightCape": "acc-midnightCape.9d7a9f",
   "acc|moonLantern": "acc-moonLantern.bac8e4",
   "acc|moonclaw": "acc-moonclaw.0c67f5",
@@ -2245,8 +2243,6 @@ export const PICS = {
   "cat|original|||grandRuff|bust": "cat-originalgrandRuff-bust.51b9e3",
   "cat|original|||holidayCamera|bust": "cat-originalholidayCamera-bust.1eee21",
   "cat|original|||hourglass|bust": "cat-originalhourglass-bust.f62009",
-  "cat|original|||mamasNeedle|bust": "cat-originalmamasNeedle-bust.9524be",
-  "cat|original|||marigoldShells|bust": "cat-originalmarigoldShells-bust.86e49e",
   "cat|original|||moonclaw|bust": "cat-originalmoonclaw-bust.1f9917",
   "cat|original|||pearlNecklace|bust": "cat-originalpearlNecklace-bust.53edc2",
   "cat|original|||pocketWatch|bust": "cat-originalpocketWatch-bust.b6ee6c",
@@ -2828,8 +2824,6 @@ export const PICS = {
   "decor|sphinxCat": "decor-sphinxcat.9f2a17",
   "decor|spiceRack": "decor-spicerack.55f320",
   "decor|spinningTop": "decor-spinningtop.d54f0e",
-  "decor|stNest": "decor-stnest.ea44b8",
-  "decor|stWeathercock": "decor-stweathercock.ee1f05",
   "decor|stackRings": "decor-stackrings.7bbde7",
   "decor|standMirror": "decor-standmirror.3615fc",
   "decor|starLamp": "decor-starlamp.c0b31c",

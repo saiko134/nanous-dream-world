@@ -8,7 +8,6 @@ import { ChestPic } from '../ui/road';
 import { BenArt } from '../ui/bigben';
 import { CogIcon, HeartIcon, StarIcon } from '../ui/icons';
 import { isThere } from '../core/bigben';
-import { storyOpen } from '../core/campaign';
 import { HomePic } from '../ui/home';
 import { GameLogo, SleepyCloud } from '../ui/Logo';
 import { getImage } from '../core/imageCache';
@@ -18,7 +17,6 @@ import { ThingPic } from './DressingRoom';
 import { HAS_BACKUP } from '../services/backup';
 
 const BossParade = lazy(() => import('../games/dreamwars/BossParade'));
-const StoryNews = lazy(() => import('../campaign/News'));
 const PaintShow = lazy(() => import('../games/colorsort/PaintShow').then((m) => ({ default: m.PaintShow })));
 const JumpPreview = lazy(() => import('../games/dudleyjump/JumpPreview').then((m) => ({ default: m.JumpPreview })));
 
@@ -49,7 +47,6 @@ export function UpdatesScreen() {
   const there = useGame((s) => isThere(s.ben));
   const nowhere = typeof to === 'object' && ((to.kind === 'backup' && !HAS_BACKUP) || (to.kind === 'clock' && !there));
   const show = nowhere ? undefined : latest;
-  const lit = useGame((s) => storyOpen(s.records, s.camp));
   const asleep = usePortrait({ skin: 'original' }, 'sleep', 384);
   useEffect(() => setFlag(SEEN_FLAG), [setFlag]);
 
@@ -75,8 +72,6 @@ export function UpdatesScreen() {
                 else if (show.to === 'locker') setTab(TAB.locker);
                 else if (show.to === 'shop') setTab(TAB.shop);
                 else if (typeof show.to === 'string') startGame(show.to);
-                // (until the lamp burns the lighthouse on the front page says what to do)
-                else if (show.to.kind === 'campaign' && !lit) setTab(TAB.play);
                 else push(show.to);
               }}
             >
@@ -104,13 +99,6 @@ export function UpdatesScreen() {
               <i />
               <Suspense fallback={null}>
                 <BossParade />
-              </Suspense>
-            </div>
-          )}
-          {i === 0 && u.show?.story && (
-            <div className="upd-show is-story" aria-hidden>
-              <Suspense fallback={null}>
-                <StoryNews />
               </Suspense>
             </div>
           )}
@@ -196,7 +184,7 @@ export function UpdatesScreen() {
               </span>
             </div>
           )}
-          {i === 0 && u.show && !u.show.story && !u.show.note && !u.show.clock && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
+          {i === 0 && u.show && !u.show.note && !u.show.clock && !u.show.mirror && !u.show.bosses && !u.show.house && !u.show.jump && !u.show.street && !u.show.easel && !u.show.skins.length && (
             <div className="upd-show is-dream" aria-hidden>
               {asleep && <img src={asleep} alt="" />}
               <SleepyCloud />

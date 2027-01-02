@@ -319,7 +319,7 @@ export const energyForWars = (points: number) => Math.min(ENERGY.blocksMax, Math
 
 /* ---------------- daily missions ---------------- */
 
-export type Metric = 'levels' | 'stars' | 'dreamrooms' | 'colorsort' | 'fridgedreams' | 'objects' | 'groceries' | 'tubes' | 'points' | 'lines' | 'warPoints' | 'pops' | 'jumpPoints' | 'twinkles' | 'story';
+export type Metric = 'levels' | 'stars' | 'dreamrooms' | 'colorsort' | 'fridgedreams' | 'objects' | 'groceries' | 'tubes' | 'points' | 'lines' | 'warPoints' | 'pops' | 'jumpPoints' | 'twinkles';
 
 export interface Mission {
   id: string;
@@ -353,17 +353,14 @@ const PER_GAME: Mission[] = [
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** one mission of the story, every day (only shown to who can play it: core/campaign.ts) */
-export const STORY_MISSION: Mission = { id: 'story1', label: 'Play 1 mission of the story', metric: 'story', goal: 1 };
-
 /** The same three missions for everybody on the same day, never two for one game. */
-export function missionsFor(day: string, story = true): Mission[] {
+export function missionsFor(day: string): Mission[] {
   const n = Math.floor(Date.parse(`${day}T00:00:00Z`) / 86400000) || 0;
   const a = PER_GAME[n % PER_GAME.length];
   // walks past every game before it repeats itself
   const rest = PER_GAME.filter((m) => m.game !== a.game);
   const b = rest[(n * 5 + Math.floor(n / PER_GAME.length)) % rest.length];
-  return [ANY[n % ANY.length], a, b, ...(story ? [STORY_MISSION] : [])];
+  return [ANY[n % ANY.length], a, b];
 }
 
 export interface PassState {

@@ -468,9 +468,7 @@ export type AccessoryId =
   | 'webShooters'
   | 'spiderSense'
   | 'ironLegs'
-  | 'spiderDrone'
-  | 'mamasNeedle'
-  | 'marigoldShells';
+  | 'spiderDrone';
 
 export interface AccessoryDef {
   id: AccessoryId;
@@ -479,8 +477,8 @@ export interface AccessoryDef {
   rarity: Rarity;
   /** null: a reward, never for sale */
   price: number | null;
-  /** where a reward comes from: the Doomsday pass (when it says nothing), the London pass, a chest on the Dream Road, Dudley's house, New Year's Eve, the way to 100%, the great clock, or the story */
-  from?: 'london' | 'road' | 'home' | 'newyear' | 'moon' | 'clock' | 'story';
+  /** where a reward comes from: the Doomsday pass (when it says nothing), the London pass, a chest on the Dream Road, Dudley's house, New Year's Eve, the way to 100%, or the great clock */
+  from?: 'london' | 'road' | 'home' | 'newyear' | 'moon' | 'clock';
   tagline: string;
 }
 
@@ -592,9 +590,6 @@ export const ACCESSORIES: AccessoryDef[] = [
   { id: 'spiderSense', name: 'Spider-Sense', slot: 'head', rarity: 'epic', price: 3500, tagline: 'It tingles when somebody opens the fridge.' },
   { id: 'ironLegs', name: 'Iron Legs', slot: 'back', rarity: 'legendary', price: 7500, tagline: 'Four more legs. Still lands on his feet.' },
   { id: 'spiderDrone', name: 'Spider-Drone', slot: 'tail', rarity: 'epic', price: 4500, tagline: 'A tiny friend who films his best side.' },
-  // for a finished patch of the quilt (src/core/campaign.ts)
-  { id: 'mamasNeedle', name: "Mama's Needle", slot: 'neck', rarity: 'legendary', price: null, from: 'story', tagline: 'Carved from a fishbone. The thread is still blue.' },
-  { id: 'marigoldShells', name: "Marigold's Shells", slot: 'neck', rarity: 'legendary', price: null, from: 'story', tagline: 'Five of them, from large to small. She counted twice.' },
 ];
 
 /** what he has on: one thing per place, and his own eyes, ears and tail (src/config/style.ts) written down as one short text */

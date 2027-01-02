@@ -77,8 +77,6 @@ interface Props {
   aside?: boolean;
   /** the colour everything glows in (doom stage), or the two colours of the room (closet) */
   tint?: string;
-  /** something extra to put on him, once */
-  dress?: (cat: Cat) => void;
 }
 
 /** how far his ears, or the hat on top of them, reach above his feet (before he is scaled) */
@@ -96,7 +94,7 @@ function heightOf(cat: Cat): number {
   return top;
 }
 
-export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onShown, onTapObject, tapToReact = true, zoom = 1, fade = 0, aside, tint, dress }: Props) {
+export function CatStage({ env, look, pose = 'sit', active = true, turntable, className, style, onReady, onShown, onTapObject, tapToReact = true, zoom = 1, fade = 0, aside, tint }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const catRef = useRef<Cat | null>(null);
   const handleRef = useRef<StageHandle | null>(null);
@@ -124,10 +122,6 @@ export function CatStage({ env, look, pose = 'sit', active = true, turntable, cl
     cat.root.scale.setScalar(e.catScale);
     cat.root.rotation.y = e.catRotY;
     spin.current.base = e.catRotY;
-    if (dress) {
-      dress(cat);
-      spin.current.base = cat.root.rotation.y;
-    }
     cat.setPose(pose, 0);
     if (e.frame) cat.update(0.02);
     (env === 'island' ? e.group : scene).add(cat.root);

@@ -29,7 +29,6 @@ function filled(s: SaveState, k: number): Partial<SaveState> {
   const skins = SKINS.filter((x) => x.id !== 'original' && x.unlock.type !== 'moon').map((x) => x.id);
   const wear = ACCESSORIES.filter((x) => x.from !== 'moon').map((x) => x.id);
   return {
-    camp: { ...s.camp, done: Math.round(OF.story * k) },
     records,
     flags: { ...flags, ...Object.fromEntries(Object.keys(s.flags).map((f) => [f, true])) },
     blocks: { ...s.blocks, ...run('dreamblocks') },

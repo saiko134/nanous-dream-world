@@ -82,7 +82,7 @@ export function PlayerScreen({ e, filter }: { e: RankedEntry; filter: BoardFilte
                   <i className="pl-dot" style={{ background: GAME_LOOK[best].dot }} />
                   <span>
                     <b>{MOON_ON ? `${formatNumber(total)} trophies` : GAMES[best].name}</b>
-                    <small>{MOON_ON ? e.trophies[best] ? `most in ${GAMES[best].name}` : 'all from the story' : 'best game'}</small>
+                    <small>{MOON_ON ? `most in ${GAMES[best].name}` : 'best game'}</small>
                   </span>
                 </li>
               )}

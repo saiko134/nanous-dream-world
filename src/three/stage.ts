@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { applyEnv } from './env';
 import { Pace, power } from '../core/power';
+import { calm, onWake, quiet } from '../core/rest';
 
 export interface StageOptions {
   scene: THREE.Scene;
@@ -58,6 +59,9 @@ class StageRenderer {
   private stack: StageHandle[] = [];
   private nextId = 1;
   private raf = 0;
+  /** nothing to draw: look again in a moment (a phone that is woken sixty times a second never sleeps) */
+  private nap = 0;
+  private speed = 60;
   private last = 0;
   private elapsed = 0;
   private ro: ResizeObserver | null = null;
@@ -81,7 +85,7 @@ class StageRenderer {
 
   private ensure() {
     if (this.renderer) return this.renderer;
-    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.NeutralToneMapping;
     r.toneMappingExposure = 1.05;
@@ -98,6 +102,7 @@ class StageRenderer {
     r.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer = r;
     this.ro = new ResizeObserver(() => this.resize());
+    onWake(() => this.kick());
     return r;
   }
 
@@ -127,6 +132,7 @@ class StageRenderer {
   setPaused(h: StageHandle, paused: boolean) {
     if (h.paused && !paused) h.dirty = true;
     h.paused = paused;
+    if (!paused) this.kick();
   }
 
   /** Bring a still-mounted stage to the front (e.g. when its tab is shown). */
@@ -165,7 +171,8 @@ class StageRenderer {
     if (!top) {
       r.domElement.remove();
       cancelAnimationFrame(this.raf);
-      this.raf = 0;
+      clearTimeout(this.nap);
+      this.raf = this.nap = 0;
       return;
     }
     applyEnv(r, top.opts.scene);
@@ -181,10 +188,16 @@ class StageRenderer {
     this.ro?.observe(top.container);
     this.resize();
     top.opts.onActive?.(true);
-    if (!this.raf) {
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.loop);
-    }
+    this.kick();
+  }
+
+  /** start drawing again, if it stood still */
+  private kick() {
+    if (this.raf || !this.current) return;
+    clearTimeout(this.nap);
+    this.nap = 0;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.loop);
   }
 
   private resize() {
@@ -195,6 +208,7 @@ class StageRenderer {
     const hh = Math.max(1, Math.round(rect.height));
     h.size = { w, h: hh };
     h.dirty = true;
+    this.kick();
     const pr = Math.min(window.devicePixelRatio || 1, h.opts.maxPixelRatio ?? 2);
     this.renderer.setPixelRatio(Math.max(Math.min(pr, 1), pr * power.scale * (h.opts.heavy ? this.lean : 1)));
     this.renderer.setSize(w, hh, false);
@@ -271,22 +285,36 @@ class StageRenderer {
   }
 
   private loop = (now: number) => {
-    this.raf = requestAnimationFrame(this.loop);
     const h = this.current;
-    if (!h || !this.renderer || document.hidden || !h.ready || (h.paused && !h.dirty)) {
+    if (h && !h.dirty && (h.paused || calm() === 2)) {
+      // (after a long silence only a touch brings it back, see kick)
+      this.raf = 0;
+      if (calm() < 2) this.nap = window.setTimeout(() => this.kick(), 120);
+      return;
+    }
+    this.raf = requestAnimationFrame(this.loop);
+    if (!h || !this.renderer || document.hidden || !h.ready) {
       this.last = now;
       return;
     }
-    const half = this.halved || power.half || (power.eco && !!h.opts.calm);
-    if (!this.pace.due(now, half ? 30 : 60)) return;
+    const half = this.halved || power.half || ((power.eco || !!h.opts.aside) && !!h.opts.calm);
+    // nobody touches anything: that saves half of the battery, and the eye hardly sees it
+    const idle = !h.opts.heavy && quiet() > (h.opts.calm ? 2500 : 6000);
+    const speed = calm() ? 20 : half || idle ? 30 : 60;
+    if (speed === 60 && this.speed < 60) {
+      this.settle = Math.max(this.settle, 8);
+      this.count = this.sum = this.late = 0;
+    }
+    this.speed = speed;
+    if (!this.pace.due(now, speed)) return;
     // a frame's timestamp may lie before the moment the loop was started, so never go back in time
     // (a heavy show keeps up with real time down to ten pictures a second)
-    const dt = Math.max(0, Math.min(h.opts.heavy ? 0.1 : 0.05, (now - this.last) / 1000));
-    if (!half) this.adapt(now - this.last);
+    const dt = Math.max(0, Math.min(h.opts.heavy ? 0.1 : speed < 30 ? 0.07 : 0.05, (now - this.last) / 1000));
+    if (speed === 60) this.adapt(now - this.last);
     this.last = now;
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
     this.elapsed += dt;
-    const every = h.opts.shadowEvery ?? 1;
+    const every = Math.max(h.opts.shadowEvery ?? 1, speed < 60 && !h.opts.heavy ? 2 : 1);
     this.renderer.shadowMap.autoUpdate = every <= 1;
     if (every > 1) this.renderer.shadowMap.needsUpdate = h.dirty || this.frame++ % every === 0;
     h.dirty = false;

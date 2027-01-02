@@ -1,4 +1,4 @@
-/** Fridge Dreams: every fridge can be packed, the rules hold, and it gets harder step by step up to level 100. */
+/** Fridge Dreams: every fridge can be packed, the rules hold, and it gets harder step by step up to level 75. */
 import { describe, expect, it } from 'vitest';
 import { GOODS, GOOD_IDS, areaOf, cellsOf } from '../src/games/fridgedreams/goods';
 import { Fridge } from '../src/games/fridgedreams/logic';
@@ -108,7 +108,7 @@ describe('levels', () => {
     for (let i = 2; i < all.length; i++) expect(all[i].storage === all[i - 1].storage && all[i].storage === all[i - 2].storage, `level ${i + 1} is the third ${all[i].storage} in a row`).toBe(false);
   });
 
-  it('grows step by step until level 100, and not after that', () => {
+  it('grows step by step until level 75, and not after that', () => {
     const avg = (w: number, f: (l: (typeof all)[number]) => number) => all.filter((l) => l.world === w).reduce((s, l) => s + f(l), 0) / 25;
     const rows = Array.from({ length: 10 }, (_, w) => ({
       things: avg(w, (l) => l.things.length),
@@ -122,21 +122,21 @@ describe('levels', () => {
       console.table(rows);
       console.log(all.map((l) => `${l.index + 1}:${l.things.length}/${l.baskets}/${l.spare}`).join(' '));
     }
-    for (let w = 1; w < 4; w++) {
+    for (let w = 1; w < 3; w++) {
       expect(rows[w].things).toBeGreaterThan(rows[w - 1].things);
       expect(rows[w].cells).toBeGreaterThan(rows[w - 1].cells);
       expect(rows[w].spare).toBeLessThan(rows[w - 1].spare + 0.005);
     }
-    // from there on: never an easy cupboard, and never more than the fourth world asked
-    for (let w = 4; w < 10; w++) {
-      expect(rows[w].cells, `world ${w + 1}`).toBeGreaterThan(rows[2].cells * 0.97);
-      expect(rows[w].cells, `world ${w + 1}`).toBeLessThan(rows[3].cells * 1.06);
-      expect(rows[w].things, `world ${w + 1}`).toBeLessThan(rows[3].things * 1.08);
+    // from there on: never an easy cupboard, and never more than the third world asked
+    for (let w = 3; w < 10; w++) {
+      expect(rows[w].cells, `world ${w + 1}`).toBeGreaterThan(rows[1].cells * 0.97);
+      expect(rows[w].cells, `world ${w + 1}`).toBeLessThan(rows[2].cells * 1.06);
+      expect(rows[w].things, `world ${w + 1}`).toBeLessThan(rows[2].things * 1.08);
     }
     expect(all[0].things.length).toBeGreaterThanOrEqual(8);
     expect(all[0].baskets).toBeLessThanOrEqual(2);
-    expect(all[99].things.length).toBeGreaterThanOrEqual(20);
-    for (const l of all.slice(100)) expect(l.things.length, `level ${l.index + 1}`).toBeGreaterThanOrEqual(13);
+    expect(all[74].things.length).toBeGreaterThanOrEqual(17);
+    for (const l of all.slice(75)) expect(l.things.length, `level ${l.index + 1}`).toBeGreaterThanOrEqual(11);
     // always readable on a small phone
     for (const l of all) {
       expect(l.W).toBeLessThanOrEqual(8.8);
@@ -172,7 +172,7 @@ describe('the shopping', () => {
 });
 
 describe('how hard it is', () => {
-  it('starts friendly, slowly asks for a real plan, and stays as it is after level 100', () => {
+  it('starts friendly, slowly asks for a real plan, and stays as it is after level 75', () => {
     const tries = 12;
     const share = Array.from({ length: 10 }, (_, w) => {
       let ok = 0;
@@ -186,12 +186,12 @@ describe('how hard it is', () => {
     // how often tidy stacking without a plan works at the first try
     expect(share[0]).toBeGreaterThan(0.55);
     expect(share[0]).toBeLessThan(0.85);
-    for (let w = 1; w < 4; w++) expect(share[w]).toBeLessThan(share[w - 1]);
-    expect(share[3]).toBeLessThan(0.3);
-    // no world after that is harder than the end of the fourth, and none is a walk in the park
-    for (let w = 4; w < 10; w++) {
-      expect(share[w], `world ${w + 1}`).toBeGreaterThan(0.08);
-      expect(share[w], `world ${w + 1}`).toBeLessThan(0.24);
+    for (let w = 1; w < 3; w++) expect(share[w]).toBeLessThan(share[w - 1]);
+    expect(share[2]).toBeLessThan(0.4);
+    // no world after that is harder than the end of the third, and none is a walk in the park
+    for (let w = 3; w < 10; w++) {
+      expect(share[w], `world ${w + 1}`).toBeGreaterThan(0.19);
+      expect(share[w], `world ${w + 1}`).toBeLessThan(0.34);
     }
   });
 

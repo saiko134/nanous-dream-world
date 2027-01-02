@@ -17,7 +17,7 @@ import { ITEMS } from '../src/games/dreamrooms/items';
 import { GOODS, cellsOf } from '../src/games/fridgedreams/goods';
 import { FRIDGE_COUNT, fridgeLevel } from '../src/games/fridgedreams/levels';
 import { NOTE_LIST } from '../src/games/fridgedreams/noteList';
-import { NOTE_GIFTS, NOTE_LEVELS, noteCoins, noteFlag, noteGiftsReady, notesIn } from '../src/games/fridgedreams/notePrizes';
+import { NOTE_GIFTS, NOTE_LEVELS, keepStars, noteCoins, noteFlag, noteGiftsReady, notesIn } from '../src/games/fridgedreams/notePrizes';
 import { CUSHION, nameOf, noteHolds, noteState, noteText } from '../src/games/fridgedreams/notes';
 import '../src/home/models';
 import { careful, persist } from './fridgePlayer';
@@ -184,4 +184,20 @@ describe('the stars and the presents', () => {
 
 it('nothing in a note is too small or too strange to find', () => {
   for (const l of levels) for (const i of l.note!.things) expect(GOODS[l.things[i].good].name.length, l.things[i].good).toBeLessThan(20);
+});
+
+describe('notes that moved to another door (3.1.1)', () => {
+  it('a star you had stays a star, and nobody gets one for nothing', () => {
+    expect(notesIn(keepStars({}))).toBe(0);
+    // 3 in the first worlds, and levels 77, 204 and 248, which had a note before
+    const had = Object.fromEntries([5, 7, 12, 77, 204, 248].map((l) => [noteFlag(l - 1), true]));
+    const now = keepStars(had);
+    expect(notesIn(now)).toBe(6);
+    expect(keepStars(now)).toBe(now);
+    // and everything stays everything
+    const all = [5, 7, 12, 17, 24, 28, 34, 36, 45, 48, 54, 59, 64, 66, 73, 77, 82, 86, 95, 99, 101, 110, 111, 116, 124, 127, 135, 136, 145, 148, 151, 156, 162, 168, 174, 178, 185, 186, 195, 197, 204, 209, 211, 220, 222, 229, 233, 238, 241, 248];
+    expect(notesIn(keepStars(Object.fromEntries(all.map((l) => [noteFlag(l - 1), true]))))).toBe(50);
+    // winning a note now gives one star, not two
+    for (const l of NOTE_LEVELS) expect(notesIn(keepStars({ [noteFlag(l)]: true }))).toBe(1);
+  });
 });

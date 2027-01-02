@@ -8,6 +8,14 @@ export const noteFlag = (level: number) => `fd-note-${level}`;
 type Flags = Record<string, boolean | undefined>;
 export const notesIn = (flags: Flags) => NOTE_LEVELS.filter((l) => flags[noteFlag(l)]).length;
 
+/** up to 3.1.0 the notes from the fourth world on hung on these doors (the sixteenth note and so on) */
+const WERE = [77, 82, 86, 95, 99, 101, 110, 111, 116, 124, 127, 135, 136, 145, 148, 151, 156, 162, 168, 174, 178, 185, 186, 195, 197, 204, 209, 211, 220, 222, 229, 233, 238, 241, 248];
+/** a star that was won there counts for the note that took its place */
+export function keepStars<F extends Flags>(flags: F): F {
+  const moved = WERE.map((l, i) => [l - 1, NOTE_LEVELS[NOTE_LEVELS.length - WERE.length + i]] as const).filter(([a, b]) => flags[noteFlag(a)] && !flags[noteFlag(b)]);
+  return moved.length ? { ...flags, ...Object.fromEntries(moved.map(([, b]) => [noteFlag(b), true])) } : flags;
+}
+
 /** coins for a note that came true: for its star the most, also in a level you finished long ago */
 export type NoteRun = 'star' | 'again';
 export const noteCoins = (run: NoteRun | undefined) => (run === 'star' ? 60 : run ? 12 : 0);

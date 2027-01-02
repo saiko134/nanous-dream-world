@@ -10,7 +10,7 @@ import { holdFlag, isSeenFlag, priceOfSet, seenFlag, type ShopThing } from '../c
 import { STYLE_MAP, cleanOwnedStyle, decodeStyle, encodeStyle, isFree, ownStyle, type CatStyle } from '../config/style';
 import { GAME_IDS, isLevelGame, levelCount, levelId, type EndlessGameId, type GameId, type LevelGameId } from '../config/games';
 import { giftFlag, giftsReady, wishCoins } from '../games/colorsort/special';
-import { noteCoins, noteGiftFlag, noteGiftsReady, type NoteRun } from '../games/fridgedreams/notePrizes';
+import { noteCoins, noteGiftFlag, keepStars, noteGiftsReady, type NoteRun } from '../games/fridgedreams/notePrizes';
 import { STARTING_COINS, blocksCoins, coinsFor, endlessTrophies, jumpCoins, paced, trophiesFor, warsCoins, type Pace } from '../config/rewards';
 import { tally } from './goals';
 import { uuid } from './util';
@@ -1193,6 +1193,7 @@ export const useGame = create<SaveState & Actions>()(
         merged.ownedAccessories = Array.from(new Set(merged.ownedAccessories ?? [])).filter((x) => x in ACCESSORY_MAP);
         // (the story came and went: its things must not stay behind as something new)
         merged.newItems = (Array.isArray(merged.newItems) ? merged.newItems : []).filter((x) => x !== 'mamasNeedle' && x !== 'marigoldShells');
+        merged.flags = keepStars(merged.flags ?? {});
         merged.ownedStyle = cleanOwnedStyle(p.ownedStyle);
         const { style, ...worn } = merged.equipped ?? {};
         const clothes = Object.fromEntries(Object.entries(worn).filter(([, id]) => id && id in ACCESSORY_MAP)) as Worn;

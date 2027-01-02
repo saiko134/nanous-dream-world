@@ -38,6 +38,12 @@ export interface UpdateEntry {
 
 const LOG: UpdateEntry[] = [
   {
+    version: '3.1.1',
+    date: 'January 2, 2027',
+    title: 'Fridges stay friendly',
+    items: [{ tag: 'better', text: 'From level 76 on, Fridge Dreams no longer gets harder: level 250 asks as much of you as level 75. Your finished levels, your stars and the notes you already have stay yours.' }],
+  },
+  {
     version: '3.1.0',
     date: 'January 2, 2027',
     title: 'Longer on one battery',

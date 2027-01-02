@@ -30,10 +30,10 @@ export const DIVIDER = 0.22;
  */
 const FIRST = ['f4x1/s4x2/s4x2/d4x1', 's4x3/s4x2/d4x1', 's4x2/d2x2+d2x2/d4x1', 's4x2/s2x2+s2x2/d4x2', 's3x2+d2x2/s2x2+s3x2', 's5x2/s5x2/s5x1'];
 
-/** From level 101 on it does not get any harder: another place, other things and Dudley's notes keep it fun. */
-export const FLAT = 4 * PER_WORLD;
-/** some of those levels are a little easier, some as hard as level 100, none is harder */
-const WAVE = [0.7, 0.6, 0.74, 0.66, 0.78];
+/** From level 76 on it does not get any harder: another place, other things and Dudley's notes keep it fun. */
+export const FLAT = 3 * PER_WORLD;
+/** some of those levels are a little easier, some as hard as level 75, none is harder */
+const WAVE = [0.53, 0.45, 0.56, 0.5, 0.59];
 /** how far a level is on the way from easy (0) to as hard as it could be (1) */
 export const progress = (index: number) => (index < FLAT ? index / (5 * PER_WORLD - 1) : WAVE[index % WAVE.length]);
 /** how many cells a level has: from a small cupboard to a double fridge */
@@ -309,7 +309,7 @@ export function buildFridge(index: number, variant: number, sleepy = noteKind(in
   })();
 
   // Dudley's own tins stay where they are
-  const tinCount = index < 18 ? 0 : (index % 3 === 1 ? 1 : 0) + (heat >= 2 && index % 2 ? 1 : 0) + (heat >= 3 && index % 5 < 2 ? 1 : 0);
+  const tinCount = index < 18 ? 0 : (index % 3 === 1 ? 1 : 0) + (heat >= 2 && index % 2 ? 1 : 0);
   const homes = shuffle(
     bays.filter((b, k) => b.kind === 'shelf' && b.w >= 3 && b.h >= 2 && k !== nap?.bay),
     r,
@@ -399,7 +399,7 @@ export function buildFridge(index: number, variant: number, sleepy = noteKind(in
     const under = new Set(cellsOf(p.good, p.turned).cells.map(([x, y]) => `${p.bay}:${p.x + x}:${p.y + y - 1}`));
     return puts.map((_, q) => q).filter((q) => q !== k && placedAt(puts[q]).some((c) => under.has(c)));
   });
-  const per = [7, 7.5, 8, 8.5][heat];
+  const per = [7, 7.5, 8][heat];
   const baskets = Math.max(2, Math.min(5, Math.ceil(puts.length / (per + 0.5))));
   const order: number[] = [];
   const left = new Set(puts.map((_, k) => k));

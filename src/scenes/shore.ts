@@ -29,7 +29,7 @@ const farther = (z: number) => (FAR - z) / FAR;
 export const catAt = (w: number) => w / 2 + Math.min(w * 0.19, 190);
 
 const DUSK = `
-  uniform float uTime; uniform vec2 uLamp; uniform float uBeam; uniform float uCat; uniform float uAspect; uniform float uSea;
+  uniform float uTime; uniform vec2 uLamp; uniform float uBeam; uniform float uCat; uniform float uAspect; uniform float uSea; uniform float uMelt;
   varying vec2 vUv;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
   float noise(vec2 p){
@@ -95,16 +95,17 @@ const DUSK = `
     }
     // the lamp itself
     c += vec3(1.0, 0.78, 0.48) * uBeam * (0.42 * exp(-length(lamp) * 9.0) + 0.16 * exp(-length(lamp) * 3.0));
-    float melt = smoothstep(1.0, 0.90, vUv.y);
+    // (on the menu the sky melts into the page above it)
+    float melt = mix(1.0, smoothstep(1.0, 0.90, vUv.y), uMelt);
     gl_FragColor = vec4(min(c, vec3(1.0)) * melt, melt);
   }`;
 
-function backdrop() {
+export function backdrop() {
   const mat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
-    uniforms: { uTime: { value: 0 }, uLamp: { value: new THREE.Vector2(0.9, 0.8) }, uBeam: { value: 1 }, uCat: { value: 0.7 }, uAspect: { value: 1.2 }, uSea: { value: 0.44 } },
+    uniforms: { uTime: { value: 0 }, uLamp: { value: new THREE.Vector2(0.9, 0.8) }, uBeam: { value: 1 }, uCat: { value: 0.7 }, uAspect: { value: 1.2 }, uSea: { value: 0.44 }, uMelt: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }',
     fragmentShader: DUSK,
   });
@@ -136,19 +137,24 @@ function stone(seed: number, rough = 0.2, chips = 9): THREE.BufferGeometry {
 
 const wobble = (age: number, speed: number, fade: number) => (age > 3 ? 0 : Math.sin(age * speed) * Math.exp(-age * fade));
 
-export function shore(): EnvBuild {
-  const group = new THREE.Group();
-  const rnd = mulberry32(412);
-  const back = backdrop();
-  group.add(back.mesh);
-  const still = (g: THREE.Group) => {
-    g.traverse((o) => ((o as THREE.Mesh).castShadow = false));
-    return g;
-  };
+const still = (g: THREE.Group) => {
+  g.traverse((o) => ((o as THREE.Mesh).castShadow = false));
+  return g;
+};
+const sprite = (color: string, size: number) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  s.scale.setScalar(size);
+  return s;
+};
+const lit = (g: THREE.Object3D, tag: string) => {
+  const list: THREE.MeshStandardMaterial[] = [];
+  g.traverse((o) => o.userData.tag === tag && list.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial));
+  return list;
+};
 
-  /* ---------------- the lighthouse on its island ---------------- */
+/** the lighthouse on its island, also in the distance when Dudley brings something (delivery.ts) */
+export function lighthouse(rnd: () => number) {
   const isle = new THREE.Group();
-  isle.position.z = ROCK;
   const ib = new EveningBuilder(0.42);
   const rocks: [number, number, number, number, number][] = [[0, -0.42, 0, 2.0, 0.85], [-1.7, -0.62, 0.3, 1.15, 0.6], [1.7, -0.55, 0.1, 1.5, 0.8], [-2.7, -0.78, 0.2, 0.7, 0.4], [3.2, -0.6, -0.2, 1.5, 0.95], [0.7, -0.72, 1.0, 0.9, 0.5], [-0.8, -0.72, 0.9, 0.8, 0.45]];
   rocks.forEach(([x, y, z, sx, sy], i) => ib.add(stone(20 + i), { x, y, z, sx, sy, sz: sx * 0.8, ry: i * 1.3, color: '#4a3168', top: '#c58cae', finish: 'matte' }));
@@ -202,15 +208,37 @@ export function shore(): EnvBuild {
   for (const x of [1.04, 1.52]) tb.box(0.2, 0.24, 0.05, { x, y: 0.46, z: 0.5, color: '#ffd577', finish: 'glow', tag: 'light', r: 0.03 });
   const tower = still(tb.build('tower'));
   isle.add(tower);
-  const glowMap = glow();
-  const sprite = (color: string, size: number) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowMap, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-    s.scale.setScalar(size);
-    return s;
-  };
   const beacon = sprite('#ffe2a0', 3.0);
   beacon.position.set(0, deck + 0.3, 0.5);
   isle.add(beacon);
+  const windows = lit(tower, 'light');
+  const lamp = lit(tower, 'lamp');
+  return {
+    isle,
+    /** how bright the lamp is, 0 to 1 and a bit */
+    shine(b: number, t: number) {
+      beacon.material.opacity = 0.85 * b;
+      beacon.scale.setScalar(2.7 + b * 0.5);
+      lamp.forEach((m) => (m.emissiveIntensity = 1.5 * b));
+      windows.forEach((m) => (m.emissiveIntensity = 0.95 + Math.sin(t * 1.3) * 0.08));
+    },
+    /** where the lamp is, this far in front of the tower */
+    lampAt(v: THREE.Vector3, z = 0) {
+      isle.updateWorldMatrix(true, false);
+      return v.set(0, deck + 0.3, z).applyMatrix4(isle.matrixWorld);
+    },
+  };
+}
+
+export function shore(): EnvBuild {
+  const group = new THREE.Group();
+  const rnd = mulberry32(412);
+  const back = backdrop();
+  group.add(back.mesh);
+
+  const house = lighthouse(rnd);
+  const { isle } = house;
+  isle.position.z = ROCK;
   group.add(isle);
 
   /* ---------------- the rocks he sits on ---------------- */
@@ -347,13 +375,6 @@ export function shore(): EnvBuild {
   camera.position.set(0, EYE + 0.35, FAR);
   camera.lookAt(0, EYE, 0);
 
-  const lit = (g: THREE.Object3D, tag: string) => {
-    const list: THREE.MeshStandardMaterial[] = [];
-    g.traverse((o) => o.userData.tag === tag && list.push((o as THREE.Mesh).material as THREE.MeshStandardMaterial));
-    return list;
-  };
-  const windows = lit(tower, 'light');
-  const lamp = lit(tower, 'lamp');
   const flame = lit(lantern, 'flame');
 
   const shake = flowers.map(() => 9);
@@ -366,8 +387,7 @@ export function shore(): EnvBuild {
   const size = new THREE.Vector2(1, 1);
   /** where the lamp of the tower is in the picture, for the beams in the sky */
   const aim = () => {
-    isle.updateWorldMatrix(true, false);
-    spot.set(0, deck + 0.3, 0).applyMatrix4(isle.matrixWorld);
+    house.lampAt(spot);
     camera.updateMatrixWorld();
     spot.project(camera);
     back.u.uLamp.value.set(spot.x * 0.5 + 0.5, spot.y * 0.5 + 0.5);
@@ -419,7 +439,7 @@ export function shore(): EnvBuild {
         sfx(on ? 'homeLampOn' : 'homeLampOff');
       } else if (what === 'tower') {
         call = 0;
-        spot.set(0, deck + 0.3, 1).applyMatrix4(isle.matrixWorld);
+        house.lampAt(spot, 1);
         group.worldToLocal(spot);
         sparks.go(spot, 3.0, '#ffd45c');
         sfx('sparkle', { pitch: 3 });
@@ -447,10 +467,7 @@ export function shore(): EnvBuild {
       const beam = flash * (0.86 + 0.14 * Math.sin(t * 0.9));
       back.u.uBeam.value += (beam - back.u.uBeam.value) * Math.min(1, dt * 16);
       const b = back.u.uBeam.value;
-      beacon.material.opacity = 0.85 * b;
-      beacon.scale.setScalar(2.7 + b * 0.5);
-      lamp.forEach((m) => (m.emissiveIntensity = 1.5 * b));
-      windows.forEach((m) => (m.emissiveIntensity = 0.95 + Math.sin(t * 1.3) * 0.08));
+      house.shine(b, t);
       power += ((on ? 1 : 0) - power) * Math.min(1, dt * 9);
       const burn = power * (0.93 + Math.sin(t * 5.3) * 0.035 + Math.sin(t * 13.1) * 0.03);
       flame.forEach((m) => {

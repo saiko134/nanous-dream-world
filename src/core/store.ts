@@ -19,6 +19,7 @@ import { milestoneFlag, waitingMilestones } from '../config/collector';
 import { MOON_STEPS, openedFlag, reachedFlag, type MoonStep } from '../config/moon';
 import { SEEN_FLAG } from '../config/updates';
 import { cleanPass, leftBehind, countTowards, energyForBlocks, energyForJump, energyForWars, energyForLevel, freshPass, passOver, tierAt, waitingTiers, type Metric, type PassReward, type PassState } from '../config/battlepass';
+import { cleanGifts, type Gift } from './gifts';
 import { STICKER_MAP, cleanPodium, type PlacedSticker, type StickerId } from '../config/stickers';
 import { HAPPY_COINS, type FoodId } from '../config/home';
 import type { BossKind } from '../config/bosses';
@@ -195,7 +196,7 @@ export interface RewardSummary {
   home: HomeGain;
 }
 
-export type ShopItem = { kind: 'accessory'; id: AccessoryId } | { kind: 'collection'; id: string } | { kind: 'style'; id: string };
+export type ShopItem = { kind: 'accessory'; id: AccessoryId } | { kind: 'collection'; id: string } | { kind: 'style'; id: string } | { kind: 'sticker'; id: StickerId };
 
 export interface SaveState {
   saveVersion: number;
@@ -222,6 +223,8 @@ export interface SaveState {
   pace: Pace | null;
   /** the present the server has for this player: it is in the next chest, once */
   present: { id: string; open: boolean } | null;
+  /** presents with coins: what Dudley still has to bring, and what was opened (core/gifts.ts) */
+  gifts: Gift[];
   /** games that were put back to an earlier level and that this save has followed (core/putBack.ts) */
   putBacks: string[];
   pass: PassState;
@@ -292,6 +295,8 @@ interface Actions {
   claimWish(at: number): PassReward | null;
   /** the same for the stars of his notes in Fridge Dreams */
   claimNote(at: number): PassReward | null;
+  /** opens a present with coins: the coins are in the save; false when it was open already */
+  openGift(id: string): boolean;
   setPodium(list: PlacedSticker[]): void;
   /** stars a game, or takes the star away again */
   toggleFav(game: GameId): void;
@@ -449,6 +454,7 @@ const initialState = (): SaveState => ({
   looks: [],
   pace: null,
   present: null,
+  gifts: [],
   putBacks: [],
   pass: freshPass(),
   ownedStickers: [],
@@ -645,6 +651,14 @@ export const useGame = create<SaveState & Actions>()(
           if (isFree(it.id) || s.ownedStyle.includes(it.id)) return { ok: false, reason: 'Already in your Locker.' };
           if (s.coins < price) return { ok: false, reason: 'Not enough coins.' };
           set({ coins: s.coins - price, ownedStyle: [...s.ownedStyle, it.id], newItems: [...s.newItems, it.id], stats: { ...s.stats, purchases: s.stats.purchases + 1 } });
+          return { ok: true };
+        }
+        if (item.kind === 'sticker') {
+          const it = Object.hasOwn(STICKER_MAP, item.id) ? STICKER_MAP[item.id] : null;
+          if (!it || it.from !== 'shop') return { ok: false, reason: 'This is not for sale.' };
+          if (s.ownedStickers.includes(it.id)) return { ok: false, reason: 'Already yours.' };
+          if (s.coins < price) return { ok: false, reason: 'Not enough coins.' };
+          set({ coins: s.coins - price, ownedStickers: [...s.ownedStickers, it.id], newItems: [...s.newItems, it.id], stats: { ...s.stats, purchases: s.stats.purchases + 1 } });
           return { ok: true };
         }
         let accs: AccessoryId[] = [];
@@ -942,6 +956,14 @@ export const useGame = create<SaveState & Actions>()(
         return gift.reward;
       },
 
+      openGift(id) {
+        const s = get();
+        const gift = s.gifts.find((g) => g.id === id && !g.open);
+        if (!gift) return false;
+        set({ gifts: s.gifts.map((g) => (g === gift ? { ...g, open: true } : g)), coins: s.coins + gift.coins, stats: { ...s.stats, coinsEarned: s.stats.coinsEarned + gift.coins } });
+        return true;
+      },
+
       setPodium(list) {
         set({ podium: cleanPodium(list, get().ownedStickers) });
       },
@@ -1133,7 +1155,7 @@ export const useGame = create<SaveState & Actions>()(
       storage: createJSONStorage(kv),
       partialize: (s) => {
         const { saveVersion, profile, coins, ownedSkins, equippedSkin, ownedAccessories, equipped, ownedStyle, records, blocks, wars, jump } = s;
-        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, putBacks, pass, ownedStickers, podium, favs, home, road, wheel, ben } = s;
+        const { profileBackground, settings, stats, flags, newItems, looks, pace, present, gifts, putBacks, pass, ownedStickers, podium, favs, home, road, wheel, ben } = s;
         return {
           saveVersion,
           profile,
@@ -1155,6 +1177,7 @@ export const useGame = create<SaveState & Actions>()(
           looks,
           pace,
           present,
+          gifts,
           putBacks,
           pass,
           ownedStickers,
@@ -1200,6 +1223,7 @@ export const useGame = create<SaveState & Actions>()(
         const own = ownCode(style, merged);
         merged.equipped = own ? { ...clothes, style: own } : clothes;
         merged.putBacks = (Array.isArray(p.putBacks) ? p.putBacks : []).filter((x) => typeof x === 'string');
+        merged.gifts = cleanGifts(p.gifts);
         merged.pass = cleanPass(p.pass);
         merged.ownedStickers = Array.from(new Set(Array.isArray(merged.ownedStickers) ? merged.ownedStickers : [])).filter((x) => x in STICKER_MAP);
         merged.podium = cleanPodium(p.podium, merged.ownedStickers);

@@ -8,6 +8,7 @@ vi.hoisted(() => {
 import { ACCESSORY_MAP, COLLECTIONS, SHOP_ACCESSORIES, SKINS, SPIDER_SET, WIDOW_SET } from '../src/config/cosmetics';
 import { DAILY, OFFERS, PER_DAY, SPIDER_DAY, about, backDay, discountOf, heldIn, keyOf, offerAt, priceOf, priceOfSet, shelves, shopDay, thingOf } from '../src/config/shop';
 import { STYLE_MAP, cleanStyle, decodeStyle, encodeStyle, ownStyle } from '../src/config/style';
+import { SHOP_STICKERS, STICKERS, STICKER_MAP } from '../src/config/stickers';
 import { useGame } from '../src/core/store';
 
 const g = useGame.getState;
@@ -78,6 +79,49 @@ describe('every day something else', () => {
     expect(discountOf(s.star, s)).toBe(0.3);
     expect(allOf(day0).filter((x) => discountOf(x, s) > 0)).toHaveLength(4);
     for (const x of allOf(day0)) expect(priceOf(x, s)).toBeLessThanOrEqual(about(x).price!);
+  });
+});
+
+describe('podium stickers', () => {
+  const price = (x: { id: string }) => STICKER_MAP[x.id as 'daukey'].price!;
+  test('three on a day, from cheap to expensive, none of yesterday, and within a week you have seen them all', () => {
+    expect(SHOP_STICKERS).toHaveLength(16);
+    for (const s of SHOP_STICKERS) expect(s.price, s.id).toBeGreaterThan(0);
+    for (const s of STICKERS) if (s.from !== 'shop') expect(s.price, s.id).toBeUndefined();
+    for (let d = day0; d < day0 + 200; d++) {
+      const now = shelves(d).stickers;
+      expect(now).toHaveLength(PER_DAY.stickers);
+      const before = shelves(d - 1).stickers.map(keyOf);
+      for (const x of now) {
+        expect(before, `day ${d}`).not.toContain(keyOf(x));
+        expect(thingOf(keyOf(x))).toEqual(x);
+      }
+      expect(price(now[0])).toBeLessThanOrEqual(1000);
+      expect(price(now[2])).toBeGreaterThanOrEqual(2000);
+      expect(now.filter((x) => discountOf(x, shelves(d)) > 0)).toHaveLength(1);
+      const week = new Set(Array.from({ length: 7 }, (_, k) => shelves(d + k).stickers.map(keyOf)).flat());
+      expect(week.size).toBe(16);
+    }
+  });
+
+  test('bought once, for the podium; the ones you win are never for sale', () => {
+    g().resetAll();
+    g().createProfile('Mila');
+    useGame.setState({ coins: 5000 });
+    const daukey = { kind: 'sticker', id: 'daukey' } as const;
+    g().hold(daukey);
+    expect(heldIn(g().flags)).toEqual(daukey);
+    expect(g().buy(daukey, 3600).ok).toBe(true);
+    expect(g().coins).toBe(1400);
+    expect(g().ownedStickers).toEqual(['daukey']);
+    expect(g().newItems).toEqual(['daukey']);
+    expect(g().buy(daukey, 3600).ok).toBe(false);
+    expect(g().buy({ kind: 'sticker', id: 'goldDisc' }, 4000).ok).toBe(false);
+    for (const id of ['portal', 'goldTicket', 'donut', '__proto__']) expect(g().buy({ kind: 'sticker', id } as never, 0).ok, id).toBe(false);
+    expect(thingOf('sticker/portal')).toBeNull();
+    expect(g().coins).toBe(1400);
+    g().setPodium([{ s: 'daukey', x: 50, y: 50, r: 0, z: 100 }, { s: 'goldDisc', x: 50, y: 50, r: 0, z: 100 }]);
+    expect(g().podium.map((p) => p.s)).toEqual(['daukey']);
   });
 });
 

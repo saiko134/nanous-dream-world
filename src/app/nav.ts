@@ -48,6 +48,8 @@ export type Overlay =
   | { kind: 'clock' }
   /** a new rank: the night it is celebrated */
   | { kind: 'moonrise' }
+  /** Dudley brings a present with coins */
+  | { kind: 'delivery' }
   | { kind: 'profile' }
   /** somebody from the leaderboard; `filter` is the list their rank belongs to */
   | { kind: 'player'; entry: RankedEntry; filter: BoardFilter }

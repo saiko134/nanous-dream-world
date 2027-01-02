@@ -38,6 +38,15 @@ export interface UpdateEntry {
 
 const LOG: UpdateEntry[] = [
   {
+    version: '3.2.0',
+    date: 'January 2, 2027',
+    title: 'Stickers in the shop',
+    items: [
+      { tag: 'new', text: 'The Dream Shop now sells podium stickers: sixteen brand-new ones, three different ones every day, and one of them always cheaper. Tap one to see it on your own podium first.' },
+      { tag: 'new', text: 'Meet Daukey, a jar of black olives, Dudley in pixels and a Dudley from another universe. Your collection just got bigger, but 100% did not get any harder.' },
+    ],
+  },
+  {
     version: '3.1.1',
     date: 'January 2, 2027',
     title: 'Fridges stay friendly',

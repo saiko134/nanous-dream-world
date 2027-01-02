@@ -25,7 +25,7 @@ import './styles/bigben.css';
 import { createRoot } from 'react-dom/client';
 import { PASS } from './config/battlepass';
 import { BEN_PREVIEW } from './config/bigben';
-import { GIFT_PREVIEW, LONDON_PREVIEW, MOON_PREVIEW } from './config/seasons';
+import { COINS_PREVIEW, GIFT_PREVIEW, LONDON_PREVIEW, MOON_PREVIEW } from './config/seasons';
 import { useGame } from './core/store';
 import { App } from './App';
 import { SafetyNet } from './ui/SafetyNet';
@@ -41,7 +41,7 @@ dragRows();
 // tilting the phone and watching the fireworks happen without a touch
 setBusy(() => {
   const s = useNav.getState();
-  return s.session?.game === 'dudleyjump' || s.session?.game === 'dreamwars' || s.overlays.some((o) => o.kind === 'newyear');
+  return s.session?.game === 'dudleyjump' || s.session?.game === 'dreamwars' || s.overlays.some((o) => o.kind === 'newyear' || o.kind === 'delivery');
 });
 // a window that opens by itself wakes everything up
 useNav.subscribe(stir);
@@ -50,6 +50,7 @@ watchRest();
 // a look at the next season: straight in, without the first questions
 if (LONDON_PREVIEW && !useGame.getState().profile) useGame.getState().createProfile('Visitor');
 if (GIFT_PREVIEW && !useGame.getState().present) useGame.setState({ present: { id: 'preview', open: true } });
+if (COINS_PREVIEW && !useGame.getState().gifts.length) useGame.setState({ gifts: [{ id: 'preview', coins: 1250, open: false }] });
 if (MOON_PREVIEW !== null) void import('./core/moonPreview').then((m) => m.fillMoon(MOON_PREVIEW!));
 if (BEN_PREVIEW !== null) void import('./services/bigben').then((m) => m.previewClock());
 // the colours of the season (styles/london.css)

@@ -7,18 +7,21 @@
  * of Spider-Man, which come with their own sets (below).
  */
 import { ACCESSORY_MAP, ALL_SETS, COLLECTIONS, SHOP_ACCESSORIES, SPIDER_SET, WIDOW_SET, setPrice, type AccessoryId, type CollectionDef, type Rarity, type SkinId } from './cosmetics';
+import { SHOP_STICKERS, STICKER_MAP, type StickerId } from './stickers';
 import { STYLE_ITEMS, STYLE_MAP } from './style';
 import { mulberry32, shuffle } from '../core/util';
 
-/** kind/id: something to wear, or something of Dudley himself */
+/** kind/id: something to wear, something of Dudley himself, or a sticker for the podium */
 export type ShopKey = string;
-export type ShopThing = { kind: 'accessory'; id: AccessoryId } | { kind: 'style'; id: string };
+export type ShopThing = { kind: 'accessory'; id: AccessoryId } | { kind: 'style'; id: string } | { kind: 'sticker'; id: StickerId };
 
 export const keyOf = (x: ShopThing): ShopKey => `${x.kind}/${x.id}`;
 export function thingOf(key: ShopKey): ShopThing | null {
   const [kind, id] = key.split('/');
   if (kind === 'accessory' && Object.hasOwn(ACCESSORY_MAP, id)) return { kind, id: id as AccessoryId };
   if (kind === 'style' && Object.hasOwn(STYLE_MAP, id)) return { kind, id };
+  // (the other stickers are prizes)
+  if (kind === 'sticker' && Object.hasOwn(STICKER_MAP, id) && STICKER_MAP[id as StickerId].from === 'shop') return { kind, id: id as StickerId };
   return null;
 }
 
@@ -29,7 +32,11 @@ export interface About {
   /** null: never for sale */
   price: number | null;
 }
-export const about = (x: ShopThing): About => (x.kind === 'accessory' ? ACCESSORY_MAP[x.id] : STYLE_MAP[x.id]);
+export function about(x: ShopThing): About {
+  if (x.kind !== 'sticker') return x.kind === 'accessory' ? ACCESSORY_MAP[x.id] : STYLE_MAP[x.id];
+  const s = STICKER_MAP[x.id];
+  return { ...s, price: s.price ?? null };
+}
 const costs = (x: ShopThing) => about(x).price ?? 0;
 
 /* ---------------- everything that ever lies in the shop ---------------- */
@@ -43,15 +50,17 @@ const WIDOW_THINGS = new Set<string>(WIDOW_SET.accessories);
 const SPIDER_THINGS = new Set<string>(SPIDER_SET.accessories);
 const SELF: ShopThing[] = STYLE_ITEMS.filter((s) => s.price).map((s) => ({ kind: 'style', id: s.id }));
 
+const STICKS: ShopThing[] = SHOP_STICKERS.map((s) => ({ kind: 'sticker', id: s.id }));
+
 /** how many there are of each on a day (one of the things stands in the window) */
-export const PER_DAY = { things: 7, self: 3 };
+export const PER_DAY = { things: 7, self: 3, stickers: 3 };
 
 /** `n` piles, from cheap to expensive, each in an order of its own */
 function piles(pool: ShopThing[], n: number, seed: number): ShopThing[][] {
   const sorted = [...pool].sort((a, b) => costs(a) - costs(b) || a.id.localeCompare(b.id));
   return Array.from({ length: n }, (_, i) => shuffle(sorted.slice(Math.round((i * sorted.length) / n), Math.round(((i + 1) * sorted.length) / n)), mulberry32(seed * 100 + i)));
 }
-const DECK = { things: piles(THINGS.filter((x) => !WIDOW_THINGS.has(x.id) && !SPIDER_THINGS.has(x.id)), PER_DAY.things, 5), self: piles(SELF, PER_DAY.self, 7) };
+const DECK = { things: piles(THINGS.filter((x) => !WIDOW_THINGS.has(x.id) && !SPIDER_THINGS.has(x.id)), PER_DAY.things, 5), self: piles(SELF, PER_DAY.self, 7), stickers: piles(STICKS, PER_DAY.stickers, 9) };
 /** today's card of every pile */
 const draw = (deck: ShopThing[][], day: number) => deck.map((p, i) => p[(((day + i * 2) % p.length) + p.length) % p.length]);
 
@@ -129,6 +138,8 @@ export interface Shelves {
   /** the other things to wear */
   things: ShopThing[];
   self: ShopThing[];
+  /** for the podium: one cheap, one in between, one to save for */
+  stickers: ShopThing[];
   set: CollectionDef;
 }
 export function shelves(day: number): Shelves {
@@ -140,16 +151,17 @@ export function shelves(day: number): Shelves {
     star,
     things: things.filter((x) => x !== star),
     self: draw(DECK.self, day),
+    stickers: draw(DECK.stickers, day),
     set: time.sets[(day + time.turn) % time.sets.length],
   };
 }
 
-/** what is cheaper today: the one in the window, two things to wear and one of the eyes */
+/** what is cheaper today: the one in the window, two things to wear, one of the eyes and one sticker */
 export function discountOf(x: ShopThing, s: Shelves): number {
   const key = keyOf(x);
   if (key === keyOf(s.star)) return 0.3;
   const n = s.things.length;
-  const cheap = [s.things[s.day % n], s.things[(s.day + 3) % n], s.self[s.day % s.self.length]];
+  const cheap = [s.things[s.day % n], s.things[(s.day + 3) % n], s.self[s.day % s.self.length], s.stickers[s.day % s.stickers.length]];
   return cheap.some((c) => keyOf(c) === key) ? 0.25 : 0;
 }
 export const priceOf = (x: ShopThing, s: Shelves) => Math.round((costs(x) * (1 - discountOf(x, s))) / 10) * 10;

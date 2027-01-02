@@ -1579,6 +1579,10 @@
   border-color: #ffd46b;
   background: rgba(120, 66, 20, 0.42);
 }
+.pe-more.is-shop {
+  border-color: #ff9ccb;
+  background: rgba(140, 40, 96, 0.42);
+}
 .pe-empty {
   display: flex;
   flex-direction: column;

@@ -366,6 +366,10 @@
   height: 112%;
   margin: -4% -6% -8%;
 }
+.sh-sticker.sticker {
+  width: 82%;
+  height: 82%;
+}
 .sh-card.rar-legendary .sh-art::after,
 .sh-card.rar-mythic .sh-art::after {
   content: '';
@@ -424,6 +428,7 @@
   font-size: 13px;
   font-weight: 800;
 }
+.sh-card.is-mine .sh-sticker,
 .sh-card.is-mine .sh-art img {
   opacity: 0.62;
 }
@@ -564,6 +569,7 @@
   border-radius: 18px;
   background: radial-gradient(circle, #fff, #eddff5);
 }
+.sh-peek .sh-sticker,
 .sh-peek img {
   width: 88%;
   height: 88%;
@@ -602,6 +608,31 @@
   font-size: 13px;
   font-style: normal;
   font-weight: 800;
+}
+
+/* a sticker is tried on the podium */
+.pm-podium {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+  container-type: size;
+}
+.pm-podium .podium-block {
+  width: min(84cqh, 62cqw);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+}
+.pm-podium .podium-score {
+  color: #fff;
+  font-size: 14px;
+}
+.pm-beams {
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(from 0deg at 50% 62%, rgba(255, 236, 190, 0.16) 0 9deg, transparent 9deg 24deg);
+  mask-image: radial-gradient(circle at 50% 62%, #000 12%, transparent 52%);
 }
 
 @media (max-width: 345px) {

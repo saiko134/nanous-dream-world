@@ -4,13 +4,13 @@
  * change is kept at once; there is nothing to save.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useNav, usePlayerLook } from '../app/nav';
+import { TAB, useNav, usePlayerLook } from '../app/nav';
 import { totalTrophies, useGame } from '../core/store';
 import { MAX_PLACED, STICKERS, STICKER_MAP, STICKER_SHARE, STICKER_SIZE, type PlacedSticker, type StickerId } from '../config/stickers';
 import { RARITIES } from '../config/cosmetics';
 import { sfx, haptic } from '../core/feedback';
 import { Btn, CatAvatar } from '../ui/components';
-import { BackIcon, CloseIcon, RestartIcon } from '../ui/icons';
+import { BackIcon, CloseIcon, RestartIcon, TabShopIcon } from '../ui/icons';
 import { SkyBackdrop } from '../ui/Logo';
 import { PodiumBlock } from '../ui/PodiumBlock';
 import { MoonValue } from '../ui/moon';
@@ -21,8 +21,8 @@ import { ChestPic } from '../ui/road';
 import { Sticker } from '../ui/stickers';
 import { useSeason } from '../ui/useSeason';
 
-/** how many are still to be won, in the pass and on the road */
-const missing = (owned: readonly string[], road: boolean) => STICKERS.filter((x) => x.from === (road ? 'road' : MOON_ON ? 'london' : undefined) && !owned.includes(x.id)).length;
+/** how many are still to be had: in the pass, on the road, in the shop */
+const missing = (owned: readonly string[], where: 'pass' | 'road' | 'shop') => STICKERS.filter((x) => x.from === (where === 'pass' ? (MOON_ON ? 'london' : undefined) : where) && !owned.includes(x.id)).length;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** straight and quarter turns pull a little, so level is easy to hit */
 const snap = (deg: number) => {
@@ -178,6 +178,11 @@ export function PodiumEditor() {
     if (overlays[overlays.length - 2]?.kind === 'battlepass') pop();
     else push({ kind: 'battlepass' });
   };
+  const toShop = () => {
+    const n = useNav.getState();
+    n.closeAll();
+    n.setTab(TAB.shop);
+  };
   const toRoad = () => {
     if (overlays[overlays.length - 2]?.kind === 'road') pop();
     else push({ kind: 'road' });
@@ -255,23 +260,33 @@ export function PodiumEditor() {
                 </button>
               );
             })}
-            {missing(owned, false) > 0 && !over && (
+            {missing(owned, 'pass') > 0 && !over && (
               <button className="pe-more" onClick={() => (sfx('open'), toPass())}>
                 <EnergyIcon size={30} />
                 <span>
-                  {missing(owned, false)} more
+                  {missing(owned, 'pass')} more
                   <br />
                   in the pass
                 </span>
               </button>
             )}
-            {missing(owned, true) > 0 && (
+            {missing(owned, 'road') > 0 && (
               <button className="pe-more is-road" onClick={() => (sfx('open'), toRoad())}>
                 <ChestPic kind="big" size={36} />
                 <span>
-                  {missing(owned, true)} more
+                  {missing(owned, 'road')} more
                   <br />
                   on the road
+                </span>
+              </button>
+            )}
+            {missing(owned, 'shop') > 0 && (
+              <button className="pe-more is-shop" onClick={() => (sfx('open'), toShop())}>
+                <TabShopIcon size={32} />
+                <span>
+                  {missing(owned, 'shop')} more
+                  <br />
+                  in the shop
                 </span>
               </button>
             )}

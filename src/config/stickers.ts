@@ -12,15 +12,19 @@ export type StickerId = 'kaboom' | 'portal' | 'hexHeart' | 'meow' | 'thunder' | 
   | 'redBus' | 'teaPot' | 'rainyDay' | 'cheerio' | 'phoneBox' | 'nightBus' | 'mindTheCat'
   | 'fishAndChips' | 'percy' | 'potion' | 'loveBus' | 'spellBook' | 'bigClock' | 'riverBridge'
   | 'partyBus' | 'guardCat' | 'royalBus' | 'crownPaw' | 'goldTicket'
-  | 'teamCog';
+  | 'teamCog'
+  | 'yarnBall' | 'toastCat' | 'cactusHug' | 'bobaCat' | 'moonNap' | 'boomBox' | 'pizzaCat' | 'dinoCat' | 'balloonCat' | 'crystalBall' | 'neonCat' | 'goldDisc'
+  | 'daukey' | 'dudleyPixel' | 'blackOlives' | 'dudleyVariant';
 
 export interface StickerDef {
   id: StickerId;
   name: string;
   rarity: Rarity;
   tagline: string;
-  /** where it comes from: the Doomsday pass (when it says nothing), the London pass, a big chest on the Dream Road, or the great clock */
-  from?: 'road' | 'london' | 'clock';
+  /** where it comes from: the Doomsday pass (when it says nothing), the London pass, a big chest on the Dream Road, the great clock, or the shop */
+  from?: 'road' | 'london' | 'clock' | 'shop';
+  /** in the shop: what it costs */
+  price?: number;
 }
 
 export const STICKERS: StickerDef[] = [
@@ -66,7 +70,25 @@ export const STICKERS: StickerDef[] = [
   { id: 'crownPaw', name: 'By Royal Paw', rarity: 'mythic', from: 'london', tagline: 'Signed, sealed and slightly chewed.' },
   { id: 'goldTicket', name: 'London 2027', rarity: 'mythic', from: 'london', tagline: 'I was there. All one hundred tiers.' },
   { id: 'teamCog', name: 'Teamwork', rarity: 'epic', from: 'clock', tagline: 'One cog does nothing. All of them wake a tower.' },
+  { id: 'yarnBall', name: 'All Wound Up', rarity: 'common', from: 'shop', price: 400, tagline: 'The ball won. Again.' },
+  { id: 'toastCat', name: 'Breakfast Loaf', rarity: 'common', from: 'shop', price: 500, tagline: 'Warm, square and a little buttery.' },
+  { id: 'cactusHug', name: 'Free Hugs', rarity: 'rare', from: 'shop', price: 800, tagline: 'It means well.' },
+  { id: 'boomBox', name: 'Turn It Up', rarity: 'rare', from: 'shop', price: 900, tagline: 'The neighbours love it. Probably.' },
+  { id: 'bobaCat', name: 'Bubble Tea Bath', rarity: 'rare', from: 'shop', price: 1000, tagline: 'He only came for the pearls.' },
+  { id: 'moonNap', name: 'Moon Nap', rarity: 'rare', from: 'shop', price: 1100, tagline: 'Do not disturb until dinner.' },
+  { id: 'pizzaCat', name: 'Just One Slice', rarity: 'epic', from: 'shop', price: 1800, tagline: 'It was a whole one this morning.' },
+  { id: 'balloonCat', name: 'Up and Away', rarity: 'epic', from: 'shop', price: 2000, tagline: 'There is no plan for coming down.' },
+  { id: 'dinoCat', name: 'Dudleysaurus', rarity: 'epic', from: 'shop', price: 2200, tagline: 'Sixty-five million years old. Still hungry.' },
+  { id: 'crystalBall', name: 'I See Dinner', rarity: 'epic', from: 'shop', price: 2400, tagline: 'It is always dinner.' },
+  { id: 'neonCat', name: 'Open All Night', rarity: 'legendary', from: 'shop', price: 3600, tagline: 'Come in. He never sleeps. Well, he does.' },
+  { id: 'goldDisc', name: 'Golden Purr', rarity: 'legendary', from: 'shop', price: 4000, tagline: 'One million purrs sold.' },
+  { id: 'blackOlives', name: 'Black olives', rarity: 'rare', from: 'shop', price: 1000, tagline: 'Sliced. 220 grams of pure happiness.' },
+  { id: 'dudleyPixel', name: 'Dudley (stardew)', rarity: 'epic', from: 'shop', price: 2000, tagline: 'Up at six, asleep by half past six.' },
+  { id: 'dudleyVariant', name: 'Dudley Variant', rarity: 'legendary', from: 'shop', price: 3000, tagline: 'From another universe. He means no harm.' },
+  { id: 'daukey', name: 'Daukey', rarity: 'legendary', from: 'shop', price: 3600, tagline: 'Too cool for the pond.' },
 ];
+/** the ones you can buy: a few of them lie in the shop every day */
+export const SHOP_STICKERS = STICKERS.filter((s) => s.from === 'shop');
 
 export const STICKER_MAP = Object.fromEntries(STICKERS.map((s) => [s.id, s])) as Record<StickerId, StickerDef>;
 

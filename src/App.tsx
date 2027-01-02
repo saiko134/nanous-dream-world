@@ -46,6 +46,7 @@ const WarsScreen = lazy(() => import('./games/dreamwars/WarsScreen'));
 const ColorSortScreen = lazy(() => import('./games/colorsort/ColorSortScreen'));
 const VisitScreen = lazy(() => import('./home/VisitScreen'));
 const ClockScreen = lazy(() => import('./screens/Clock'));
+const DeliveryScreen = lazy(() => import('./screens/Delivery'));
 const PaintingsScreen = lazy(() => import('./screens/Paintings'));
 const FridgeScreen = lazy(() => import('./games/fridgedreams/FridgeScreen'));
 const DevTools = import.meta.env.DEV ? lazy(() => import('./dev/DevTools')) : null;
@@ -90,6 +91,12 @@ function OverlayView({ o }: { o: Overlay }) {
       return (
         <Suspense fallback={<div className="full-screen bb-screen" />}>
           <ClockScreen />
+        </Suspense>
+      );
+    case 'delivery':
+      return (
+        <Suspense fallback={<div className="full-screen" style={{ background: '#3c1a85' }} />}>
+          <DeliveryScreen />
         </Suspense>
       );
     case 'moonrise':

@@ -21,6 +21,7 @@ import { SKIN_MAP, type SkinId, type Worn } from '../config/cosmetics';
 import { cleanPodium, type PlacedSticker } from '../config/stickers';
 import { clearResume, completedCount, endlessOf, gameTrophies, loadResume, useGame, type SaveState } from '../core/store';
 import { followPutBacks, newPutBacks, readPutBacks, type PutBack } from '../core/putBack';
+import { hearGifts, openedGifts } from '../core/gifts';
 import { useNav } from '../app/nav';
 import { moonOf, rankAt, rankOf } from '../core/moon';
 import { cardOf, cleanCard, type Carded, type PlayerCard } from './playerCard';
@@ -72,7 +73,7 @@ export interface LeaderboardService {
 }
 
 /** what the board needs to know about the local player */
-type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'pace' | 'putBacks' | 'equippedSkin' | 'equipped' | 'podium' | 'ben'> & Carded;
+type BoardSave = Pick<SaveState, 'profile' | 'records' | 'blocks' | 'wars' | 'jump' | 'pace' | 'putBacks' | 'gifts' | 'equippedSkin' | 'equipped' | 'podium' | 'ben'> & Carded;
 
 export const GAME_MAX_TROPHIES = (g: GameId) => (isLevelGame(g) ? levelCount(g) * TROPHIES_MAX_PER_LEVEL : ENDLESS_MAX_TROPHIES);
 
@@ -205,6 +206,7 @@ export function payloadOf(save: BoardSave) {
     wars: { points: save.wars.lifetime, best: save.wars.best },
     jump: { points: save.jump.lifetime, best: save.jump.best },
     followed: save.putBacks,
+    unpacked: openedGifts(save.gifts),
     ...(save.ben.cogs ? { clock: { id: save.ben.id, cogs: save.ben.cogs } } : {}),
   };
 }
@@ -254,13 +256,16 @@ class OnlineLeaderboardService implements LeaderboardService {
   async submit(save: BoardSave) {
     // (when the dream is awake on another device the server leaves everything as it is; services/backup notices that too)
     if (!save.profile) return;
-    const r = await call<{ ok: boolean; player?: string; pace?: unknown; present?: unknown; put_back?: unknown; clock?: unknown }>('submit_score', { payload: payloadOf(save) });
+    const r = await call<{ ok: boolean; player?: string; pace?: unknown; present?: unknown; gifts?: unknown; put_back?: unknown; clock?: unknown }>('submit_score', { payload: payloadOf(save) });
     // the game counts like the board does
     if (r?.ok) {
       const pace = readPace(r.pace);
       if (JSON.stringify(pace) !== JSON.stringify(useGame.getState().pace)) useGame.setState({ pace });
       const present = newPresent(r.present, useGame.getState().present);
       if (present) useGame.setState({ present });
+      const had = useGame.getState().gifts;
+      const gifts = hearGifts(had, r.gifts);
+      if (gifts !== had) useGame.setState({ gifts });
       follow(readPutBacks(r.put_back));
       hearClock(r.clock, r.player);
     }
@@ -287,7 +292,7 @@ export function follow(list: PutBack[]) {
 export const leaderboard: LeaderboardService = ONLINE ? new OnlineLeaderboardService() : new OfflineLeaderboardService();
 
 /** a change in one of these is worth sending (stats travel along with them) */
-const SENT = ['records', 'blocks', 'wars', 'jump', 'profile', 'equippedSkin', 'equipped', 'podium', 'ownedSkins', 'ownedAccessories', 'ownedStickers'] as const satisfies readonly (keyof BoardSave)[];
+const SENT = ['records', 'blocks', 'wars', 'jump', 'profile', 'equippedSkin', 'equipped', 'podium', 'ownedSkins', 'ownedAccessories', 'ownedStickers', 'gifts'] as const satisfies readonly (keyof BoardSave)[];
 
 /** results that the server does not have yet */
 let unsent = true;

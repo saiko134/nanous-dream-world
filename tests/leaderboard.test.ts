@@ -13,6 +13,7 @@ vi.hoisted(() => {
 import { totalTrophies, useGame, type SaveState } from '../src/core/store';
 import { COLUMN, byHighScore, entryFromRow, leaderboard, newPresent, payloadOf, rank, readPace, scoreOf, type BoardFilter } from '../src/services/leaderboard';
 import { follow } from '../src/services/leaderboard';
+import { cleanGifts, giftOnItsWay, hearGifts, openedGifts } from '../src/core/gifts';
 import { readPutBacks } from '../src/core/putBack';
 import { useNav } from '../src/app/nav';
 import { exportSave, importSave, isLevelUnlocked, loadResume, nextLevelIndex, saveResume } from '../src/core/store';
@@ -306,6 +307,70 @@ test('a present for one player: the owner gives it, the game hears of it once, a
   expect(newPresent(id, { id, open: true })).toBeNull();
   expect(newPresent(id, { id, open: false })).toBeNull();
   for (const nothing of [undefined, null, '', 7]) expect(newPresent(nothing, null)).toBeNull();
+});
+
+test('coins as a present: only the owner gives them, and each present pays once', async () => {
+  const GIL = '00000000-0000-4000-8000-0000000000f1';
+  await db.exec(`insert into auth.users values ('${GIL}')`);
+  const sent = async (uid: string, name: string, extra: object = {}) => ((await submit(uid, { name, levels: [], blocks: {}, ...extra })).rows[0] as any).submit_score;
+  expect((await sent(GIL, 'Gil')).gifts).toBeUndefined();
+
+  await expect(as(GIL, () => db.query("select public.give_coins('Gil', 500)"))).rejects.toThrow(/permission denied/);
+  await expect(as(null, () => db.query("select public.give_coins('Gil', 500)"))).rejects.toThrow(/permission denied/);
+  await expect(as(GIL, () => db.query('select * from public.coin_gifts'))).rejects.toThrow(/permission denied/);
+  await expect(as(GIL, () => db.query("insert into public.coin_gifts (player_id, coins) values (auth.uid(), 500)"))).rejects.toThrow(/permission denied/);
+  await expect(db.query("select public.give_coins('Nobody', 500)")).rejects.toThrow(/0 players/);
+  for (const n of [0, -5, 20001]) await expect(db.query(`select public.give_coins('Gil', ${n})`)).rejects.toThrow(/check constraint/);
+  const give = async (n: number) => (await db.query<any>(`select public.give_coins('Gil', ${n}) as id`)).rows[0].id as string;
+  const one = await give(1250);
+  const two = await give(300);
+
+  await later(GIL, 10);
+  await later(ANN, 10);
+  const r = await sent(GIL, 'Gil');
+  expect(r.gifts).toEqual([{ id: one, coins: 1250 }, { id: two, coins: 300 }]);
+  const ann = (await as(null, () => db.query<any>('select name from public.players where id = $1', [ANN]))).rows[0].name;
+  // nobody else hears of it, and nobody else can say it was opened
+  expect((await sent(ANN, ann, { unpacked: [one] })).gifts).toBeUndefined();
+
+  // the game: Dudley brings them one by one, and hearing it again changes nothing
+  const g = () => useGame.getState();
+  g().resetAll();
+  g().createProfile('Gil');
+  useGame.setState({ coins: 100, gifts: hearGifts([], r.gifts) });
+  expect(hearGifts(g().gifts, r.gifts)).toBe(g().gifts);
+  expect(giftOnItsWay(g().gifts)).toEqual({ id: one, coins: 1250, open: false });
+  const earned = g().stats.coinsEarned;
+  expect(g().openGift(one)).toBe(true);
+  expect(g().openGift(one)).toBe(false);
+  expect(g().openGift('nope')).toBe(false);
+  expect(g().coins).toBe(1350);
+  expect(g().stats.coinsEarned).toBe(earned + 1250);
+  expect(giftOnItsWay(g().gifts)?.id).toBe(two);
+  // told again before the server knows: still open, no second time
+  expect(hearGifts(g().gifts, r.gifts)).toBe(g().gifts);
+  expect(openedGifts(g().gifts)).toEqual([one]);
+
+  // also after the save was closed and read again
+  const back = exportSave();
+  g().resetAll();
+  importSave(back);
+  expect(g().gifts).toEqual([{ id: one, coins: 1250, open: true }, { id: two, coins: 300, open: false }]);
+  expect(g().openGift(one)).toBe(false);
+
+  await later(GIL, 10);
+  expect((await sent(GIL, 'Gil', { unpacked: payloadOf(g()).unpacked })).gifts).toEqual([{ id: two, coins: 300 }]);
+  await later(GIL, 10);
+  for (const unpacked of [[one, two], 'nonsense', 7, [null, {}]]) {
+    await later(GIL, 10);
+    expect((await sent(GIL, 'Gil', { unpacked })).gifts).toBeUndefined();
+  }
+
+  // nonsense is never a present
+  for (const bad of [null, 5, {}, [null], [{ id: 1, coins: 5 }], [{ id: 'a', coins: 1e9 }], [{ id: 'a', coins: -5 }], [{ id: 'a', coins: 1.5 }], [{ id: '', coins: 5 }]]) {
+    expect(hearGifts([], bad)).toEqual([]);
+    expect(cleanGifts(bad)).toEqual([]);
+  }
 });
 
 test('a game put back to an earlier level: also when the old save keeps coming', async () => {

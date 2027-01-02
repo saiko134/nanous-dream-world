@@ -16,6 +16,8 @@ const query = typeof location === 'undefined' ? null : new URLSearchParams(locat
 export const LONDON_PREVIEW = !!query?.has('sandbox') && query.has('london');
 /** `?sandbox&london&gift`: and with the present in the first chest (give_pieces in supabase/setup.sql) */
 export const GIFT_PREVIEW = LONDON_PREVIEW && !!query?.has('gift');
+/** `?sandbox&london&delivery`: and Dudley on his way with coins (give_coins in supabase/setup.sql) */
+export const COINS_PREVIEW = LONDON_PREVIEW && !!query?.has('delivery');
 const AHEAD = LONDON_PREVIEW ? Math.max(0, LONDON_STARTS + 60_000 - Date.now()) : 0;
 /** the time for everything that belongs to a season */
 export const seasonNow = () => Date.now() + AHEAD;

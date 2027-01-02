@@ -226,6 +226,38 @@ end;
 $$;
 revoke all on function public.give_pieces(text) from public, anon, authenticated;
 
+-- Coins as a present for one player (added in 3.2.0). Only the owner gives
+-- them, in the SQL editor: select public.give_coins('name', 500);
+-- In the game Dudley brings them. The game remembers the id of every present it
+-- has opened, so each one pays once; giving again is a new present.
+create table if not exists public.coin_gifts (
+  id         uuid primary key default gen_random_uuid(),
+  player_id  uuid not null references auth.users (id) on delete cascade,
+  coins      integer not null check (coins between 1 and 20000),
+  since      timestamptz not null default now(),
+  opened_at  timestamptz
+);
+create index if not exists coin_gifts_player on public.coin_gifts (player_id);
+
+create or replace function public.give_coins(who text, amount integer)
+returns uuid
+language plpgsql
+set search_path = ''
+as $$
+declare
+  found_n integer;
+  present uuid;
+begin
+  select count(*) into found_n from public.players p where p.name = who;
+  if found_n <> 1 then
+    raise exception '% players have this name', found_n;
+  end if;
+  insert into public.coin_gifts (player_id, coins) select p.id, amount from public.players p where p.name = who returning id into present;
+  return present;
+end;
+$$;
+revoke all on function public.give_coins(text, integer) from public, anon, authenticated;
+
 -- One game of one player back to an earlier level (added in 2.6.1). Only the
 -- owner does this, in the SQL editor: select public.put_back('name', 'fd', 2);
 -- makes level 2 of Fridge Dreams (dr, cs or fd) the next one to play. The
@@ -443,12 +475,13 @@ alter table public.level_results  enable row level security;
 alter table public.blocks_results enable row level security;
 alter table public.wars_results   enable row level security;
 alter table public.jump_results   enable row level security;
--- no rules at all for these ten: closed to everybody
+-- no rules at all for these eleven: closed to everybody
 alter table public.great_clocks   enable row level security;
 alter table public.clock_cogs     enable row level security;
 alter table public.trophy_pace    enable row level security;
 alter table public.put_backs      enable row level security;
 alter table public.chest_presents enable row level security;
+alter table public.coin_gifts     enable row level security;
 alter table public.dream_backups  enable row level security;
 alter table public.player_devices enable row level security;
 alter table public.code_misses    enable row level security;
@@ -467,7 +500,7 @@ drop policy if exists "jumps are public" on public.jump_results;
 create policy "jumps are public" on public.jump_results for select to anon, authenticated using (true);
 
 revoke all on public.players, public.level_facts, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard from anon, authenticated;
-revoke all on public.great_clocks, public.clock_cogs, public.trophy_pace, public.put_backs, public.chest_presents, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
+revoke all on public.great_clocks, public.clock_cogs, public.trophy_pace, public.put_backs, public.chest_presents, public.coin_gifts, public.dream_backups, public.player_devices, public.code_misses, public.houses, public.house_visits from anon, authenticated;
 grant select on public.players, public.level_results, public.blocks_results, public.wars_results, public.jump_results, public.leaderboard to anon, authenticated;
 
 -- which player a device plays as: itself, unless it woke up a dream from another device
@@ -516,7 +549,9 @@ declare
                                         'ironMask', 'donut', 'rainbow', 'blossom', 'ghostCat', 'zoomies', 'bigWave', 'sushiCat', 'snowGlobe',
                                         'rocketCat', 'ufo', 'goldenAnkh', 'treasure', 'redBus', 'teaPot', 'rainyDay', 'cheerio', 'phoneBox',
                                         'nightBus', 'mindTheCat', 'fishAndChips', 'percy', 'potion', 'loveBus', 'spellBook', 'bigClock', 'riverBridge',
-                                        'partyBus', 'guardCat', 'royalBus', 'crownPaw', 'goldTicket', 'teamCog'];
+                                        'partyBus', 'guardCat', 'royalBus', 'crownPaw', 'goldTicket', 'teamCog',
+                                        'yarnBall', 'toastCat', 'cactusHug', 'bobaCat', 'moonNap', 'boomBox', 'pizzaCat', 'dinoCat', 'balloonCat',
+                                        'crystalBall', 'neonCat', 'goldDisc', 'blackOlives', 'dudleyPixel', 'dudleyVariant', 'daukey'];
   all_stats    constant text[] := array['objects', 'lines', 'groceries', 'coins', 'combo', 'runs', 'timeMs',
                                         'meteors', 'bosses', 'wave', 'tubes', 'height', 'stomps', 'twinkles'];
   -- what counts for completion and does not follow from the results, and how much of it there is
@@ -643,6 +678,11 @@ begin
   -- a game that was put back to an earlier level: has this save followed?
   done := case when jsonb_typeof(payload -> 'followed') = 'array' then payload -> 'followed' else '[]'::jsonb end;
   update public.put_backs b set followed_at = now() where b.player_id = uid and b.followed_at is null and done ? b.id::text;
+
+  -- presents with coins that this save has opened
+  if jsonb_typeof(payload -> 'unpacked') = 'array' then
+    update public.coin_gifts c set opened_at = now() where c.player_id = uid and c.opened_at is null and payload -> 'unpacked' ? c.id::text;
+  end if;
 
   -- levels: skip impossible claims, work out the trophies, keep improvements
   insert into public.level_results as cur (player_id, level_id, trophies, time_ms, moves, updated_at)
@@ -776,6 +816,10 @@ begin
     || coalesce((
       select jsonb_build_object('put_back', jsonb_agg(jsonb_build_object('id', b.id, 'game', b.game, 'level', b.level) order by b.since))
       from public.put_backs b where b.player_id = uid having count(*) > 0
+    ), '{}'::jsonb)
+    || coalesce((
+      select jsonb_build_object('gifts', jsonb_agg(jsonb_build_object('id', c.id, 'coins', c.coins) order by c.since))
+      from public.coin_gifts c where c.player_id = uid and c.opened_at is null having count(*) > 0
     ), '{}'::jsonb);
 end;
 $$;

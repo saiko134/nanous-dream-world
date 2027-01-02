@@ -15,6 +15,7 @@ import { isTicking } from '../core/bigben';
 import { lookAtClock } from '../services/bigben';
 import { PASS_ENDS, SEASON_FLAG, dayKey, passOver, waitingTiers } from '../config/battlepass';
 import { useGame, totalTrophies } from '../core/store';
+import { giftOnItsWay } from '../core/gifts';
 import { CatAvatar, CoinPill, TrophyPill, Btn } from '../ui/components';
 import { RankLine, useWaitingStep } from '../ui/moonHub';
 import { GearIcon, PodiumIcon, TabHomeIcon, TabLockerIcon, TabPlayIcon, TabShopIcon } from '../ui/icons';
@@ -319,6 +320,19 @@ export function Hub({ hidden }: { hidden: boolean }) {
     }, 900);
     return () => clearTimeout(t);
   }, [push, hidden]);
+
+  // somebody gave you a present: Dudley comes to bring it
+  const parcel = useGame((s) => giftOnItsWay(s.gifts)?.id);
+  useEffect(() => {
+    if (!active || !parcel) return;
+    void import('./Delivery');
+    const t = setTimeout(() => {
+      const n = useNav.getState();
+      if (n.session || n.overlays.length || mustUpdate()) return;
+      push({ kind: 'delivery' });
+    }, 800);
+    return () => clearTimeout(t);
+  }, [push, active, parcel]);
 
   // a new rank: the night it is celebrated comes by itself, as soon as nothing else is open
   const risen = useWaitingStep();

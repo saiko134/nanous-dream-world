@@ -139,6 +139,11 @@ else changes.
 suit and its five things. Run `setup.sql` once more **before** 2.10.0 goes
 online; nothing else changes.
 
+**Version 3.2.0 (stickers in the shop)** teaches `submit_score()` sixteen new
+stickers, and adds the table `coin_gifts` with `give_coins()`: coins as a
+present for one player, brought by Dudley. Run `setup.sql` once more **before**
+3.2.0 goes online; older versions of the game keep working with it.
+
 The days and the number of cogs of the clock are one row in `great_clocks`, and
 every game follows it within a few minutes, without a new version:
 
@@ -150,13 +155,15 @@ every game follows it within a few minutes, without a new version:
 - `select p.name, k.cogs from public.clock_cogs k join public.players p on p.id = k.player_id order by k.cogs desc;`
   who turned how many.
 
-Three functions are for the owner only, in the SQL Editor:
+Four functions are for the owner only, in the SQL Editor:
 
 - `select public.set_pace('name', 0.5);` lets a player earn trophies at another
   pace from now on (1 = as usual).
 - `select public.give_pieces('name');` puts every missing piece of the first
   painting in the next chest that player opens. Once per player; running it
   again changes nothing.
+- `select public.give_coins('name', 500);` gives a player coins: Dudley brings
+  them the next time the player is in the menu. Every call is a new present.
 - `select public.put_back('name', 'fd', 2);` puts one game (`dr`, `cs` or
   `fd`) back to a level: that one is the next to play, and the trophies of the
   levels after it go along. The game on the player's device follows the next

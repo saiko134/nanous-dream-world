@@ -12,16 +12,20 @@ import { CatStage, type CatStageApi } from '../cat/CatStage';
 import type { CatLook } from '../cat/CatRig';
 import { useAccessoryPicture, usePortrait, type PortraitKind } from '../cat/portraits';
 import { HEADLINERS, TIERS } from '../config/battlepass';
-import type { StickerId } from '../config/stickers';
+import { MOON_ON } from '../config/seasons';
+import { MAX_PLACED, STICKER_SIZE, type StickerId } from '../config/stickers';
 import { ACCESSORY_MAP, RARITIES, SHOP_SET_MAP, SKIN_MAP, SKIN_OCCUPIES, type AccessoryId, type AccessorySlot, type CollectionDef, type Rarity } from '../config/cosmetics';
 import { about, discountOf, heldIn, keyOf, offerAt, priceOf, priceOfSet, shelves, shopDay, shopNow, type Offer as Week, type Shelves, type ShopThing } from '../config/shop';
 import { KIND_NAME, STYLE_MAP, decodeStyle, encodeStyle, type StyleKind } from '../config/style';
 import { sfx, haptic } from '../core/feedback';
-import { useGame, type ShopItem } from '../core/store';
+import { useMoon } from '../core/moon';
+import { totalTrophies, useGame, type ShopItem } from '../core/store';
 import { Btn, CatAvatar, CountUp, Modal, RarityChip, burstAt } from '../ui/components';
-import { CheckIcon, CoinIcon, HangerIcon, HeartIcon, SparkleIcon } from '../ui/icons';
+import { BrushIcon, CheckIcon, CoinIcon, HangerIcon, HeartIcon, SparkleIcon } from '../ui/icons';
 import { BackIcon, BowIcon, EyeIcon, GlassesIcon, HatIcon, PawsIcon, TailIcon } from '../ui/lockerIcons';
 import { EnergyIcon, PassLogo, RewardArt } from '../ui/pass';
+import { MoonValue } from '../ui/moon';
+import { PodiumBlock } from '../ui/PodiumBlock';
 import { Sticker } from '../ui/stickers';
 import { Countdown } from '../ui/useCountdown';
 import { useSeason } from '../ui/useSeason';
@@ -34,7 +38,7 @@ const VIEW: Record<StyleKind, PortraitKind> = { eyes: 'eyes', pupil: 'eyes', ear
 const rarityVars = (r: Rarity) => ({ '--rc': RARITIES[r].color, '--rd': RARITIES[r].deep, '--rg': RARITIES[r].glow }) as CSSProperties;
 
 type Save = ReturnType<typeof useGame.getState>;
-const isMine = (x: ShopThing, s: Save) => (x.kind === 'accessory' ? s.ownedAccessories.includes(x.id) : s.ownedStyle.includes(x.id));
+const isMine = (x: ShopThing, s: Save) => (x.kind === 'accessory' ? s.ownedAccessories.includes(x.id) : x.kind === 'sticker' ? s.ownedStickers.includes(x.id) : s.ownedStyle.includes(x.id));
 
 /** how it looks on your own Dudley; whatever would cover it goes off for a moment */
 function tryOn(x: ShopThing, mine: CatLook): CatLook {
@@ -44,6 +48,7 @@ function tryOn(x: ShopThing, mine: CatLook): CatLook {
     const { slot } = ACCESSORY_MAP[x.id];
     return { skin: covered.includes(slot) ? 'original' : mine.skin, accessories: { ...worn, [slot]: x.id } };
   }
+  if (x.kind === 'sticker') return mine; // (that one goes on his podium)
   const { kind, key } = STYLE_MAP[x.id];
   const style = { ...decodeStyle(worn.style), [kind]: key };
   if (kind === 'eyes') delete style.eyes2;
@@ -124,6 +129,9 @@ export function ShopTab({ active }: { active: boolean }) {
           <Shelf title="Eyes, ears & tail" icon={<EyeIcon />}>
             {today.self.map(card)}
           </Shelf>
+          <Shelf title="Podium stickers" icon={<BrushIcon />}>
+            {today.stickers.map(card)}
+          </Shelf>
 
           <section className="sh-shelf">
             <h2>
@@ -137,7 +145,7 @@ export function ShopTab({ active }: { active: boolean }) {
               <HeartIcon /> Coming tomorrow
             </h2>
             <div className="sh-peek">
-              {[next.star, next.things[5], next.self[2], next.things[4]].map((x) => (
+              {[next.star, next.things[5], next.self[2], next.stickers[1]].map((x) => (
                 <span key={keyOf(x)} style={rarityVars(about(x).rarity)}>
                   <Pic x={x} />
                 </span>
@@ -170,6 +178,7 @@ function Shelf({ title, icon, children }: { title: string; icon: ReactNode; chil
 /** the thing itself, or Dudley with it when it cannot be taken off */
 function Pic({ x }: { x: ShopThing }) {
   if (x.kind === 'accessory') return <ThingPic id={x.id} />;
+  if (x.kind === 'sticker') return <Sticker id={x.id} className="sh-sticker" />;
   const { kind, key } = STYLE_MAP[x.id];
   return <CatPic look={{ skin: 'original', accessories: { style: encodeStyle({ [kind]: key }) } }} kind={VIEW[kind]} />;
 }
@@ -184,6 +193,7 @@ function CatPic({ look, kind }: { look: CatLook; kind: PortraitKind }) {
 /** where he wears it */
 function Where({ x }: { x: ShopThing }) {
   if (x.kind === 'style') return <>{KIND_NAME[STYLE_MAP[x.id].kind]}</>;
+  if (x.kind === 'sticker') return <>Podium sticker</>;
   return <>{{ head: 'On his head', face: 'On his face', neck: 'Around his neck', back: 'On his back', paws: 'On his paws', tail: 'On his tail' }[ACCESSORY_MAP[x.id].slot]}</>;
 }
 
@@ -221,7 +231,7 @@ function ShopCard({ x, today, mine, coins, held, onOpen }: { x: ShopThing; today
 }
 
 /** things at the back of him: he stands sideways, or you would not see what you buy */
-const sideways = (x: ShopThing) => (x.kind === 'accessory' ? ['tail', 'back'].includes(ACCESSORY_MAP[x.id].slot) : STYLE_MAP[x.id].kind === 'tail');
+const sideways = (x: ShopThing) => (x.kind === 'accessory' ? ['tail', 'back'].includes(ACCESSORY_MAP[x.id].slot) : x.kind === 'style' && STYLE_MAP[x.id].kind === 'tail');
 
 /** the shop window: your own Dudley with the best of today, at a lower price */
 function Window({ x, price, mine, look, onOpen }: { x: ShopThing; price: number; mine: boolean; look: CatLook; onOpen: () => void }) {
@@ -422,7 +432,7 @@ export function PassCard() {
       </span>
       <span className="pc-text">
         <PassLogo width={150} />
-        <small>Outfits, accessories and podium stickers you cannot buy. Earn them for free by playing: {clock.left} left.</small>
+        <small>Outfits, accessories and stickers that are never for sale. Earn them for free by playing: {clock.left} left.</small>
       </span>
       <EnergyIcon size={30} />
     </button>
@@ -439,6 +449,19 @@ export function PriceTag({ price, afford = true }: { price: number; afford?: boo
 
 /* ---------------- trying on and buying ---------------- */
 
+/** a sticker on your own podium, as everybody on the leaderboard would see it */
+function OnPodium({ id }: { id: StickerId }) {
+  const podium = useGame((s) => s.podium);
+  const score = useGame((s) => totalTrophies(s));
+  const { full } = useMoon();
+  return (
+    <span className="pm-podium">
+      <i className="pm-beams" aria-hidden />
+      <PodiumBlock place={1} score={score} value={MOON_ON ? <MoonValue full={full} /> : undefined} stickers={[...podium.filter((p) => p.s !== id).slice(0, MAX_PLACED - 1), { s: id, x: 50, y: 50, r: -5, z: STICKER_SIZE.max }]} />
+    </span>
+  );
+}
+
 function isOwned(item: ShopItem, s: Save) {
   if (item.kind !== 'collection') return isMine(item, s);
   const c = SHOP_SET_MAP[item.id];
@@ -449,6 +472,7 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void }
   const s = useMenu((x) => x);
   const [stage, setStage] = useState<'view' | 'confirm' | 'buying' | 'done'>(isOwned(offer.item, s) ? 'done' : 'view');
   const [error, setError] = useState<string | null>(null);
+  const push = useNav((n) => n.push);
   const api = useRef<CatStageApi | null>(null);
   const buyRef = useRef<HTMLDivElement>(null);
   const owned = isOwned(offer.item, s);
@@ -479,6 +503,15 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void }
   };
 
   const equipNow = () => {
+    if (item.kind === 'sticker') {
+      // on the block right away (if there is room), and there you move it to where you want it
+      const on = s.podium;
+      if (on.length < MAX_PLACED && !on.some((p) => p.s === item.id)) s.setPodium([...on, { s: item.id, x: 50, y: 50, r: -5, z: 130 }]);
+      sfx('open');
+      onClose();
+      push({ kind: 'podium' });
+      return;
+    }
     if (item.kind === 'accessory') s.equipAccessory(ACCESSORY_MAP[item.id].slot, item.id);
     else if (item.kind === 'style') s.setStyle(decodeStyle(offer.look.accessories?.style));
     else {
@@ -498,8 +531,14 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void }
   return (
     <Modal title={offer.name} onClose={onClose} className="purchase-modal">
       <div className="pm-stage" style={rarityVars(offer.rarity)}>
-        <CatStage env="pedestal" look={offer.look} turntable onReady={(a) => (api.current = a)} />
-        <span className="pm-try">On your own Dudley · drag to spin</span>
+        {item.kind === 'sticker' ? (
+          <OnPodium id={item.id} />
+        ) : (
+          <>
+            <CatStage env="pedestal" look={offer.look} turntable onReady={(a) => (api.current = a)} />
+            <span className="pm-try">On your own Dudley · drag to spin</span>
+          </>
+        )}
       </div>
       <div className="pm-info">
         <span className="pm-chips">
@@ -513,11 +552,11 @@ function PurchaseModal({ offer, onClose }: { offer: Offer; onClose: () => void }
         {stage === 'done' || owned ? (
           <div className="pm-done">
             <span className="pm-owned">
-              <CheckIcon /> {stage === 'done' && !error ? 'Added to your Locker!' : 'In your Locker'}
+              <CheckIcon /> {stage === 'done' && !error ? (item.kind === 'sticker' ? 'It is yours!' : 'Added to your Locker!') : 'In your Locker'}
             </span>
             {!isEquipped ? (
-              <Btn variant="gold" shine icon={<HangerIcon />} sound={null} onClick={equipNow}>
-                {item.kind === 'collection' ? 'WEAR SET' : 'WEAR IT NOW'}
+              <Btn variant="gold" shine icon={item.kind === 'sticker' ? <BrushIcon /> : <HangerIcon />} sound={null} onClick={equipNow}>
+                {item.kind === 'sticker' ? 'STICK IT ON' : item.kind === 'collection' ? 'WEAR SET' : 'WEAR IT NOW'}
               </Btn>
             ) : (
               <Btn variant="cream" onClick={onClose}>
